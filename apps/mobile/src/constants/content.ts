@@ -30,15 +30,24 @@ export const servicePlans = [
   },
 ] as const;
 
-export const designThemes = getSelectableInvitationThemeKeys().map((key) => ({
-  key,
-  label: getInvitationThemeLabel(key),
-  description: getInvitationThemePreviewDescription(key),
-})) as ReadonlyArray<{
-  key: MobileInvitationThemeKey;
-  label: string;
-  description: string;
-}>;
+export const homeSampleThemeKeys = [
+  'simple',
+  'classic-r',
+  'romantic',
+  'gyeol',
+  'emotional',
+] as const satisfies readonly MobileInvitationThemeKey[];
+
+export function getDesignPreview(key: MobileInvitationThemeKey) {
+  return {
+    key,
+    label: getInvitationThemeLabel(key),
+    description: getInvitationThemePreviewDescription(key),
+  };
+}
+
+export const designThemes: ReadonlyArray<ReturnType<typeof getDesignPreview>> =
+  getSelectableInvitationThemeKeys().map(getDesignPreview);
 
 export const guideSections = [
   {
