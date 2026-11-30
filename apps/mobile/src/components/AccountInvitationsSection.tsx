@@ -353,7 +353,6 @@ export function AccountOwnedWeddingCards({
             palette={palette}
             name={item.displayName || item.title || item.slug}
             contextLabel={isSelected ? '현재 관리 중 · 계정 소유' : '고객 계정에 등록된 청첩장'}
-            themeKey={item.defaultTheme}
             imageUrl={item.coverImageUrl}
             dateLabel={item.eventDateLabel ? `예식일 ${item.eventDateLabel}` : '예식일 미입력'}
             statusLabel={status.label}

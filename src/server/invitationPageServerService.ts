@@ -241,12 +241,18 @@ function buildDraftConfigFromSeed(
   nextSeed.venue = '';
   nextSeed.metadata.title = nextSeed.displayName;
   nextSeed.metadata.description = nextSeed.description;
+  nextSeed.metadata.keywords = [overrides.groomName, overrides.brideName, '청첩장'];
+  nextSeed.metadata.images = { wedding: '', favicon: '/favicon.ico', social: '', kakaoCard: '' };
   nextSeed.metadata.openGraph.title = nextSeed.displayName;
   nextSeed.metadata.openGraph.description = nextSeed.description;
   nextSeed.metadata.twitter.title = nextSeed.displayName;
   nextSeed.metadata.twitter.description = nextSeed.description;
+  const { weddingCover, birthdayTheme, generalEventTheme, mapProviders, kakaoMap } = nextSeed.pageData ?? {};
   nextSeed.pageData = {
-    ...nextSeed.pageData,
+    ...(weddingCover && { weddingCover }),
+    ...(birthdayTheme && { birthdayTheme }),
+    ...(generalEventTheme && { generalEventTheme }),
+    ...(mapProviders && { mapProviders }),
     subtitle: '',
     ceremonyTime: '',
     ceremonyAddress: '',
@@ -274,7 +280,7 @@ function buildDraftConfigFromSeed(
     kakaoMap: {
       latitude: 0,
       longitude: 0,
-      level: nextSeed.pageData?.kakaoMap?.level ?? 3,
+      level: kakaoMap?.level ?? 3,
       markerTitle: '',
     },
     venueGuide: [],
