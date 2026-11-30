@@ -5,8 +5,9 @@ import { ActionButton } from '../../components/ActionButton';
 import { AppScreen } from '../../components/AppScreen';
 import { AppText } from '../../components/AppText';
 import { DraftInvitationsSection } from '../../components/DraftInvitationsSection';
-import { SectionCard } from '../../components/SectionCard';
+import { ThemePreviewGallery } from '../../components/ThemePreviewGallery';
 import { WebPreviewNotice } from '../../components/WebPreviewNotice';
+import { APP_SPACING } from '../../constants/uiTokens';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import {
@@ -34,24 +35,20 @@ export default function MyInvitationsScreen() {
   return (
     <AppScreen
       title="Invitation"
-      subtitle="웨딩 디자인 5종 · 모바일 청첩장 만들기"
+      subtitle="모바일 청첩장"
       compactHeader
-      contentContainerStyle={styles.compactContent}
     >
       {isExpoWebPreview ? <WebPreviewNotice /> : null}
-      <DraftInvitationsSection />
-      <SectionCard
-        compact
-        title="프리미엄 청첩장"
-        description={`생성일부터 ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 · 웨딩 디자인 5종 모두 포함`}
-      >
-        <View style={styles.priceRow}>
-          <AppText variant="display" style={styles.price}>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
-          <AppText variant="caption" color={palette.textMuted}>디자인 추가 요금 없음</AppText>
-        </View>
+      <View style={styles.creation}>
         <ActionButton fullWidth onPress={() => router.push('/create')}>
           새 청첩장 만들기
         </ActionButton>
+        <AppText variant="muted">
+          {INVITATION_PREMIUM_PRICE_LABEL} · 생성일부터 {INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월
+        </AppText>
+      </View>
+      <ThemePreviewGallery variant="compact" />
+      <View style={styles.accountActions}>
         <ActionButton
           variant="secondary"
           fullWidth
@@ -63,23 +60,17 @@ export default function MyInvitationsScreen() {
         <AppText variant="caption" color={palette.textMuted}>
           PC에서 만든 청첩장도 같은 고객 계정이나 앱 연동 링크로 관리할 수 있습니다.
         </AppText>
-      </SectionCard>
-      <ActionButton variant="secondary" fullWidth onPress={() => router.push('/guide')}>
-        마이페이지에서 내 청첩장 관리
-      </ActionButton>
+        <ActionButton variant="secondary" fullWidth onPress={() => router.push('/guide')}>
+          마이페이지에서 내 청첩장 관리
+        </ActionButton>
+      </View>
+      <DraftInvitationsSection />
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', gap: 12, paddingVertical: 32 },
-  compactContent: { gap: 11 },
-  priceRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  price: { fontSize: 28, lineHeight: 36, fontWeight: '700' },
+  creation: { alignItems: 'center', gap: APP_SPACING.xs },
+  accountActions: { gap: APP_SPACING.xs },
 });

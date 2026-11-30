@@ -17,9 +17,8 @@ const tabs = read('apps/mobile/src/app/(tabs)/_layout.tsx');
 const status = read('apps/mobile/src/components/AppStatusScreen.tsx');
 const settings = read('apps/mobile/src/features/screens/settings.tsx');
 
-assert.doesNotMatch(home, /WeddingIntroHero|ThemePreviewGallery/,
-  'HM-01: home must open on actual creation and management actions');
-assert.match(home, /title="프리미엄 청첩장"[\s\S]*?새 청첩장 만들기/);
+assert.match(home, /title="Invitation"[\s\S]*?compactHeader[\s\S]*?새 청첩장 만들기[\s\S]*?<ThemePreviewGallery\s+variant="compact"\s*\/>/,
+  'HM-01: 홈은 간결한 제목과 제작 버튼 뒤에 작은 디자인 미리보기를 배치해야 합니다.');
 assert.match(hero, /previews: \{ flexDirection: 'row', aspectRatio: 1\.83 \}/);
 assert.match(hero, /preview: \{ flex: 39, minWidth: 0 \}/);
 assert.match(hero, /portraitPreview: \{ flex: 61 \}/);
@@ -30,8 +29,8 @@ assert.match(owned, /onPress=\{\(\) => setShowLoginForm\(true\)\}/);
 assert.match(owned, /compact\s*>/);
 assert.match(summary, /cardCompact: \{ padding: 10, gap: 8 \}/);
 assert.match(summary, /coverCompact: \{ width: 64, height: 84 \}/);
-assert.match(gallery, /itemWidth = Math\.min\(248/);
-assert.match(gallery, /snapToInterval=\{itemWidth \+ 12\}/);
+assert.match(gallery, /<ScrollView\b[\s\S]*?\bhorizontal\b[\s\S]*?\bsnapToInterval=/,
+  '디자인 미리보기는 가로로 넘기며 카드 단위로 멈춰야 합니다.');
 assert.match(preview, /getInvitationThemePreviewDescription\(theme\)/);
 assert.match(preview, /thumbnail: \{ width: 108, height: 156 \}/);
 assert.match(editor, /compactNavigationFooter \?\? footer/);
