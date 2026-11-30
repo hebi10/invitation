@@ -11,15 +11,20 @@ const account = source('apps/mobile/src/components/AccountInvitationsSection.tsx
 const recent = source('apps/mobile/src/features/login/components/RecentLinkedInvitationsSection.tsx');
 const drafts = source('apps/mobile/src/components/DraftInvitationsSection.tsx');
 const gallery = source('apps/mobile/src/components/ThemePreviewGallery.tsx');
+const summary = source('apps/mobile/src/components/InvitationSummaryCard.tsx');
 const create = source('apps/mobile/src/app/(tabs)/create.tsx');
 const mypage = source('apps/mobile/src/app/(tabs)/guide.tsx');
 const tabs = source('apps/mobile/src/app/(tabs)/_layout.tsx');
 const themeMetadata = source('src/lib/invitationThemes.ts');
 
-assert.ok(home.indexOf('<DraftInvitationsSection />') < home.indexOf('<WeddingIntroHero />'),
-  'Existing drafts must remain accessible before the editorial home hero.');
-assert.ok(home.indexOf('<WeddingIntroHero />') < home.indexOf('<ThemePreviewGallery />'),
-  'New users should see the editorial introduction before live theme previews.');
+assert.ok(home.indexOf('<DraftInvitationsSection />') < home.indexOf('새 청첩장 만들기'),
+  '기존 초안과 새 청첩장 만들기를 홈에서 사용할 수 있어야 합니다.');
+assert.doesNotMatch(home, /WeddingIntroHero|ThemePreviewGallery|공개 샘플/);
+assert.match(create, /웨딩 디자인 미리보기/);
+assert.match(create, /showDesignPreview\s*\?\s*\([\s\S]*?<WeddingIntroHero\s*\/>[\s\S]*?<ThemePreviewGallery\s*\/>/,
+  '웨딩 디자인 샘플은 사용자가 미리보기를 열었을 때만 보여야 합니다.');
+assert.doesNotMatch(summary, /themePreviewImages/);
+assert.match(summary, /사진 없음/);
 assert.match(home, /기존 청첩장 연결/);
 assert.match(home, /새 청첩장 만들기/);
 
@@ -34,11 +39,10 @@ const previewImages = source('apps/mobile/src/constants/themePreviewImages.ts');
 assert.match(previewImages, /theme-previews\/simple\.jpg/);
 assert.match(previewImages, /theme-previews\/romantic\.jpg/);
 const androidCapture = source('scripts/capture-mobile-android.py');
-assert.match(androidCapture, /신민제·김현지 공개 샘플/);
+assert.match(androidCapture, /'my-invitations', '', \['홈', '새 청첩장 만들기'\]/);
 assert.doesNotMatch(androidCapture, /MODERN WEDDING EDITORIAL/);
 assert.match(home, /INVITATION_PREMIUM_PRICE_LABEL/);
 assert.match(home, /INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS/);
-assert.ok(home.indexOf('<WeddingIntroHero />') < home.indexOf('title="프리미엄 청첩장"'));
 assert.match(home, /title="Invitation"/);
 assert.ok(hero.indexOf('<View style={styles.previews}>') < hero.indexOf('<View style={styles.copy}>'));
 assert.match(hero, /borderRadius:\s*0/);
@@ -46,7 +50,6 @@ assert.match(gallery, /themePreviewImages\[theme\.key\]/);
 assert.match(gallery, /Math\.floor\(\(width - 76\) \/ 2\)/);
 assert.match(gallery, /findGuideSamplePageUrl/);
 assert.match(gallery, /샘플 보기를 누르면 신민제·김현지의 공개 샘플 청첩장이 열립니다/);
-assert.match(home, /신민제·김현지 샘플 청첩장/);
 const sampleCapture = source('scripts/capture-clean-wedding-previews.mjs');
 assert.match(sampleCapture, /sampleSlug = 'shin-minje-kim-hyunji'/);
 assert.match(sampleCapture, /text\.includes\('신민제'\) && text\.includes\('김현지'\)/);

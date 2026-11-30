@@ -25,6 +25,15 @@ type Period = { isActive?: boolean; startDate?: Date; endDate?: Date; displayPer
 const legacySeed = structuredClone(getAllWeddingPageSeeds()[0]!);
 legacySeed.productTier = 'standard';
 legacySeed.features = { maxGalleryImages: 6, showGuestbook: false, showCountdown: false, showMusic: false, shareMode: 'link' };
+legacySeed.metadata.images.social = '/sample/share.png';
+legacySeed.metadata.images.kakaoCard = '/sample/kakao.png';
+legacySeed.pageData = {
+  ...legacySeed.pageData,
+  coverImageThumbnailUrl: '/sample/cover-thumbnail.png',
+  galleryImageThumbnailUrls: ['/sample/gallery-thumbnail.png'],
+  programItems: [{ time: '12:00', title: '샘플 예식 순서' }],
+  weddingCover: { focusX: 30, focusY: 60, textPosition: 'bottom' },
+};
 function creationFixture(side: 'server' | 'pc', createdAt = new Date('2026-08-31T12:00:00Z')) {
   class CreationDate extends Date {
     constructor(value?: string | number | Date) { super(value === undefined ? createdAt.getTime() : new Date(value).getTime()); }
@@ -58,10 +67,35 @@ function creationFixture(side: 'server' | 'pc', createdAt = new Date('2026-08-31
     },
   });
   const create = exports[side === 'server' ? 'createServerInvitationPageDraftFromSeed' : 'createInvitationPageDraftFromSeed'] as (
-    input: { seedSlug: string; slugBase: string; productTier?: 'standard' | 'deluxe' | 'premium' }
+    input: { seedSlug: string; slugBase: string; groomName?: string; brideName?: string; productTier?: 'standard' | 'deluxe' | 'premium' }
   ) => Promise<{ config: typeof legacySeed }>;
   return { create, period: () => period, saved: () => saved };
 }
+
+const freshDraft = creationFixture('server');
+const { config: customerConfig } = await freshDraft.create({
+  seedSlug: legacySeed.slug,
+  slugBase: 'fresh-customer-page',
+  groomName: '고객신랑',
+  brideName: '고객신부',
+});
+assert.equal(freshDraft.saved()?.config, customerConfig, '편집기와 실제 저장소에 같은 초안을 전달해야 합니다.');
+assert.equal(customerConfig.metadata.images.wedding, '', '고객 초안에 샘플 대표 사진을 복사하면 안 됩니다.');
+assert.equal(customerConfig.metadata.images.social, '');
+assert.equal(customerConfig.metadata.images.kakaoCard, '');
+assert.deepEqual(Array.from(customerConfig.metadata.keywords), ['고객신랑', '고객신부', '청첩장']);
+assert.equal(customerConfig.pageData?.coverImageThumbnailUrl ?? '', '');
+assert.equal(customerConfig.pageData?.galleryImageThumbnailUrls?.length ?? 0, 0);
+assert.equal(customerConfig.pageData?.galleryImages?.length, 0);
+assert.equal(customerConfig.pageData?.programItems?.length ?? 0, 0);
+assert.equal(customerConfig.pageData?.greetingMessage, '');
+assert.equal(customerConfig.pageData?.ceremonyAddress, '');
+assert.equal(customerConfig.pageData?.giftInfo?.groomAccounts?.length, 0);
+assert.equal(customerConfig.pageData?.giftInfo?.brideAccounts?.length, 0);
+assert.equal(customerConfig.pageData?.giftInfo?.message, '');
+assert.equal(customerConfig.pageData?.weddingCover?.textPosition, 'bottom');
+assert.equal(customerConfig.pageData?.weddingCover?.focusY, 60);
+assert.equal(freshDraft.saved()?.published, false);
 
 for (const side of ['server', 'pc'] as const) {
   for (const tier of ['standard', 'deluxe', 'premium'] as const) {

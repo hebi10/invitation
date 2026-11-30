@@ -17,8 +17,9 @@ const tabs = read('apps/mobile/src/app/(tabs)/_layout.tsx');
 const status = read('apps/mobile/src/components/AppStatusScreen.tsx');
 const settings = read('apps/mobile/src/features/screens/settings.tsx');
 
-assert.ok(home.indexOf('<WeddingIntroHero />') < home.indexOf('title="프리미엄 청첩장"'),
-  'HM-01: editorial hero should precede product pricing and creation CTA');
+assert.doesNotMatch(home, /WeddingIntroHero|ThemePreviewGallery/,
+  'HM-01: home must open on actual creation and management actions');
+assert.match(home, /title="프리미엄 청첩장"[\s\S]*?새 청첩장 만들기/);
 assert.match(hero, /previews: \{ flexDirection: 'row', aspectRatio: 1\.83 \}/);
 assert.match(hero, /preview: \{ flex: 39, minWidth: 0 \}/);
 assert.match(hero, /portraitPreview: \{ flex: 61 \}/);

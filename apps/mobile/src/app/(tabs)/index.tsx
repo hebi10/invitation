@@ -6,8 +6,6 @@ import { AppScreen } from '../../components/AppScreen';
 import { AppText } from '../../components/AppText';
 import { DraftInvitationsSection } from '../../components/DraftInvitationsSection';
 import { SectionCard } from '../../components/SectionCard';
-import { ThemePreviewGallery } from '../../components/ThemePreviewGallery';
-import { WeddingIntroHero } from '../../components/WeddingIntroHero';
 import { WebPreviewNotice } from '../../components/WebPreviewNotice';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
@@ -42,7 +40,6 @@ export default function MyInvitationsScreen() {
     >
       {isExpoWebPreview ? <WebPreviewNotice /> : null}
       <DraftInvitationsSection />
-      <WeddingIntroHero />
       <SectionCard
         compact
         title="프리미엄 청첩장"
@@ -65,15 +62,6 @@ export default function MyInvitationsScreen() {
         </ActionButton>
         <AppText variant="caption" color={palette.textMuted}>
           PC에서 만든 청첩장도 같은 고객 계정이나 앱 연동 링크로 관리할 수 있습니다.
-        </AppText>
-      </SectionCard>
-      <SectionCard
-        compact
-        title="웨딩 디자인 살펴보기"
-      >
-        <ThemePreviewGallery />
-        <AppText variant="muted">
-          신민제·김현지 샘플 청첩장으로 디자인별 공개 미리보기를 확인할 수 있습니다.
         </AppText>
       </SectionCard>
       <ActionButton variant="secondary" fullWidth onPress={() => router.push('/guide')}>

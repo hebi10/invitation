@@ -8,6 +8,8 @@ import { AppScreen } from '../../components/AppScreen';
 import { AppText } from '../../components/AppText';
 import { SectionCard } from '../../components/SectionCard';
 import { TextField } from '../../components/TextField';
+import { ThemePreviewGallery } from '../../components/ThemePreviewGallery';
+import { WeddingIntroHero } from '../../components/WeddingIntroHero';
 import { WebPreviewNotice } from '../../components/WebPreviewNotice';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
@@ -69,6 +71,7 @@ export default function CreateScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentVisible, setPaymentVisible] = useState(false);
   const [creationCompleted, setCreationCompleted] = useState(false);
+  const [showDesignPreview, setShowDesignPreview] = useState(false);
   const autoOpenedForUid = useRef<string | null>(null);
   const pendingCheckVersion = useRef(0);
   const customerUid = customerSession?.uid ?? null;
@@ -364,6 +367,20 @@ export default function CreateScreen() {
           <AppText color={palette.danger} accessibilityRole="alert">
             {notice || customerAuthError || authError}
           </AppText>
+        ) : null}
+        <ActionButton
+          variant="secondary"
+          fullWidth
+          accessibilityState={{ expanded: showDesignPreview }}
+          onPress={() => setShowDesignPreview(!showDesignPreview)}
+        >
+          {showDesignPreview ? '웨딩 디자인 미리보기 닫기' : '웨딩 디자인 미리보기'}
+        </ActionButton>
+        {showDesignPreview ? (
+          <SectionCard compact title="웨딩 디자인 살펴보기">
+            <WeddingIntroHero />
+            <ThemePreviewGallery />
+          </SectionCard>
         ) : null}
       </AppScreen>
 
