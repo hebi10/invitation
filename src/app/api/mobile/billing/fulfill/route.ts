@@ -87,6 +87,7 @@ export async function POST(request: Request) {
       | null;
 
     const action = readTrimmedString(body?.action);
+    const isPageCreation = action === 'createInvitationPage' || action === 'recoverInvitationPagePurchase';
     const purchase = body?.purchase;
     const appUserId = readTrimmedString(purchase?.appUserId);
     const productId = readTrimmedString(purchase?.productId);
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
       request,
       scope: 'mobile-billing-fulfill',
       keyParts: [
-        action || 'unknown-action',
+        isPageCreation ? 'createInvitationPage' : action || 'unknown-action',
         appUserId || 'missing-user',
         productId || 'missing-product',
       ],
@@ -121,7 +122,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (action === 'createInvitationPage') {
+    if (isPageCreation) {
       const createInput = body?.createInput;
       const slugBase = readTrimmedString(createInput?.slugBase);
       const groomKoreanName = readTrimmedString(createInput?.groomKoreanName);

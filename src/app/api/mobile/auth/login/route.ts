@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       }
     | null;
   const email = readTrimmedString(body?.email);
-  const password = readTrimmedString(body?.password);
+  const password = typeof body?.password === 'string' ? body.password : '';
 
   const rateLimitResult = await applyScopedRateLimit({
     request,

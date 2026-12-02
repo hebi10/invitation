@@ -20,7 +20,7 @@ import {
 import WeddingCover from './WeddingCover';
 import WeddingActionIcon from './WeddingActionIcon';
 import WeddingCalendarDownload from './WeddingCalendarDownload';
-import type { InvitationThemeKey } from '@/lib/invitationThemes';
+import { FEATURED_WEDDING_SAMPLE_SLUG, type InvitationThemeKey } from '@/lib/invitationThemes';
 import { PublicInvitationDateFeature } from '../shared/PublicInvitationDateFeature';
 import { WeddingStoredContent } from '../shared/WeddingStoredContent';
 import { buildWeddingStoredContent } from '../shared/weddingStoredContentModel';
@@ -37,6 +37,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
   useWeddingMotion(pageRef, theme);
 
   const page = state.pageConfig;
+  const isFeaturedSample = page.slug === FEATURED_WEDDING_SAMPLE_SLUG;
   const pageData = getThemePageData(page, theme);
   const ceremony = getCeremonySchedule(page, pageData);
   const ceremonyAddress = getCeremonyAddress(page, pageData).trim();
@@ -124,7 +125,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
             images={state.galleryImageUrls}
             previewImages={state.galleryPreviewImageUrls}
             overviewIndices={romanticPhotos?.previewIndices}
-            imageAltPrefix={`${page.groomName}과 ${page.brideName}의 웨딩 갤러리`}
+            imageAltPrefix={`${page.groomName} · ${page.brideName} 웨딩 갤러리`}
             styles={styles}
           />
         </div>
@@ -148,8 +149,9 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
       ref={pageRef}
       className={[styles.page, theme === 'vow' ? vowStyles.page : ''].filter(Boolean).join(' ')}
       data-design={theme}
-      aria-label={`${page.groomName}과 ${page.brideName}의 결혼식 초대장`}
+      aria-label={`${page.groomName} · ${page.brideName} 결혼식 초대장`}
     >
+      {isFeaturedSample ? <p className={styles.sampleNotice}>디자인 확인용 예시 청첩장입니다.</p> : null}
       <WeddingCover theme={theme} page={page} imageUrl={heroImageUrl} time={ceremony?.time} settings={pageData?.weddingCover} />
       <nav className={styles.quickLinks} aria-label="청첩장 바로가기">
         <a href="#wedding-info">{showNavigationIcons ? <WeddingActionIcon kind="calendar" /> : null}예식 안내</a>
@@ -333,7 +335,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
         <div data-wedding-section="guestbook">
           <GuestbookThemed
             pageSlug={page.slug}
-            demoComments={demoComments}
+            demoComments={isFeaturedSample ? [] : demoComments}
             styles={styles}
             title="축하의 마음"
             subtitle="두 사람에게 따뜻한 한마디를 남겨 주세요."

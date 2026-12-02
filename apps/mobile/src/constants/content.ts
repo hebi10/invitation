@@ -153,7 +153,8 @@ export function findGuideSamplePageUrl(
   themeKey: MobileInvitationThemeKey,
   tier: MobileInvitationProductTier
 ) {
-  return getInvitationThemePreviewSampleUrl(themeKey, tier);
+  const sampleUrl = getInvitationThemePreviewSampleUrl(themeKey, tier);
+  return sampleUrl ? `${sampleUrl.split('#', 1)[0]}#theme-preview` : null;
 }
 
 export const sampleInvitations = [

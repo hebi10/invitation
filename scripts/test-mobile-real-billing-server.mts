@@ -95,10 +95,12 @@ let verifiedCount = 0;
 let failedMarks = 0;
 let failAfterFulfillment = false;
 let consumeOnServer = false;
+let purchaseDate = '2026-11-09T00:00:00.000Z';
 let pastFulfillment: Record<string, unknown> | null = null;
 let currentOwnerUid = appUserId;
 let currentEventId = 'created-id';
 let lockAcquisitions = 0;
+let existingLockRecord: Record<string, unknown> | null = null;
 const service = load('src/server/mobileBillingServerService.ts', id => {
   if (id === './googlePlayPurchaseVerifier') return {
     verifyGooglePlayOneTimePurchase: async (input: { productId: string; purchaseToken: string }, options: { allowConsumed?: boolean }) => {
@@ -106,7 +108,7 @@ const service = load('src/server/mobileBillingServerService.ts', id => {
       assert.equal(input.purchaseToken, token);
       assert.equal(options.allowConsumed, true);
       return { transactionIdentifier: fulfillmentId, productIdentifier: input.productId,
-        purchaseDate: '2026-11-08T11:00:00.000Z', purchaseTokenHash: 'hash',
+        purchaseDate, purchaseTokenHash: 'hash',
         alreadyConsumed: consumeOnServer };
     },
   };
@@ -115,7 +117,12 @@ const service = load('src/server/mobileBillingServerService.ts', id => {
   if (id === '@/config/weddingPages') return { getAllWeddingPageSeeds: () => [{ slug: 'sample' }] };
   if (id === '@/lib/invitationThemes') return { DEFAULT_INVITATION_THEME: 'simple', isInvitationThemeKey: () => true };
   if (id === './repositories/billingFulfillmentRepository') return { firestoreBillingFulfillmentRepository: {
-    acquireLock: async () => { lockAcquisitions++; return { acquired: true, record: { status: 'processing' } }; },
+    acquireLock: async () => {
+      lockAcquisitions++;
+      return existingLockRecord
+        ? { acquired: false, record: existingLockRecord }
+        : { acquired: true, record: { status: 'processing' } };
+    },
     findByTransactionId: async (id: string) => { assert.equal(id, fulfillmentId); return pastFulfillment; },
     update: async () => { fulfilled++; },
     markFailed: async () => { failedMarks++; },
@@ -145,7 +152,7 @@ const service = load('src/server/mobileBillingServerService.ts', id => {
   if (id === './pageTicketServerService') return { getServerPageTicketCount: async () => 0 };
   return {};
 });
-const create = service.fulfillServerMobilePageCreationPurchase as (origin: string, receipt: object, options: object) => Promise<unknown>;
+const create = service.fulfillServerMobilePageCreationPurchase as (origin: string, receipt: object, input: object) => Promise<unknown>;
 await create('https://example.test', receipt, {
   slugBase: 'created-page', groomKoreanName: '신랑', brideKoreanName: '신부', theme: 'simple', ownerUid: appUserId,
 });
@@ -206,6 +213,7 @@ currentEventId = 'created-id';
 
 consumeOnServer = false;
 pastFulfillment = null;
+purchaseDate = '2026-11-08T11:00:00.000Z';
 const legacyReceipt = { ...receipt, productId: 'page_creation_standard' };
 await assert.rejects(create('https://example.test', legacyReceipt, {
   slugBase: 'created-page', groomKoreanName: '신랑', brideKoreanName: '신부', theme: 'simple', ownerUid: appUserId,
@@ -227,6 +235,51 @@ const legacyConsumedReplay = await create('https://example.test', legacyReceipt,
 }) as { billingPurchaseConsumed: boolean };
 assert.equal(legacyConsumedReplay.billingPurchaseConsumed, true);
 assert.equal(fulfilled, priorGrants, 'No historical receipt can grant twice');
+
+const recoveredInput = {
+  slugBase: 'restored-page', groomKoreanName: '신랑', brideKoreanName: '신부', theme: 'simple', ownerUid: appUserId,
+};
+consumeOnServer = false;
+pastFulfillment = null;
+await assert.rejects(
+  create('https://example.test', receipt, recoveredInput),
+  (error: unknown) => (error as { code?: string }).code === 'billing-fulfillment-requires-review',
+  'An unassigned premium purchase before the cutoff could be a period extension and must not create a page',
+);
+assert.equal(lockAcquisitions, priorLocks);
+assert.equal(fulfilled, priorGrants);
+pastFulfillment = { ...validFulfillment, kind: 'periodExtension' };
+await assert.rejects(
+  create('https://example.test', receipt, recoveredInput),
+  /reconciliation/,
+);
+pastFulfillment = validFulfillment;
+const recovered = await create('https://example.test', receipt, recoveredInput) as { page: { slug: string } };
+assert.equal(recovered.page.slug, 'created-page', 'A prior grant must be replayed even when the original local intent is gone');
+assert.equal(fulfilled, priorGrants);
+pastFulfillment = null;
+purchaseDate = '2026-11-09T00:00:00.000Z';
+await create('https://example.test', receipt, recoveredInput);
+assert.equal(fulfilled, priorGrants + 1, 'A verified current unconsumed premium purchase can create its one paid draft');
+
+existingLockRecord = { ...validFulfillment, status: 'processing' };
+const beforePartialGrant = fulfilled;
+const needsReview = (error: unknown) => (error as { code?: string }).code === 'billing-fulfillment-requires-review';
+await assert.rejects(create('https://example.test', receipt, recoveredInput), needsReview,
+  'A processing record with a draft slug must never return success that allows Play consumption');
+
+existingLockRecord = { ...validFulfillment, status: 'fulfilled', createdPageSlug: null };
+await assert.rejects(create('https://example.test', receipt, recoveredInput), needsReview,
+  'A claimed fulfillment with no downloadable page must require review');
+
+existingLockRecord = { ...validFulfillment, status: 'processing', createdPageSlug: null };
+await assert.rejects(create('https://example.test', receipt, recoveredInput), /already being processed/,
+  'A concurrent request must leave the valid in-flight transaction alone');
+
+existingLockRecord = validFulfillment;
+const unconsumedReplay = await create('https://example.test', receipt, recoveredInput) as { page: { slug: string } };
+assert.equal(unconsumedReplay.page.slug, 'created-page', 'An unconsumed receipt can resume a completed grant');
+assert.equal(fulfilled, beforePartialGrant, 'Neither concurrent requests nor valid replays should create a second draft');
 
 console.log('Google Play token verification, six-month grants, ownership and legacy SKU recovery checks passed');
 

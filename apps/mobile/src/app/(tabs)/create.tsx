@@ -11,11 +11,13 @@ import { TextField } from '../../components/TextField';
 import { ThemePreviewGallery } from '../../components/ThemePreviewGallery';
 import { WeddingIntroHero } from '../../components/WeddingIntroHero';
 import { WebPreviewNotice } from '../../components/WebPreviewNotice';
+import { designThemes } from '../../constants/content';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import { CreationCompletedView } from '../../features/create/components/CreationCompletedView';
 import { PaymentConfirmModal } from '../../features/create/components/PaymentConfirmModal';
 import { listMobileCustomerInvitations } from '../../lib/apiAccount';
+import { MobileApiError } from '../../lib/apiErrors';
 import { purchaseBillingProduct } from '../../lib/billing';
 import { createRandomSuffix } from '../../lib/id';
 import { DEFAULT_INVITATION_THEME } from '../../lib/invitationThemes';
@@ -23,8 +25,8 @@ import {
   getMobileBillingPageCreationProductId,
 } from '../../lib/mobileBillingProducts';
 import {
-  getPendingBillingRequest,
-  recoverPendingBillingPurchase,
+  getCreationBillingRecoveryState,
+  recoverCreationBillingPurchase,
   runPendingBillingPurchase,
   type PurchaseRequest,
 } from '../../lib/pendingBillingPurchase';
@@ -34,6 +36,18 @@ import {
   INVITATION_PREMIUM_PRICE_LABEL,
 } from '../../lib/invitationProductPolicy';
 import type { MobileInvitationCreationInput } from '../../types/mobileInvitation';
+
+type CheckoutVerification = {
+  accountKey: string;
+  status: 'checking' | 'verified' | 'unverified' | 'error';
+  message?: string;
+};
+
+type CheckoutRecovery = {
+  accountKey: string;
+  status: 'checking' | 'none' | 'local' | 'store' | 'error';
+  message?: string;
+};
 
 function buildPrivateInvitationDraft(): MobileInvitationCreationInput {
   return {
@@ -65,73 +79,137 @@ export default function CreateScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loginValidation, setLoginValidation] = useState('');
   const [notice, setNotice] = useState('');
-  const [pending, setPending] = useState<PurchaseRequest | null>(null);
-  const [pendingReady, setPendingReady] = useState(false);
+  const [checkoutVerification, setCheckoutVerification] = useState<CheckoutVerification | null>(null);
+  const [checkoutRecovery, setCheckoutRecovery] = useState<CheckoutRecovery | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentVisible, setPaymentVisible] = useState(false);
   const [creationCompleted, setCreationCompleted] = useState(false);
   const [showDesignPreview, setShowDesignPreview] = useState(false);
   const autoOpenedForUid = useRef<string | null>(null);
   const pendingCheckVersion = useRef(0);
+  const checkoutCheckVersion = useRef(0);
   const customerUid = customerSession?.uid ?? null;
+  const accountKey = customerUid ? JSON.stringify([apiBaseUrl, customerUid]) : null;
+  const currentVerification = checkoutVerification?.accountKey === accountKey ? checkoutVerification : null;
+  const canUseCheckout = !isWebPreview && currentVerification?.status === 'verified';
+  const currentRecovery = checkoutRecovery?.accountKey === accountKey ? checkoutRecovery : null;
+  const recoveryStatus = currentRecovery?.status ?? 'checking';
+  const hasRecovery = recoveryStatus === 'local' || recoveryStatus === 'store';
 
   const refreshPending = useCallback(async () => {
+    if (!accountKey || !customerUid || !canUseCheckout) return;
     const version = ++pendingCheckVersion.current;
-    const isCurrent = () => version === pendingCheckVersion.current;
-    setPendingReady(false);
+    setCheckoutRecovery({ accountKey, status: 'checking' });
     try {
-      if (!customerUid) {
-        setPending(null);
-        return;
-      }
-      const previous = await getPendingBillingRequest({ appUserId: customerUid, apiBaseUrl });
-      if (isCurrent()) setPending(previous?.target.action === 'createInvitationPage' ? previous : null);
+      const status = await getCreationBillingRecoveryState({ appUserId: customerUid, apiBaseUrl });
+      if (version !== pendingCheckVersion.current) return;
+      if (status !== 'none') setPaymentVisible(false);
+      setCheckoutRecovery({ accountKey, status });
     } catch (error) {
-      if (isCurrent()) setNotice(error instanceof Error ? error.message : '이전 결제 정보를 확인하지 못했습니다.');
-    } finally {
-      if (isCurrent()) setPendingReady(true);
+      if (version !== pendingCheckVersion.current) return;
+      setPaymentVisible(false);
+      setCheckoutRecovery({
+        accountKey,
+        status: 'error',
+        message: error instanceof Error ? error.message : '이전 결제 내역을 확인하지 못했습니다.',
+      });
     }
-  }, [apiBaseUrl, customerUid]);
+  }, [accountKey, apiBaseUrl, canUseCheckout, customerUid]);
 
   useFocusEffect(useCallback(() => {
     void refreshPending();
+    return () => {
+      pendingCheckVersion.current++;
+    };
   }, [refreshPending]));
 
+  const verifyCheckoutAccount = useCallback(async ({
+    forceRefresh = false,
+    showProgress = true,
+  }: { forceRefresh?: boolean; showProgress?: boolean } = {}) => {
+    if (!accountKey || isWebPreview) return false;
+    const version = ++checkoutCheckVersion.current;
+    if (showProgress) setCheckoutVerification({ accountKey, status: 'checking' });
+
+    try {
+      const idToken = await getCustomerIdToken({ forceRefresh });
+      if (!idToken) throw new Error('다시 시도하거나 고객 계정으로 다시 로그인해 주세요.');
+      await listMobileCustomerInvitations(apiBaseUrl, idToken);
+      if (version !== checkoutCheckVersion.current) return false;
+      setCheckoutVerification({ accountKey, status: 'verified' });
+      return true;
+    } catch (error) {
+      if (version !== checkoutCheckVersion.current) return false;
+      const unverified = error instanceof MobileApiError && error.status === 403;
+      setCheckoutVerification({
+        accountKey,
+        status: unverified ? 'unverified' : 'error',
+        message: error instanceof MobileApiError
+          ? error.message
+          : '연결 상태를 확인한 뒤 다시 시도해 주세요. 문제가 계속되면 다시 로그인해 주세요.',
+      });
+      setPaymentVisible(false);
+      return false;
+    }
+  }, [accountKey, apiBaseUrl, getCustomerIdToken, isWebPreview]);
+
+  useFocusEffect(useCallback(() => {
+    if (!accountKey) {
+      setCheckoutVerification(null);
+      setPaymentVisible(false);
+      autoOpenedForUid.current = null;
+      return;
+    }
+    void verifyCheckoutAccount();
+    return () => {
+      checkoutCheckVersion.current++;
+    };
+  }, [accountKey, verifyCheckoutAccount]));
+
   useEffect(() => {
-    if (!customerUid || !pendingReady || pending || isWebPreview) return;
+    if (!customerUid || !canUseCheckout || recoveryStatus !== 'none') return;
     if (autoOpenedForUid.current === customerUid) return;
     autoOpenedForUid.current = customerUid;
     setPaymentVisible(true);
-  }, [customerUid, pending, pendingReady, isWebPreview]);
+  }, [customerUid, canUseCheckout, recoveryStatus]);
 
   const signIn = async () => {
-    if (isCustomerAuthenticating || !email.trim() || !password) {
-      if (!email.trim() || !password) setNotice('이메일과 비밀번호를 입력해 주세요.');
+    if (isCustomerAuthenticating) return;
+    if (!email.trim() || !password) {
+      setLoginValidation('이메일과 비밀번호를 입력해 주세요.');
       return;
     }
+    setLoginValidation('');
     clearAuthError();
     setNotice('');
     const success = await loginCustomer(email.trim(), password);
     setPassword('');
     if (success) setEmail('');
-    else setNotice('고객 계정 로그인을 확인하지 못했습니다. 입력 정보를 확인해 주세요.');
   };
 
   const finish = () => {
     setPaymentVisible(false);
-    setPending(null);
     setNotice('');
     setCreationCompleted(true);
   };
 
   const recoverPurchase = async () => {
-    if (!customerUid || isWebPreview || isSubmitting) return;
+    if (!customerUid || !canUseCheckout || !hasRecovery || isSubmitting) return;
+    const recoveryVersion = pendingCheckVersion.current;
+    let checkedAccount = false;
     setIsSubmitting(true);
     setNotice('기존 결제를 확인 중입니다. 추가 결제는 진행하지 않습니다.');
     try {
-      const created = await recoverPendingBillingPurchase(
+      if (!await verifyCheckoutAccount({ showProgress: false })) {
+        setNotice('');
+        return;
+      }
+      checkedAccount = true;
+      const created = await recoverCreationBillingPurchase(
         { appUserId: customerUid, apiBaseUrl },
+        buildPrivateInvitationDraft,
         (request, receipt) => {
           if (request.target.action !== 'createInvitationPage') {
             throw new Error('복구할 청첩장 제작 거래가 아닙니다.');
@@ -145,12 +223,14 @@ export default function CreateScreen() {
       setNotice(error instanceof Error ? error.message : '기존 결제를 복구하지 못했습니다.');
     } finally {
       setIsSubmitting(false);
-      void refreshPending();
+      if (checkedAccount && recoveryVersion === pendingCheckVersion.current) void refreshPending();
     }
   };
 
   const confirmPurchase = async () => {
-    if (!customerUid || isWebPreview || isSubmitting || !pendingReady || pending) return;
+    if (!customerUid || !canUseCheckout || recoveryStatus !== 'none' || isSubmitting) return;
+    const recoveryVersion = pendingCheckVersion.current;
+    let checkedAccount = false;
     setIsSubmitting(true);
     setNotice('');
     clearAuthError();
@@ -163,9 +243,8 @@ export default function CreateScreen() {
       target: { action: 'createInvitationPage', input },
     };
     try {
-      const idToken = await getCustomerIdToken();
-      if (!idToken) throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
-      await listMobileCustomerInvitations(apiBaseUrl, idToken);
+      if (!await verifyCheckoutAccount({ showProgress: false })) return;
+      checkedAccount = true;
       const created = await runPendingBillingPurchase(request, {
         purchase: (beforeLaunch) => purchaseBillingProduct(productId, { appUserId: customerUid, beforeLaunch }),
         fulfill: (receipt) => createInvitationPage(input, { billingPurchase: receipt }),
@@ -178,7 +257,7 @@ export default function CreateScreen() {
       setNotice(error instanceof Error ? error.message : '결제를 진행하지 못했습니다.');
     } finally {
       setIsSubmitting(false);
-      void refreshPending();
+      if (checkedAccount && recoveryVersion === pendingCheckVersion.current) void refreshPending();
     }
   };
 
@@ -234,10 +313,10 @@ export default function CreateScreen() {
             );
           })}
         </View>
-        <SectionCard compact title="프리미엄 청첩장 · 단일 상품" badge={`${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용`} badgeTone="neutral">
+        <SectionCard compact title="프리미엄 청첩장" badge={`${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용`} badgeTone="neutral">
           <AppText variant="display" style={styles.productPrice}>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
           <View style={styles.summaryRow}>
-            <AppText variant="muted">웨딩 디자인 5종 모두 제공</AppText>
+            <AppText variant="muted">웨딩 디자인 {designThemes.length}종 모두 제공</AppText>
             <AppText style={styles.summaryStrong}>추가 요금 없음</AppText>
           </View>
         </SectionCard>
@@ -276,6 +355,11 @@ export default function CreateScreen() {
             >
               로그인 후 결제 진행
             </ActionButton>
+            {loginValidation || customerAuthError ? (
+              <AppText color={palette.danger} accessibilityRole="alert">
+                {loginValidation || customerAuthError}
+              </AppText>
+            ) : null}
             <AccountHelpLinks />
           </SectionCard>
         ) : (
@@ -293,8 +377,33 @@ export default function CreateScreen() {
           </SectionCard>
         )}
 
-        {customerSession ? (
-          pending ? (
+        {customerSession && !isWebPreview && !canUseCheckout ? (
+          <SectionCard
+            title="이메일 인증 확인"
+            description={currentVerification?.status === 'unverified'
+              ? '받은 편지함이나 스팸함에서 인증 링크를 연 뒤 앱에서 인증 상태를 다시 확인해 주세요.'
+              : currentVerification?.message}
+          >
+            {currentVerification === null || currentVerification.status === 'checking' ? (
+              <View style={styles.loading} accessibilityLiveRegion="polite">
+                <ActivityIndicator color={palette.accent} />
+                <AppText variant="muted">이메일 인증 상태를 확인하고 있습니다.</AppText>
+              </View>
+            ) : (
+              <ActionButton
+                variant="secondary"
+                fullWidth
+                disabled={isSubmitting}
+                onPress={() => void verifyCheckoutAccount({ forceRefresh: true })}
+              >
+                인증 상태 다시 확인
+              </ActionButton>
+            )}
+          </SectionCard>
+        ) : null}
+
+        {customerSession && canUseCheckout ? (
+          hasRecovery ? (
             <SectionCard
               title="결제 복구"
               description="완료하지 못한 거래를 추가 결제 없이 이어서 처리합니다."
@@ -303,7 +412,7 @@ export default function CreateScreen() {
             >
               <View style={[styles.warning, { backgroundColor: palette.noticeSoft }]}>
                 <AppText color={palette.notice} style={styles.summaryStrong}>
-                  처리할 이전 결제가 있습니다.
+                  {recoveryStatus === 'store' ? 'Google Play에서 완료한 결제를 찾았습니다.' : '처리할 이전 결제가 있습니다.'}
                 </AppText>
                 <AppText color={palette.notice}>
                   새로 결제하지 말고 기존 거래를 먼저 확인해 주세요.
@@ -319,7 +428,6 @@ export default function CreateScreen() {
               </View>
               <ActionButton
                 loading={isSubmitting}
-                disabled={isWebPreview || !pendingReady}
                 onPress={() => void recoverPurchase()}
                 fullWidth
               >
@@ -338,19 +446,37 @@ export default function CreateScreen() {
                 <AppText variant="muted">프리미엄 청첩장</AppText>
                 <AppText>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
               </View>
-              {!pendingReady ? (
+              {recoveryStatus === 'checking' ? (
                 <View style={styles.loading} accessibilityLiveRegion="polite">
-                  <ActivityIndicator color={palette.accent}/>
+                  <ActivityIndicator color={palette.accent} />
                   <AppText variant="muted">이전 결제 기록 확인 중</AppText>
                 </View>
-              ) : null}
-              <ActionButton
-                onPress={() => setPaymentVisible(true)}
-                disabled={isWebPreview || !pendingReady || isSubmitting}
-                fullWidth
-              >
-                Google Play 결제 확인
-              </ActionButton>
+              ) : recoveryStatus === 'error' ? (
+                <>
+                  <AppText color={palette.danger} accessibilityRole="alert">
+                    {currentRecovery?.message}
+                  </AppText>
+                  <ActionButton
+                    variant="secondary"
+                    onPress={() => void refreshPending()}
+                    disabled={isSubmitting}
+                    fullWidth
+                  >
+                    이전 결제 다시 확인
+                  </ActionButton>
+                </>
+              ) : (
+                <>
+                  <AppText variant="muted">복구할 이전 결제가 없습니다.</AppText>
+                  <ActionButton
+                    onPress={() => setPaymentVisible(true)}
+                    disabled={isSubmitting}
+                    fullWidth
+                  >
+                    Google Play 결제 확인
+                  </ActionButton>
+                </>
+              )}
             </SectionCard>
           )
         ) : null}
@@ -363,9 +489,9 @@ export default function CreateScreen() {
             결제 완료 후 비공개 청첩장이 생성됩니다. 예식 정보·사진·음악 등은 마이페이지에서 7단계로 입력합니다.
           </AppText>
         </View>
-        {notice || customerAuthError || authError ? (
+        {notice || authError ? (
           <AppText color={palette.danger} accessibilityRole="alert">
-            {notice || customerAuthError || authError}
+            {notice || authError}
           </AppText>
         ) : null}
         <ActionButton
@@ -385,13 +511,13 @@ export default function CreateScreen() {
       </AppScreen>
 
       <PaymentConfirmModal
-        visible={paymentVisible}
+        visible={paymentVisible && canUseCheckout && recoveryStatus === 'none'}
         onClose={() => setPaymentVisible(false)}
         onConfirm={() => void confirmPurchase()}
         loading={isSubmitting}
         authError={authError}
         notice={notice}
-        hasPendingPurchase={Boolean(pending)}
+        hasPendingPurchase={hasRecovery}
         recoverySummary="기존 청첩장 제작 거래"
         onRecover={() => void recoverPurchase()}
         palette={palette}
