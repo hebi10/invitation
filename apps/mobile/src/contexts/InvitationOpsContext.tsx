@@ -20,6 +20,7 @@ import {
   transferMobileInvitationTicketCount,
   setMobileInvitationVariantAvailability,
 } from '../lib/api';
+import { MobileApiError } from '../lib/apiErrors';
 import type {
   MobileDisplayPeriodSummary,
   MobileEditableInvitationPageConfig,
@@ -35,11 +36,18 @@ import type {
 import { useAuth } from './AuthContext';
 import { usePreferences } from './PreferencesContext';
 
+export type RefreshInvitationDashboardOptions = {
+  includeComments?: boolean;
+  onLoaded?: (dashboard: MobileInvitationDashboard) => void;
+};
+
+export type SaveInvitationConfigResult = { version: number } | 'conflict' | null;
+
 type InvitationOpsContextValue = {
   dashboard: MobileInvitationDashboard | null;
   pageSummary: MobilePageSummary | null;
   dashboardLoading: boolean;
-  refreshDashboard: (options?: { includeComments?: boolean }) => Promise<boolean>;
+  refreshDashboard: (options?: RefreshInvitationDashboardOptions) => Promise<boolean>;
   saveCurrentPageConfig: (
     config: MobileInvitationSeed,
     options?: {
@@ -47,7 +55,7 @@ type InvitationOpsContextValue = {
       expectedVersion?: number;
       defaultTheme?: MobileInvitationThemeKey;
     }
-  ) => Promise<boolean>;
+  ) => Promise<SaveInvitationConfigResult>;
   setVariantAvailability: (
     variantKey: MobileInvitationThemeKey,
     available: boolean
@@ -139,6 +147,7 @@ function buildDashboardSnapshot(
 export function InvitationOpsProvider({ children }: PropsWithChildren) {
   const { apiBaseUrl } = usePreferences();
   const {
+    clearAuthError,
     getHighRiskToken,
     session,
     initialDashboardSeed,
@@ -233,7 +242,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
     [isCurrentSession, session?.pageSlug]
   );
 
-  const refreshDashboard = useCallback(async (options: { includeComments?: boolean } = {}) => {
+  const refreshDashboard = useCallback(async (options: RefreshInvitationDashboardOptions = {}) => {
     if (!session) {
       return false;
     }
@@ -258,6 +267,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
       if (!isCurrentSession() || nextDashboard.page.slug !== session.pageSlug) return false;
       setDashboard(nextDashboard);
       setPageSummary(buildPageSummary(nextDashboard));
+      options.onLoaded?.(nextDashboard);
       return true;
     } catch (error) {
       if (!isCurrentSession()) return false;
@@ -281,16 +291,17 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
         expectedVersion?: number;
         defaultTheme?: MobileInvitationThemeKey;
       } = {}
-    ) => {
+    ): Promise<SaveInvitationConfigResult> => {
       if (!session) {
         reportAuthError('청첩장을 연동해야 저장할 수 있습니다.');
-        return false;
+        return null;
       }
       if (!isCurrentSession() || config.slug !== session.pageSlug) {
         reportAuthError('편집 중인 청첩장이 변경되었습니다. 현재 청첩장을 다시 열어 주세요.');
-        return false;
+        return null;
       }
 
+      clearAuthError();
       setDashboardLoading(true);
 
       try {
@@ -315,7 +326,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           getHighRiskToken(session.pageSlug) ?? undefined
         );
 
-        if (!isCurrentSession()) return false;
+        if (!isCurrentSession()) return null;
         patchDashboard((current) => current.page.slug !== session.pageSlug ? current : ({
           ...current,
           page: {
@@ -326,19 +337,21 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
             defaultTheme: options.defaultTheme ?? current.page.defaultTheme,
           },
         }));
-        return true;
+        return { version: saved.version };
       } catch (error) {
-        if (!isCurrentSession()) return false;
+        if (!isCurrentSession()) return null;
+        if (error instanceof MobileApiError && error.status === 409) return 'conflict';
         reportAuthError(
           error instanceof Error ? error.message : '청첩장 저장에 실패했습니다.'
         );
-        return false;
+        return null;
       } finally {
         if (isCurrentSession()) setDashboardLoading(false);
       }
     },
     [
       apiBaseUrl,
+      clearAuthError,
       dashboard?.page.defaultTheme,
       dashboard?.page.published,
       getHighRiskToken,

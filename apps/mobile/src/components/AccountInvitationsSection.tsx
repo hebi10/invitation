@@ -101,12 +101,16 @@ export function AccountInvitationsSection({
   };
 
   const openInvitation = async (slug: string) => {
-    if (session?.pageSlug === slug || openingSlug || isAuthenticating) return;
+    if (openingSlug || isAuthenticating) return;
+    if (session?.pageSlug === slug) {
+      router.setParams({ editSlug: slug });
+      return;
+    }
     setOpeningSlug(slug);
     setError('');
     try {
       const opened = await activateOwnedInvitation(slug);
-      if (opened) router.replace('/guide');
+      if (opened) router.replace({ pathname: '/guide', params: { editSlug: slug } });
       else setError('청첩장을 열지 못했습니다. 계정 소유권과 로그인 상태를 확인해 주세요.');
     } catch {
       setError('청첩장을 열지 못했습니다. 네트워크 연결 상태를 확인한 뒤 다시 시도해 주세요.');
@@ -372,10 +376,10 @@ export function AccountOwnedWeddingCards({
                 <ActionButton
                   style={styles.cardAction}
                   loading={openingSlug === item.slug}
-                  disabled={Boolean(openingSlug) || busy || isSelected}
+                  disabled={Boolean(openingSlug) || busy}
                   onPress={() => onOpen(item.slug)}
                 >
-                  {isSelected ? '현재 관리 중' : '관리·수정'}
+                  {isSelected ? '내용 수정' : '관리·수정'}
                 </ActionButton>
               )}
             />

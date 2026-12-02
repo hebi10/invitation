@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { findGuideSamplePageUrl, homeSampleThemeKeys } from '../apps/mobile/src/constants/content.ts';
 
 const source = (filename: string) => readFileSync(path.join(process.cwd(), filename), 'utf8');
 
@@ -15,8 +16,9 @@ const summary = source('apps/mobile/src/components/InvitationSummaryCard.tsx');
 const create = source('apps/mobile/src/app/(tabs)/create.tsx');
 const mypage = source('apps/mobile/src/app/(tabs)/guide.tsx');
 const tabs = source('apps/mobile/src/app/(tabs)/_layout.tsx');
-const themeMetadata = source('src/lib/invitationThemes.ts');
 const mobileContent = source('apps/mobile/src/constants/content.ts');
+const settings = source('apps/mobile/src/features/screens/settings.tsx');
+const completed = source('apps/mobile/src/features/create/components/CreationCompletedView.tsx');
 
 assert.match(home,
   /새 청첩장 만들기[\s\S]*?<ThemePreviewGallery\s+variant="compact"\s*\/>[\s\S]*?기존 청첩장 연결[\s\S]*?마이페이지에서 내 청첩장 관리[\s\S]*?<DraftInvitationsSection\s*\/>/,
@@ -26,6 +28,10 @@ assert.match(mobileContent,
   /export const homeSampleThemeKeys\s*=\s*\[\s*'simple',\s*'classic-r',\s*'romantic',\s*'gyeol',\s*'emotional',?\s*\]\s*as const/,
   '홈에서 다섯 디자인을 승인된 순서로 제공해야 합니다.');
 assert.match(create, /웨딩 디자인 미리보기/);
+for (const screen of [create, settings, completed]) {
+  assert.match(screen, /웨딩 디자인 \{designThemes\.length\}종/,
+    '상품 디자인 수는 실제 선택 가능한 디자인에서 가져와야 합니다.');
+}
 assert.match(create, /showDesignPreview\s*\?\s*\([\s\S]*?<WeddingIntroHero\s*\/>[\s\S]*?<ThemePreviewGallery\s*\/>/,
   '만들기 화면의 상세 디자인 샘플은 사용자가 미리보기를 열었을 때 보여야 합니다.');
 assert.doesNotMatch(summary, /themePreviewImages/);
@@ -74,7 +80,7 @@ assert.match(account, /accessibilityRole="alert"/);
 
 assert.match(create, /고객 계정 로그인 → Google Play 결제 → 청첩장 정보 입력/);
 assert.match(create, /runPendingBillingPurchase\(request/);
-assert.match(create, /recoverPendingBillingPurchase/);
+assert.match(create, /recoverCreationBillingPurchase/);
 assert.match(create, /buildPrivateInvitationDraft/);
 assert.match(create, /purchaseBillingProduct\(productId/);
 assert.match(create, /router\.replace\('\/guide'\)/);
@@ -84,7 +90,7 @@ assert.match(create, /CreationCompletedView/);
 assert.match(create, /로그인 후 결제 진행/);
 assert.match(create, /이전 결제 이어서 처리/);
 assert.match(create, /INVITATION_PREMIUM_PRICE_KRW/);
-assert.match(create, /getPendingBillingRequest/);
+assert.match(create, /getCreationBillingRecoveryState/);
 assert.match(create, /listMobileCustomerInvitations\(apiBaseUrl, idToken\)/);
 assert.match(drafts, /기존 초안의 입력값은 자동 이전되지 않습니다/);
 assert.match(drafts, /새 방식으로 제작/);
@@ -94,7 +100,9 @@ assert.match(mypage, /<ManageScreenContent/);
 assert.match(account, /OwnedInvitationThemeShares/);
 assert.match(account, /Share\.share/);
 assert.match(tabs, /title: '마이페이지'/);
-for (const theme of ['emotional', 'romantic', 'gyeol', 'simple', 'classic-r']) {
-  assert.ok(themeMetadata.includes(`/shin-minje-kim-hyunji/${theme}/`));
+for (const theme of homeSampleThemeKeys) {
+  const url = new URL(findGuideSamplePageUrl(theme, 'premium')!);
+  assert.equal(url.pathname, `/shin-minje-kim-hyunji/${theme}/`);
+  assert.equal(url.hash, '#theme-preview', '앱에서 예시를 열면 인트로를 건너뛰고 표지를 바로 볼 수 있어야 합니다.');
 }
 console.log('mobile stage 2 design contract tests passed');

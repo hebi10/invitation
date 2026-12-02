@@ -45,7 +45,7 @@ export async function fulfillMobileBillingPageCreation(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        action: 'createInvitationPage',
+        action: payload.purchase.recoveredFromPlay ? 'recoverInvitationPagePurchase' : 'createInvitationPage',
         purchase: payload.purchase,
         createInput: {
           slugBase: payload.input.slugBase,

@@ -35,6 +35,8 @@ export default function CustomerAuthPageClient({
   const { authUser, isLoggedIn, isAdminLoading } = useAdmin();
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [returnToReady, setReturnToReady] = useState(false);
+  const mobileSignup = mobileReturn && initialMode === 'register';
+  const verifiedMobileSession = mobileReturn && isLoggedIn && authUser?.emailVerified;
 
   useEffect(() => {
     setReturnTo(readCustomerAuthReturnTo(window.location.hash));
@@ -78,9 +80,14 @@ export default function CustomerAuthPageClient({
           </div>
         </section>
 
-        {mobileReturn && isLoggedIn && authUser?.emailVerified ? (
-          <p className={styles.description} role="status">계정 확인이 완료되었습니다. 앱으로 돌아가 제작을 이어가세요.</p>
-        ) : (
+        {verifiedMobileSession ? (
+          <p className={styles.description} role="status">
+            {mobileSignup
+              ? '이미 이메일과 비밀번호로 가입하고 인증했다면 앱에서 같은 정보로 로그인해 주세요.'
+              : '계정 확인이 완료되었습니다. 앱으로 돌아가 제작을 이어가세요.'}
+          </p>
+        ) : null}
+        {(!verifiedMobileSession || mobileSignup) && (
           <FirebaseAuthLoginCard
             title={authTitle}
             hideTitle
@@ -88,6 +95,7 @@ export default function CustomerAuthPageClient({
             helperText={authHelperText}
             initialMode={initialMode}
             returnTo={returnTo}
+            mobileSignup={mobileSignup}
           />
         )}
         {mobileReturn ? <MobileAccountReturn /> : null}
