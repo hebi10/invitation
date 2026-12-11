@@ -39,6 +39,13 @@ def label(node):
     return (node.get('content-desc') or node.get('text') or '').strip()
 
 
+def visible_bounds(node):
+    bounds = tuple(map(int, re.findall(r'\d+', node.get('bounds', ''))))
+    if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+        return bounds
+    return None
+
+
 def window_size():
     values = re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size').stdout.decode())
     return tuple(map(int, values[-1]))
@@ -91,7 +98,8 @@ def wait_for(name, match, *, timeout=55, scroll=None):
 def button(tree, value, prefix=False):
     for node in tree.iter('node'):
         matches = label(node).startswith(value) if prefix else label(node) == value
-        if matches and node.get('clickable') == 'true' and node.get('enabled') == 'true':
+        if (matches and node.get('clickable') == 'true' and node.get('enabled') == 'true'
+                and visible_bounds(node)):
             return node
     return None
 
@@ -106,7 +114,7 @@ def press(value, *, prefix=False, scroll=None):
 def screen(name, *texts, timeout=55, scroll=None):
     def match(tree):
         text = '\n'.join(node.get('text', '') + ' ' + node.get('content-desc', '')
-                         for node in tree.iter('node'))
+                         for node in tree.iter('node') if visible_bounds(node))
         return tree if all(value in text for value in texts) else None
 
     tree = wait_for(name, match, timeout=timeout, scroll=scroll)
@@ -126,15 +134,13 @@ def card_action(tree, value):
     preview = button(tree, PREVIEW)
     if preview is None:
         return None
-    preview_bounds = tuple(map(int, re.findall(r'\d+', preview.get('bounds', ''))))
-    if len(preview_bounds) != 4:
-        return None
+    preview_bounds = visible_bounds(preview)
     candidates = []
     for node in tree.iter('node'):
         if label(node) != value or node.get('clickable') != 'true' or node.get('enabled') != 'true':
             continue
-        bounds = tuple(map(int, re.findall(r'\d+', node.get('bounds', ''))))
-        if len(bounds) != 4:
+        bounds = visible_bounds(node)
+        if bounds is None:
             continue
         gap = preview_bounds[1] - bounds[3]
         if 0 <= gap < preview_bounds[3] - preview_bounds[1] and bounds[0] == preview_bounds[0]:
