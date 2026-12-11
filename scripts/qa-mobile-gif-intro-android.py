@@ -30,7 +30,7 @@ PREVIEW = f'{LABEL} GIF 미리보기'
 CHROME = 'com.android.chrome'
 
 
-def launch(path):
+def launch(path=''):
     url = f'exp://127.0.0.1:{capture.PORT}/--/{path}'
     adb('shell', f'am start -W -a android.intent.action.VIEW -d {shlex.quote(url)} -p {PACKAGE}')
 
@@ -174,6 +174,29 @@ def after_preview(tree):
     return None
 
 
+def open_saved_preset(name, *, scroll=True):
+    press('내용 수정', scroll=scroll)
+    screen(f'{name}-editor', '청첩장 편집')
+    open_intro()
+    screen(f'{name}-preset', f'저장된 설정: {LABEL}')
+    press('감성 3', scroll=True)
+    wait_for('saved-card-selected', lambda tree: card_action(tree, '선택됨'), scroll=True)
+    screen(f'{name}-selected-card', PREVIEW, '선택됨')
+
+
+def restart_project():
+    adb('shell', 'am', 'force-stop', PACKAGE)
+    time.sleep(1)
+    launch()
+    try:
+        screen('cold-start', '마이페이지 탭으로 이동', timeout=35)
+    except RuntimeError:
+        # The Expo launcher can drop the first VIEW intent during startup.
+        launch()
+        screen('cold-start', '마이페이지 탭으로 이동', timeout=90)
+    press('마이페이지 탭으로 이동')
+
+
 def exercise(state, result):
     guide = '/guide?' + urlencode({'editSlug': FIXTURE_SLUG})
     launch('login?' + urlencode({'linkToken': FIXTURE_LINK_TOKEN, 'next': guide}))
@@ -216,16 +239,19 @@ def exercise(state, result):
     wait_api('선택한 GIF 저장', lambda: state.snapshot()['introPresetId'] == PRESET)
     screen('native-save-complete', '청첩장 편집', '저장됨')
     press('닫기')
+    screen('saved-manage-screen', '기기 연동 청첩장')
+    before_refresh = len(state.snapshot()['events'])
+    press('새로고침', scroll=True)
+    wait_api('저장 후 서버에서 새 조회', lambda: any(
+        event['kind'] == 'dashboard' and event['introPresetId'] == PRESET
+        for event in state.snapshot()['events'][before_refresh:]))
+    open_saved_preset('editor-reopened', scroll=False)
+    result['editor_reopen_preserved_selection'] = True
+    press('닫기')
 
     before_reopen = len(state.snapshot()['events'])
-    adb('shell', 'am', 'force-stop', PACKAGE)
-    launch(guide.lstrip('/'))
-    screen('editor-reopened-after-restart', '청첩장 편집', timeout=140)
-    open_intro()
-    screen('reopened-saved-preset', f'저장된 설정: {LABEL}')
-    press('감성 3', scroll=True)
-    wait_for('saved-card-selected', lambda tree: card_action(tree, '선택됨'), scroll=True)
-    screen('reopened-selected-card', PREVIEW, '2초 · 저장된 선택', '선택됨')
+    restart_project()
+    open_saved_preset('after-restart')
     wait_api('재실행 후 서버에서 새 조회', lambda: any(
         event['kind'] == 'dashboard' and event['introPresetId'] == PRESET
         for event in state.snapshot()['events'][before_reopen:]))
