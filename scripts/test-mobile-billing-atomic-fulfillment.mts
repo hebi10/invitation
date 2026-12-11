@@ -252,6 +252,7 @@ function reviewFixture() {
     if (id === '@/server/mobileBillingServerService') return {
       fulfillServerMobileTicketPackPurchase: () => state.run(),
       fulfillServerMobilePageCreationPurchase: async () => {
+        creationCalls++;
         if (requireCreationReview) {
           throw Object.assign(new Error('This paid invitation requires manual review.'), {
             code: 'billing-fulfillment-requires-review',
@@ -274,7 +275,10 @@ function reviewFixture() {
     return {};
   }, {
     URL, Headers, Error, process: { env: {} },
-    fetch: (url: string, init: RequestInit) => route.POST(new Request(url, init)),
+    fetch: (url: string, init: RequestInit) => {
+      billingRequests.push(JSON.parse(String(init.body)).action);
+      return route.POST(new Request(url, init));
+    },
   });
   const api = loadModule('apps/mobile/src/lib/apiBilling.ts', (id) => id === './apiCore' ? apiCore : {}, { Error }) as {
     fulfillMobileBillingTicketPack(baseUrl: string, payload: Data): Promise<BillingResult>;
@@ -283,6 +287,8 @@ function reviewFixture() {
   let stored: string | null = null;
   let purchases = 0;
   let requireCreationReview = false;
+  let creationCalls = 0;
+  const billingRequests: string[] = [];
   const loadPending = () => loadModule('apps/mobile/src/lib/pendingBillingPurchase.ts', (id) => {
     if (id === './apiCore') return apiCore;
     if (id === './storage') return {
@@ -320,6 +326,8 @@ function reviewFixture() {
     stored: () => stored,
     purchases: () => purchases,
     requireCreationReview: () => { requireCreationReview = true; },
+    creationCalls: () => creationCalls,
+    billingRequests,
   };
 }
 
@@ -376,6 +384,26 @@ checks.push(
       input: { slugBase: 'created-page', groomKoreanName: '신랑', brideKoreanName: '신부', theme: 'simple' },
     });
     assert.equal(result.page.slug, 'created-page');
+    assert.deepEqual(state.billingRequests, ['createInvitationPage']);
+  }],
+  ['A store-recovered purchase reaches the verified recovery action for the signed-in payer', async () => {
+    const state = reviewFixture();
+    const payload = {
+      purchase: { ...purchase, productId: 'page_creation_premium', recoveredFromPlay: true },
+      customerIdToken: 'local-customer-token',
+      input: { slugBase: 'created-page', groomKoreanName: '신랑', brideKoreanName: '신부', theme: 'simple' },
+    };
+    const result = await state.api.fulfillMobileBillingPageCreation('https://example.test', payload);
+    assert.equal(result.page.slug, 'created-page');
+    assert.deepEqual(state.billingRequests, ['recoverInvitationPagePurchase']);
+    assert.equal(state.creationCalls(), 1);
+    await assert.rejects(state.api.fulfillMobileBillingPageCreation('https://example.test', {
+      ...payload, purchase: { ...payload.purchase, appUserId: 'another-customer' },
+    }), (error: unknown) => (error as { status?: number }).status === 400);
+    assert.equal(state.creationCalls(), 1, 'A different customer must not reach fulfillment');
+    state.requireCreationReview();
+    await assert.rejects(state.api.fulfillMobileBillingPageCreation('https://example.test', payload),
+      (error: unknown) => (error as { code?: string }).code === 'BILLING_REVIEW_REQUIRED');
   }],
 );
 

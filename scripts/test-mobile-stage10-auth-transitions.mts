@@ -35,12 +35,15 @@ function deferred<T>() {
 
 type MockAuth = {
   customerSession: CustomerSession | null;
+  customerAuthError: string | null;
   session: { pageSlug: string } | null;
   loginCustomer(email: string, password: string): Promise<boolean>;
   logoutCustomer(): Promise<void>;
-  getCustomerIdToken(): Promise<string | null>;
+  getCustomerIdToken(options?: { forceRefresh?: boolean }): Promise<string | null>;
   activateOwnedInvitation(slug: string): Promise<boolean>;
 };
+
+class MockMobileApiError extends Error {}
 
 const source = ts.transpileModule(
   readFileSync('apps/mobile/src/contexts/AuthContext.tsx', 'utf8'), {
@@ -63,6 +66,7 @@ function makeHarness() {
   const pauseWriteFor = new Set<string>();
   const pendingWrites = new Map<string, ReturnType<typeof deferred<void>>>();
   const calls = { refresh: [] as string[], activate: [] as string[] };
+  const submittedPasswords = new Map<string, string>();
 
   const exports: Record<string, unknown> = {};
   runInNewContext(source, {
@@ -103,7 +107,8 @@ function makeHarness() {
       }
       if (id === '../lib/api') {
         return {
-          loginMobileCustomerAuth(_base: string, email: string) {
+          loginMobileCustomerAuth(_base: string, email: string, password: string) {
+            submittedPasswords.set(email, password);
             const pending = deferred<{session:CustomerSession}>();
             logins.set(email, pending);
             return pending.promise;
@@ -139,8 +144,11 @@ function makeHarness() {
         };
       }
       if (id === '../lib/apiErrors') {
-        return { isInvalidAuthError: (error: unknown) =>
-          error instanceof Error && /unauthorized/i.test(error.message) };
+        return {
+          MobileApiError: MockMobileApiError,
+          isInvalidAuthError: (error: unknown) =>
+            error instanceof Error && /unauthorized/i.test(error.message),
+        };
       }
       if (id === '../lib/linkedInvitationCards') {
         return {
@@ -158,11 +166,42 @@ function makeHarness() {
     return context;
   }
 
-  return { render, logins, refreshes, activations, stored, calls, pauseWriteFor, pendingWrites };
+  return { render, logins, refreshes, activations, stored, calls, pauseWriteFor, pendingWrites, submittedPasswords };
 }
 
 const key = 'mobile-invitation:customer-auth-session';
 const after = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+{
+  const h = makeHarness();
+  const password = ' fixture password ';
+  const login = h.render().loginCustomer(' a@example.test ', password);
+  assert.equal(h.submittedPasswords.get('a@example.test') === password, true,
+    'A valid login must use the original password while trimming the email');
+  h.logins.get('a@example.test')!.resolve({ session: customer('a', 'unexpired') });
+  assert.equal(await login, true);
+  assert.equal(await h.render().getCustomerIdToken(), 'unexpired');
+  const first = h.render().getCustomerIdToken({ forceRefresh: true });
+  const second = h.render().getCustomerIdToken({ forceRefresh: true });
+  const normalCheck = h.render().getCustomerIdToken();
+  assert.deepEqual(h.calls.refresh, ['refresh-a'], 'An explicit recheck refreshes unexpired claims once');
+  h.refreshes.get('refresh-a')!.resolve({ session: customer('a', 'verified') });
+  assert.deepEqual(await Promise.all([first, second, normalCheck]), ['verified', 'verified', 'verified']);
+}
+
+{
+  const h = makeHarness();
+  const rateLimited = h.render().loginCustomer('a@example.test', 'test-password');
+  const retryMessage = '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+  h.logins.get('a@example.test')!.reject(new MockMobileApiError(retryMessage));
+  assert.equal(await rateLimited, false);
+  assert.equal(h.render().customerAuthError, retryMessage, 'A server retry instruction must be available to the sign-in screen');
+
+  const offline = h.render().loginCustomer('a@example.test', 'test-password');
+  h.logins.get('a@example.test')!.reject(new Error('Network request failed'));
+  assert.equal(await offline, false);
+  assert.match(h.render().customerAuthError ?? '', /네트워크 연결을 확인/);
+}
 
 {
   const h = makeHarness();

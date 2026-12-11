@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import ivoryFlowers from '../../../assets/editorial/ivory-flowers.webp';
@@ -14,6 +14,7 @@ import { ManageEditorStepContent } from '../manage/components/ManageEditorStepCo
 import { OnboardingModal } from '../manage/components/OnboardingModal';
 import { PeriodExtensionModal } from '../manage/components/PeriodExtensionModal';
 import { useAddressSearch } from '../manage/hooks/useAddressSearch';
+import { getEditorFinalActionLabel } from '../manage/editorSavePolicy';
 import { useGuestbook } from '../manage/hooks/useGuestbook';
 import { useImageUpload } from '../manage/hooks/useImageUpload';
 import { useInvitationForm } from '../manage/hooks/useInvitationForm';
@@ -55,6 +56,7 @@ import type {
 } from '../../types/mobileInvitation';
 
 export default function ManageScreen() {
+  const { editSlug } = useLocalSearchParams<{ editSlug?: string }>();
   const { apiBaseUrl, palette, fontScale } = usePreferences();
   const { drafts, isReady: draftsReady } = useDrafts();
   const {
@@ -87,8 +89,10 @@ export default function ManageScreen() {
   const [savedNextSteps, setSavedNextSteps] = useState(false);
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const [isOpeningPreview, setIsOpeningPreview] = useState(false);
+  const [previewError, setPreviewError] = useState('');
   const [kakaoShareTargetCard, setKakaoShareTargetCard] = useState<LinkedInvitationCard | null>(null);
   const [isOpeningKakaoShare, setIsOpeningKakaoShare] = useState(false);
+  const [shareError, setShareError] = useState('');
 
   const invitationForm = useInvitationForm({
     dashboard,
@@ -102,8 +106,20 @@ export default function ManageScreen() {
     setNotice,
   });
 
+  const { openEditorModal } = invitationForm;
+  useEffect(() => {
+    if (!editSlug || !session?.pageSlug) return;
+    if (session.pageSlug !== editSlug) {
+      router.setParams({ editSlug: '' });
+      setNotice('편집할 청첩장이 바뀌었습니다. 목록에서 청첩장을 다시 선택해 주세요.');
+      return;
+    }
+    if (dashboard?.page.slug !== editSlug || dashboardLoading) return;
+    router.setParams({ editSlug: '' });
+    void openEditorModal();
+  }, [dashboard?.page.slug, dashboardLoading, editSlug, openEditorModal, session?.pageSlug]);
+
   const {
-    setLinkedInvitationCards,
     activeLinkedInvitationCard,
     additionalLinkedInvitationCards,
     previewLinkTargetCard,
@@ -200,6 +216,7 @@ export default function ManageScreen() {
       return false;
     }
 
+    setNotice('');
     setIsEditorFinalizing(true);
     try {
       const saved = await invitationForm.persistForm({
@@ -231,7 +248,7 @@ export default function ManageScreen() {
     }
   };
 
-  const showDashboardSyncLoading = dashboardLoading && !dashboard && !pageSummary;
+  const needsDashboard = Boolean(session && !dashboard);
   const dashboardDateTime = dashboard?.page.config.weddingDateTime;
   const dashboardWeddingDate = isValidWeddingDateTime(dashboardDateTime)
     ? formatWeddingDateTimeLabel(dashboardDateTime)
@@ -244,7 +261,9 @@ export default function ManageScreen() {
   const isEditorBusy =
     invitationForm.isSaving ||
     isEditorFinalizing ||
+    (invitationForm.hasSaveConflict && dashboardLoading) ||
     Boolean(imageUpload.uploadProgress);
+  const finalSaveLabel = getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published);
 
   const {
     extensionModalVisible,
@@ -301,15 +320,16 @@ export default function ManageScreen() {
       setNotice(target.notice);
       return;
     }
+    setShareError('');
     setKakaoShareTargetCard(targetCard);
   };
 
   const handleShareTheme = async (card: LinkedInvitationCard, theme: MobileInvitationThemeKey) => {
     if (isOpeningKakaoShare) return;
+    setShareError('');
     const target = buildMobileKakaoShareTarget(apiBaseUrl, card, theme);
     if (!target.url) {
-      setNotice(target.notice);
-      setKakaoShareTargetCard(null);
+      setShareError(target.notice);
       return;
     }
     setIsOpeningKakaoShare(true);
@@ -325,7 +345,7 @@ export default function ManageScreen() {
       }
       setKakaoShareTargetCard(null);
     } catch {
-      setNotice('카카오톡 공유 화면을 열지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+      setShareError('카카오톡 공유 화면을 열지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {
       setIsOpeningKakaoShare(false);
     }
@@ -451,6 +471,7 @@ export default function ManageScreen() {
     try {
       const themeKeys = getLinkedInvitationThemeKeys(activeLinkedInvitationCard);
       if (themeKeys.length > 1) {
+        setPreviewError('');
         openPreviewLinkModal(activeLinkedInvitationCard.slug);
         return;
       }
@@ -506,14 +527,16 @@ export default function ManageScreen() {
 
   const handleOpenThemeLink = async (
     card: LinkedInvitationCard,
-    themeKey: MobileInvitationThemeKey
+    themeKey: MobileInvitationThemeKey,
+    showError = setNotice,
   ) => {
     const previewSession = card.session ?? (session?.pageSlug === card.slug ? session : null);
     if (!previewSession || isOpeningPreview) {
-      if (!previewSession) setNotice('다시 로그인한 뒤 미리보기를 열어 주세요.');
+      if (!previewSession) showError('다시 로그인한 뒤 미리보기를 열어 주세요.');
       return;
     }
 
+    showError('');
     setIsOpeningPreview(true);
     try {
       const targetUrl = await createPrivatePreviewUrl(apiBaseUrl, card.slug, previewSession.token, themeKey);
@@ -532,11 +555,50 @@ export default function ManageScreen() {
       await Linking.openURL(targetUrl);
       closePreviewLinkModal();
     } catch {
-      setNotice('미리보기를 열지 못했습니다. 로그인과 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+      showError('미리보기를 열지 못했습니다. 로그인과 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {
       setIsOpeningPreview(false);
     }
   };
+
+  const { conflictChanges } = invitationForm;
+  const conflictRecovery = invitationForm.hasSaveConflict ? (
+    <View style={{ gap: 8 }}>
+      <ModalFeedback palette={palette} tone="notice">
+        {conflictChanges?.hasOverlappingChanges
+          ? '같은 항목을 두 곳에서 수정했습니다. 내 입력을 적용하면 겹친 항목에는 이 기기의 값이 들어갑니다. 저장은 별도로 진행합니다.'
+          : '다른 곳에서 먼저 저장했습니다. 최신 저장본에 내 수정 사항을 다시 적용할 수 있습니다.'}
+      </ModalFeedback>
+      {conflictChanges ? (
+        <>
+          {activeLinkedInvitationCard ? <ActionButton
+            variant="secondary"
+            loading={isOpeningPreview}
+            onPress={() => void handleOpenThemeLink(activeLinkedInvitationCard, conflictChanges.latest.defaultTheme)}
+            fullWidth
+          >
+            최신 저장본 미리보기
+          </ActionButton> : null}
+          <ActionButton onPress={invitationForm.applySaveConflict} disabled={isOpeningPreview} fullWidth>
+            {conflictChanges.hasOverlappingChanges ? '겹친 항목에 내 입력 적용' : '최신본에 내 입력 적용'}
+          </ActionButton>
+        </>
+      ) : (
+        <ActionButton onPress={() => void invitationForm.reviewSaveConflict()} loading={dashboardLoading} fullWidth>
+          최신 저장본 불러오기
+        </ActionButton>
+      )}
+    </View>
+  ) : null;
+
+  const showThemeActionError = (message: string, title: string, onClose: () => void) => message ? (
+    <View style={{ gap: 8 }}>
+      <ModalFeedback palette={palette} tone="error">{message}</ModalFeedback>
+      <ActionButton variant="secondary" accessibilityLabel={`${title} 닫기`} onPress={onClose} fullWidth>
+        닫기
+      </ActionButton>
+    </View>
+  ) : undefined;
 
   return (
     <>
@@ -544,18 +606,19 @@ export default function ManageScreen() {
         title="마이페이지"
         subtitle="청첩장 목록 · 수정 · 공유 · 이용기간 관리"
       >
-        {showDashboardSyncLoading ? (
+        {needsDashboard ? (
           <SectionCard
-            onPress={canRequestDashboardSync ? () => void invitationForm.openEditorModal() : undefined}
-            title="운영 데이터를 불러오는 중"
+            title={dashboardLoading ? '운영 데이터를 불러오는 중' : '청첩장 정보를 확인해 주세요'}
             description="페이지 설정과 방명록, 공개 링크를 서버에서 확인하고 있습니다."
           >
-            <View style={manageStyles.loadingRow} accessibilityLiveRegion="polite">
+            {dashboardLoading ? <View style={manageStyles.loadingRow} accessibilityLiveRegion="polite">
               <ActivityIndicator size="small" color={palette.accent} />
               <AppText variant="muted" style={manageStyles.loadingText}>
                 운영 데이터를 동기화하고 있습니다.
               </AppText>
-            </View>
+            </View> : <ActionButton variant="secondary" onPress={() => void invitationForm.requestDashboardSync()} fullWidth>
+              운영 정보 다시 불러오기
+            </ActionButton>}
           </SectionCard>
         ) : null}
 
@@ -624,7 +687,7 @@ export default function ManageScreen() {
           onActivateLinkedInvitation={(card) => void handleActivateLinkedInvitation(card)}
         />
 
-        {!showDashboardSyncLoading && !activeLinkedInvitationCard && draftsReady && drafts.length === 0 ? (
+        {!needsDashboard && !activeLinkedInvitationCard && draftsReady && drafts.length === 0 ? (
           <SectionCard
             title="이 기기에 연결된 청첩장이 없습니다"
             description="고객 계정에서 기존 청첩장을 불러오거나 새 청첩장을 만들어 보세요."
@@ -711,7 +774,7 @@ export default function ManageScreen() {
         onSelectStep={invitationForm.setEditorStepIndex}
         onSaveCurrent={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}
         onPreview={() => {
-          if (invitationForm.isFormDirty) {
+          if (invitationForm.isContentDirty) {
             setNotice('미리보기는 저장된 내용을 보여줍니다. 먼저 내용을 저장해 주세요.');
             return;
           }
@@ -733,7 +796,7 @@ export default function ManageScreen() {
             onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
               ? {} : { close: false, advance: true, applyPublicationChange: false })}
           >
-            {invitationForm.isLastEditorStep ? '저장 완료' : '저장 후 다음'}
+            {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
           </ActionButton>
         </View>}
         confirmation={confirmDiscard ? <View style={{ gap: 8 }}>
@@ -766,11 +829,7 @@ export default function ManageScreen() {
               onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
                 ? {} : { close: false, advance: true, applyPublicationChange: false })}
             >
-              {invitationForm.isLastEditorStep
-                ? invitationForm.form.published !== invitationForm.savedPublished
-                  ? invitationForm.form.published ? '저장 후 공개' : '비공개로 저장'
-                  : '저장 완료'
-                : '저장 후 다음'}
+              {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
             </ActionButton>
           </View>
           <AppText variant="caption" color={palette.textMuted}>
@@ -782,6 +841,7 @@ export default function ManageScreen() {
       >
         {notice ? <AppText accessibilityRole="alert" color={invitationForm.saveFailed ? palette.danger : palette.textMuted}>{notice}</AppText> : null}
         {authError ? <AppText accessibilityRole="alert" color={palette.danger}>{authError}</AppText> : null}
+        {conflictRecovery}
         <ManageEditorStepContent
           stepKey={invitationForm.currentEditorStep.key}
           form={invitationForm.form}
@@ -864,6 +924,7 @@ export default function ManageScreen() {
         title="청첩장 미리보기"
         description="디자인을 선택해 실제 청첩장 내용을 확인해 주세요."
         closeDisabled={isOpeningPreview}
+        closeConfirmation={showThemeActionError(previewError, '청첩장 미리보기', closePreviewLinkModal)}
         palette={palette}
         fontScale={fontScale}
       >
@@ -876,7 +937,7 @@ export default function ManageScreen() {
           action="preview"
           busy={isOpeningPreview}
           onSelect={(theme) => {
-            if (previewLinkTargetCard) void handleOpenThemeLink(previewLinkTargetCard, theme);
+            if (previewLinkTargetCard) void handleOpenThemeLink(previewLinkTargetCard, theme, setPreviewError);
           }}
         />
       </InvitationEditorModalShell>
@@ -887,6 +948,7 @@ export default function ManageScreen() {
         title="카카오톡 카드 공유"
         description="공유할 디자인을 선택해 하객에게 청첩장을 전달해 주세요."
         closeDisabled={isOpeningKakaoShare}
+        closeConfirmation={showThemeActionError(shareError, '카카오톡 카드 공유', () => setKakaoShareTargetCard(null))}
         palette={palette}
         fontScale={fontScale}
       >
@@ -908,8 +970,9 @@ export default function ManageScreen() {
         visible={invitationForm.onboardingVisible}
         stepIndex={invitationForm.onboardingStepIndex}
         form={invitationForm.form}
-        isSaving={invitationForm.isSaving}
+        isSaving={isEditorBusy || isOpeningPreview}
         authError={authError}
+        conflictRecovery={conflictRecovery}
         validationMessage={invitationForm.onboardingValidationMessage}
         onClose={invitationForm.closeOnboarding}
         onPrevious={() =>

@@ -1,6 +1,7 @@
 ﻿import { PUBLIC_SITE_URL } from './invitationMetadata';
 
 export type InvitationThemePreviewProductTier = 'standard' | 'deluxe' | 'premium';
+export const FEATURED_WEDDING_SAMPLE_SLUG = 'shin-minje-kim-hyunji';
 
 type InvitationThemePreviewInfo = {
   description: string;
@@ -38,7 +39,7 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
       sampleUrls: {
         standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/emotional/'),
         deluxe: buildThemePreviewUrl('/lee-junho-park-somin/emotional/'),
-        premium: buildThemePreviewUrl('/shin-minje-kim-hyunji/emotional/'),
+        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/emotional/`),
       },
     },
     shareTitleMode: 'metadata',
@@ -58,7 +59,7 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
       sampleUrls: {
         standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/romantic/'),
         deluxe: buildThemePreviewUrl('/lee-junho-park-somin/romantic/'),
-        premium: buildThemePreviewUrl('/shin-minje-kim-hyunji/romantic/'),
+        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/romantic/`),
       },
     },
     shareTitleMode: 'metadata',
@@ -78,7 +79,7 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
       sampleUrls: {
         standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/gyeol/'),
         deluxe: buildThemePreviewUrl('/lee-junho-park-somin/gyeol/'),
-        premium: buildThemePreviewUrl('/shin-minje-kim-hyunji/gyeol/'),
+        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/gyeol/`),
       },
     },
     shareTitleMode: 'metadata',
@@ -98,7 +99,7 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
       sampleUrls: {
         standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/simple/'),
         deluxe: buildThemePreviewUrl('/lee-junho-park-somin/simple/'),
-        premium: buildThemePreviewUrl('/shin-minje-kim-hyunji/simple/'),
+        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/simple/`),
       },
     },
     shareTitleMode: 'couple',
@@ -118,7 +119,7 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
       sampleUrls: {
         standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/classic-r/'),
         deluxe: buildThemePreviewUrl('/lee-junho-park-somin/classic-r/'),
-        premium: buildThemePreviewUrl('/shin-minje-kim-hyunji/classic-r/'),
+        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/classic-r/`),
       },
     },
     shareTitleMode: 'metadata',
@@ -138,7 +139,7 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
       sampleUrls: {
         standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/vow/'),
         deluxe: buildThemePreviewUrl('/lee-junho-park-somin/vow/'),
-        premium: buildThemePreviewUrl('/shin-minje-kim-hyunji/vow/'),
+        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/vow/`),
       },
     },
     shareTitleMode: 'metadata',

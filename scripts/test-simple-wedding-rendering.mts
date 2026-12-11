@@ -60,12 +60,12 @@ const state: WeddingPageReadyState = {
   preloadImages: [], adminNotice: null, weddingDate: new Date(2030, 4, 18, 14, 30),
   hasGiftAccounts: true, giftInfo: page.pageData.giftInfo,
 };
-function render(theme: InvitationThemeKey, suppliedState = state) {
+function render(theme: InvitationThemeKey, suppliedState = state, showMap = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
       React.createElement(React.Fragment, null,
-        React.createElement(WeddingBase, { state: suppliedState, theme, options: { slug: page.slug, theme }, demoComments: [], showMap: true }),
+        React.createElement(WeddingBase, { state: suppliedState, theme, options: { slug: page.slug, theme }, demoComments: [], showMap }),
         React.createElement(WeddingClosing, { groomName: page.groomName, brideName: page.brideName, theme }),
       ),
     ));
@@ -86,6 +86,31 @@ for (const html of [simple, nonSimple]) {
   assert.ok(html.includes('href="https://map.kakao.com/test-saved"'));
   assert.equal((html.match(/data-wedding-closing="true"/g) ?? []).length, 1);
 }
+
+const directions = simple.slice(simple.indexOf('id="wedding-location"'), simple.indexOf('data-wedding-section="transport"'));
+assert.match(directions, /data-map-status="loading"/);
+for (const label of ['네이버 지도', '카카오맵', '구글 지도', '주소 복사']) {
+  assert.ok(directions.includes(label), `${label} is accessible before the map initializes`);
+}
+const directionsDisabled = render('simple', {
+  ...state, pageConfig: { ...page, pageData: { ...page.pageData, mapProviders: [] } },
+});
+assert.doesNotMatch(directionsDisabled, /aria-label="지도 바로가기"|https:\/\/map\.kakao\.com\/test-saved/);
+assert.match(directionsDisabled, /주소 복사/, 'Map provider settings do not disable copying a displayed address');
+assert.doesNotMatch(render('simple', state, false), /data-map-status|aria-label="지도 바로가기"|주소 복사/);
+for (const [mapUrl, provider] of [['https://maps.app.goo.gl/test-saved', 'google'], ['https://naver.me/test-saved', 'naver']] as const) {
+  for (const mapProviders of [['kakao'], [provider]] as const) {
+    const html = render('simple', {
+      ...state, pageConfig: { ...page, pageData: { ...page.pageData, mapUrl, mapProviders: [...mapProviders] } },
+    });
+    assert.equal(html.includes(`href="${mapUrl}"`), mapProviders[0] === provider,
+      'Saved short map URLs respect their provider settings before initialization');
+  }
+}
+const venueOnly = render('simple', {
+  ...state, pageConfig: { ...page, pageData: { ...page.pageData, ceremonyAddress: page.venue } },
+});
+assert.doesNotMatch(venueOnly, /주소 복사/, 'A venue label alone must not be copied as an address');
 assert.ok(simple.includes('기본형전용인사말'));
 assert.ok(nonSimple.includes('공통인사말'));
 assert.ok(!nonSimple.includes('기본형전용인사말'));

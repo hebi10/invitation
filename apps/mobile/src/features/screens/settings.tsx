@@ -8,7 +8,7 @@ import { BulletList } from '../../components/BulletList';
 import { ChoiceChip } from '../../components/ChoiceChip';
 import { Disclosure } from '../../components/Disclosure';
 import { SectionCard } from '../../components/SectionCard';
-import { guideSections, settingsNotes } from '../../constants/content';
+import { designThemes, guideSections, settingsNotes } from '../../constants/content';
 import {
   INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS,
   INVITATION_PREMIUM_PRICE_LABEL,
@@ -143,7 +143,7 @@ export default function SettingsScreen() {
             </AppText>
           </View>
           <AppText variant="caption" color={palette.textMuted}>
-            웨딩 디자인 5종 · 결제 후 비공개 초안 생성 · 이용 기간 6개월
+            웨딩 디자인 {designThemes.length}종 · 결제 후 비공개 초안 생성 · 이용 기간 {INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월
           </AppText>
         </View>
         {guideSections.map((section) => (

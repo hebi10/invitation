@@ -34,10 +34,8 @@
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
   padding: 20px;
   background: var(--paper-soft);
   color: var(--muted);
@@ -50,7 +48,8 @@
   margin: 0;
 }
 
-.message a,
+.copyButton,
+.savedLink,
 .actions a {
   display: inline-flex;
   align-items: center;
@@ -70,7 +69,6 @@
   text-decoration: none;
 }
 
-.message a svg,
 .actions a svg,
 .mapControl svg {
   width: 20px;
@@ -78,11 +76,33 @@
   flex-shrink: 0;
 }
 
-.message a span,
 .actions a span,
 .mapControl span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.copyRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.copyButton {
+  cursor: pointer;
+}
+
+.copyStatus {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.savedLink {
+  margin-bottom: 12px;
 }
 
 .mapControl {
@@ -117,7 +137,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 12px;
+  margin-bottom: 12px;
 }
 
 .actions[data-count='2'] {
@@ -144,7 +164,8 @@
 
 .mapControl:focus-visible,
 .actions a:focus-visible,
-.message a:focus-visible {
+.copyButton:focus-visible,
+.savedLink:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }

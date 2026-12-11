@@ -136,19 +136,22 @@ export default function SampleInvitation({ embedded = false, intro, theme = 'sim
         galleryPreviewImageUrls: qaR08GalleryCount === null ? weddingState.galleryPreviewImageUrls : weddingState.galleryPreviewImageUrls.slice(0, qaR08GalleryCount),
       }
     : weddingState;
-  const baseMapState: WeddingPageReadyState = qaUI07 && qaUI07Map === 'coordinates'
+  const baseMapState: WeddingPageReadyState = qaUI07 && qaUI07Map !== 'off'
     ? {
         ...visualState,
         pageConfig: {
           ...visualState.pageConfig,
           pageData: {
             ...visualState.pageConfig.pageData,
-            kakaoMap: {
-              latitude: 37.50001,
-              longitude: 127.00001,
-              level: 3,
-              markerTitle: '가상 검증 예식장',
-            },
+            ceremonyAddress: '가상시 검수구 모의로 100',
+            ...(qaUI07Map === 'coordinates' ? {
+              kakaoMap: {
+                latitude: 37.50001,
+                longitude: 127.00001,
+                level: 3,
+                markerTitle: '가상 검증 예식장',
+              },
+            } : {}),
           },
         },
       }

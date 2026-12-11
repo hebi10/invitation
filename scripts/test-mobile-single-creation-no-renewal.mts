@@ -42,7 +42,7 @@ assert.match(modal, /추가 결제 없이 이전 거래만 복구/);
 assert.doesNotMatch(settings, /연장도 5,000원에 6개월|처음 만들기부터 기간 연장/);
 assert.doesNotMatch(guide, /이용 기간 연장은 내 청첩장에서 Google Play/);
 
-assert.match(api, /if \(action === 'createInvitationPage'\)/);
+assert.match(api, /const isPageCreation = action === 'createInvitationPage' \|\| action === 'recoverInvitationPagePurchase'/);
 assert.match(api, /if \(action === 'extendInvitationPeriod'\)/);
 assert.match(api, /if \(action === 'grantTicketPack'\)/);
 assert.match(service, /function assertLegacyPaidTransactionDate\(purchaseDate: string \| null\)/);

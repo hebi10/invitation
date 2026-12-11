@@ -10,6 +10,7 @@ import styles from './AdminEventList.module.css';
 
 interface AdminEventListProps {
   pages: InvitationPageSummary[];
+  now: Date;
   selectedSlug: string | null;
   onSelect: (slug: string) => void;
   routes: AppRoutes;
@@ -49,6 +50,7 @@ function getOwnershipLabel(page: InvitationPageSummary) {
 
 export default function AdminEventList({
   pages,
+  now,
   selectedSlug,
   onSelect,
   routes,
@@ -80,7 +82,7 @@ export default function AdminEventList({
           {pages.map((page) => {
             const isSelected = selectedSlug === page.slug;
             const isReadOnlySeed = experience && page.slug.startsWith('demo-seed-');
-            const visibility = getAdminEventVisibility(page);
+            const visibility = getAdminEventVisibility(page, now);
             const reviewLabel = getAdminEventReviewLabel(page);
             const previewHref = experience ? routes.preview(page.slug, page.defaultTheme) : buildEventPreviewPath(page.slug, page.eventType, page.defaultTheme);
             return (
@@ -100,14 +102,15 @@ export default function AdminEventList({
                     ) : null}
                     <span>/{page.slug}</span>
                   </button>
+                  <small className={styles.compactEventContext}>{formatDate(page.date)} · {getOwnershipLabel(page)}</small>
                 </td>
                 <td><div className={styles.cellStack}><span>{formatDate(page.date)}</span><small>{page.venue || '장소 미입력'}</small></div></td>
                 <td>{page.eventType === 'wedding' ? getInvitationThemeAdminLabel(page.defaultTheme) : getEventTypeDisplayLabel(page.eventType, 'admin')}</td>
                 <td>
                   <span className={styles.eventState} data-state={page.published ? 'published' : 'private'}>
-                    {page.published ? '공개' : '비공개'}
+                    {page.published ? '공개 설정' : '비공개 설정'}
                   </span>
-                  {page.published ? <small className={styles.visibility} title={visibility.description}>{!page.displayPeriodEnabled ? '기간 제한 없음' : visibility.label === '만료' ? '노출 종료' : visibility.label}</small> : null}
+                  <small className={styles.visibility} title={visibility.description ?? undefined}>{visibility.label}</small>
                   {reviewLabel ? <small className={styles.visibility}>{reviewLabel}</small> : null}
                 </td>
                 <td>{getOwnershipLabel(page)}</td>
