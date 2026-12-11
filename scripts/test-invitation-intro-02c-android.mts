@@ -111,8 +111,16 @@ assert.match(settings, /onSetIntroPresetId\('none'\)/);
 assert.match(settings, /onPreviewIntroPreset\(preset\.id\)/, 'Preview must be separate from selection');
 assert.doesNotMatch(settings, /WEDDING_INTRO_OPTIONS\.map/, 'Do not show legacy options as new GIF choices');
 assert.match(settings, /savedIntroPresetId === preset\.id/, 'Saved vs pending state');
-assert.match(form, /setSavedIntroPresetId\(persistedIntroChoice\)/);
-assert.match(form, /setIsFormDirty\(false\)/, 'Existing discard workflow remains');
+assert.match(form, /updateSavedIntroPreset\(nextDashboard\?\.page\.config\.introPresetId\)/,
+  'Loading an invitation restores its saved GIF choice');
+assert.match(form, /updateSavedIntroPreset\(nextConfig\.introPresetId\)/,
+  'Successful save records the chosen GIF preset');
+assert.match(form, /updateSavedIntroPreset\(conflictDashboard\.page\.config\.introPresetId\)/,
+  'Rebasing a draft reads the saved choice from the latest version');
+const closeEditor = form.match(/const closeEditorModal = useCallback\(\(\) => \{([^}]+)\}/)?.[1] ?? '';
+assert.match(closeEditor, /setIsContentDirty\(false\)/, 'Closing the editor clears draft content changes');
+assert.match(form, /const isFormDirty = isContentDirty \|\| form\.published !== savedPublished/,
+  'A pending publication change has its own dirty state');
 assert.match(screen, /WebBrowser\.openBrowserAsync\(url/, 'Use existing Android browser preview flow');
 assert.match(webPreview, /prefers-reduced-motion/);
 assert.match(webPreview, /preset\.posterSrc/);

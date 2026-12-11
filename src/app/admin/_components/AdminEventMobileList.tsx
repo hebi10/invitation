@@ -10,6 +10,7 @@ import styles from './AdminEventList.module.css';
 
 interface AdminEventMobileListProps {
   pages: InvitationPageSummary[];
+  now: Date;
   selectedSlug: string | null;
   onSelect: (slug: string) => void;
   routes: AppRoutes;
@@ -37,6 +38,7 @@ function getOwnershipLabel(page: InvitationPageSummary) {
 
 export default function AdminEventMobileList({
   pages,
+  now,
   selectedSlug,
   onSelect,
   routes,
@@ -49,7 +51,7 @@ export default function AdminEventMobileList({
       {pages.map((page) => {
         const isSelected = selectedSlug === page.slug;
         const isReadOnlySeed = experience && page.slug.startsWith('demo-seed-');
-        const visibility = getAdminEventVisibility(page);
+        const visibility = getAdminEventVisibility(page, now);
         const reviewLabel = getAdminEventReviewLabel(page);
         const previewHref = experience ? routes.preview(page.slug, page.defaultTheme) : buildEventPreviewPath(page.slug, page.eventType, page.defaultTheme);
 
@@ -75,11 +77,11 @@ export default function AdminEventMobileList({
                 className={styles.eventState}
                 data-state={page.published ? 'published' : 'private'}
               >
-                {page.published ? '공개' : '비공개'}
+                {page.published ? '공개 설정' : '비공개 설정'}
               </span>
             </div>
 
-            <p className={styles.eventMobileCardOwnership}>{getOwnershipLabel(page)}{page.published ? ` · ${!page.displayPeriodEnabled ? '기간 제한 없음' : visibility.label === '만료' ? '노출 종료' : visibility.label}` : ''}</p>
+            <p className={styles.eventMobileCardOwnership}>{getOwnershipLabel(page)} · {visibility.label}</p>
             {reviewLabel ? <p className={styles.eventMobileCardOwnership}>{reviewLabel}</p> : null}
 
             <div className={styles.eventMobileCardActions}>

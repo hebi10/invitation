@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 
 import { INVITATION_PREMIUM_PRICE_LABEL } from './invitationProductPolicy';
 import {
+  MOBILE_BILLING_PAGE_CREATION_PRODUCTS,
   MOBILE_BILLING_PREMIUM_PRICE_KRW,
   MOBILE_BILLING_PRODUCT_IDS,
   type MobileBillingProductId,
@@ -36,9 +37,15 @@ type StoreTransaction = {
 
 class BillingNotChargedError extends Error {}
 
-function isUserCancelledPurchaseError(error: unknown) {
-  return typeof error === 'object' && error !== null &&
-    'code' in error && error.code === 'user-cancelled';
+function getUnchargedCheckoutError(error: unknown) {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return null;
+  if (error.code === 'user-cancelled') {
+    return new BillingNotChargedError('결제를 취소했습니다. 준비가 되면 다시 진행해 주세요.');
+  }
+  if (error.code === 'already-owned') {
+    return new BillingNotChargedError('처리할 이전 결제가 있습니다. 결제 복구에서 이어서 진행해 주세요.');
+  }
+  return null;
 }
 
 export function isDefinitelyUnchargedBillingError(error: unknown) {
@@ -92,9 +99,8 @@ function wireListeners() {
     const checkout = pendingCheckout;
     if (!checkout) return;
     pendingCheckout = null;
-    checkout.reject(isUserCancelledPurchaseError(error)
-      ? new BillingNotChargedError('결제를 취소했습니다. 준비가 되면 다시 진행해 주세요.')
-      : new Error('Google Play 결제 결과를 확인할 수 없습니다. 추가 결제 전에 복구를 이용해 주세요.'));
+    checkout.reject(getUnchargedCheckoutError(error) ??
+      new Error('Google Play 결제 결과를 확인할 수 없습니다. 추가 결제 전에 복구를 이용해 주세요.'));
   });
   listenersRegistered = true;
 }
@@ -160,6 +166,35 @@ export async function getBillingTransactionHistory(options: { appUserId: string 
   };
 }
 
+export async function getRecoverablePremiumCreationPurchase(appUserId: string): Promise<MobileBillingPurchaseResult | null> {
+  if (!appUserId.trim()) throw new Error('고객 계정에 로그인한 뒤 이전 결제를 확인해 주세요.');
+  await ensurePlayConnection();
+  const productId = MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium;
+  const available = await getAvailablePurchases().catch(() => {
+    throw new Error('Google Play 결제 기록을 확인하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.');
+  });
+  const purchases = available.filter(purchase => purchase.productId === productId);
+  if (purchases.length === 0) return null;
+  if (purchases.length !== 1) {
+    throw new Error('복구할 Google Play 거래를 하나로 확정할 수 없습니다. 고객 문의로 확인해 주세요.');
+  }
+
+  const purchase = purchases[0];
+  if (purchase.store === 'google' && purchase.purchaseState === 'pending') {
+    throw new Error('Google Play 결제가 대기 중입니다. 결제가 완료된 뒤 다시 확인해 주세요.');
+  }
+  if (!isPurchased(purchase)) {
+    throw new Error('Google Play 거래 정보를 확인할 수 없습니다. 추가 결제 전에 고객 문의로 확인해 주세요.');
+  }
+
+  const accountId = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, appUserId);
+  if (!('obfuscatedAccountIdAndroid' in purchase) || purchase.obfuscatedAccountIdAndroid !== accountId) {
+    throw new Error('결제한 고객 계정을 확인할 수 없습니다. 결제한 계정으로 로그인하거나 고객 문의로 확인해 주세요.');
+  }
+  trackPurchase(purchase);
+  return { ...toTransaction(purchase), appUserId, productIdentifier: productId };
+}
+
 export async function purchaseBillingProduct(
   productId: MobileBillingProductId,
   options: { appUserId?: string | null; beforeLaunch?: () => Promise<void> } = {},
@@ -181,6 +216,10 @@ export async function purchaseBillingProduct(
       `스토어의 프리미엄 가격이 ${INVITATION_PREMIUM_PRICE_LABEL}으로 확인되지 않아 결제를 중단했습니다.`
     );
   }
+  if (productId === MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium &&
+      await getRecoverablePremiumCreationPurchase(appUserId)) {
+    throw new BillingNotChargedError('처리할 이전 결제가 있습니다. 결제 복구에서 이어서 진행해 주세요.');
+  }
   // The one-way user hash lets the server independently bind the paid token to this account.
   const obfuscatedAccountId = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, appUserId);
   await options.beforeLaunch?.();
@@ -193,9 +232,8 @@ export async function purchaseBillingProduct(
     const handleLaunchError = (error: unknown) => {
       if (pendingCheckout !== checkout) return;
       pendingCheckout = null;
-      checkout.reject(isUserCancelledPurchaseError(error)
-        ? new BillingNotChargedError('결제를 취소했습니다. 준비가 되면 다시 진행해 주세요.')
-        : error instanceof Error ? error : new Error('Google Play 구매 요청을 시작하지 못했습니다.'));
+      checkout.reject(getUnchargedCheckoutError(error) ??
+        (error instanceof Error ? error : new Error('Google Play 구매 요청을 시작하지 못했습니다.')));
     };
     try {
       void requestPurchase({

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '../../../components/ActionButton';
@@ -16,6 +16,7 @@ type OnboardingModalProps = {
   form: ManageFormState;
   isSaving: boolean;
   authError: string | null;
+  conflictRecovery?: ReactNode;
   validationMessage: string | null;
   onClose: () => void;
   onPrevious: () => void;
@@ -31,6 +32,7 @@ export function OnboardingModal({
   form,
   isSaving,
   authError,
+  conflictRecovery,
   validationMessage,
   onClose,
   onPrevious,
@@ -77,6 +79,7 @@ export function OnboardingModal({
         </View>
       )}
     >
+      {conflictRecovery}
       <View style={styles.progressGroup}>
         <View style={styles.progressLabels}>
           <AppText variant="caption" color={palette.textMuted}>운영 시작 안내</AppText>

@@ -66,13 +66,15 @@ expectAll(css, [
 ], 'UI-07-A section layout');
 
 const contentIndex = event.indexOf('<ThemeRenderer');
-const introIndex = event.indexOf('<WeddingIntro');
+const gifIntroIndex = event.indexOf('<PublicInvitationGifIntro');
+const legacyIntroIndex = event.indexOf('<WeddingIntro');
 const musicIndex = event.indexOf('<BackgroundMusic');
-assert.ok(contentIndex >= 0 && contentIndex < introIndex && introIndex < musicIndex,
-  'Intro and music must remain external to public section renderer');
-expectAll(event, ['resolvePublicInvitationIntro', "introDecision.kind === 'gif'",
-  "introDecision.kind === 'legacy-wedding'", '<PublicInvitationGifIntro',
-  '<WeddingIntro', 'shouldRenderMusic', 'alignToInvitation', 'autoPlay'], 'EventInvitationPage');
+assert.ok(contentIndex >= 0 && contentIndex < gifIntroIndex && gifIntroIndex < musicIndex &&
+  contentIndex < legacyIntroIndex && legacyIntroIndex < musicIndex,
+  'Both intros and music must remain external to the public section renderer');
+expectAll(event, ['const introDecision = resolvePublicInvitationIntro(',
+  "introDecision.kind === 'gif'", "introDecision.kind === 'legacy-wedding'", 'shouldRenderMusic',
+  'alignToInvitation', 'autoPlay'], 'EventInvitationPage');
 expectAll(intro, ['role="dialog"', 'aria-modal="true"', 'useDialogLayer(',
   'completeRef.current?.()', '[data-wedding-cover-photo]', 'sessionStorage',
   'prefers-reduced-motion: reduce'], 'WeddingIntro');
