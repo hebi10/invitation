@@ -106,12 +106,17 @@ def measure(page):
       const map = document.querySelector('main[data-design] [data-map-status]');
       const frame = map.querySelector('[class*="viewport"]');
       const control = map.querySelector('button[aria-pressed]');
+      const copy = map.querySelector('[class*="copyButton"]');
+      const providerLinks = map.querySelectorAll('nav[aria-label="지도 바로가기"] a');
       const qa = window.__ui07dMock;
       const box = frame.getBoundingClientRect();
       const main = document.querySelector('main[data-design]').getBoundingClientRect();
       return {
         frame_width: Math.round(box.width * 10) / 10,
         frame_height: Math.round(box.height * 10) / 10,
+        frame_top: box.top,
+        copy_rect: copy?.getBoundingClientRect().toJSON() ?? null,
+        provider_rects: Array.from(providerLinks, link => link.getBoundingClientRect().toJSON()),
         ratio: Math.round(box.width / box.height * 100) / 100,
         main_width: Math.round(main.width * 10) / 10,
         main_left: Math.round(main.left * 10) / 10,
@@ -172,14 +177,14 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
         assert abs(data["main_left"] - (width - 480) / 2) <= 2, data
 
     assert tuple(links.all_text_contents()) == labels, (provider_case, expected_status)
-    viewport = map_surface.locator('[class*="viewport"]').bounding_box()
-    copy_bounds = copy.bounding_box()
-    assert viewport and copy_bounds and copy_bounds["y"] + copy_bounds["height"] <= viewport["y"]
+    # Measure the controls and map in the same layout snapshot after resizing text.
+    frame_top = data["frame_top"]
+    copy_bounds = data["copy_rect"]
+    assert copy_bounds and copy_bounds["bottom"] <= frame_top, ("copy precedes the map", copy_bounds, frame_top)
     assert copy_bounds["height"] >= 47.5 and copy_bounds["width"] >= 47.5
-    for link in links.all():
-        bounds = link.bounding_box()
-        assert bounds and bounds["height"] >= 47.5 and bounds["width"] >= 47.5
-        assert bounds["y"] + bounds["height"] <= viewport["y"], "external links precede the map"
+    for link, bounds in zip(links.all(), data["provider_rects"], strict=True):
+        assert bounds["height"] >= 47.5 and bounds["width"] >= 47.5
+        assert bounds["bottom"] <= frame_top, ("external links precede the map", bounds, frame_top)
         assert link.get_attribute("target") == "_blank"
         assert link.get_attribute("rel") == "noopener noreferrer"
         assert link.get_attribute("href").startswith((
