@@ -135,6 +135,16 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     section = main.locator('[data-wedding-section="schedule"]')
     map_surface = section.locator('[data-map-status]')
     map_surface.wait_for(state="visible", timeout=30000)
+    labels = {
+        "default": ("네이버 지도", "카카오맵", "구글 지도"),
+        "none": (),
+        "naver": ("네이버 지도",),
+        "naver-kakao": ("네이버 지도", "카카오맵"),
+    }[provider_case]
+    links = map_surface.locator('nav[aria-label="지도 바로가기"] a')
+    assert tuple(links.all_text_contents()) == labels, "provider links available before scrolling to map"
+    copy = map_surface.get_by_role("button", name="주소 복사")
+    assert copy.is_visible()
     map_surface.scroll_into_view_if_needed()
 
     expected_status = "failed" if mode == "failure" else "ready"
@@ -161,14 +171,29 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
         assert abs(data["main_width"] - 480) <= 2, data
         assert abs(data["main_left"] - (width - 480) / 2) <= 2, data
 
+    assert tuple(links.all_text_contents()) == labels, (provider_case, expected_status)
+    viewport = map_surface.locator('[class*="viewport"]').bounding_box()
+    copy_bounds = copy.bounding_box()
+    assert viewport and copy_bounds and copy_bounds["y"] + copy_bounds["height"] <= viewport["y"]
+    assert copy_bounds["height"] >= 47.5 and copy_bounds["width"] >= 47.5
+    for link in links.all():
+        bounds = link.bounding_box()
+        assert bounds and bounds["height"] >= 47.5 and bounds["width"] >= 47.5
+        assert bounds["y"] + bounds["height"] <= viewport["y"], "external links precede the map"
+        assert link.get_attribute("target") == "_blank"
+        assert link.get_attribute("rel") == "noopener noreferrer"
+        assert link.get_attribute("href").startswith((
+            "https://map.kakao.com/", "https://map.naver.com/", "https://www.google.com/maps/"
+        ))
+        assert link.locator("svg[aria-hidden='true']").count() == 1, "functional map icon missing"
+
     if mode == "failure":
         assert map_surface.get_by_role("button", name="지도 확대·이동").count() == 0
-        fallback = map_surface.get_by_role("link", name="지도에서 위치 보기")
-        assert fallback.count() == 1 and fallback.is_visible()
-        assert fallback.get_attribute("href").startswith("https://")
-        assert fallback.get_attribute("target") == "_blank"
-        assert fallback.get_attribute("rel") == "noopener noreferrer"
-        assert map_surface.locator('[class*="actions"] a').count() == 0
+        assert map_surface.get_by_text("지도를 불러오지 못했습니다.", exact=True).is_visible()
+        if theme == "simple" and width == 390 and provider_case == "default" and not font_x2:
+            copy.click()
+            map_surface.get_by_text("주소를 복사했습니다.", exact=True).wait_for(state="visible")
+            assert page.evaluate("navigator.clipboard.readText()") == section.locator("address").inner_text()
         if width == 390:
             record["screens"].append(capture(page, theme, width, mode, "fallback", map_surface, provider_case))
         return
@@ -184,33 +209,12 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     assert button.get_attribute("aria-pressed") == "false"
     assert map_surface.locator('[class*="mapHint"]').is_visible()
 
-    labels = {
-        "default": ("네이버 지도", "카카오맵", "구글 지도"),
-        "none": (),
-        "naver": ("네이버 지도",),
-        "naver-kakao": ("네이버 지도", "카카오맵"),
-    }[provider_case]
-    links = map_surface.locator('nav[aria-label="지도 바로가기"] a')
-    assert links.count() == len(labels), (provider_case, links.count())
-    for label in labels:
-        assert map_surface.get_by_role("link", name=label).count() == 1
     directions = map_surface.get_by_role("link", name="카카오맵")
     if "카카오맵" in labels:
         assert directions.is_visible()
         assert "/link/to/" in directions.get_attribute("href")
     if "구글 지도" in labels:
         assert "/maps/dir/" in map_surface.get_by_role("link", name="구글 지도").get_attribute("href")
-    for index in range(links.count()):
-        link = links.nth(index)
-        bounds = link.bounding_box()
-        assert bounds and bounds["height"] >= 47.5 and bounds["width"] >= 47.5
-        assert link.get_attribute("target") == "_blank"
-        assert link.get_attribute("rel") == "noopener noreferrer"
-        assert link.get_attribute("href").startswith((
-            "https://map.kakao.com/", "https://map.naver.com/", "https://www.google.com/maps/"
-        ))
-        assert link.locator("svg[aria-hidden='true']").count() == 1, "functional map icon missing"
-
     if mode == "geocode":
         assert data["geocoder_queries"] == 1, "address fallback should geocode once"
         if "카카오맵" in labels:
@@ -265,6 +269,8 @@ with sync_playwright() as engine:
                  for theme, width, height, mode, font_x2 in cases]
         cases += [(theme, 390, 844, 'coordinates', False, variant)
                   for theme in THEMES for variant in ('none', 'naver', 'naver-kakao')]
+        cases += [('simple', 390, 844, 'failure', False, variant)
+                  for variant in ('none', 'naver', 'naver-kakao')]
         limit = int(os.environ.get("INVITATION_UI07D_LIMIT", "0"))
         if limit > 0:
             cases = cases[:limit]
@@ -280,6 +286,7 @@ with sync_playwright() as engine:
                     viewport={"width": width, "height": height},
                     device_scale_factor=1 if width >= 768 else 2,
                     locale="ko-KR", color_scheme="light", reduced_motion="reduce",
+                    permissions=["clipboard-read", "clipboard-write"],
                 )
                 context.add_init_script(
                     script="(" + FAKE_KAKAO_SDK + ")({ fail: " +

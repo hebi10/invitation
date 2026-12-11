@@ -287,13 +287,14 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
         <h2 id="wedding-schedule-title" className={styles.heading}>오시는 길</h2>
         <div className={styles.scheduleContent}>
           <p className={styles.venueName}>{page.venue}</p>
-          {ceremonyAddress && ceremonyAddress !== page.venue ? <address className={styles.address}>{ceremonyAddress}</address> : null}
+          {ceremonyAddress && ceremonyAddress !== page.venue.trim() ? <address className={styles.address}>{ceremonyAddress}</address> : null}
           {venuePhone ? <a className={styles.venuePhone} href={`tel:${venuePhone}`} aria-label="예식장에 전화하기">{storedContent.ceremonyContact}</a> : null}
         </div>
         {showMap && storedContent.mapHref ? (
           <LocationMap
             appearance={theme === 'emotional' ? 'natural' : theme === 'gyeol' ? 'classic' : theme === 'romantic' || theme === 'classic-r' ? 'photo' : 'basic'}
             address={ceremonyAddress}
+            copyAddress={ceremonyAddress !== page.venue.trim() ? ceremonyAddress : ''}
             venueName={page.venue}
             kakaoMapConfig={pageData?.kakaoMap}
             mapHref={storedContent.mapHref}
