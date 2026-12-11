@@ -39,8 +39,10 @@ import {
   parseAdminEventOwnership,
   parseAdminEventPageSize,
   parseAdminEventPublished,
+  parseAdminEventReview,
   parseAdminEventSort,
   parseAdminEventType,
+  parseAdminEventVisibility,
   shouldIncludeAdminComment,
   type AdminEventFilters,
 } from './_components/adminEventWorkspaceModel';
@@ -146,7 +148,8 @@ export default function AdminPageClient({
     published: parseAdminEventPublished(safeSearchParams.get('published')),
     ownership: parseAdminEventOwnership(safeSearchParams.get('ownership')),
     sort: parseAdminEventSort(safeSearchParams.get('pageSort')),
-    visibility: safeSearchParams.get('visibility') === 'due-soon' ? 'due-soon' : safeSearchParams.get('visibility') === 'expired' ? 'expired' : safeSearchParams.get('visibility') === 'period-error' ? 'period-error' : 'all',
+    visibility: parseAdminEventVisibility(safeSearchParams.get('visibility')),
+    review: parseAdminEventReview(safeSearchParams.get('review')),
   };
   const selectedEventSlug = safeSearchParams.get('event');
   const commentSearch = safeSearchParams.get('commentQ') ?? '';
@@ -544,6 +547,7 @@ export default function AdminPageClient({
               commentsError={commentsError}
               onRetryPages={() => void retryPages()}
               onRetryComments={() => void retryComments()}
+              onRefundAccessChanged={refreshPages}
               onNavigate={navigateQuery}
               createHref={routes.wizardCreate('wedding')}
               refundReviewAccountKey={!experience ? adminUser?.uid : undefined}

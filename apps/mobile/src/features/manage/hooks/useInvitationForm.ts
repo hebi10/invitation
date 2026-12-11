@@ -9,7 +9,9 @@ import {
 } from 'react';
 
 import { useAuth } from '../../../contexts/AuthContext';
+import type { RefreshInvitationDashboardOptions, SaveInvitationConfigResult } from '../../../contexts/InvitationOpsContext';
 import { useIsFocused } from '@react-navigation/native';
+import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
 import type {
   MobileInvitationDashboard,
   MobileInvitationSeed,
@@ -17,8 +19,7 @@ import type {
   PendingManageOnboarding,
 } from '../../../types/mobileInvitation';
 import { buildConfigFromForm } from '../buildConfigFromForm';
-import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
-import { resolveEditorSavePolicy } from '../editorSavePolicy';
+import { rebaseEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
 import { validateEditorRows } from '../editorDelimitedRows';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../editorWeddingDateTime';
 import {
@@ -38,13 +39,23 @@ import {
   type ManageStringFieldKey,
 } from '../shared';
 
+const RELATED_EDITOR_FIELDS: readonly (readonly (keyof ManageFormState)[])[] = [
+  ['weddingDateInput', 'weddingTimeInput', 'legacyWeddingDateTimeLabel'],
+  ['ceremonyAddress', 'mapUrl', 'kakaoLatitude', 'kakaoLongitude', 'kakaoLevel', 'kakaoMarkerTitle'],
+  ['coverImageUrl', 'coverImageThumbnailUrl'],
+  ['sharePreviewImageUrl', 'sharePreviewImageThumbnailUrl'],
+  ['kakaoCardImageUrl', 'kakaoCardImageThumbnailUrl'],
+  ['galleryImages', 'galleryImageThumbnailUrls', 'galleryImagesText'],
+  ['musicCategoryId', 'musicTrackId', 'musicStoragePath'],
+];
+
 type UseInvitationFormOptions = {
   dashboard: MobileInvitationDashboard | null;
   pendingManageOnboarding: PendingManageOnboarding | null;
   dashboardLoading: boolean;
   clearAuthError: () => void;
   clearPendingManageOnboarding: () => void;
-  refreshDashboard: (options?: { includeComments?: boolean }) => Promise<boolean>;
+  refreshDashboard: (options?: RefreshInvitationDashboardOptions) => Promise<boolean>;
   saveCurrentPageConfig: (
     config: MobileInvitationSeed,
     options?: {
@@ -52,7 +63,7 @@ type UseInvitationFormOptions = {
       published?: boolean;
       defaultTheme?: MobileInvitationThemeKey;
     }
-  ) => Promise<boolean>;
+  ) => Promise<SaveInvitationConfigResult>;
   setPublishedState: (published: boolean) => Promise<boolean>;
   setNotice: (message: string) => void;
 };
@@ -71,6 +82,7 @@ export function useInvitationForm({
   const { runHighRiskAction } = useAuth();
   const isFocused = useIsFocused();
   const [form, setFormState] = useState<ManageFormState>(EMPTY_FORM);
+  const formBaselineRef = useRef(EMPTY_FORM);
   const formPageSlugRef = useRef<string | null>(null);
   const formVersionRef = useRef<number | undefined>(undefined);
   const [editorModalVisible, setEditorModalVisible] = useState(false);
@@ -80,40 +92,44 @@ export function useInvitationForm({
   const [onboardingVisible, setOnboardingVisible] = useState(false);
   const [onboardingStepIndex, setOnboardingStepIndex] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
-  const [isFormDirty, setIsFormDirty] = useState(false);
+  const [isContentDirty, setIsContentDirty] = useState(false);
   const [savedPublished, setSavedPublished] = useState(false);
   const [savedIntroPresetId, setSavedIntroPresetId] = useState<InvitationIntroChoice | null>(null);
   const [hasUnknownSavedIntroPreset, setHasUnknownSavedIntroPreset] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [hasSaveConflict, setHasSaveConflict] = useState(false);
+  const [conflictDashboard, setConflictDashboard] = useState<MobileInvitationDashboard | null>(null);
 
   const isEditingForm = editorModalVisible || onboardingVisible;
+  const isFormDirty = isContentDirty || form.published !== savedPublished;
   const isFormHydrationLocked =
     editorModalVisible || editorPreparingVisible || onboardingVisible || isSaving;
+
+  const updateSavedIntroPreset = useCallback((value: unknown) => {
+    const choice = parseInvitationIntroChoice(value);
+    setSavedIntroPresetId(choice);
+    setHasUnknownSavedIntroPreset(typeof value === 'string' && choice === null);
+  }, []);
 
   const hydrateForm = useCallback((nextDashboard: MobileInvitationDashboard | null) => {
     formPageSlugRef.current = nextDashboard?.page.slug ?? null;
     formVersionRef.current = nextDashboard?.page.version;
     setSavedPublished(nextDashboard?.page.published ?? false);
-    const rawIntroPresetId = nextDashboard?.page.config.introPresetId;
-    const savedIntroChoice = parseInvitationIntroChoice(rawIntroPresetId);
-    setSavedIntroPresetId(savedIntroChoice);
-    setHasUnknownSavedIntroPreset(typeof rawIntroPresetId === 'string' && savedIntroChoice === null);
+    updateSavedIntroPreset(nextDashboard?.page.config.introPresetId);
     setLastSavedAt(nextDashboard?.page.lastSavedAt ?? null);
     setSaveFailed(false);
-    if (!nextDashboard) {
-      setFormState(EMPTY_FORM);
-      setIsFormDirty(false);
-      return;
-    }
-
-    setFormState(buildManageFormFromDashboard(nextDashboard));
-    setIsFormDirty(false);
-  }, []);
+    setHasSaveConflict(false);
+    setConflictDashboard(null);
+    const savedForm = nextDashboard ? buildManageFormFromDashboard(nextDashboard) : EMPTY_FORM;
+    formBaselineRef.current = savedForm;
+    setFormState(savedForm);
+    setIsContentDirty(false);
+  }, [updateSavedIntroPreset]);
 
   const markFormDirty = useCallback(() => {
     if (isEditingForm) {
-      setIsFormDirty(true);
+      setIsContentDirty(true);
       setSaveFailed(false);
     }
   }, [isEditingForm]);
@@ -163,12 +179,12 @@ export function useInvitationForm({
   const isLastEditorStep = editorStepIndex === EDITOR_STEPS.length - 1;
 
   useEffect(() => {
-    if (isFormHydrationLocked || isFormDirty) {
+    if (isFormHydrationLocked) {
       return;
     }
 
     hydrateForm(dashboard);
-  }, [dashboard, hydrateForm, isFormDirty, isFormHydrationLocked]);
+  }, [dashboard, hydrateForm, isFormHydrationLocked]);
 
   useEffect(() => {
     if (!isFocused || !dashboard || !pendingManageOnboarding) {
@@ -216,13 +232,13 @@ export function useInvitationForm({
 
   const setPublished = useCallback(
     (published: boolean) => {
-      markFormDirty();
+      setSaveFailed(false);
       setFormState((current) => ({
         ...current,
         published,
       }));
     },
-    [markFormDirty]
+    []
   );
 
   const setDefaultTheme = useCallback(
@@ -296,7 +312,7 @@ export function useInvitationForm({
   );
 
   const requestDashboardSync = useCallback(
-    async (nextNotice?: string, options: { includeComments?: boolean } = {}) => {
+    async (nextNotice?: string, options: RefreshInvitationDashboardOptions = {}) => {
       if (dashboardLoading) {
         return false;
       }
@@ -312,7 +328,7 @@ export function useInvitationForm({
   );
 
   const openEditorModal = useCallback(async () => {
-    if (dashboardLoading || editorModalVisible) {
+    if (dashboardLoading || editorModalVisible || editorPreparingVisible || onboardingVisible) {
       return;
     }
 
@@ -326,14 +342,20 @@ export function useInvitationForm({
     setEditorPreparingVisible(true);
 
     try {
-      if (!dashboard) {
+      const target = { dashboard };
+      if (!target.dashboard) {
         setNotice('운영 데이터를 불러온 뒤 편집 작업을 시작합니다.');
-        const synced = await requestDashboardSync();
+        const synced = await requestDashboardSync(undefined, { onLoaded: (latest) => { target.dashboard = latest; } });
         if (!synced) {
           return;
         }
       }
+      if (!target.dashboard?.permissions.canEditInvitation) {
+        setNotice('현재 연동 상태에서는 내용을 수정할 수 없습니다. 편집 권한이 있는 계정이나 링크로 다시 연결해 주세요.');
+        return;
+      }
 
+      hydrateForm(target.dashboard);
       await new Promise((resolve) => setTimeout(resolve, 120));
       setEditorStepIndex(0);
       setEditorModalVisible(true);
@@ -345,6 +367,9 @@ export function useInvitationForm({
     dashboard,
     dashboardLoading,
     editorModalVisible,
+    editorPreparingVisible,
+    hydrateForm,
+    onboardingVisible,
     requestDashboardSync,
     setNotice,
   ]);
@@ -352,13 +377,13 @@ export function useInvitationForm({
   const closeEditorModal = useCallback(() => {
     setEditorModalVisible(false);
     setEditorStepIndex(0);
-    setIsFormDirty(false);
+    setIsContentDirty(false);
   }, []);
 
   const closeOnboarding = useCallback(() => {
     setOnboardingVisible(false);
     setOnboardingStepIndex(0);
-    setIsFormDirty(false);
+    setIsContentDirty(false);
     clearPendingManageOnboarding();
   }, [clearPendingManageOnboarding]);
 
@@ -374,6 +399,10 @@ export function useInvitationForm({
       }
       if (formPageSlugRef.current !== dashboard.page.slug) {
         setNotice('편집 중인 청첩장이 변경되었습니다. 편집 창을 닫고 현재 청첩장을 다시 열어 주세요.');
+        return false;
+      }
+      if (hasSaveConflict) {
+        setNotice('작성한 내용은 그대로 있습니다. 최신 저장본을 확인한 뒤 다시 저장해 주세요.');
         return false;
       }
 
@@ -419,15 +448,24 @@ export function useInvitationForm({
       });
 
       let saveAttempted = false;
+      let savedVersion: number | undefined;
       const performSave = async () => {
         saveAttempted = true;
         setIsSaving(true);
         try {
-          return await saveCurrentPageConfig(nextConfig, {
+          const result = await saveCurrentPageConfig(nextConfig, {
             expectedVersion: formVersionRef.current,
             published: savePolicy.published,
             defaultTheme: form.defaultTheme,
           });
+          if (result === 'conflict') {
+            setHasSaveConflict(true);
+            setConflictDashboard(null);
+            setNotice('다른 곳에서 먼저 저장했습니다. 작성한 내용은 그대로 있습니다. 최신 저장본을 확인해 주세요.');
+            return false;
+          }
+          savedVersion = result?.version;
+          return result !== null;
         } finally {
           setIsSaving(false);
         }
@@ -451,16 +489,17 @@ export function useInvitationForm({
         return false;
       }
 
-      if (typeof formVersionRef.current === 'number') formVersionRef.current += 1;
+      formVersionRef.current = savedVersion;
+      let savedForm = { ...form, published: savePolicy.published };
       if (form.legacyWeddingDateTimeLabel) {
         const { legacyWeddingDateTimeLabel } = readWeddingDateTimeInputs(nextConfig);
         setFormState(current => ({ ...current, legacyWeddingDateTimeLabel }));
+        savedForm = { ...savedForm, legacyWeddingDateTimeLabel };
       }
+      formBaselineRef.current = savedForm;
       setSavedPublished(savePolicy.published);
-      const persistedIntroChoice = parseInvitationIntroChoice(nextConfig.introPresetId);
-      setSavedIntroPresetId(persistedIntroChoice);
-      setHasUnknownSavedIntroPreset(typeof nextConfig.introPresetId === 'string' && persistedIntroChoice === null);
-      setIsFormDirty(savePolicy.hasPendingPublicationChange);
+      updateSavedIntroPreset(nextConfig.introPresetId);
+      setIsContentDirty(false);
       setSaveFailed(false);
       setLastSavedAt(new Date().toISOString());
 
@@ -478,12 +517,48 @@ export function useInvitationForm({
       closeOnboarding,
       dashboard,
       form,
+      hasSaveConflict,
       runHighRiskAction,
       saveCurrentPageConfig,
       savedPublished,
       setNotice,
+      updateSavedIntroPreset,
     ]
   );
+
+  const reviewSaveConflict = useCallback(async () => {
+    await requestDashboardSync(undefined, {
+      onLoaded: (latest) => {
+        if (formPageSlugRef.current !== latest.page.slug) return;
+        setConflictDashboard(latest);
+        setNotice('최신 저장본을 불러왔습니다. 변경사항을 확인한 뒤 다시 적용해 주세요.');
+      },
+    });
+  }, [requestDashboardSync, setNotice]);
+
+  const conflictChanges = useMemo(() => {
+    if (!conflictDashboard) return null;
+    const latest = buildManageFormFromDashboard(conflictDashboard);
+    const changes = rebaseEditorDraft(formBaselineRef.current, form, latest, RELATED_EDITOR_FIELDS);
+    return { ...changes, latest };
+  }, [conflictDashboard, form]);
+
+  const applySaveConflict = useCallback(() => {
+    if (!conflictDashboard || !conflictChanges || formPageSlugRef.current !== conflictDashboard.page.slug) return;
+    const { form: rebased, latest } = conflictChanges;
+    formBaselineRef.current = latest;
+    formVersionRef.current = conflictDashboard.page.version;
+    setFormState(rebased);
+    setSavedPublished(latest.published);
+    updateSavedIntroPreset(conflictDashboard.page.config.introPresetId);
+    setLastSavedAt(conflictDashboard.page.lastSavedAt ?? null);
+    setIsContentDirty(JSON.stringify({ ...rebased, published: latest.published }) !== JSON.stringify(latest));
+    setHasSaveConflict(false);
+    setConflictDashboard(null);
+    setSaveFailed(false);
+    clearAuthError();
+    setNotice('최신 저장본에 내 변경사항을 적용했습니다. 내용을 확인한 뒤 저장해 주세요.');
+  }, [clearAuthError, conflictChanges, conflictDashboard, setNotice, updateSavedIntroPreset]);
 
   const handleSave = useCallback(async () => {
     const saved = await persistForm({
@@ -552,12 +627,17 @@ export function useInvitationForm({
     onboardingVisible,
     onboardingStepIndex,
     isSaving,
+    isContentDirty,
     isFormDirty,
     savedPublished,
     savedIntroPresetId,
     hasUnknownSavedIntroPreset,
     lastSavedAt,
     saveFailed,
+    hasSaveConflict,
+    conflictChanges,
+    reviewSaveConflict,
+    applySaveConflict,
     onboardingValidationMessage,
     galleryPreviewItems,
     previewGalleryImages,

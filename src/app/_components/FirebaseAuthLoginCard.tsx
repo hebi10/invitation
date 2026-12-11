@@ -18,6 +18,7 @@ interface FirebaseAuthLoginCardProps {
   initialMode?: 'login' | 'register';
   hideTitle?: boolean;
   returnTo?: string | null;
+  mobileSignup?: boolean;
 }
 
 export default function FirebaseAuthLoginCard({
@@ -30,6 +31,7 @@ export default function FirebaseAuthLoginCard({
   initialMode = 'login',
   hideTitle = false,
   returnTo = null,
+  mobileSignup = false,
 }: FirebaseAuthLoginCardProps) {
   const {
     authUser,
@@ -59,9 +61,11 @@ export default function FirebaseAuthLoginCard({
     setCanResendVerification(true);
     setNoticeMessage((currentMessage) =>
       currentMessage ||
-      '회원가입이 완료됐습니다. 이메일 인증 후 관리자가 생성해 연결한 청첩장을 편집할 수 있습니다.'
+      (mobileSignup
+        ? '받은 편지함의 인증 링크를 확인한 뒤 앱에서 로그인해 주세요.'
+        : '회원가입이 완료됐습니다. 이메일 인증 후 관리자가 생성해 연결한 청첩장을 편집할 수 있습니다.')
     );
-  }, [authUser, isRegisterMode]);
+  }, [authUser, isRegisterMode, mobileSignup]);
 
   const handleEmailSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -114,7 +118,9 @@ export default function FirebaseAuthLoginCard({
 
     if (result.alreadyVerified) {
       setCanResendVerification(false);
-      setNoticeMessage('이메일 인증이 이미 완료되었습니다. 내 청첩장 페이지로 이동해 주세요.');
+      setNoticeMessage(mobileSignup
+        ? '이메일 인증이 완료되었습니다. 앱으로 돌아가 가입한 이메일과 비밀번호로 로그인해 주세요.'
+        : '이메일 인증이 이미 완료되었습니다. 내 청첩장 페이지로 이동해 주세요.');
       setLoading(null);
       return;
     }
@@ -134,7 +140,9 @@ export default function FirebaseAuthLoginCard({
     const snapshot = await refreshSession();
     if (snapshot.authUser?.emailVerified) {
       setCanResendVerification(false);
-      setNoticeMessage('이메일 인증이 확인되었습니다. 내 청첩장 페이지로 이동합니다.');
+      setNoticeMessage(mobileSignup
+        ? '이메일 인증이 완료되었습니다. 앱으로 돌아가 가입한 이메일과 비밀번호로 로그인해 주세요.'
+        : '이메일 인증이 확인되었습니다. 내 청첩장 페이지로 이동합니다.');
       setLoading(null);
       return;
     }
@@ -266,18 +274,21 @@ export default function FirebaseAuthLoginCard({
 
       {!isRegisterMode ? <Link className={styles.helper} href={buildCustomerAuthPath('/forgot-password', returnTo)}>비밀번호를 잊으셨나요?</Link> : null}
 
-      <div className={styles.divider}>
-        <span>또는</span>
-      </div>
-
-      <button
-        type="button"
-        className={styles.googleButton}
-        onClick={() => void handleGoogleLogin()}
-        disabled={loading !== null}
-      >
-        {loading === 'google' ? 'Google 로그인 중...' : 'Google로 로그인'}
-      </button>
+      {mobileSignup ? null : (
+        <>
+          <div className={styles.divider}>
+            <span>또는</span>
+          </div>
+          <button
+            type="button"
+            className={styles.googleButton}
+            onClick={() => void handleGoogleLogin()}
+            disabled={loading !== null}
+          >
+            {loading === 'google' ? 'Google 로그인 중...' : 'Google로 로그인'}
+          </button>
+        </>
+      )}
     </section>
   );
 }

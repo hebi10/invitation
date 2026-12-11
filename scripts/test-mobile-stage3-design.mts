@@ -50,7 +50,9 @@ const drafts = read('apps/mobile/src/components/DraftInvitationsSection.tsx');
 const manage = read('apps/mobile/src/features/screens/manage.tsx');
 const capture = read('scripts/capture-mobile-android.py');
 
-assert.match(summary, /themePreviewImages\[themeKey\] \?\? themePreviewImages\.simple/);
+assert.match(summary, /selected && protectedCover && validImageUrl/);
+assert.match(summary, /source=\{\{ uri: validImageUrl \}\}/);
+assert.match(summary, /validImageUrl \? '미리보기 없음' : '사진 없음'/);
 assert.match(summary, /borderColor: selected \? palette\.accent : palette\.cardBorder/);
 assert.match(summary, /styles\.headingRow/);
 assert.match(summary, /periodLabel \? \(/);

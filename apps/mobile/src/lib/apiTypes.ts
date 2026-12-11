@@ -62,6 +62,7 @@ export interface MobileBillingPurchaseReceiptInput {
   productId: MobileBillingProductId;
   transactionId: string;
   purchaseToken?: string;
+  recoveredFromPlay?: true;
 }
 
 export interface MobileCustomerAuthResponse {
