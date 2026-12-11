@@ -157,16 +157,30 @@ def wait_api(description, check, timeout=35):
     raise RuntimeError(f'테스트 API 확인 시간 초과 {description}')
 
 
-def exercise(state):
+def select_preset():
+    press('감성 3', scroll=True)
+    select = wait_for('preset-select', lambda tree: card_action(tree, '이 GIF 선택'), scroll=True)
+    if not capture.tap(select):
+        raise RuntimeError('페이지 넘김 GIF를 선택하지 못했습니다.')
+    wait_for('preset-selected', lambda tree: card_action(tree, '선택됨'))
+
+
+def after_preview(tree):
+    if button(tree, '현재 편집 내용 저장') is not None:
+        return 'editor'
+    if any(label(node) == 'Development servers' and node.get('package') == PACKAGE
+           for node in tree.iter('node')):
+        return 'expo-home'
+    return None
+
+
+def exercise(state, result):
     guide = '/guide?' + urlencode({'editSlug': FIXTURE_SLUG})
     launch('login?' + urlencode({'linkToken': FIXTURE_LINK_TOKEN, 'next': guide}))
     screen('editor-open', '청첩장 편집', timeout=180)
     open_intro()
     screen('initial-saved-preset', '저장된 설정: 미니멀 라인')
-    press('감성 3', scroll=True)
-    select = wait_for('preset-select', lambda tree: card_action(tree, '이 GIF 선택'), scroll=True)
-    if not capture.tap(select):
-        raise RuntimeError('페이지 넘김 GIF를 선택하지 못했습니다.')
+    select_preset()
     screen('preset-selected', PREVIEW, '선택됨')
     press(PREVIEW)
 
@@ -181,9 +195,17 @@ def exercise(state):
         and event.get('replay') == 1 and event.get('status') == 200
         for event in state.snapshot()['events']))
     state.assert_preview_before_save(PRESET)
-    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-    screen('returned-to-editor', '청첩장 편집', PREVIEW)
-    wait_for('draft-still-selected', lambda tree: card_action(tree, '선택됨'))
+    press('Close tab')
+    result['preview_return'] = wait_for('returned-from-preview', after_preview)
+    if result['preview_return'] == 'expo-home':
+        launch(guide.lstrip('/'))
+        screen('editor-reopened-from-expo-home', '청첩장 편집', timeout=140)
+        open_intro()
+        screen('preview-did-not-save', '저장된 설정: 미니멀 라인')
+        select_preset()
+    else:
+        screen('returned-to-editor', '청첩장 편집', PREVIEW)
+        wait_for('draft-still-selected', lambda tree: card_action(tree, '선택됨'))
     press('현재 편집 내용 저장')
     wait_api('선택한 GIF 저장', lambda: state.snapshot()['introPresetId'] == PRESET)
     screen('native-save-complete', '청첩장 편집', '저장됨')
@@ -242,7 +264,7 @@ def main():
                 adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
                 adb('shell', 'wm', 'dismiss-keyguard')
                 adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
-                exercise(state)
+                exercise(state, result)
                 result['status'] = 'passed'
                 print('ANDROID_GIF_INTRO_QA_OK select preview replay versioned-save process-restart', flush=True)
             finally:
