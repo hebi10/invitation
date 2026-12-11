@@ -240,6 +240,7 @@ def exercise(state, result):
     screen('native-save-complete', '청첩장 편집', '저장됨')
     press('닫기')
     screen('saved-manage-screen', '기기 연동 청첩장')
+    press('Android QA 가상 청첩장 정보와 관리 펼치기', scroll=True)
     before_refresh = len(state.snapshot()['events'])
     press('새로고침', scroll=True)
     wait_api('저장 후 서버에서 새 조회', lambda: any(
