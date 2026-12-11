@@ -51,6 +51,13 @@ def swipe(up):
     adb('shell', 'input', 'swipe', str(width // 2), str(start), str(width // 2), str(end), '420')
 
 
+def dismiss_pixel_launcher_anr(tree):
+    if any(label(node) == "Pixel Launcher isn't responding" for node in tree.iter('node')):
+        close = next((node for node in tree.iter('node') if label(node) == 'Close app'), None)
+        return close is not None and capture.tap(close)
+    return False
+
+
 def wait_for(name, match, *, timeout=55, scroll=None):
     deadline = time.monotonic() + timeout
     last_xml = ''
@@ -63,7 +70,8 @@ def wait_for(name, match, *, timeout=55, scroll=None):
         found = match(tree)
         if found is not None:
             return found
-        if capture.dismiss_emulator_quickstep_anr(tree) or capture.dismiss_expo_dialog(tree):
+        if (dismiss_pixel_launcher_anr(tree) or capture.dismiss_emulator_quickstep_anr(tree)
+                or capture.dismiss_expo_dialog(tree)):
             time.sleep(1)
             continue
         for node in tree.iter('node'):
@@ -89,6 +97,7 @@ def button(tree, value, prefix=False):
 
 
 def press(value, *, prefix=False, scroll=None):
+    print(f'Android UI 누르기: {value}', flush=True)
     node = wait_for('button', lambda tree: button(tree, value, prefix), scroll=scroll)
     if not capture.tap(node):
         raise RuntimeError(f'버튼을 누르지 못했습니다. {value}')
