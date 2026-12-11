@@ -19,6 +19,7 @@
 }
 
 .eventAdvancedToggle { display: none; }
+.eventAppliedFilters, .compactEventContext { display: none; }
 .eventListControls { display: grid; grid-template-columns: repeat(2, minmax(132px, 180px)); justify-content: end; gap: 12px; }
 
 .eventSearchField,
@@ -205,6 +206,7 @@
   .eventListTable th:nth-child(4) { width: 22%; }
   .eventListTable th:last-child { width: 34%; }
   .eventSelectButton { min-width: 0; max-width: 100%; width: 100%; }
+  .compactEventContext { display: block; margin-top: 4px; color: var(--admin-color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
   .rowActions { flex-wrap: wrap; gap: 4px 10px; }
   .visibility { white-space: normal; overflow-wrap: anywhere; }
 }
@@ -216,6 +218,7 @@
   .eventAdvancedFilterGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eventAdvancedFilterGrid[data-expanded='false'] { display: none; }
   .eventAdvancedToggle { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--admin-color-text); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .eventAppliedFilters { display: block; margin: 0; font-size: 13px; color: var(--admin-color-text-secondary); }
   .eventListControls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eventFilters input, .eventFilters select { font-size: 16px; }
   .eventListFrame { display: none; }

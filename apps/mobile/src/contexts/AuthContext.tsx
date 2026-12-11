@@ -26,7 +26,7 @@ import {
   upsertLinkedInvitationCard,
 } from '../lib/linkedInvitationCards';
 import { getStoredJson, setStoredJson, setStoredString } from '../lib/storage';
-import { isInvalidAuthError } from '../lib/apiErrors';
+import { isInvalidAuthError, MobileApiError } from '../lib/apiErrors';
 import type { MobileClientEditorPermissions } from '../../../../src/types/mobileClientEditor';
 import type {
   MobileBillingPageCreationResponse,
@@ -82,7 +82,7 @@ type AuthContextValue = {
   initialDashboardSeed: AuthInitialDashboardSeed | null;
   loginCustomer: (email: string, password: string) => Promise<boolean>;
   logoutCustomer: () => Promise<void>;
-  getCustomerIdToken: () => Promise<string | null>;
+  getCustomerIdToken: (options?: { forceRefresh?: boolean }) => Promise<string | null>;
   activateOwnedInvitation: (slug: string) => Promise<boolean>;
   loginWithLinkToken: (linkToken: string, options?: { signal?: AbortSignal }) => Promise<boolean>;
   createInvitationPage: (
@@ -452,7 +452,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const refreshCustomerSession = useCallback(
-    async (candidateSession: MobileCustomerAuthSession) => {
+    async (candidateSession: MobileCustomerAuthSession, forceRefresh = false) => {
       const revision = customerAuthRevisionRef.current;
       const isCurrent = () => revision === customerAuthRevisionRef.current &&
         (!customerSessionRef.current || customerSessionRef.current.uid === candidateSession.uid);
@@ -462,17 +462,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return null;
       }
 
-      if (!hasCustomerSessionExpired(candidateSession)) {
-        if (!isCurrent()) return null;
-        updateCustomerSession(candidateSession);
-        return candidateSession;
-      }
-
       const inFlight = customerRefreshInFlightRef.current;
       if (inFlight &&
           inFlight.revision === revision &&
           inFlight.refreshToken === candidateSession.refreshToken) {
         return inFlight.promise;
+      }
+
+      if (!forceRefresh && !hasCustomerSessionExpired(candidateSession)) {
+        if (!isCurrent()) return null;
+        updateCustomerSession(candidateSession);
+        return candidateSession;
       }
 
       setIsCustomerAuthenticating(true);
@@ -495,7 +495,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           if (isInvalidAuthError(error)) {
             await clearCustomerSession();
           } else {
-            // Retain the refresh token for later retry, never reuse the expired ID token.
+            // Retain the session for a later retry. This check must return no token.
             updateCustomerSession(candidateSession);
           }
           setCustomerAuthError(
@@ -531,11 +531,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     ]
   );
 
-  const getCustomerIdToken = useCallback(async () => {
+  const getCustomerIdToken = useCallback(async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
     const currentCustomerSession = customerSessionRef.current;
     if (!currentCustomerSession) return null;
     const revision = customerAuthRevisionRef.current;
-    const refreshedSession = await refreshCustomerSession(currentCustomerSession);
+    const refreshedSession = await refreshCustomerSession(currentCustomerSession, forceRefresh);
     if (!refreshedSession || revision !== customerAuthRevisionRef.current ||
         refreshedSession.uid !== customerSessionRef.current?.uid) {
       return null;
@@ -635,9 +635,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const loginCustomer = useCallback(
     async (email: string, password: string) => {
       const normalizedEmail = email.trim();
-      const normalizedPassword = password.trim();
 
-      if (!normalizedEmail || !normalizedPassword) {
+      if (!normalizedEmail || !password) {
         setCustomerAuthError('이메일과 비밀번호를 입력해 주세요.');
         return false;
       }
@@ -645,21 +644,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const revision = ++customerAuthRevisionRef.current;
       customerRefreshInFlightRef.current = null;
       setIsCustomerAuthenticating(true);
+      setCustomerAuthError(null);
 
       try {
         const response = await loginMobileCustomerAuth(
           apiBaseUrl,
           normalizedEmail,
-          normalizedPassword
+          password
         );
         if (revision !== customerAuthRevisionRef.current) return false;
         return await applyCustomerAuthSession(response.session, revision);
       } catch (error) {
         if (revision === customerAuthRevisionRef.current) {
           setCustomerAuthError(
-            error instanceof Error
+            error instanceof MobileApiError
               ? error.message
-              : '고객 로그인에 실패했습니다. 다시 시도해 주세요.'
+              : '고객 계정에 로그인하지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.'
           );
         }
         return false;

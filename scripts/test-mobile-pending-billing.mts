@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import * as billingProducts from '../src/lib/mobileBillingProducts.ts';
 import type {
   MobileInvitationCreationInput,
   MobileInvitationCreationResponse,
@@ -23,7 +24,19 @@ let history: { productIdentifier: string; transactionIdentifier: string; purchas
 let consumed = 0;
 let historyRequestDate = new Date().toISOString();
 type BeforeLaunch = () => Promise<void>;
-type TestReceipt = { appUserId: string; productId: string; transactionId: string; purchaseToken?: string };
+type TestReceipt = {
+  appUserId: string;
+  productId: string;
+  transactionId: string;
+  purchaseToken?: string;
+  recoveredFromPlay?: true;
+};
+let playRecovery: {
+  appUserId: string;
+  productIdentifier: string;
+  transactionIdentifier: string;
+  purchaseToken: string;
+} | null = null;
 type TestPurchase = (beforeLaunch?: BeforeLaunch) => Promise<{
   appUserId: string;
   productIdentifier: string;
@@ -35,9 +48,10 @@ function loadModule() {
   const exports: Record<string, unknown> = {};
   runInNewContext(source, { exports, require: (id: string) => id === './billing' ? ({
     getBillingTransactionHistory: async () => ({ transactions: history, requestDate: historyRequestDate }),
+    getRecoverablePremiumCreationPurchase: async () => playRecovery,
     finishBillingPurchase: async (token: string) => { assert.ok(token); consumed += 1; },
     isDefinitelyUnchargedBillingError: (error: { userCancelled?: boolean }) => error?.userCancelled === true,
-  }) : id === './apiCore' ? apiExports : ({
+  }) : id === './apiCore' ? apiExports : id === './mobileBillingProducts' ? billingProducts : ({
     getStoredString: async () => stored,
     setStoredString: async (_key: string, value: string | null) => {
       if ((value && failReceiptStorage) || (value === null && failClearStorage)) throw new Error('storage unavailable');
@@ -49,6 +63,10 @@ function loadModule() {
       purchase: TestPurchase;
       fulfill: (receipt: TestReceipt) => Promise<T>;
     }) => Promise<T>;
+    getCreationBillingRecoveryState: (scope: object) => Promise<'none' | 'local' | 'store'>;
+    recoverCreationBillingPurchase: <T>(scope: object, input: () => MobileInvitationCreationInput, fulfill: (
+      request: { target: { input: MobileInvitationCreationInput } }, receipt: TestReceipt,
+    ) => Promise<T>) => Promise<T>;
     getPendingBillingRequest: (scope: object) => Promise<{ target: { input: { slugBase: string } } } | null>;
     recoverPendingBillingPurchase: <T>(scope: object, fulfill: (
       request: { target: { input: { slugBase: string } } },
@@ -356,5 +374,65 @@ assert.equal(appliedSessions.length, 2, 'An unresolved grant must not apply an e
 assert.equal(consumed, beforeConsumedCrash + 1, 'An unresolved grant must not consume the purchase');
 assert.ok(stored?.includes('google-token-paid'), 'A purchase requiring review must retain its receipt');
 assert.equal(responses.length, 0);
+
+stored = null;
+assert.equal(typeof loadModule().getCreationBillingRecoveryState, 'function',
+  'A reinstall must check Play when the local purchase journal is empty');
+assert.equal(await loadModule().getCreationBillingRecoveryState(paidScope), 'none');
+await assert.rejects(loadModule().recoverCreationBillingPurchase(
+  paidScope, () => paidCreationRequest.target.input, async () => assert.fail('An empty Play query must never grant a page'),
+), /결제/);
+assert.equal(stored, null);
+
+playRecovery = {
+  appUserId: 'customer', productIdentifier: 'page_creation_premium',
+  transactionIdentifier: 'play-reinstall-token', purchaseToken: 'play-reinstall-token',
+};
+assert.equal(await loadModule().getCreationBillingRecoveryState(paidScope), 'store');
+assert.equal(stored, null, 'Discovery must not write a receipt or start a new purchase');
+history = [{
+  productIdentifier: 'page_creation_premium', transactionIdentifier: 'play-reinstall-token',
+  purchaseToken: 'play-reinstall-token', purchaseDate: '2026-11-30T00:00:00Z',
+}];
+const beforeCheckoutRace = purchases;
+await assert.rejects(load()(paidCreationRequest, {
+  purchase: createPurchase,
+  fulfill: async () => assert.fail('A new checkout cannot grant the existing Play purchase'),
+}), /복구/);
+assert.equal(purchases, beforeCheckoutRace, 'A Play purchase appearing during preparation must prevent the new charge');
+assert.equal(stored, null, 'A blocked checkout cannot replace the recovered store purchase with its own local intent');
+history = [];
+
+const restoreDraft = { ...paidCreationRequest.target.input, slugBase: 'recovered-after-reinstall' };
+const beforeStoreRecovery = { purchased: purchases, consumed };
+await assert.rejects(loadModule().recoverCreationBillingPurchase(paidScope, () => restoreDraft, async (request, receipt) => {
+  assert.equal(request.target.input.slugBase, restoreDraft.slugBase);
+  assert.equal(receipt.purchaseToken, 'play-reinstall-token');
+  assert.equal(receipt.recoveredFromPlay, true);
+  assert.ok(stored?.includes(restoreDraft.slugBase), 'Persist the recovered target before attempting fulfillment');
+  throw new Error('offline');
+}), /다시/);
+assert.equal(purchases, beforeStoreRecovery.purchased);
+assert.equal(consumed, beforeStoreRecovery.consumed, 'An unverified recovered receipt must remain unconsumed');
+assert.equal(await loadModule().getCreationBillingRecoveryState(paidScope), 'local');
+await assert.rejects(loadModule().getCreationBillingRecoveryState({ ...paidScope, appUserId: 'other' }), /계정/);
+await assert.rejects(loadModule().recoverCreationBillingPurchase(
+  { ...paidScope, appUserId: 'other' }, () => restoreDraft, async () => assert.fail('Another account cannot use the recovered receipt'),
+), /계정/);
+playRecovery = null;
+const completed = await loadModule().recoverCreationBillingPurchase(
+  paidScope,
+  () => assert.fail('Use the existing journal after a retry'),
+  async (request, receipt) => {
+    assert.equal(request.target.input.slugBase, restoreDraft.slugBase);
+    assert.equal(receipt.purchaseToken, 'play-reinstall-token');
+    assert.equal(receipt.recoveredFromPlay, true, 'Preserve the stricter recovery policy across retries');
+    return 'recovered-page';
+  },
+);
+assert.equal(completed, 'recovered-page');
+assert.equal(purchases, beforeStoreRecovery.purchased);
+assert.equal(consumed, beforeStoreRecovery.consumed + 1);
+assert.equal(stored, null);
 
 console.log('billing preparation, purchase recovery and paid creation response checks passed (no payments)');

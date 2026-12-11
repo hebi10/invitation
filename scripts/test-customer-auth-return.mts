@@ -145,6 +145,20 @@ assert.deepEqual(mount(loginFile, { ...loginProps, initialMode: 'register' }, '/
   'Unverified registration must keep waiting for email verification');
 assert.deepEqual(mount(loginFile, { ...loginProps, initialMode: 'register' }, '/signup', true).redirects, ['/my-invitations'],
   'Verified registration must retain its dashboard fallback');
+assert.doesNotMatch(
+  mount(loginFile, { ...loginProps, initialMode: 'register', mobileReturn: true }, '/signup?from=mobile').text(),
+  /Google로 로그인/,
+  'Mobile signup must offer a credential that the Android app supports'
+);
+const verifiedMobileSignup = mount(loginFile, { ...loginProps, initialMode: 'register', mobileReturn: true }, '/signup?from=mobile', true);
+assert.match(verifiedMobileSignup.text(), /이미 이메일과 비밀번호로 가입하고 인증했다면 앱에서 같은 정보로 로그인/,
+  'Returning mobile signup customers must see the next step after verification');
+assert.match(verifiedMobileSignup.text(), /이메일 비밀번호 회원가입/,
+  'A verified web session must still be able to register an app credential');
+assert.match(mount(loginFile, { ...loginProps, initialMode: 'register' }, '/signup').text(), /Google로 로그인/,
+  'Ordinary web signup must preserve Google login');
+assert.match(mount(loginFile, { ...loginProps, mobileReturn: true }, '/login?from=mobile').text(), /Google로 로그인/,
+  'The special signup flow must not change other web login entry points');
 assert.deepEqual(mount(loginFile, loginProps, loginPath, true, false).redirects, [connectReturn],
   'The connect screen must retain responsibility for verification when returning from login');
 assert.equal(buildConnectReturnTo('wedding-example', 'recovery-token_123'), connectReturn);

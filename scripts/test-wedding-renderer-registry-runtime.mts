@@ -127,6 +127,7 @@ for (const { key: theme } of WEDDING_THEME_CLOSING_DEFINITIONS) {
     ));
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${theme} must expose exactly one cover heading`);
     assert.ok(html.includes(page.groomName) && html.includes(page.brideName));
+    assert.doesNotMatch(html, /디자인 확인용 예시 청첩장/);
     assert.ok(html.includes('tel:01000000000') && html.includes('sms:01000000000'));
     for (const section of ['invitation', 'contact', 'gallery', 'schedule', 'gift', 'guestbook']) {
       assert.equal((html.match(new RegExp(`data-wedding-section="${section}"`, 'g')) ?? []).length, 1,
@@ -142,6 +143,14 @@ for (const { key: theme } of WEDDING_THEME_CLOSING_DEFINITIONS) {
     const cover = html.match(/<section[^>]*aria-labelledby="wedding-cover-title"[\s\S]*?<\/section>/)?.[0];
     assert.ok(heading && cover, `${theme} must render an accessible cover`);
     renderedCovers.add(cover);
+
+    const sampleState = { ...(state as object), pageConfig: { ...page, slug: 'shin-minje-kim-hyunji' } } as never;
+    const sampleHtml = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: queryClient },
+      React.createElement(getWeddingThemeRenderer(theme), { state: sampleState, options: { theme } })
+    ));
+    assert.match(sampleHtml, /디자인 확인용 예시 청첩장/);
+    assert.match(sampleHtml, /샘플 방명록 · 작성한 글은 저장되지 않습니다/);
+    assert.doesNotMatch(sampleHtml, /축하 메시지 새로고침/);
   } finally {
     queryClient.clear();
   }

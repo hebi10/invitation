@@ -1,6 +1,12 @@
 import type { Comment } from '@/services/commentService';
 import type { InvitationPageSummary } from '@/services/invitationPageService';
-import { getAdminEventCounts, getAdminEventVisibility } from './adminEventWorkspaceModel';
+import {
+  ADMIN_EVENT_REVIEW_LABELS,
+  getAdminEventCountQuery,
+  getAdminEventCounts,
+  getAdminEventVisibility,
+  type AdminEventCountFilter,
+} from './adminEventWorkspaceModel';
 import { formatDateTime } from './adminPageUtils';
 import AdminQueryState from './AdminQueryState';
 import AdminRefundReview from './AdminRefundReview';
@@ -15,22 +21,23 @@ interface AdminOverviewProps {
   commentsError: Error | null;
   onRetryPages: () => void;
   onRetryComments: () => void;
+  onRefundAccessChanged: () => Promise<void>;
   onNavigate: (query: Record<string, string | null>) => void;
   createHref: string;
   refundReviewAccountKey?: string;
 }
 
-const EVENT_QUERY: Record<string, string | null> = {
-  view: null, section: 'events', tab: 'pages', event: null, detail: null,
-  page: '1', pageQ: null, pageType: null, pageCategory: null,
-  published: null, ownership: null, visibility: null, pageSort: 'updated',
+const EVENT_QUERY = {
+  ...getAdminEventCountQuery('all'),
+  view: null, section: 'events', tab: 'pages',
 };
 
 export default function AdminOverview({
   pages, comments, pagesLoading, commentsLoading, pagesError, commentsError,
-  onRetryPages, onRetryComments, onNavigate, createHref, refundReviewAccountKey,
+  onRetryPages, onRetryComments, onRefundAccessChanged, onNavigate, createHref, refundReviewAccountKey,
 }: AdminOverviewProps) {
-  const counts = getAdminEventCounts(pages);
+  const now = new Date();
+  const counts = getAdminEventCounts(pages, now);
   const recentPages = [...pages]
     .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0))
     .slice(0, 5);
@@ -38,18 +45,26 @@ export default function AdminOverview({
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 5);
   const pageNames = new Map(pages.map((page) => [page.slug, page.displayName]));
-  const attentionItems: Array<{ label: string; count: number; query: Record<string, string | null> }> = [
-    { label: '고객 미연결', count: counts.unassigned, query: { ownership: 'unassigned' } },
-    { label: '7일 내 종료', count: pages.filter((page) => getAdminEventVisibility(page).label === '곧 종료').length, query: { visibility: 'due-soon' } },
-    { label: '기간 확인 필요', count: pages.filter((page) => getAdminEventVisibility(page).label === '기간 확인 필요').length, query: { visibility: 'period-error' } },
-  ];
-  const summaryItems: Array<{ label: string; value: number; query: Record<string, string | null> }> = [
-    { label: '전체 이벤트', value: counts.total, query: {} },
-    { label: '공개 설정', value: counts.published, query: { published: 'published' } },
-    { label: '비공개', value: counts.private, query: { published: 'private' } },
-    { label: '노출 종료', value: pages.filter((page) => getAdminEventVisibility(page).label === '만료').length, query: { visibility: 'expired' } },
-    { label: '고객 미연결', value: counts.unassigned, query: { ownership: 'unassigned' } },
-  ];
+  const reviewItems = [
+    { label: ADMIN_EVENT_REVIEW_LABELS.pending, count: counts.review.pending, filter: 'pending' },
+    { label: ADMIN_EVENT_REVIEW_LABELS.stale, count: counts.review.stale, filter: 'stale' },
+  ] as const;
+  const attentionItems = [
+    { label: '고객 미연결', count: counts.unassigned, filter: 'unassigned' },
+    { label: '7일 내 종료', count: counts.visibility['due-soon'], filter: 'due-soon' },
+    { label: '기간 확인 필요', count: counts.visibility['period-error'], filter: 'period-error' },
+    { label: '이용 보류', count: counts.visibility.held, filter: 'held' },
+  ] as const;
+  const summaryItems = [
+    { label: '전체 이벤트', value: counts.total, filter: 'all' },
+    { label: '공개 설정', value: counts.published, filter: 'published' },
+    { label: '하객에게 노출 중', value: counts.visibility.live, filter: 'live' },
+    { label: '비공개 설정', value: counts.private, filter: 'private' },
+    { label: '노출 종료', value: counts.visibility.expired, filter: 'expired' },
+  ] as const;
+  const openEvents = (filter: AdminEventCountFilter) => onNavigate({
+    ...EVENT_QUERY, ...getAdminEventCountQuery(filter),
+  });
   const openComments = (slug?: string) => onNavigate({
     view: null, section: 'events', tab: 'comments', event: null,
     commentPageSlug: slug ?? 'all', commentPage: '1', commentQ: null,
@@ -59,16 +74,28 @@ export default function AdminOverview({
   return (
     <div className={styles.overview}>
       <header className={styles.header}>
-        <div><h1>운영 홈</h1><p>이벤트 현황과 최근 소식을 확인하고 필요한 작업으로 이동하세요.</p></div>
+        <h1>운영 홈</h1>
         <a className="admin-button admin-button-primary" href={createHref} target="_blank" rel="noopener noreferrer">새 이벤트</a>
       </header>
+      {!pagesLoading && !pagesError ? (
+        <section className={styles.reviews} aria-labelledby="review-queue-title">
+          <h2 id="review-queue-title">공개 검토 요청</h2>
+          <div className={`${styles.summary} ${styles.reviewCounts}`}>
+            {reviewItems.map((item) => (
+              <button key={item.filter} type="button" onClick={() => openEvents(item.filter)}>
+                <span>{item.label}</span><strong>{item.count}<small>건</small></strong>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <section aria-label="이벤트 운영 현황">
         <AdminQueryState loading={pagesLoading} error={pagesError} empty={false}
           emptyTitle="" emptyDescription="" onRetry={onRetryPages} />
         {!pagesLoading && !pagesError && (
           <div className={styles.summary}>
             {summaryItems.map((item) => (
-              <button key={item.label} type="button" onClick={() => onNavigate({ ...EVENT_QUERY, ...item.query })}>
+              <button key={item.filter} type="button" onClick={() => openEvents(item.filter)}>
                 <span>{item.label}</span><strong>{item.value}<small>건</small></strong>
               </button>
             ))}
@@ -77,11 +104,12 @@ export default function AdminOverview({
       </section>
       {!pagesLoading && !pagesError ? <section className={styles.attention} aria-label="확인이 필요한 작업">
         <h2>확인이 필요한 작업</h2>
-        <div>{attentionItems.map((item) => <button key={item.label} type="button" onClick={() => onNavigate({ ...EVENT_QUERY, ...item.query })}>
+        <div>{attentionItems.map((item) => <button key={item.filter} type="button" onClick={() => openEvents(item.filter)}>
           {item.label} {item.count}건 보기
         </button>)}</div>
       </section> : null}
-      {refundReviewAccountKey ? <AdminRefundReview key={refundReviewAccountKey} /> : null}
+      {refundReviewAccountKey ? <AdminRefundReview key={refundReviewAccountKey}
+        onAccessChanged={onRefundAccessChanged} /> : null}
       <div className={styles.columns}>
         <section aria-labelledby="recent-events-title">
           <div className={styles.sectionHeading}>
@@ -101,7 +129,7 @@ export default function AdminOverview({
                       <span>{page.date}{page.venue ? ` · ${page.venue}` : ''}</span>
                       <small>{page.updatedAt ? `${formatDateTime(page.updatedAt)} 수정` : '수정일 정보 없음'}</small>
                     </span>
-                    <span className={styles.state}>{getAdminEventVisibility(page).label}</span>
+                    <span className={styles.state}>{getAdminEventVisibility(page, now).label}</span>
                   </button>
                 </li>
               ))}

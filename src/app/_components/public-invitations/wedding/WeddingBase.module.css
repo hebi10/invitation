@@ -228,6 +228,15 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page { --section-space: clamp(60px, 17vw, 82px); }
 .invitationSection, .scheduleSection, .container { padding-top: var(--section-space); }
 .heading, .title { font-size: 16px; margin-bottom: 26px; letter-spacing: .06em; }
+.sampleNotice {
+  margin: 0;
+  padding: 10px 20px;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 .quickLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; padding: 22px 16px 0; }
 .quickLinks a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 8px; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 5px; }
 .page [id] { scroll-margin-top: max(72px, env(safe-area-inset-top)); }
@@ -2289,5 +2298,18 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   }
   .page:is([data-design='romantic'], [data-design='gyeol']) .quickLinks a {
     font-size: 12px;
+  }
+}
+
+.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks a[href='#wedding-location'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 500;
+}
+
+@media (max-width: 599px) {
+  .page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks {
+    margin-top: 12px;
   }
 }
