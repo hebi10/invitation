@@ -13,7 +13,7 @@ const statusLabels = { processing: '지급 처리 중', fulfilled: '지급 기�
 const kindLabels = { pageCreation: '청첩장 제작', ticketPack: '기존 티켓', periodExtension: '기존 기간 연장' } as const;
 const PAGE_SIZE = 30;
 
-export default function AdminRefundReview() {
+export default function AdminRefundReview({ onAccessChanged }: { onAccessChanged: () => Promise<void> }) {
   const [result, setResult] = useState<AdminRefundReviewResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -63,10 +63,11 @@ export default function AdminRefundReview() {
       });
       if (!confirmed || !mounted.current) return;
       await changeRefundAccess(action, id, releaseReason || undefined);
+      const refreshEvents = onAccessChanged();
       if (!mounted.current) return;
       showToast({ title: action === 'hold' ? '이용 보류 처리 완료' : '보류 해제 완료', tone: 'success' });
       setReleaseReason('');
-      const next = await getRefundAccessState();
+      const [next] = await Promise.all([getRefundAccessState(), refreshEvents]);
       if (mounted.current) setAccessState(next);
     } catch (error) {
       if (mounted.current) {

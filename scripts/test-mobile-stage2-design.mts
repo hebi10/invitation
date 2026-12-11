@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { findGuideSamplePageUrl, homeSampleThemeKeys } from '../apps/mobile/src/constants/content.ts';
 
 const source = (filename: string) => readFileSync(path.join(process.cwd(), filename), 'utf8');
 
@@ -11,17 +12,30 @@ const account = source('apps/mobile/src/components/AccountInvitationsSection.tsx
 const recent = source('apps/mobile/src/features/login/components/RecentLinkedInvitationsSection.tsx');
 const drafts = source('apps/mobile/src/components/DraftInvitationsSection.tsx');
 const gallery = source('apps/mobile/src/components/ThemePreviewGallery.tsx');
+const summary = source('apps/mobile/src/components/InvitationSummaryCard.tsx');
 const create = source('apps/mobile/src/app/(tabs)/create.tsx');
 const mypage = source('apps/mobile/src/app/(tabs)/guide.tsx');
 const tabs = source('apps/mobile/src/app/(tabs)/_layout.tsx');
-const themeMetadata = source('src/lib/invitationThemes.ts');
+const mobileContent = source('apps/mobile/src/constants/content.ts');
+const settings = source('apps/mobile/src/features/screens/settings.tsx');
+const completed = source('apps/mobile/src/features/create/components/CreationCompletedView.tsx');
 
-assert.ok(home.indexOf('<DraftInvitationsSection />') < home.indexOf('<WeddingIntroHero />'),
-  'Existing drafts must remain accessible before the editorial home hero.');
-assert.ok(home.indexOf('<WeddingIntroHero />') < home.indexOf('<ThemePreviewGallery />'),
-  'New users should see the editorial introduction before live theme previews.');
-assert.match(home, /기존 청첩장 연결/);
-assert.match(home, /새 청첩장 만들기/);
+assert.match(home,
+  /새 청첩장 만들기[\s\S]*?<ThemePreviewGallery\s+variant="compact"\s*\/>[\s\S]*?기존 청첩장 연결[\s\S]*?마이페이지에서 내 청첩장 관리[\s\S]*?<DraftInvitationsSection\s*\/>/,
+  '홈은 새 청첩장 만들기, 디자인 미리보기, 기존 청첩장 연결, 내 청첩장 관리, 기존 초안 순서여야 합니다.');
+assert.doesNotMatch(home, /<WeddingIntroHero\b/);
+assert.match(mobileContent,
+  /export const homeSampleThemeKeys\s*=\s*\[\s*'simple',\s*'classic-r',\s*'romantic',\s*'gyeol',\s*'emotional',?\s*\]\s*as const/,
+  '홈에서 다섯 디자인을 승인된 순서로 제공해야 합니다.');
+assert.match(create, /웨딩 디자인 미리보기/);
+for (const screen of [create, settings, completed]) {
+  assert.match(screen, /웨딩 디자인 \{designThemes\.length\}종/,
+    '상품 디자인 수는 실제 선택 가능한 디자인에서 가져와야 합니다.');
+}
+assert.match(create, /showDesignPreview\s*\?\s*\([\s\S]*?<WeddingIntroHero\s*\/>[\s\S]*?<ThemePreviewGallery\s*\/>/,
+  '만들기 화면의 상세 디자인 샘플은 사용자가 미리보기를 열었을 때 보여야 합니다.');
+assert.doesNotMatch(summary, /themePreviewImages/);
+assert.match(summary, /사진 없음/);
 
 assert.match(hero, /import \{ themePreviewImages \} from '\.\.\/constants\/themePreviewImages'/);
 assert.match(hero, /source=\{themePreviewImages\.simple\}/);
@@ -34,19 +48,23 @@ const previewImages = source('apps/mobile/src/constants/themePreviewImages.ts');
 assert.match(previewImages, /theme-previews\/simple\.jpg/);
 assert.match(previewImages, /theme-previews\/romantic\.jpg/);
 const androidCapture = source('scripts/capture-mobile-android.py');
-assert.match(androidCapture, /신민제·김현지 공개 샘플/);
+assert.match(androidCapture, /'my-invitations', '', \['홈', '새 청첩장 만들기'\]/);
 assert.doesNotMatch(androidCapture, /MODERN WEDDING EDITORIAL/);
-assert.match(home, /INVITATION_PREMIUM_PRICE_LABEL/);
-assert.match(home, /INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS/);
-assert.ok(home.indexOf('<WeddingIntroHero />') < home.indexOf('title="프리미엄 청첩장"'));
+assert.match(home, /\{INVITATION_PREMIUM_PRICE_LABEL\}/);
+assert.match(home, /생성일부터\s*\{INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS\}개월/);
 assert.match(home, /title="Invitation"/);
 assert.ok(hero.indexOf('<View style={styles.previews}>') < hero.indexOf('<View style={styles.copy}>'));
 assert.match(hero, /borderRadius:\s*0/);
 assert.match(gallery, /themePreviewImages\[theme\.key\]/);
-assert.match(gallery, /Math\.floor\(\(width - 76\) \/ 2\)/);
 assert.match(gallery, /findGuideSamplePageUrl/);
+assert.match(gallery, /homeSampleThemeKeys[\s\S]*?<Pressable\b/);
+const sampleCard = gallery.match(/<Pressable\b[\s\S]*?<\/Pressable>/)?.[0] ?? '';
+assert.match(sampleCard, /accessibilityRole="button"/);
+assert.match(sampleCard, /accessibilityLabel=\{[^\n]*theme\.label/);
+assert.match(sampleCard, /onPress=\{[^\n]*openPreview\(/,
+  '홈 디자인 카드 자체를 누르면 해당 공개 샘플이 열려야 합니다.');
+assert.match(gallery, /WebBrowser\.openBrowserAsync\(url,/);
 assert.match(gallery, /샘플 보기를 누르면 신민제·김현지의 공개 샘플 청첩장이 열립니다/);
-assert.match(home, /신민제·김현지 샘플 청첩장/);
 const sampleCapture = source('scripts/capture-clean-wedding-previews.mjs');
 assert.match(sampleCapture, /sampleSlug = 'shin-minje-kim-hyunji'/);
 assert.match(sampleCapture, /text\.includes\('신민제'\) && text\.includes\('김현지'\)/);
@@ -62,7 +80,7 @@ assert.match(account, /accessibilityRole="alert"/);
 
 assert.match(create, /고객 계정 로그인 → Google Play 결제 → 청첩장 정보 입력/);
 assert.match(create, /runPendingBillingPurchase\(request/);
-assert.match(create, /recoverPendingBillingPurchase/);
+assert.match(create, /recoverCreationBillingPurchase/);
 assert.match(create, /buildPrivateInvitationDraft/);
 assert.match(create, /purchaseBillingProduct\(productId/);
 assert.match(create, /router\.replace\('\/guide'\)/);
@@ -72,7 +90,7 @@ assert.match(create, /CreationCompletedView/);
 assert.match(create, /로그인 후 결제 진행/);
 assert.match(create, /이전 결제 이어서 처리/);
 assert.match(create, /INVITATION_PREMIUM_PRICE_KRW/);
-assert.match(create, /getPendingBillingRequest/);
+assert.match(create, /getCreationBillingRecoveryState/);
 assert.match(create, /listMobileCustomerInvitations\(apiBaseUrl, idToken\)/);
 assert.match(drafts, /기존 초안의 입력값은 자동 이전되지 않습니다/);
 assert.match(drafts, /새 방식으로 제작/);
@@ -82,7 +100,9 @@ assert.match(mypage, /<ManageScreenContent/);
 assert.match(account, /OwnedInvitationThemeShares/);
 assert.match(account, /Share\.share/);
 assert.match(tabs, /title: '마이페이지'/);
-for (const theme of ['emotional', 'romantic', 'gyeol', 'simple', 'classic-r']) {
-  assert.ok(themeMetadata.includes(`/shin-minje-kim-hyunji/${theme}/`));
+for (const theme of homeSampleThemeKeys) {
+  const url = new URL(findGuideSamplePageUrl(theme, 'premium')!);
+  assert.equal(url.pathname, `/shin-minje-kim-hyunji/${theme}/`);
+  assert.equal(url.hash, '#theme-preview', '앱에서 예시를 열면 인트로를 건너뛰고 표지를 바로 볼 수 있어야 합니다.');
 }
 console.log('mobile stage 2 design contract tests passed');

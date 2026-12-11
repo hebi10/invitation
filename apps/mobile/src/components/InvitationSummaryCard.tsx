@@ -3,7 +3,6 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { AppPalette } from '../constants/theme';
-import { themePreviewImages } from '../constants/themePreviewImages';
 import { AppText } from './AppText';
 import { ProtectedEditorImage } from './ProtectedEditorImage';
 import { isStableNativeMediaReference } from '../lib/nativeEditorMedia';
@@ -14,7 +13,6 @@ type InvitationSummaryCardProps = PropsWithChildren<{
   palette: AppPalette;
   name: string;
   contextLabel: string;
-  themeKey: string;
   imageUrl?: string | null;
   dateLabel?: string | null;
   statusLabel: string;
@@ -28,7 +26,6 @@ export function InvitationSummaryCard({
   palette,
   name,
   contextLabel,
-  themeKey,
   imageUrl,
   dateLabel,
   statusLabel,
@@ -46,7 +43,7 @@ export function InvitationSummaryCard({
   const showsActualCover = Boolean(
     validImageUrl && !protectedCover && /^https?:\/\//i.test(validImageUrl) && !imageFailed
   );
-  const previewImage = themePreviewImages[themeKey] ?? themePreviewImages.simple;
+  const coverStyles = [styles.cover, compact ? styles.coverCompact : null, { backgroundColor: palette.surfaceMuted }];
   const statusBackgroundColor =
     statusTone === 'success' ? palette.successSoft
       : statusTone === 'notice' ? palette.noticeSoft : palette.surfaceMuted;
@@ -66,16 +63,24 @@ export function InvitationSummaryCard({
       ]}
     >
       <View style={[styles.overview, compact ? styles.overviewCompact : null]}>
-        {selected && protectedCover && validImageUrl ? <ProtectedEditorImage uri={validImageUrl}
-          alt={`${name} 실제 대표 사진`} style={[styles.cover, compact ? styles.coverCompact : null, { backgroundColor: palette.surfaceMuted }]} />
-        : <Image
-          source={showsActualCover ? { uri: validImageUrl! } : previewImage}
-          style={[styles.cover, compact ? styles.coverCompact : null, { backgroundColor: palette.surfaceMuted }]}
-          contentFit="cover"
-          contentPosition="top"
-          alt={showsActualCover ? `${name} 실제 대표 사진` : `${name} 디자인 미리보기`}
-          onError={() => setImageFailed(true)}
-        />}
+        {selected && protectedCover && validImageUrl ? (
+          <ProtectedEditorImage uri={validImageUrl} alt={`${name} 실제 대표 사진`} style={coverStyles} />
+        ) : showsActualCover && validImageUrl ? (
+          <Image
+            source={{ uri: validImageUrl }}
+            style={coverStyles}
+            contentFit="cover"
+            contentPosition="top"
+            alt={`${name} 실제 대표 사진`}
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <View style={[coverStyles, styles.coverPlaceholder]}>
+            <AppText variant="caption" color={palette.textMuted}>
+              {validImageUrl ? '미리보기 없음' : '사진 없음'}
+            </AppText>
+          </View>
+        )}
         <View style={[styles.details, compact ? styles.detailsCompact : null]}>
           <View style={styles.headingRow}>
             <AppText variant="cardTitle" style={styles.name}>{name}</AppText>
@@ -125,6 +130,7 @@ const styles = StyleSheet.create({
     width: 82,
     height: 112,
   },
+  coverPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   details: {
     flex: 1,
     minWidth: 0,

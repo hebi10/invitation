@@ -166,13 +166,20 @@ export async function fulfillServerMobilePageCreationPurchase(
     throw new Error('The selected Google Play product is not a page creation SKU.');
   }
 
+  if (purchase.appUserId !== input.ownerUid) {
+    throw Object.assign(new Error('This purchase is not bound to the invitation owner.'), {
+      code: 'billing-fulfillment-requires-review',
+    });
+  }
   const verifiedTransaction = await verifyGooglePlayOneTimePurchase(purchase, { allowConsumed: true });
   purchase = { ...purchase, transactionId: verifiedTransaction.transactionIdentifier };
 
-  // Older SKUs may recover a completed grant, but cannot create a new premium page.
-  const isLegacyCreationProduct =
-    purchase.productId !== MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium;
-  if (verifiedTransaction.alreadyConsumed || isLegacyCreationProduct) {
+  // Before the single-product policy, the premium SKU also paid for renewals.
+  // Only an existing creation grant establishes the purpose of a historical receipt.
+  const requiresExistingGrant = purchase.productId !== MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium ||
+    isLegacyMobilePurchaseDate(verifiedTransaction.purchaseDate) ||
+    verifiedTransaction.alreadyConsumed;
+  if (requiresExistingGrant) {
     const previous = await getBillingFulfillmentRecord(purchase.transactionId);
     if (!previous || previous.status !== 'fulfilled' || previous.kind !== 'pageCreation' ||
         previous.provider !== 'googleplay' || previous.appUserId !== purchase.appUserId ||
@@ -199,31 +206,22 @@ export async function fulfillServerMobilePageCreationPurchase(
   const lock = await acquireBillingFulfillmentLock(purchase, definition);
   const lockRecord = lock.record;
 
-  if (lockRecord.status === 'fulfilled' && lockRecord.createdPageSlug) {
-    return buildMobileDraftCreationResponse(origin, lockRecord.createdPageSlug, {
-      ownerUid: input.ownerUid,
-      eventId: lockRecord.eventId,
-      deviceId: input.deviceId,
-      issuedVia: 'purchase',
-    });
-  }
-
-  if (lockRecord.status === 'processing' && lockRecord.createdPageSlug) {
-    return buildMobileDraftCreationResponse(origin, lockRecord.createdPageSlug, {
-      ownerUid: input.ownerUid,
-      eventId: lockRecord.eventId,
-      deviceId: input.deviceId,
-      issuedVia: 'purchase',
-    });
-  }
-
   if (!lock.acquired) {
-    if (lockRecord.status === 'failed') {
-      throw Object.assign(new Error('This paid invitation requires reconciliation before retrying.'), {
-        code: 'billing-fulfillment-requires-review',
+    if (lockRecord.status === 'fulfilled' && lockRecord.createdPageSlug) {
+      return buildMobileDraftCreationResponse(origin, lockRecord.createdPageSlug, {
+        ownerUid: input.ownerUid,
+        eventId: lockRecord.eventId,
+        deviceId: input.deviceId,
+        issuedVia: 'purchase',
       });
     }
-    throw new Error('This purchase is already being processed.');
+    if (lockRecord.status === 'processing' && !lockRecord.createdPageSlug) {
+      throw new Error('This purchase is already being processed.');
+    }
+    // A partial record cannot authorize Play consumption or a second draft.
+    throw Object.assign(new Error('This paid invitation requires reconciliation before retrying.'), {
+      code: 'billing-fulfillment-requires-review',
+    });
   }
 
   let fulfillmentRecorded = false;

@@ -5,6 +5,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AppScreen } from '../../../components/AppScreen';
 import { AppText } from '../../../components/AppText';
 import { SectionCard } from '../../../components/SectionCard';
+import { designThemes } from '../../../constants/content';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
 import { INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS } from '../../../lib/invitationProductPolicy';
 
@@ -42,7 +43,7 @@ export function CreationCompletedView({ onStartEditing }: CreationCompletedViewP
       <SectionCard title="새 청첩장 초안" badge="비공개" badgeTone="neutral">
         <View style={styles.summaryRow}>
           <AppText variant="muted">사용 가능한 디자인</AppText>
-          <AppText>웨딩 디자인 5종</AppText>
+          <AppText>웨딩 디자인 {designThemes.length}종</AppText>
         </View>
         <View style={styles.summaryRow}>
           <AppText variant="muted">이용 기간</AppText>

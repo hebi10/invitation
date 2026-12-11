@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { KakaoMapInstance, KakaoMarkerInstance } from '@/types/kakao';
-import { loadKakaoMapsSdk } from '@/utils/kakaoMaps';
+import { copyTextToClipboard } from '@/utils/copyTextToClipboard';
+import { buildKakaoMapPinUrl, buildKakaoMapSearchUrl, loadKakaoMapsSdk } from '@/utils/kakaoMaps';
 import {
   WEDDING_MAP_PROVIDER_LABELS,
   buildWeddingMapProviderUrl,
+  hasValidWeddingMapCoordinates as validCoordinates,
   normalizeWeddingMapProviders,
   type WeddingMapProvider,
 } from '@/lib/weddingMapProviders';
+import { normalizePublicWeddingMapUrl } from '../../shared/weddingStoredContentModel';
 import WeddingActionIcon from '../WeddingActionIcon';
 
 import styles from './LocationMap.module.css';
@@ -17,6 +20,7 @@ import styles from './LocationMap.module.css';
 interface LocationMapProps {
   appearance?: 'simple' | 'natural' | 'classic' | 'photo' | 'basic';
   address: string;
+  copyAddress?: string;
   venueName: string;
   kakaoMapConfig?: {
     latitude: number;
@@ -28,38 +32,51 @@ interface LocationMapProps {
   mapProviders?: WeddingMapProvider[];
 }
 
-function validCoordinates(latitude: number, longitude: number) {
-  return Number.isFinite(latitude) && Number.isFinite(longitude)
-    && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
-    && !(latitude === 0 && longitude === 0);
+function getStoredLinkProvider(url: URL): WeddingMapProvider {
+  const { hostname, pathname } = url;
+  if (hostname === 'map.naver.com' || hostname === 'naver.me') return 'naver';
+  if (hostname === 'maps.google.com' || hostname === 'maps.app.goo.gl') return 'google';
+  if (['google.com', 'www.google.com', 'goo.gl'].includes(hostname) && /^\/maps(?:\/|$)/.test(pathname)) return 'google';
+  return 'kakao';
 }
 
-export default function LocationMap({ address, venueName, kakaoMapConfig, mapHref, mapProviders, appearance }: LocationMapProps) {
+export default function LocationMap({ address, copyAddress = '', venueName, kakaoMapConfig, mapHref, mapProviders, appearance }: LocationMapProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<KakaoMapInstance | null>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [controlsEnabled, setControlsEnabled] = useState(false);
-  const [resolvedCoordinates, setResolvedCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [resolvedCoordinates, setResolvedCoordinates] = useState<{ address: string; latitude: number; longitude: number } | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<{ address: string; copied: boolean } | null>(null);
   const latitude = kakaoMapConfig?.latitude;
   const longitude = kakaoMapConfig?.longitude;
   const level = kakaoMapConfig?.level;
   const selectedProviders = normalizeWeddingMapProviders(mapProviders);
+  const geocoded = resolvedCoordinates?.address === address ? resolvedCoordinates : null;
+  const hasSavedCoordinates = latitude !== undefined && longitude !== undefined && validCoordinates(latitude, longitude);
   const destination = {
     venueName,
     address,
-    latitude: resolvedCoordinates?.latitude ?? latitude,
-    longitude: resolvedCoordinates?.longitude ?? longitude,
+    latitude: hasSavedCoordinates ? latitude : geocoded?.latitude,
+    longitude: hasSavedCoordinates ? longitude : geocoded?.longitude,
   };
   const providerLinks = selectedProviders.map((provider) => ({
     provider,
     label: WEDDING_MAP_PROVIDER_LABELS[provider],
     href: buildWeddingMapProviderUrl(provider, destination),
   })).filter((link) => Boolean(link.href));
-  const fallbackHref = selectedProviders.includes('kakao')
-    ? mapHref
-    : (providerLinks[0]?.href ?? '');
+  // A custom destination remains available under its enabled provider. Older
+  // links outside these provider domains were stored as the Kakao fallback.
+  const safeMapHref = normalizePublicWeddingMapUrl(mapHref);
+  const generatedPinHref = latitude !== undefined && longitude !== undefined
+    ? normalizePublicWeddingMapUrl(buildKakaoMapPinUrl(kakaoMapConfig?.markerTitle?.trim() || venueName.trim() || '위치', latitude, longitude))
+    : '';
+  const savedLinkHref = safeMapHref && selectedProviders.includes(getStoredLinkProvider(new URL(safeMapHref)))
+    && safeMapHref !== buildKakaoMapSearchUrl(address || venueName.trim())
+    && safeMapHref !== generatedPinHref
+    && !providerLinks.some(link => link.href === safeMapHref)
+    ? safeMapHref : '';
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -151,7 +168,7 @@ export default function LocationMap({ address, venueName, kakaoMapConfig, mapHre
         map.setDraggable(false);
         marker = new kakao.maps.Marker({ map, position });
         instanceRef.current = map;
-        setResolvedCoordinates({ latitude: lat, longitude: lng });
+        setResolvedCoordinates({ address, latitude: lat, longitude: lng });
         if (typeof ResizeObserver !== 'undefined') {
           resizeObserver = new ResizeObserver(() => {
             if (cancelled) return;
@@ -187,6 +204,14 @@ export default function LocationMap({ address, venueName, kakaoMapConfig, mapHre
     setControlsEnabled(next);
   };
 
+  const copyVenueAddress = async () => {
+    const copied = await copyTextToClipboard(copyAddress);
+    setCopyFeedback({ address: copyAddress, copied });
+  };
+  const copyMessage = copyFeedback?.address === copyAddress
+    ? (copyFeedback.copied ? '주소를 복사했습니다.' : '복사하지 못했습니다. 주소를 선택해 직접 복사해 주세요.')
+    : '';
+
   return (
     <div
       ref={sectionRef}
@@ -200,6 +225,25 @@ export default function LocationMap({ address, venueName, kakaoMapConfig, mapHre
         }
       }}
     >
+      {copyAddress ? (
+        <div className={styles.copyRow}>
+          <button type="button" className={styles.copyButton} onClick={copyVenueAddress}>주소 복사</button>
+          <span role="status" className={styles.copyStatus}>{copyMessage}</span>
+        </div>
+      ) : null}
+      {providerLinks.length > 0 ? (
+        <nav className={styles.actions} aria-label="지도 바로가기" data-count={providerLinks.length}>
+          {providerLinks.map((link) => (
+            <a key={link.provider} href={link.href} target="_blank" rel="noopener noreferrer">
+              <WeddingActionIcon kind={link.provider === 'kakao' ? 'route' : 'pin'} />
+              <span>{link.label}</span>
+            </a>
+          ))}
+        </nav>
+      ) : null}
+      {savedLinkHref ? (
+        <a className={styles.savedLink} href={savedLinkHref} target="_blank" rel="noopener noreferrer">지도에서 위치 보기</a>
+      ) : null}
       <div className={styles.viewport}>
         <div
           ref={containerRef}
@@ -212,12 +256,6 @@ export default function LocationMap({ address, venueName, kakaoMapConfig, mapHre
         {status !== 'ready' ? (
           <div className={styles.message} role="status">
             <p>{status === 'failed' ? '지도를 불러오지 못했습니다.' : '지도를 불러오는 중입니다.'}</p>
-            {fallbackHref ? (
-              <a href={fallbackHref} target="_blank" rel="noopener noreferrer">
-                <WeddingActionIcon kind="pin" />
-                <span>지도에서 위치 보기</span>
-              </a>
-            ) : null}
           </div>
         ) : (
           <button
@@ -233,23 +271,11 @@ export default function LocationMap({ address, venueName, kakaoMapConfig, mapHre
       </div>
 
       {status === 'ready' ? (
-        <>
-          {providerLinks.length > 0 ? (
-            <nav className={styles.actions} aria-label="지도 바로가기" data-count={providerLinks.length}>
-              {providerLinks.map((link) => (
-                <a key={link.provider} href={link.href} target="_blank" rel="noopener noreferrer">
-                  <WeddingActionIcon kind={link.provider === 'kakao' ? 'route' : 'pin'} />
-                  <span>{link.label}</span>
-                </a>
-              ))}
-            </nav>
-          ) : null}
-          <p className={styles.mapHint} aria-live="polite">
-            {controlsEnabled
-              ? '지도를 조작 중입니다. 스크롤하려면 지도 조작을 마쳐 주세요.'
-              : '지도를 움직이려면 확대·이동 버튼을 눌러 주세요.'}
-          </p>
-        </>
+        <p className={styles.mapHint} aria-live="polite">
+          {controlsEnabled
+            ? '지도를 조작 중입니다. 스크롤하려면 지도 조작을 마쳐 주세요.'
+            : '지도를 움직이려면 확대·이동 버튼을 눌러 주세요.'}
+        </p>
       ) : null}
     </div>
   );
