@@ -1,5 +1,7 @@
-import { getPeriodStatusMeta } from './adminPageUtils';
+import { daysBetween, DUE_SOON_DAYS } from './adminPageUtils';
 import { getEventPreviewLinks } from '@/lib/eventPreviewLinks';
+import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
+import { isEventDeletionBlockingAccess } from '@/server/eventDeletionPolicy';
 import {
   getEventTypeDisplayLabel,
   listEnabledEventTypes,
@@ -9,6 +11,22 @@ import type { InvitationPageSummary } from '@/services/invitationPageService';
 import type { InvitationThemeKey } from '@/types/invitationPage';
 
 export type AdminEventPublishedFilter = 'all' | 'published' | 'private';
+export const ADMIN_EVENT_VISIBILITY_LABELS = {
+  live: '노출 중',
+  'due-soon': '7일 내 종료',
+  scheduled: '공개 예약',
+  expired: '노출 종료',
+  'period-error': '기간 확인 필요',
+  held: '이용 보류',
+  deleting: '삭제 처리 중',
+  private: '비공개',
+} as const;
+export const ADMIN_EVENT_REVIEW_LABELS = {
+  pending: '검토 대기',
+  stale: '검토 요청 후 수정됨',
+} as const;
+type AdminEventVisibilityFilter = 'all' | keyof typeof ADMIN_EVENT_VISIBILITY_LABELS;
+type AdminEventReviewFilter = 'all' | keyof typeof ADMIN_EVENT_REVIEW_LABELS;
 export type AdminEnabledEventTypeKey = Exclude<EventTypeKey, 'seventieth' | 'etc'>;
 export type AdminEventTypeFilter = 'all' | AdminEnabledEventTypeKey;
 export type AdminEventOwnershipFilter =
@@ -45,7 +63,8 @@ export interface AdminEventFilters {
   published: AdminEventPublishedFilter;
   ownership: AdminEventOwnershipFilter;
   sort: AdminEventSort;
-  visibility?: 'all' | 'due-soon' | 'expired' | 'period-error';
+  visibility?: AdminEventVisibilityFilter;
+  review?: AdminEventReviewFilter;
 }
 
 export const DEFAULT_ADMIN_EVENT_FILTERS: AdminEventFilters = {
@@ -60,7 +79,8 @@ export const ADMIN_EVENT_TYPE_OPTIONS = listEnabledEventTypes();
 export const ADMIN_EVENT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 export type AdminEventPageSize = (typeof ADMIN_EVENT_PAGE_SIZE_OPTIONS)[number];
 export const ADMIN_EVENTS_PER_PAGE: AdminEventPageSize = ADMIN_EVENT_PAGE_SIZE_OPTIONS[0];
-export type AdminEventCountFilter = 'all' | 'published' | 'private' | 'unassigned';
+export type AdminEventCountFilter = 'all' | 'published' | 'private' | 'unassigned' |
+  Exclude<AdminEventVisibilityFilter, 'all' | 'private'> | Exclude<AdminEventReviewFilter, 'all'>;
 
 function isAdminEnabledEventType(value: string): value is AdminEnabledEventTypeKey {
   return ADMIN_EVENT_TYPE_OPTIONS.includes(value as EventTypeKey);
@@ -72,6 +92,15 @@ export function parseAdminEventType(value: string | null): AdminEventTypeFilter 
 
 export function parseAdminEventPublished(value: string | null) {
   return value === 'published' || value === 'private' ? value : 'all';
+}
+
+export function parseAdminEventVisibility(value: string | null): AdminEventVisibilityFilter {
+  const filters = Object.keys(ADMIN_EVENT_VISIBILITY_LABELS) as (keyof typeof ADMIN_EVENT_VISIBILITY_LABELS)[];
+  return filters.find((filter) => filter === value) ?? 'all';
+}
+
+export function parseAdminEventReview(value: string | null): AdminEventReviewFilter {
+  return value === 'pending' || value === 'stale' ? value : 'all';
 }
 
 export function parseAdminEventOwnership(value: string | null) {
@@ -94,7 +123,7 @@ export function parseAdminEventPageSize(value: string | null): AdminEventPageSiz
 
 export function getAdminEventFilterResetQuery(): Record<string, string | null> {
   return {
-    visibility: null, pageQ: null, pageType: null, published: null,
+    visibility: null, review: null, pageQ: null, pageType: null, published: null,
     ownership: null, pageSort: null, event: null, detail: null,
     pageCategory: null, page: '1', pageSize: null,
   };
@@ -126,7 +155,8 @@ export function getAdminEventKeyboardTab(
 
 export function filterAdminEvents(
   pages: InvitationPageSummary[],
-  filters: AdminEventFilters
+  filters: AdminEventFilters,
+  now = new Date()
 ) {
   const query = filters.query.trim().toLocaleLowerCase('ko-KR');
 
@@ -141,9 +171,8 @@ export function filterAdminEvents(
         (filters.published === 'all' ||
           page.published === (filters.published === 'published')) &&
         (filters.ownership === 'all' || page.ownershipKind === filters.ownership) &&
-        (!filters.visibility || filters.visibility === 'all' || getAdminEventVisibility(page).label === (
-          filters.visibility === 'due-soon' ? '곧 종료' : filters.visibility === 'period-error' ? '기간 확인 필요' : '만료'
-        ))
+        (!filters.review || filters.review === 'all' || getAdminEventReviewStatus(page) === filters.review) &&
+        (!filters.visibility || filters.visibility === 'all' || matchesAdminEventVisibility(page, filters.visibility, now))
       );
     })
     .sort((left, right) => {
@@ -157,42 +186,37 @@ export function filterAdminEvents(
     });
 }
 
-export function getAdminEventCounts(pages: InvitationPageSummary[]) {
+export function getAdminEventCounts(pages: InvitationPageSummary[], now = new Date()) {
   const enabledPages = pages.filter((page) => ADMIN_EVENT_TYPE_OPTIONS.includes(page.eventType));
+  const visibility = { live: 0, 'due-soon': 0, scheduled: 0, expired: 0, 'period-error': 0, held: 0, deleting: 0, private: 0 };
+  const review = { pending: 0, stale: 0 };
+  for (const page of enabledPages) {
+    const currentVisibility = getAdminEventVisibility(page, now);
+    visibility[currentVisibility.key]++;
+    if (currentVisibility.dueSoon) visibility['due-soon']++;
+    const reviewStatus = getAdminEventReviewStatus(page);
+    if (reviewStatus) review[reviewStatus]++;
+  }
 
   return {
     total: enabledPages.length,
     published: enabledPages.filter((page) => page.published).length,
     private: enabledPages.filter((page) => !page.published).length,
     unassigned: enabledPages.filter((page) => page.ownershipKind === 'unassigned').length,
+    visibility,
+    review,
   };
 }
 
 export function getAdminEventCountQuery(
   filter: AdminEventCountFilter
 ): Record<string, string | null> {
-  if (filter === 'all') {
-    return {
-      published: null,
-      ownership: null,
-      event: null,
-      page: '1',
-    };
-  }
-
-  if (filter === 'unassigned') {
-    return {
-      ownership: 'unassigned',
-      event: null,
-      page: '1',
-    };
-  }
-
-  return {
-    published: filter,
-    event: null,
-    page: '1',
-  };
+  const reset = getAdminEventFilterResetQuery();
+  if (filter === 'all') return reset;
+  if (filter === 'unassigned') return { ...reset, ownership: filter };
+  if (filter === 'published' || filter === 'private') return { ...reset, published: filter };
+  if (filter === 'pending' || filter === 'stale') return { ...reset, review: filter };
+  return { ...reset, visibility: filter };
 }
 
 export function isAdminEventDetailCloseKey(key: string) {
@@ -344,15 +368,21 @@ export function getAdminEventRelatedQuery(
   return { section: 'events', tab, ...base };
 }
 
-export function getAdminEventReviewLabel(page: Pick<InvitationPageSummary, 'published' | 'publicationReview'>) {
-  if (page.published || !page.publicationReview) return null;
-  return page.publicationReview.status === 'pending' ? '검토 대기' : '검토 요청 후 수정됨';
+function getAdminEventReviewStatus(page: Pick<InvitationPageSummary, 'published' | 'publicationReview' | 'billingAccessHeld' | 'deletion'>) {
+  if (page.published || page.billingAccessHeld || isEventDeletionBlockingAccess(page.deletion)) return null;
+  return page.publicationReview?.status ?? null;
+}
+
+export function getAdminEventReviewLabel(page: Parameters<typeof getAdminEventReviewStatus>[0]) {
+  const status = getAdminEventReviewStatus(page);
+  return status && ADMIN_EVENT_REVIEW_LABELS[status];
 }
 
 export function getAdminEventPublicationPage(
   page: InvitationPageSummary,
   previewedPage: InvitationPageSummary | null
 ): InvitationPageSummary | null {
+  if (page.billingAccessHeld || isEventDeletionBlockingAccess(page.deletion)) return null;
   const review = page.publicationReview;
   const previewedReview = previewedPage?.slug === page.slug ? previewedPage.publicationReview : undefined;
   if (page.published || (!review && !previewedReview)) return page;
@@ -370,11 +400,27 @@ export function getAdminEventPublicationPage(
   return previewedPage;
 }
 
-export function getAdminEventVisibility(page: Pick<InvitationPageSummary, 'published' | 'displayPeriodEnabled' | 'displayPeriodStart' | 'displayPeriodEnd'>) {
-  if (!page.published) return { label: '비공개', description: '공개 설정이 꺼져 있습니다.' };
-  if (!page.displayPeriodEnabled) return { label: '노출 중', description: '기간 제한 없이 공개 중입니다.' };
-  if (!page.displayPeriodStart || !page.displayPeriodEnd || Number.isNaN(page.displayPeriodStart.getTime()) || Number.isNaN(page.displayPeriodEnd.getTime()) || page.displayPeriodStart >= page.displayPeriodEnd) {
-    return { label: '기간 확인 필요', description: '공개 기간이 올바르게 설정되지 않았습니다.' };
+export function getAdminEventVisibility(
+  page: Pick<InvitationPageSummary, 'published' | 'displayPeriodEnabled' | 'displayPeriodStart' | 'displayPeriodEnd' | 'billingAccessHeld' | 'deletion'>,
+  now = new Date()
+): { key: Exclude<AdminEventVisibilityFilter, 'all' | 'due-soon'>; label: string; description: string | null; dueSoon: boolean } {
+  const access = getInvitationPublicAccessState(page, now);
+  if (access.reason !== 'deleting' && page.billingAccessHeld) {
+    return { key: 'held', label: ADMIN_EVENT_VISIBILITY_LABELS.held, description: '환불 검토로 공개 이용이 보류되었습니다.', dueSoon: false };
   }
-  return getPeriodStatusMeta({ pageSlug: '', isActive: true, startDate: page.displayPeriodStart, endDate: page.displayPeriodEnd, createdAt: page.displayPeriodStart, updatedAt: page.displayPeriodStart });
+
+  const key = access.reason === 'public' ? 'live' : access.reason === 'period-incomplete' ? 'period-error' : access.reason;
+  const dueSoon = key === 'live' && page.displayPeriodEnabled && page.displayPeriodEnd !== null &&
+    daysBetween(now, page.displayPeriodEnd) <= DUE_SOON_DAYS;
+  return {
+    key,
+    label: dueSoon ? '곧 종료' : ADMIN_EVENT_VISIBILITY_LABELS[key],
+    description: dueSoon ? `${DUE_SOON_DAYS}일 이내 종료 예정입니다.` : access.adminDescription,
+    dueSoon,
+  };
+}
+
+function matchesAdminEventVisibility(page: InvitationPageSummary, filter: Exclude<AdminEventVisibilityFilter, 'all'>, now: Date) {
+  const status = getAdminEventVisibility(page, now);
+  return filter === 'due-soon' ? status.dueSoon : status.key === filter;
 }
