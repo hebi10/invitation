@@ -526,3 +526,48 @@
   z-index: 1;
   margin-top: calc(0px - clamp(28px, 8vw, 44px));
 }
+
+@media (max-width: 599px) {
+  .basic .photoFrame,
+  .photographic .photoFrame {
+    aspect-ratio: 4 / 5;
+  }
+
+  .traditional .photoFrame,
+  .letter .photoFrame {
+    aspect-ratio: 1;
+  }
+
+  .basic .details,
+  .photographic .details,
+  .letter .details {
+    padding-block: 16px 12px;
+  }
+
+  .basic .details .names {
+    margin-bottom: 2px;
+  }
+
+  .traditional .details {
+    padding-bottom: 12px;
+  }
+
+  .traditional .traditionalFrame {
+    padding-block: 18px 16px;
+  }
+
+  .traditional .traditionalTitle,
+  .traditional .date,
+  .letter .letterHeading,
+  .letter .letterMeta {
+    margin-top: 10px;
+  }
+
+  .letter .conceptIntroduction {
+    line-height: 1.6;
+  }
+
+  .letter .letterSprig {
+    height: 72px;
+  }
+}

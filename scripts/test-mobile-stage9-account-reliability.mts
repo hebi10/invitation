@@ -45,6 +45,8 @@ assert.equal(getInvitationVisibility(false, period, now).label, '비공개');
 assert.equal(getInvitationVisibility(true, { ...period, startDate: '2027-01-01T00:00:00+09:00', endDate: '2027-12-31T23:59:59+09:00' }, now).label, '노출 시작 전');
 
 const account = read('apps/mobile/src/components/AccountInvitationsSection.tsx');
+const manage = read('apps/mobile/src/features/screens/manage.tsx');
+const invitationForm = read('apps/mobile/src/features/manage/hooks/useInvitationForm.ts');
 const recent = read('apps/mobile/src/features/login/components/RecentLinkedInvitationsSection.tsx');
 const login = read('apps/mobile/src/app/login.tsx');
 const capture = read('scripts/capture-mobile-android.py');
@@ -60,6 +62,10 @@ assert.match(account, /await logoutCustomer\(\)/);
 assert.match(account, /listMobileCustomerInvitations\(apiBaseUrl, token\)/);
 assert.match(account, /<AccountHelpLinks \/>/);
 assert.match(account, /catch \{\s*setError\('청첩장을 열지 못했습니다/);
+assert.match(account, /if \(opened\) router\.replace\(\{ pathname: '\/guide', params: \{ editSlug: slug \} \}\)/);
+assert.match(manage, /session\.pageSlug !== editSlug[\s\S]*?dashboard\?\.page\.slug !== editSlug[\s\S]*?void openEditorModal\(\)/);
+assert.match(invitationForm, /if \(!target\.dashboard\?\.permissions\.canEditInvitation\) \{[\s\S]*?return;[\s\S]*?setEditorModalVisible\(true\)/);
+assert.match(manage, /운영 정보 다시 불러오기/);
 assert.doesNotMatch(account, /refreshAccountList\(\(\) => false\)/, 'Uncancellable manual refresh is forbidden');
 assert.doesNotMatch(account, /slice\(0, 8\)|MAX_LINKED_INVITATION_CARD_COUNT/);
 

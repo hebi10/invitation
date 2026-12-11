@@ -111,6 +111,7 @@ export function buildAdminInvitationPageSummary(
     createdAt: summary.createdAt,
     updatedAt: summary.lastSavedAt ?? summary.updatedAt,
     published: summary.visibility?.published ?? summary.published,
+    ...(summary.billingAccessHeld ? { billingAccessHeld: true } : {}),
     defaultTheme: summary.defaultTheme,
     productTier,
     features: resolveInvitationFeatures(productTier, page?.features ?? summary.featureFlags),

@@ -14,6 +14,7 @@ const core = [
   'test-wedding-url-themes',
   'test-mobile-wedding-design-access',
   'test-mobile-ui-tokens',
+  'test-mobile-clipboard',
   'test-mobile-stage2-design',
   'test-mobile-stage3-design',
   'test-mobile-stage4-editor-design',

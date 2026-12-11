@@ -19,7 +19,7 @@ BASE = os.environ.get("INVITATION_R08_BASE", "http://127.0.0.1:3000").rstrip("/"
 OUT = Path("artifacts/ui-r08-visual05")
 OUT.mkdir(parents=True, exist_ok=True)
 THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
-SIZES = ((320, 740), (360, 780), (390, 844), (430, 932), (768, 1024), (1440, 900))
+SIZES = ((320, 740), (360, 780), (390, 720), (430, 932), (768, 1024), (1440, 900))
 ORDER = ("invitation", "contact", "gallery", "ceremony", "schedule", "transport", "gift", "guestbook")
 SECTIONS = ("invitation", "contact", "gallery", "ceremony", "schedule", "transport", "gift", "guestbook")
 REPORT = {
@@ -104,6 +104,21 @@ def check_full(page, main, theme, width, row):
     assert quick.count() == 3
     assert all(quick.nth(i).locator('svg[aria-hidden="true"]').count() == 1 for i in range(3))
     hero = cover_check(main, theme)
+    if width == 390:
+        # Start at the invitation itself, below the fixture's sample notice.
+        main.evaluate("(el) => el.scrollIntoView({ block: 'start', behavior: 'instant' })")
+        directions = main.get_by_role("navigation", name="청첩장 바로가기").get_by_role("link", name="오시는 길")
+        for label, target in (
+            ("names", hero.locator("h1")),
+            ("date", hero.get_by_text("2027", exact=False).first),
+            ("time", hero.get_by_text("오후 2:00", exact=False)),
+            ("venue", hero.get_by_text("메종 가든", exact=False)),
+            ("directions", directions),
+        ):
+            box = target.bounding_box()
+            assert box and 0 <= box["y"] and box["y"] + box["height"] <= page.viewport_size["height"], (
+                "outside first viewport", theme, label, box
+            )
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     assert "2027" in ceremony.inner_text() and "메종 가든" in ceremony.inner_text()

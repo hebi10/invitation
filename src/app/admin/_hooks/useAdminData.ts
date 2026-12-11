@@ -613,16 +613,23 @@ export function useAdminData({
 
   const handleTogglePublished = useCallback(
     async (page: InvitationPageSummary, nextPublished: boolean) => {
+      const billingHoldNotice = '환불 검토로 이용이 보류되었습니다. 운영 홈에서 보류 상태를 확인해 주세요.';
+      if (nextPublished && page.billingAccessHeld) {
+        showToast({ title: billingHoldNotice, tone: 'error' });
+        return;
+      }
       if (nextPublished === page.published) {
         return;
       }
 
       const approved = await confirm({
-        title: nextPublished ? '페이지를 공개할까요?' : '페이지를 비공개로 전환할까요?',
+        title: nextPublished
+          ? page.publicationReview ? '검토한 내용으로 공개 설정을 켤까요?' : '공개 설정을 켤까요?'
+          : '페이지를 비공개로 전환할까요?',
         description: nextPublished
-          ? `${page.displayName}의 최신 내용을 미리보기에서 확인했다면 공개해 주세요.`
+          ? `${page.displayName}의 최신 내용을 미리보기에서 확인해 주세요. 하객에게 보이는 시점은 노출 기간을 따릅니다.`
           : `${page.displayName} 페이지를 비공개로 전환합니다.`,
-        confirmLabel: nextPublished ? '공개' : '비공개',
+        confirmLabel: nextPublished ? '공개 설정 켜기' : '비공개',
         cancelLabel: '취소',
         tone: nextPublished ? 'primary' : 'danger',
       });
@@ -641,14 +648,21 @@ export function useAdminData({
           invitationPageSlug: page.slug,
         });
         showMutationSuccess({
-          title: nextPublished ? '페이지를 공개했습니다.' : '페이지를 비공개로 전환했습니다.',
+          title: nextPublished ? '공개 설정을 저장했습니다.' : '페이지를 비공개로 전환했습니다.',
           tone: 'success',
         }, refreshed);
       } catch (error) {
         console.error(error);
         if (error instanceof Error && 'status' in error && error.status === 409) {
           await refreshAdminData({ pages: true, invitationPageSlug: page.slug });
-          showToast({ title: '상태가 변경되었습니다. 최신 내용을 미리 본 뒤 공개해 주세요.', tone: 'error' });
+          const current = queryClient.getQueryData<InvitationPageSummary[]>(appQueryKeys.adminInvitationPages)
+            ?.find((item) => item.slug === page.slug);
+          const title = current?.billingAccessHeld
+            ? billingHoldNotice
+            : 'code' in error && error.code === 'VERSION_CONFLICT'
+              ? '내용이 변경되었습니다. 최신 내용을 미리 본 뒤 다시 시도해 주세요.'
+              : toUserFacingKoreanErrorMessage(error, '공개 상태가 변경되었습니다. 다시 확인해 주세요.');
+          showToast({ title, tone: 'error' });
           return;
         }
         showToast({
@@ -659,7 +673,7 @@ export function useAdminData({
         setUpdatingPublishedPageSlug(null);
       }
     },
-    [confirm, gateway, refreshAdminData, showToast, showMutationSuccess]
+    [confirm, gateway, queryClient, refreshAdminData, showToast, showMutationSuccess]
   );
 
   const handleEnableVariant = useCallback(

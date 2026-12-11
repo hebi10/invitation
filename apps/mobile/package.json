@@ -25,6 +25,7 @@
     "@react-navigation/elements": "^2.9.10",
     "@react-navigation/native": "^7.1.33",
     "expo": "^55.0.30",
+    "expo-clipboard": "~55.0.17",
     "expo-constants": "~55.0.17",
     "expo-file-system": "~55.0.26",
     "expo-image": "~55.0.11",

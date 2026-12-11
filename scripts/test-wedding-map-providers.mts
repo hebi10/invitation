@@ -67,9 +67,9 @@ for (const [source, pattern] of [
   [androidTypes, 'mapProviders?: MobileInvitationMapProvider[]'],
   [publicMap, 'data-count={providerLinks.length}'],
   [publicMap, "window.addEventListener('scroll', checkWithinRange"],
-  [publicMap, "selectedProviders.includes('kakao')"],
-  [publicMap, "? mapHref"],
-  [publicMap, 'href={fallbackHref}'],
+  [publicMap, 'selectedProviders.includes(getStoredLinkProvider('],
+  [publicMap, 'normalizePublicWeddingMapUrl(mapHref)'],
+  [publicMap, 'href={savedLinkHref}'],
   [previewRoute, "query.qaMapProviders === 'none'"],
   [previewState, 'QA_MAP_PROVIDER_VARIANTS'],
 ]) assert.ok(source.includes(pattern), 'MAP-01 contract missing: ' + pattern);
