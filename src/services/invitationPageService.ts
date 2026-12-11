@@ -67,6 +67,7 @@ export interface InvitationPageSummary {
   createdAt: Date | null;
   updatedAt: Date | null;
   published: boolean;
+  billingAccessHeld?: boolean;
   defaultTheme: InvitationThemeKey;
   productTier: InvitationProductTier;
   features: InvitationFeatureFlags;
@@ -196,6 +197,7 @@ function normalizeAdminInvitationPageSummary(
     createdAt: readServiceDate(input.createdAt),
     updatedAt: readServiceDate(input.updatedAt),
     published: input.published === true,
+    ...(input.billingAccessHeld === true ? { billingAccessHeld: true } : {}),
     defaultTheme: normalizeInvitationTheme(input.defaultTheme),
     productTier,
     features: resolveInvitationFeatures(

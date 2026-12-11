@@ -10,7 +10,7 @@ function load<T>(file: string, dependencies: Record<string, unknown>): T {
   const exports = {};
   runInNewContext(ts.transpileModule(readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, { exports, console: { error() {} }, require(id: string) {
+  }).outputText, { exports, Error, console: { error() {} }, require(id: string) {
     if (id in dependencies) return dependencies[id];
     throw new Error(`Unexpected admin hook dependency: ${id}`);
   } });
@@ -86,6 +86,37 @@ const failedWrite = fixture({ setPublished: async () => { throw new Error('저�
 await failedWrite.hook.handleTogglePublished(page as never, true);
 assert.equal(failedWrite.toasts.at(-1)?.tone, 'error', 'A failed write must remain a mutation error.');
 failedWrite.close();
+
+const knownHold = fixture();
+await knownHold.hook.handleTogglePublished({ ...page, billingAccessHeld: true } as never, true);
+assert.equal(knownHold.calls.includes('publish'), false, 'A reported billing hold must stop the publish action.');
+assert.match(knownHold.toasts.at(-1)?.title ?? '', /환불 검토/);
+knownHold.close();
+
+const concurrentHold = fixture({
+  setPublished: async () => {
+    throw Object.assign(new Error('환불 검토로 공개 이용이 보류되었습니다.'), { status: 409 });
+  },
+  getPages: async () => [{ ...page, billingAccessHeld: true }],
+});
+await concurrentHold.hook.handleTogglePublished(page as never, true);
+assert.match(concurrentHold.toasts.at(-1)?.title ?? '', /환불 검토/);
+assert.doesNotMatch(concurrentHold.toasts.at(-1)?.title ?? '', /미리/);
+concurrentHold.close();
+
+const changedReview = fixture({
+  setPublished: async () => {
+    throw Object.assign(new Error('검토 요청이 변경되었습니다. 최신 내용을 다시 확인해 주세요.'), { status: 409 });
+  },
+});
+await changedReview.hook.handleTogglePublished(page as never, true);
+assert.match(changedReview.toasts.at(-1)?.title ?? '', /검토 요청이 변경/);
+changedReview.close();
+
+const publicationSaved = fixture();
+await publicationSaved.hook.handleTogglePublished(page as never, true);
+assert.equal(publicationSaved.toasts.at(-1)?.title, '공개 설정을 저장했습니다.');
+publicationSaved.close();
 
 for (const [result, expectedTone] of [
   [{ success: false, deletionStatus: 'failed', retryable: true }, 'error'],

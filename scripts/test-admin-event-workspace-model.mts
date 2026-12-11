@@ -38,6 +38,7 @@ import {
   getAdminQueryErrorMessage,
 } from '../src/app/admin/_components/adminPageUtils.ts';
 import { getPageWizardCreateHrefForEventType } from '../src/app/page-wizard/pageWizardEventConfig.ts';
+import { getInvitationPublicAccessState } from '../src/lib/invitationPublicAccess.ts';
 import type { InvitationPageSummary } from '../src/services/invitationPageService.ts';
 
 function readSource(path: string) {
@@ -100,6 +101,7 @@ assert.equal(getAdminEventPublicationPage({ ...stalePage }, stalePage), stalePag
 const replacedRequest = { ...reviewedPage, publicationReview: { ...reviewedPage.publicationReview!, requestedAt: '2026-11-18T04:01:00.000Z' } };
 assert.equal(getAdminEventPublicationPage(replacedRequest, reviewedPage), null, 'A new review request invalidates the previous preview');
 assert.equal(getAdminEventPublicationPage({ ...reviewedPage, publicationReview: undefined }, reviewedPage), null, 'A withdrawn request invalidates its preview');
+assert.equal(getAdminEventPublicationPage({ ...reviewedPage, billingAccessHeld: true }, reviewedPage), null, 'billing hold must block publication even with a matching preview');
 assert.equal(getAdminEventPublicationPage(pages[1], null), pages[1], 'Independent invitations retain direct publication');
 
 assert.deepEqual(
@@ -142,23 +144,21 @@ assert.equal(parseAdminEventPageSize('50'), 50);
 assert.equal(parseAdminEventPageSize('100'), 100);
 assert.equal(parseAdminEventPageSize('30'), 10);
 assert.equal(parseAdminEventPageSize(null), 10);
-assert.deepEqual(getAdminEventCounts(pages), {
+const basicCounts = {
   total: 5,
   published: 1,
   private: 4,
   unassigned: 4,
-});
+  visibility: { live: 1, 'due-soon': 0, scheduled: 0, expired: 0, 'period-error': 0, held: 0, deleting: 0, private: 4 },
+  review: { pending: 0, stale: 0 },
+};
+assert.deepEqual(getAdminEventCounts(pages), basicCounts);
 assert.deepEqual(
   getAdminEventCounts([
     ...pages,
     makePage('seventieth-one', 'seventieth', { published: true }),
   ]),
-  {
-    total: 5,
-    published: 1,
-    private: 4,
-    unassigned: 4,
-  }
+  basicCounts
 );
 assert.equal(getAdminEventCapabilities(pages[0]).includes('themes'), true);
 assert.equal(getAdminEventCapabilities(pages[0]).includes('memory'), true);
@@ -352,22 +352,13 @@ assert.equal(
 );
 assert.equal(getAdminQueryErrorMessage(new Error('sensitive backend detail')), '네트워크 상태를 확인하고 다시 시도해 주세요.');
 
-assert.deepEqual(getAdminEventCountQuery('all'), {
-  published: null,
-  ownership: null,
-  event: null,
-  page: '1',
-});
-assert.deepEqual(getAdminEventCountQuery('published'), {
-  published: 'published',
-  event: null,
-  page: '1',
-});
-assert.deepEqual(getAdminEventCountQuery('unassigned'), {
-  ownership: 'unassigned',
-  event: null,
-  page: '1',
-});
+const resetFilters = getAdminEventFilterResetQuery();
+assert.deepEqual(getAdminEventCountQuery('all'), resetFilters);
+assert.deepEqual(getAdminEventCountQuery('published'), { ...resetFilters, published: 'published' });
+assert.deepEqual(getAdminEventCountQuery('unassigned'), { ...resetFilters, ownership: 'unassigned' });
+assert.deepEqual(getAdminEventCountQuery('live'), { ...resetFilters, visibility: 'live' });
+assert.deepEqual(getAdminEventCountQuery('pending'), { ...resetFilters, review: 'pending' });
+assert.deepEqual(getAdminEventCountQuery('stale'), { ...resetFilters, review: 'stale' });
 assert.equal(isAdminEventDetailCloseKey('Escape'), true);
 assert.equal(isAdminEventDetailCloseKey('Tab'), false);
 
@@ -429,6 +420,7 @@ assert.deepEqual(getAdminDataLoadPolicy({ isAdminLoggedIn: true, activeTab: 'per
 assert.deepEqual(getAdminDataLoadPolicy({ isAdminLoggedIn: false, activeTab: 'pages', selectedEventSlug: 'one', selectedEventDetailTab: 'ownership' }), { pages: false, comments: false, accounts: false, summary: false });
 const resetQuery = getAdminEventFilterResetQuery();
 assert.equal(resetQuery.visibility, null, 'empty-result reset must clear the visibility filter');
+assert.equal(resetQuery.review, null, 'reset must clear the public review filter');
 assert.equal(resetQuery.pageQ, null, 'reset must clear event search');
 assert.equal(resetQuery.page, '1', 'reset must return to the first page');
 assert.equal(resolveAdminEventDetailTab('comments', [{ key: 'overview' }, { key: 'comments' }]), 'comments', 'detail query must restore supported tabs');
@@ -563,8 +555,8 @@ assert.equal(getAdminEventVisibility({ ...visibleBase, published: false }).label
 assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodEnabled: false }).label, '노출 중');
 assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodStart: null }).label, '기간 확인 필요');
 assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodStart: new Date(currentTime + 86400000), displayPeriodEnd: new Date(currentTime - 86400000) }).label, '기간 확인 필요', 'inverted periods must be actionable as invalid settings');
-assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodStart: new Date(currentTime + 3600000) }).label, '시작 전');
-assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodEnd: new Date(currentTime - 3600000) }).label, '만료');
+assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodStart: new Date(currentTime + 3600000) }).label, '공개 예약');
+assert.equal(getAdminEventVisibility({ ...visibleBase, displayPeriodEnd: new Date(currentTime - 3600000) }).label, '노출 종료');
 const periodPages = [makePage('ending', 'wedding', visibleBase), makePage('private-ending', 'wedding', { ...visibleBase, published: false })];
 const ownedPages = [makePage('customer-event', 'wedding', { ownerDisplayName: '김민서', ownerEmail: 'Minseo@Example.test' })];
 assert.deepEqual(filterAdminEvents(ownedPages, { ...DEFAULT_ADMIN_EVENT_FILTERS, query: '김민서' }).map((page) => page.slug), ['customer-event'], 'event search must match the linked customer name');
@@ -572,3 +564,41 @@ assert.deepEqual(filterAdminEvents(ownedPages, { ...DEFAULT_ADMIN_EVENT_FILTERS,
 assert.deepEqual(filterAdminEvents(periodPages, { ...DEFAULT_ADMIN_EVENT_FILTERS, visibility: 'due-soon' }).map((page) => page.slug), ['ending']);
 assert.deepEqual(filterAdminEvents(periodPages, { ...DEFAULT_ADMIN_EVENT_FILTERS, visibility: 'expired' }), []);
 assert.deepEqual(filterAdminEvents([makePage('invalid-period', 'wedding', { ...visibleBase, displayPeriodStart: null }), ...periodPages], { ...DEFAULT_ADMIN_EVENT_FILTERS, visibility: 'period-error' }).map((page) => page.slug), ['invalid-period']);
+
+const accessTime = new Date('2026-12-11T00:00:00Z');
+const accessPeriod = { ...visibleBase, displayPeriodStart: new Date('2026-12-10T00:00:00Z'), displayPeriodEnd: new Date('2026-12-12T00:00:00Z') };
+const accessPages = [
+  makePage('live', 'wedding', { published: true }),
+  makePage('ending', 'wedding', accessPeriod),
+  makePage('scheduled', 'wedding', { ...accessPeriod, displayPeriodStart: new Date('2026-12-11T12:00:00Z') }),
+  makePage('expired', 'wedding', { ...accessPeriod, displayPeriodEnd: new Date('2026-12-10T12:00:00Z') }),
+  makePage('invalid', 'wedding', { ...accessPeriod, displayPeriodEnd: null }),
+  makePage('exact-boundary', 'wedding', { ...accessPeriod, displayPeriodStart: accessTime, displayPeriodEnd: accessTime }),
+  makePage('held', 'wedding', { billingAccessHeld: true }),
+  reviewedPage,
+  { ...stalePage, slug: 'stale-review' },
+  makePage('hidden-type', 'etc', { published: true }),
+];
+const accessCounts = getAdminEventCounts(accessPages, accessTime);
+assert.equal(accessCounts.published, 6, 'saved public setting includes scheduled, expired and invalid events');
+const visibilityResults = (visibility: NonNullable<typeof DEFAULT_ADMIN_EVENT_FILTERS.visibility>) =>
+  filterAdminEvents(accessPages, { ...DEFAULT_ADMIN_EVENT_FILTERS, visibility }, accessTime).map(({ slug }) => slug);
+assert.deepEqual(visibilityResults('live'), ['live', 'ending', 'exact-boundary']);
+assert.deepEqual(visibilityResults('due-soon'), ['ending', 'exact-boundary']);
+for (const [visibility, slugs] of [
+  ['live', ['live', 'ending', 'exact-boundary']],
+  ['scheduled', ['scheduled']],
+  ['expired', ['expired']],
+  ['period-error', ['invalid']],
+  ['held', ['held']],
+] as const) {
+  assert.deepEqual(visibilityResults(visibility), slugs);
+  assert.equal(accessCounts.visibility[visibility], slugs.length, `dashboard and list must agree for ${visibility}`);
+}
+for (const page of accessPages.filter(({ billingAccessHeld }) => !billingAccessHeld)) {
+  assert.equal(getAdminEventVisibility(page, accessTime).key === 'live', getInvitationPublicAccessState(page, accessTime).isPublic, page.slug);
+}
+for (const [status, slug] of [['pending', 'reviewed'], ['stale', 'stale-review']] as const) {
+  assert.equal(accessCounts.review[status], 1);
+  assert.deepEqual(filterAdminEvents(accessPages, { ...DEFAULT_ADMIN_EVENT_FILTERS, review: status }, accessTime).map((page) => page.slug), [slug]);
+}

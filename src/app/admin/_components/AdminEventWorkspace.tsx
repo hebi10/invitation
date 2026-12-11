@@ -116,10 +116,12 @@ export default function AdminEventWorkspace({
   routes,
   experience,
 }: AdminEventWorkspaceProps) {
-  const counts = getAdminEventCounts(pages);
-  const filteredPages = filterAdminEvents(pages, filters);
+  const now = new Date();
+  const counts = getAdminEventCounts(pages, now);
+  const filteredPages = filterAdminEvents(pages, filters, now);
   const eventPage = getAdminEventPage(filteredPages, currentPage, pageSize);
   const selectedPage = selectedSlug ? pages.find((page) => page.slug === selectedSlug) : null;
+  const listHeadingRef = useRef<HTMLHeadingElement>(null);
   const lastSelectedSlug = useRef<string | null>(null);
   const pendingFocusSlug = useRef<string | null>(null);
   const listScroll = useRef(0);
@@ -162,13 +164,17 @@ export default function AdminEventWorkspace({
     const slugToFocus = pendingFocusSlug.current ?? lastSelectedSlug.current;
     pendingFocusSlug.current = null;
     const focusFrame = window.requestAnimationFrame(() => {
-      [...document.querySelectorAll<HTMLButtonElement>('[data-event-slug]')]
+      const selectedRow = [...document.querySelectorAll<HTMLButtonElement>('[data-event-slug]')]
         .find(
           (button) =>
             button.dataset.eventSlug === slugToFocus && button.offsetParent !== null
-        )
-        ?.focus({ preventScroll: true });
-      window.scrollTo({ top: listScroll.current, behavior: 'instant' });
+        );
+      if (selectedRow) {
+        selectedRow.focus({ preventScroll: true });
+        window.scrollTo({ top: listScroll.current, behavior: 'instant' });
+      } else {
+        listHeadingRef.current?.focus();
+      }
     });
 
     return () => window.cancelAnimationFrame(focusFrame);
@@ -188,7 +194,7 @@ export default function AdminEventWorkspace({
       {!selectedPage ? <>
       <header className={styles.eventWorkspaceHeader}>
         <div>
-          <h1 className={styles.eventWorkspaceTitle}>이벤트 관리</h1>
+          <h1 ref={listHeadingRef} tabIndex={-1} className={styles.eventWorkspaceTitle}>이벤트 관리</h1>
           <p className={styles.eventWorkspaceDescription}>
             {experience
               ? '15개의 예시와 모두가 함께 수정하는 금일 체험 청첩장을 확인하세요.'
@@ -224,10 +230,13 @@ export default function AdminEventWorkspace({
           전체 {counts.total}
         </button>
         <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('published'))}>
-          공개 {counts.published}
+          공개 설정 {counts.published}
+        </button>
+        <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('live'))}>
+          하객에게 노출 중 {counts.visibility.live}
         </button>
         <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('private'))}>
-          비공개 {counts.private}
+          비공개 설정 {counts.private}
         </button>
         <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('unassigned'))}>
           고객 미연결 {counts.unassigned}
@@ -239,6 +248,9 @@ export default function AdminEventWorkspace({
         pageSize={pageSize}
         onQueryChange={onQueryChange}
       />
+      {!loading && !error ? (
+        <p className={styles.eventWorkspaceDescription} role="status">검색 결과 {filteredPages.length}건</p>
+      ) : null}
 
       </> : null}
       <div className={styles.eventWorkspaceContent}>
@@ -276,6 +288,7 @@ export default function AdminEventWorkspace({
             <>
               <AdminEventList
                 pages={eventPage.items}
+                now={now}
                 selectedSlug={selectedSlug}
                 onSelect={openDetail}
                 routes={routes}
@@ -283,6 +296,7 @@ export default function AdminEventWorkspace({
               />
               <AdminEventMobileList
                 pages={eventPage.items}
+                now={now}
                 selectedSlug={selectedSlug}
                 onSelect={openDetail}
                 routes={routes}
