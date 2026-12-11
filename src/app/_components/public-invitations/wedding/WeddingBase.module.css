@@ -2300,3 +2300,16 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     font-size: 12px;
   }
 }
+
+.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks a[href='#wedding-location'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 500;
+}
+
+@media (max-width: 599px) {
+  .page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks {
+    margin-top: 12px;
+  }
+}
