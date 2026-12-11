@@ -1,10 +1,10 @@
+import * as Clipboard from 'expo-clipboard';
 import { Share } from 'react-native';
 
 export type TextTransferMethod = 'clipboard' | 'share';
 
 type BrowserClipboardApi = {
   readText?: () => Promise<string>;
-  writeText?: (value: string) => Promise<void>;
 };
 
 function getBrowserClipboardApi(): BrowserClipboardApi | null {
@@ -36,9 +36,8 @@ export async function copyTextWithFallback(value: string): Promise<TextTransferM
     throw new Error('Text is required.');
   }
 
-  const clipboardApi = getBrowserClipboardApi();
-  if (clipboardApi?.writeText) {
-    await clipboardApi.writeText(normalizedValue);
+  const copied = await Clipboard.setStringAsync(normalizedValue).catch(() => false);
+  if (copied) {
     return 'clipboard';
   }
 

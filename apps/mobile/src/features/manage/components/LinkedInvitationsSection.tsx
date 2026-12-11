@@ -72,7 +72,6 @@ function LinkedInvitationCardPanel({
       palette={palette}
       name={displayName}
       contextLabel={active ? '현재 관리 중 · 기기 연동' : '기기에 연동된 청첩장'}
-      themeKey={card.defaultTheme}
       imageUrl={coverImageUrl}
       dateLabel={weddingDate ? `예식일 ${formatDateLabel(weddingDate)}` : undefined}
       statusLabel={visibility.label}

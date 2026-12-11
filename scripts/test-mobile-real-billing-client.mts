@@ -10,7 +10,15 @@ const source = ts.transpileModule(readFileSync('apps/mobile/src/lib/billing.ts',
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText;
 const sku = 'page_creation_premium';
-type Purchase = { id: string; productId: string; purchaseToken: string; purchaseState: string; store: string; transactionDate: number };
+type Purchase = {
+  id: string;
+  productId: string;
+  purchaseToken: string;
+  purchaseState: string;
+  store: string;
+  transactionDate: number;
+  obfuscatedAccountIdAndroid?: string;
+};
 function fixture(overrides: {
   os?: string;
   price?: number;
@@ -20,7 +28,9 @@ function fixture(overrides: {
   cancelled?: boolean;
   cancelOnDispatch?: boolean;
   networkOnDispatch?: boolean;
+  alreadyOwnedOnDispatch?: boolean;
   pending?: boolean;
+  owned?: Purchase[];
 } = {}) {
   const calls: string[] = [];
   let onPurchase: ((value: Purchase) => void) | undefined;
@@ -32,8 +42,9 @@ function fixture(overrides: {
     purchaseState: 'purchased',
     store: 'google',
     transactionDate: Date.parse('2026-11-08T00:00:00Z'),
+    obfuscatedAccountIdAndroid: createHash('sha256').update('customer-1').digest('hex'),
   };
-  let owned = [paid];
+  let owned = overrides.owned ?? [];
   const sdk = {
     initConnection: async () => { calls.push('connect'); return true; },
     purchaseUpdatedListener: (callback: (purchase: Purchase) => void) => { onPurchase = callback; return { remove() {} }; },
@@ -48,11 +59,16 @@ function fixture(overrides: {
       calls.push('purchase');
       if (overrides.cancelOnDispatch) throw { code: 'user-cancelled' };
       if (overrides.networkOnDispatch) throw { code: 'network-error' };
+      if (overrides.alreadyOwnedOnDispatch) throw { code: 'already-owned' };
       assert.equal(request.google.obfuscatedAccountId,
         createHash('sha256').update('customer-1').digest('hex'), 'Do not send plain user IDs to Google Play');
       queueMicrotask(() => {
         if (overrides.cancelled) onError?.({ code: 'user-cancelled' });
-        else onPurchase?.({ ...paid, purchaseState: overrides.pending ? 'pending' : 'purchased' });
+        else {
+          const purchase = { ...paid, purchaseState: overrides.pending ? 'pending' : 'purchased' };
+          owned = [purchase];
+          onPurchase?.(purchase);
+        }
       });
     },
     finishTransaction: async ({ isConsumable, purchase }: { isConsumable: boolean; purchase: Purchase }) => {
@@ -88,6 +104,8 @@ function fixture(overrides: {
   });
   return {
     calls,
+    paid,
+    recoverable: exports.getRecoverablePremiumCreationPurchase as (appUserId: string) => Promise<{ purchaseToken: string } | null>,
     purchase: exports.purchaseBillingProduct as (id: string, options: {
       appUserId: string;
       beforeLaunch?: () => Promise<void>;
@@ -109,7 +127,7 @@ const receipt = await good.purchase(sku, {
 assert.equal(receipt.purchaseToken, 'valid-store-token', 'Use Play purchase token for backend verification');
 assert.equal(receipt.transactionIdentifier, receipt.purchaseToken,
   'The client sends the purchase token; only Google can certify an order ID.');
-assert.deepEqual(good.calls, ['connect', 'products', 'hash', 'persisted', 'purchase'],
+assert.deepEqual(good.calls, ['connect', 'products', 'history', 'hash', 'persisted', 'purchase'],
   'Prepare the product and account before persisting, and wait for durable storage before opening Play');
 await good.finish(receipt.purchaseToken);
 assert.equal(good.calls.filter(x => x === 'finish').length, 1, 'Finish the consumable after server fulfillment');
@@ -145,6 +163,11 @@ const networkAtDispatch = fixture({ networkOnDispatch: true });
 const uncertainDispatchError = await networkAtDispatch.purchase(sku, { appUserId: 'customer-1' }).catch(e => e);
 assert(!networkAtDispatch.uncharged(uncertainDispatchError),
   'A network error may have charged the customer; the purchase must remain recoverable');
+const alreadyOwnedAtDispatch = fixture({ alreadyOwnedOnDispatch: true });
+const alreadyOwnedError = await alreadyOwnedAtDispatch.purchase(sku, { appUserId: 'customer-1' }).catch(e => e);
+assert(alreadyOwnedAtDispatch.uncharged(alreadyOwnedError),
+  'An ITEM_ALREADY_OWNED response cannot have charged for a fresh purchase');
+assert.match(alreadyOwnedError.message, /복구/);
 const pending = fixture({ pending: true });
 await assert.rejects(pending.purchase(sku, { appUserId: 'customer-1' }), /대기/);
 assert(!pending.calls.includes('finish'), 'Pending payment must not be consumed');
@@ -154,6 +177,25 @@ for (const input of [{ price: 9000 }, { currency: 'USD' }, { missing: true }, { 
   await assert.rejects(runtime.purchase(sku, { appUserId: 'customer-1' }));
   assert(!runtime.calls.includes('purchase'), 'Incorrect products and platforms cannot charge');
 }
-const history = fixture();
+const ownedPurchase = fixture().paid;
+const owned = fixture({ owned: [ownedPurchase] });
+await assert.rejects(owned.purchase(sku, { appUserId: 'customer-1' }), /복구/);
+assert(!owned.calls.includes('purchase'), 'An owned premium purchase must stop another checkout');
+assert.equal((await owned.recoverable('customer-1'))?.purchaseToken, 'valid-store-token');
+assert(!owned.calls.includes('finish'), 'Looking up a purchase must not consume it');
+assert.equal(await fixture().recoverable('customer-1'), null);
+for (const [purchases, message] of [
+  [[{ ...ownedPurchase, purchaseState: 'pending' }], /대기/],
+  [[{ ...ownedPurchase, purchaseToken: '' }], /거래/],
+  [[{ ...ownedPurchase, obfuscatedAccountIdAndroid: undefined }], /계정/],
+  [[{ ...ownedPurchase, obfuscatedAccountIdAndroid: 'different-customer-hash' }], /계정/],
+  [[ownedPurchase, { ...ownedPurchase, purchaseToken: 'other-store-token' }], /거래/],
+] as const) {
+  const runtime = fixture({ owned: [...purchases] });
+  await assert.rejects(runtime.recoverable('customer-1'), message);
+  assert(!runtime.calls.includes('finish'));
+}
+
+const history = fixture({ owned: [ownedPurchase] });
 assert.equal((await history.history({ appUserId: 'customer-1' })).transactions[0].purchaseToken, 'valid-store-token');
 console.log('Direct Google Play Billing client checks passed (no real charge)');

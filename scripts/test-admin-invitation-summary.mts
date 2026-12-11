@@ -59,6 +59,15 @@ const fallbackSummary = buildAdminInvitationPageSummary(
 assert.equal(fallbackSummary.displayName, '블룸 카페 운영본');
 assert.equal(fallbackSummary.date, '2026년 5월 18일 월요일');
 assert.equal(fallbackSummary.venue, '블룸 카페 성수');
+assert.equal(fallbackSummary.billingAccessHeld, undefined);
+
+const heldSummary = buildAdminInvitationPageSummary(
+  makeSummary({ billingAccessHeld: true, published: false }),
+  fallback.page,
+  new Set(),
+  fallback.source
+);
+assert.equal(heldSummary.billingAccessHeld, true, 'The admin UI must distinguish a billing hold from a private draft.');
 
 const sample = getEventSamplePageBySlug(summary.slug);
 assert.ok(sample);

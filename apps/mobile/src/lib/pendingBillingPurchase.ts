@@ -1,7 +1,13 @@
 import type { MobileInvitationCreationInput } from '../types/mobileInvitation';
-import type { MobileBillingProductId } from './mobileBillingProducts';
+import type { MobileBillingPurchaseReceiptInput } from './apiTypes';
+import { MOBILE_BILLING_PAGE_CREATION_PRODUCTS, type MobileBillingProductId } from './mobileBillingProducts';
 import { getStoredString, setStoredString } from './storage';
-import { finishBillingPurchase, getBillingTransactionHistory, isDefinitelyUnchargedBillingError } from './billing';
+import {
+  finishBillingPurchase,
+  getBillingTransactionHistory,
+  getRecoverablePremiumCreationPurchase,
+  isDefinitelyUnchargedBillingError,
+} from './billing';
 import { isLegacyProductionApiBaseUrl, PRODUCTION_API_BASE_URL } from './apiCore';
 
 export type PurchaseRequest = {
@@ -13,7 +19,9 @@ export type PurchaseRequest = {
     | { action: 'grantTicketPack'; pageSlug: string }
     | { action: 'extendInvitationPeriod'; pageSlug: string };
 };
-type Receipt = { appUserId: string; productId: MobileBillingProductId; transactionId: string; purchaseToken?: string };
+type PurchaseScope = Pick<PurchaseRequest, 'appUserId' | 'apiBaseUrl'>;
+type Receipt = MobileBillingPurchaseReceiptInput;
+type Fulfill<T> = (request: PurchaseRequest, receipt: Receipt) => Promise<T>;
 type PendingPurchase = {
   request: PurchaseRequest;
   receipt: Receipt | null;
@@ -39,7 +47,11 @@ async function readPendingPurchase() {
   try {
     const parsed = JSON.parse(saved) as PendingPurchase;
     const validReceipt = parsed.receipt?.transactionId &&
-      parsed.receipt.appUserId === parsed.request?.appUserId && parsed.receipt.productId === parsed.request?.productId;
+      parsed.receipt.appUserId === parsed.request?.appUserId && parsed.receipt.productId === parsed.request?.productId &&
+      (parsed.receipt.recoveredFromPlay === undefined ||
+        (parsed.receipt.recoveredFromPlay === true &&
+          parsed.request.target.action === 'createInvitationPage' &&
+          parsed.receipt.productId === MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium));
     const validIntent = parsed.receipt === null && typeof parsed.startedAt === 'number' &&
       Number.isFinite(parsed.startedAt) && Array.isArray(parsed.previousTransactionIds) &&
       parsed.previousTransactionIds.every(id => typeof id === 'string');
@@ -56,7 +68,7 @@ async function readPendingPurchase() {
   }
 }
 
-export async function getPendingBillingRequest(scope: { appUserId: string; apiBaseUrl: string }) {
+export async function getPendingBillingRequest(scope: PurchaseScope) {
   const pending = await readPendingPurchase();
   if (!pending || pending.request.appUserId !== scope.appUserId || pending.request.apiBaseUrl !== scope.apiBaseUrl) return null;
   // Return a copy: editing the preview must never change the paid target.
@@ -64,8 +76,8 @@ export async function getPendingBillingRequest(scope: { appUserId: string; apiBa
 }
 
 export async function recoverPendingBillingPurchase<T>(
-  scope: { appUserId: string; apiBaseUrl: string },
-  fulfill: (request: PurchaseRequest, receipt: Receipt) => Promise<T>
+  scope: PurchaseScope,
+  fulfill: Fulfill<T>
 ): Promise<T> {
   const request = await getPendingBillingRequest(scope);
   if (!request) throw new Error('현재 계정에서 이어서 처리할 결제가 없습니다. 결제한 계정으로 로그인해 주세요.');
@@ -75,15 +87,68 @@ export async function recoverPendingBillingPurchase<T>(
   });
 }
 
+async function hasScopedPendingCreation(scope: PurchaseScope) {
+  const pending = await readPendingPurchase();
+  if (!pending) return false;
+  const { request } = pending;
+  if (request.appUserId !== scope.appUserId || request.apiBaseUrl !== scope.apiBaseUrl) {
+    throw new Error('이전에 사용한 고객 계정과 서버로 돌아가 결제를 확인해 주세요.');
+  }
+  if (request.target.action !== 'createInvitationPage') {
+    throw new Error('제작 외 미처리 결제가 있습니다. 해당 청첩장 또는 고객 문의에서 먼저 확인해 주세요.');
+  }
+  return true;
+}
+
+export async function getCreationBillingRecoveryState(scope: PurchaseScope): Promise<'none' | 'local' | 'store'> {
+  if (await hasScopedPendingCreation(scope)) return 'local';
+  return await getRecoverablePremiumCreationPurchase(scope.appUserId) ? 'store' : 'none';
+}
+
+export async function recoverCreationBillingPurchase<T>(
+  scope: PurchaseScope,
+  buildDraft: () => MobileInvitationCreationInput,
+  fulfill: Fulfill<T>,
+): Promise<T> {
+  if (await hasScopedPendingCreation(scope)) return recoverPendingBillingPurchase(scope, fulfill);
+
+  const request: PurchaseRequest = {
+    ...scope,
+    productId: MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium,
+    target: { action: 'createInvitationPage', input: buildDraft() },
+  };
+  return runPendingBillingPurchase(request, {
+    recoverFromPlay: async () => {
+      const purchase = await getRecoverablePremiumCreationPurchase(scope.appUserId);
+      if (!purchase) throw new Error('Google Play에서 이어서 처리할 결제가 없습니다.');
+      return {
+        appUserId: purchase.appUserId,
+        productId: purchase.productIdentifier,
+        transactionId: purchase.transactionIdentifier,
+        purchaseToken: purchase.purchaseToken,
+        recoveredFromPlay: true,
+      };
+    },
+    fulfill: (receipt) => fulfill(request, receipt),
+  });
+}
+
+type PendingPurchaseOperation = {
+  purchase: (beforeLaunch: () => Promise<void>) => Promise<{
+    appUserId: string;
+    productIdentifier: MobileBillingProductId;
+    transactionIdentifier: string;
+    purchaseToken?: string;
+  }>;
+  recoverFromPlay?: never;
+} | {
+  purchase?: never;
+  recoverFromPlay: () => Promise<Receipt>;
+};
+
 export async function runPendingBillingPurchase<T>(
   request: PurchaseRequest,
-  options: {
-    purchase: (beforeLaunch: () => Promise<void>) => Promise<{
-      appUserId: string;
-      productIdentifier: MobileBillingProductId;
-      transactionIdentifier: string;
-      purchaseToken?: string;
-    }>;
+  options: PendingPurchaseOperation & {
     fulfill: (receipt: Receipt) => Promise<T>;
     onResume?: () => void;
   }
@@ -113,12 +178,20 @@ export async function runPendingBillingPurchase<T>(
         pending.receipt = { appUserId: request.appUserId, productId: request.productId,
           transactionId: candidates[0].transactionIdentifier, purchaseToken: candidates[0].purchaseToken };
       }
+    } else if (options.recoverFromPlay) {
+      pending = { request, receipt: await options.recoverFromPlay() };
+      pendingInMemory = pending;
     } else {
       const checkout: { intent?: PendingPurchase } = {};
       try {
         const purchase = await options.purchase(async () => {
           // Product preparation is complete. Persist the target before opening Play.
           const history = await getBillingTransactionHistory({ appUserId: request.appUserId });
+          if (request.target.action === 'createInvitationPage' &&
+              request.productId === MOBILE_BILLING_PAGE_CREATION_PRODUCTS.premium &&
+              history.transactions.some(transaction => transaction.productIdentifier === request.productId)) {
+            throw new Error('처리할 이전 결제가 있습니다. 결제 복구에서 이어서 진행해 주세요.');
+          }
           const intent: PendingPurchase = {
             request: JSON.parse(JSON.stringify(request)) as PurchaseRequest,
             receipt: null,

@@ -161,14 +161,19 @@ function EventDetailWorkspace({
     : getAdminEventDetailTabs(page);
   const previewLinks = getAdminEventPreviewLinks(page);
   const preview = previewLinks.find((link) => link.isDefault) ?? previewLinks[0];
+  const visibility = getAdminEventVisibility(page);
+  const publicationBlocked = visibility.key === 'held' || visibility.key === 'deleting';
+  const reviewLabel = getAdminEventReviewLabel(page);
   const publicationPage = getAdminEventPublicationPage(page, previewedPage);
-  const requiresReviewPreview = publicationPage === null;
+  const requiresReviewPreview = !publicationBlocked && publicationPage === null;
   const handlePublicationChange = (published: boolean) => {
     if (!published) onTogglePublished(page, false);
     else if (publicationPage) onTogglePublished(publicationPage, true);
   };
   const isReadOnlySeed = experience && page.slug.startsWith('demo-seed-');
   const activeTab = resolveAdminEventDetailTab(selectedDetailTab, tabs);
+  const showReviewActions = !isReadOnlySeed && !publicationBlocked && (reviewLabel || requiresReviewPreview);
+  const previewHref = preview ? routes.preview(page.slug, preview.theme, page.eventType) : null;
   const orientation = mobileReadOnly ? 'horizontal' : 'vertical';
   const changeTab = (tab: AdminEventDetailTabKey, focus = false) => {
     if (busy || activeTab === tab) return;
@@ -180,31 +185,47 @@ function EventDetailWorkspace({
 
   useEffect(() => { panelRef.current?.focus(); }, [page.slug]);
 
+  const publicationNotice = publicationBlocked ? (
+    <div className={detailStyles.publicationNotice}>
+      <p>{visibility.description}</p>
+      {visibility.key === 'held' && !experience ? (
+        <>
+          <p>운영 홈의 결제 환불 검토에서 보류 상태를 확인해 주세요.</p>
+          <a href={`${routes.admin()}?view=home`} onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            const href = event.currentTarget.href;
+            if (!busy) work.request(() => { window.location.href = href; });
+          }}>운영 홈으로</a>
+        </>
+      ) : null}
+    </div>
+  ) : null;
+
   return (
       <section id="admin-event-detail" ref={panelRef} tabIndex={-1} className={detailStyles.page} aria-labelledby="admin-event-detail-title">
-        <button type="button" className={detailStyles.back} disabled={busy} onClick={requestClose}>이벤트 목록으로</button>
+        <button type="button" className={detailStyles.back} disabled={busy} onClick={requestClose}>
+          <img src="/images/admin/close.webp" alt="" width="16" height="16" />
+          이벤트 목록으로
+        </button>
         <div className={styles.eventDetailHeader}>
           <div className={styles.eventDetailHeading}>
             <p className={styles.eventDetailType}>
-              {getEventTypeDisplayLabel(page.eventType, 'admin')} · {getAdminEventVisibility(page).label}
+              {getEventTypeDisplayLabel(page.eventType, 'admin')}{page.defaultTheme ? ` · ${getInvitationThemeAdminLabel(page.defaultTheme)}` : ''}
             </p>
             <h1 id="admin-event-detail-title" className={styles.eventDetailTitle}>
               {page.displayName}
             </h1>
-            <p className={detailStyles.summary}>{formatDate(page.date)} · {page.venue || '장소 미입력'}</p>
-            <p className={detailStyles.summary}>{page.published ? '공개' : '비공개'}{page.defaultTheme ? ` · ${getInvitationThemeAdminLabel(page.defaultTheme)}` : ''}</p>
+            <dl className={detailStyles.publicationSummary}>
+              <div><dt>공개 설정</dt><dd>{page.published ? '공개' : '비공개'}</dd></div>
+              <div><dt>하객 노출</dt><dd>{visibility.label}</dd></div>
+            </dl>
           </div>
-          <div className={styles.eventHeaderActions}>
-          {preview ? <a className="admin-button admin-button-secondary" href={routes.preview(page.slug, preview.theme, page.eventType)} target="_blank" rel="noreferrer" onClick={() => setPreviewedPage(page)}>미리보기</a> : null}
-          <button
-            type="button"
-            className={detailStyles.close} aria-label="이벤트 상세 닫기" title="이벤트 목록으로"
-            onClick={requestClose}
-            disabled={busy}
-          >
-            <img src="/images/admin/close.webp" alt="" width="18" height="18" />
-          </button>
-          </div>
+          {activeTab !== 'overview' && previewHref ? (
+            <div className={styles.eventHeaderActions}>
+              <a className="admin-button admin-button-secondary" href={previewHref} target="_blank" rel="noreferrer" onClick={() => setPreviewedPage(page)}>미리보기</a>
+            </div>
+          ) : null}
         </div>
 
         <AdminStaleQueryNotice error={eventError} sourceLabel="이벤트" hasPreviousData onRetry={() => { void onRefreshEvent(); }} />
@@ -241,6 +262,27 @@ function EventDetailWorkspace({
           aria-labelledby={`admin-event-tab-${activeTab}`}
         >
         {activeTab === 'overview' ? <>
+        {publicationNotice}
+        {showReviewActions ? (
+          <section className={detailStyles.review} aria-labelledby="admin-publication-review">
+            <h2 id="admin-publication-review">공개 검토{reviewLabel ? ` · ${reviewLabel}` : ''}</h2>
+            {page.publicationReview?.status === 'pending' ? <p>{formatDateTime(new Date(page.publicationReview.requestedAt))} 요청</p> : null}
+            {page.publicationReview?.status === 'stale' ? <p>고객의 검토 요청 이후 입력 내용이 변경되었습니다.</p> : null}
+            <p role="status">{requiresReviewPreview ? '최신 내용을 미리 본 뒤 공개해 주세요.' : '미리보기를 열었습니다. 내용을 확인한 뒤 공개해 주세요.'}</p>
+            <div className={styles.eventDetailActions}>
+              {previewHref ? <a className={`admin-button ${requiresReviewPreview ? 'admin-button-primary' : 'admin-button-secondary'}`}
+                href={previewHref} target="_blank" rel="noreferrer" onClick={() => setPreviewedPage(page)}>최신 미리보기 열기</a> : null}
+              {reviewLabel && !mobileReadOnly ? (
+                <button type="button" className={`admin-button ${requiresReviewPreview ? 'admin-button-secondary' : 'admin-button-primary'}`}
+                  disabled={busy || requiresReviewPreview} onClick={() => handlePublicationChange(true)}>
+                  {updatingPublished ? '공개 중' : '확인한 내용 공개'}
+                </button>
+              ) : !experience && !requiresReviewPreview && mobileReadOnly ? (
+                <button type="button" className="admin-button admin-button-primary" disabled={busy} onClick={() => changeTab('period')}>공개 설정 열기</button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         <dl className={styles.eventDetailMeta}>
           <div>
@@ -259,14 +301,14 @@ function EventDetailWorkspace({
 
         <div className={styles.eventDetailActions}>
           {!isReadOnlySeed ? (
-            <a className="admin-button admin-button-primary" href={routes.wizardEdit(page.slug)}>
+            <a className={`admin-button ${showReviewActions ? 'admin-button-secondary' : 'admin-button-primary'}`} href={routes.wizardEdit(page.slug)}>
               편집
             </a>
           ) : null}
-          {preview ? (
+          {previewHref && !showReviewActions ? (
             <a
               className="admin-button admin-button-secondary"
-              href={routes.preview(page.slug, preview.theme, page.eventType)}
+              href={previewHref}
               target="_blank"
               rel="noreferrer"
               onClick={() => setPreviewedPage(page)}
@@ -274,19 +316,13 @@ function EventDetailWorkspace({
               미리보기
             </a>
           ) : null}
-          {!page.published && page.publicationReview && !isReadOnlySeed && !mobileReadOnly ? (
-            <button type="button" className="admin-button admin-button-secondary" disabled={busy || requiresReviewPreview}
-              onClick={() => handlePublicationChange(true)}>
-              {updatingPublished ? '공개 중' : '검토한 내용 공개'}
-            </button>
-          ) : null}
         </div>
 
         {experience ? <section className={styles.eventDetailOperations} aria-label="공개 설정">
           <label className={styles.eventDetailStatusField}>
-            <span>공개 상태</span>
-            <select className="admin-select" value={page.published ? 'published' : 'private'} disabled={updatingPublished || isReadOnlySeed}
-              onChange={(event) => handlePublicationChange(event.currentTarget.value === 'published')} aria-label={`${page.displayName} 공개 상태`}>
+            <span>공개 설정</span>
+            <select className="admin-select" value={page.published ? 'published' : 'private'} disabled={updatingPublished || isReadOnlySeed || publicationBlocked || requiresReviewPreview}
+              onChange={(event) => handlePublicationChange(event.currentTarget.value === 'published')} aria-label={`${page.displayName} 공개 설정`}>
               <option value="published">공개</option><option value="private">비공개</option>
             </select>
           </label>
@@ -301,15 +337,6 @@ function EventDetailWorkspace({
             <strong>고객 연결</strong>
             <span>{getOwnershipLabel(page)}</span>
           </p>
-          {!page.published && page.publicationReview ? (
-            <p>
-              <strong>{getAdminEventReviewLabel(page)}</strong>
-              <span>{page.publicationReview.status === 'pending'
-                ? `${formatDateTime(new Date(page.publicationReview.requestedAt))} 요청`
-                : '고객의 검토 요청 이후 입력 내용이 변경되었습니다.'}</span>
-            </p>
-          ) : null}
-          {requiresReviewPreview ? <p>최신 내용을 미리 본 뒤 공개해 주세요.</p> : null}
         </div>
 
         {isReadOnlySeed ? <p>기본 체험 데이터는 조회 전용입니다.</p> : null}
@@ -355,29 +382,27 @@ function EventDetailWorkspace({
               </a>
             </div>
 
-            {activeTab === 'period' ? <>        <label className={styles.eventDetailStatusField}>
-          <span>공개 상태</span>
-          <select
-            className="admin-select"
-            value={page.published ? 'published' : 'private'}
-            disabled={updatingPublished || isReadOnlySeed || requiresReviewPreview}
-            onChange={(event) => handlePublicationChange(event.currentTarget.value === 'published')}
-            aria-label={`${page.displayName} 공개 상태`}
-          >
-            <option value="published">공개</option>
-            <option value="private">비공개</option>
-          </select>
-          {updatingPublished ? <small>변경 중입니다.</small> : null}
-          {requiresReviewPreview ? <small>최신 내용을 미리 본 뒤 공개해 주세요.</small> : null}
-        </label>
-
-</> : null}
             {activeTab === 'period' ? (
+              <>
+              {publicationNotice}
+              <label className={styles.eventDetailStatusField}>
+                <span>공개 설정</span>
+                <select className="admin-select" value={page.published ? 'published' : 'private'}
+                  disabled={updatingPublished || isReadOnlySeed || publicationBlocked || requiresReviewPreview}
+                  onChange={(event) => handlePublicationChange(event.currentTarget.value === 'published')}
+                  aria-label={`${page.displayName} 공개 설정`}>
+                  <option value="published">공개</option>
+                  <option value="private">비공개</option>
+                </select>
+                {updatingPublished ? <small>변경 중입니다.</small> : null}
+                {requiresReviewPreview ? <small>최신 내용을 미리 본 뒤 공개해 주세요.</small> : null}
+              </label>
               <AdminEventPeriodTab
                 page={page}
                 readOnly={isReadOnlySeed}
                 onUpdated={onRefreshEvent}
               />
+              </>
             ) : null}
             {activeTab === 'ownership' ? (
               <AdminEventCustomerTab

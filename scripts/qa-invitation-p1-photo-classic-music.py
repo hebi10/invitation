@@ -116,7 +116,8 @@ with sync_playwright() as playwright:
                         assert abs(m["firstGalleryRatio"] - .75) < .03, m
                     else:
                         assert m["galleryVariant"] == "gyeol", m
-                        assert abs(m["coverRatio"] - .75) < .02, m
+                        expected_cover_ratio = 1 if width <= 599 else 3 / 4
+                        assert abs(m["coverRatio"] - expected_cover_ratio) < .02, (expected_cover_ratio, m)
                         assert m["doubleFrame"], m
                     if width >= 769:
                         assert m["musicLeft"] >= m["mainLeft"] - 1, m

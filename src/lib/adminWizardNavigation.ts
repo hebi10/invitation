@@ -3,7 +3,7 @@ import type { AppRoutes } from '@/lib/demoExperienceRoutes';
 const ADMIN_CONTEXT_QUERY_KEYS = new Set([
   'section', 'tab', 'view',
   'pageQ', 'pageType', 'pageCategory', 'published', 'ownership', 'pageSort',
-  'visibility', 'page', 'pageSize', 'event', 'detail',
+  'visibility', 'review', 'page', 'pageSize', 'event', 'detail',
   'customer', 'customerDetail', 'customerQ', 'customerConnection', 'customerPage',
   'commentQ', 'commentPageSlug', 'commentAge', 'commentPage', 'periodStatus',
 ]);

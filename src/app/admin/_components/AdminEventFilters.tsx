@@ -5,6 +5,8 @@ import { getEventTypeDisplayLabel } from '@/lib/eventTypes';
 
 import {
   ADMIN_EVENT_PAGE_SIZE_OPTIONS,
+  ADMIN_EVENT_REVIEW_LABELS,
+  ADMIN_EVENT_VISIBILITY_LABELS,
   ADMIN_EVENT_TYPE_OPTIONS,
   getAdminEventFilterResetQuery,
   type AdminEventPageSize,
@@ -24,7 +26,14 @@ export default function AdminEventFilters({
   onQueryChange,
 }: AdminEventFiltersProps) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const advancedFilterCount = [filters.eventType, filters.ownership, filters.visibility ?? 'all'].filter((value) => value !== 'all').length;
+  const visibility = filters.visibility ?? 'all';
+  const review = filters.review ?? 'all';
+  const advancedFilterLabels = [
+    visibility === 'all' ? null : ADMIN_EVENT_VISIBILITY_LABELS[visibility],
+    review === 'all' ? null : ADMIN_EVENT_REVIEW_LABELS[review],
+    filters.eventType === 'all' ? null : getEventTypeDisplayLabel(filters.eventType, 'admin'),
+    filters.ownership === 'all' ? null : { customer: '고객 연결', admin: '관리자 소유', unassigned: '고객 미연결' }[filters.ownership],
+  ].filter(Boolean);
   const resetFilters = () => {
     onQueryChange(getAdminEventFilterResetQuery());
   };
@@ -50,7 +59,7 @@ export default function AdminEventFilters({
           />
         </label>
         <label className={styles.eventFilterField}>
-          <span className={styles.eventFilterLabel}>공개 상태</span>
+          <span className={styles.eventFilterLabel}>공개 설정</span>
           <select
             className="admin-select"
             value={filters.published}
@@ -64,18 +73,29 @@ export default function AdminEventFilters({
           </select>
         </label>
         <button type="button" className={styles.eventFilterReset} onClick={resetFilters}>
-          필터 초기화
+          모든 필터 초기화
         </button>
       </div>
 
         <button type="button" className={styles.eventAdvancedToggle} aria-expanded={advancedOpen} aria-controls="admin-event-advanced-filters" onClick={() => setAdvancedOpen((open) => !open)}>
-          보조 필터{advancedFilterCount ? ` (${advancedFilterCount}개 적용)` : ''} {advancedOpen ? '접기' : '펼치기'}
+          보조 필터 {advancedOpen ? '접기' : '펼치기'}
         </button>
+        {!advancedOpen && advancedFilterLabels.length > 0 ? (
+          <p className={styles.eventAppliedFilters}>보조 필터 적용 중 · {advancedFilterLabels.join(' · ')}</p>
+        ) : null}
         <div id="admin-event-advanced-filters" className={styles.eventAdvancedFilterGrid} data-expanded={advancedOpen}>
           <label className={styles.eventFilterField}>
-            <span className={styles.eventFilterLabel}>노출 기간</span>
-            <select className="admin-select" value={filters.visibility ?? 'all'} onChange={(event) => onQueryChange({ visibility: event.currentTarget.value, event: null, page: '1' })}>
-              <option value="all">전체</option><option value="due-soon">7일 내 종료</option><option value="expired">노출 종료</option><option value="period-error">기간 확인 필요</option>
+            <span className={styles.eventFilterLabel}>하객 노출</span>
+            <select className="admin-select" value={visibility} onChange={(event) => onQueryChange({ visibility: event.currentTarget.value, event: null, page: '1' })}>
+              <option value="all">전체</option>
+              {Object.entries(ADMIN_EVENT_VISIBILITY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          <label className={styles.eventFilterField}>
+            <span className={styles.eventFilterLabel}>공개 검토</span>
+            <select className="admin-select" value={review} onChange={(event) => onQueryChange({ review: event.currentTarget.value, event: null, page: '1' })}>
+              <option value="all">전체</option>
+              {Object.entries(ADMIN_EVENT_REVIEW_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
           <label className={styles.eventFilterField}>

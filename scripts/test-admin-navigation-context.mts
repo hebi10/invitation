@@ -19,6 +19,7 @@ import type { InvitationPageSummary } from '../src/services/invitationPageServic
 // and its consumers share one React context instead of separate ESM/CJS copies.
 const require = createRequire(import.meta.url);
 const { AdminWorkGuardProvider } = require('../src/app/admin/_components/AdminWorkGuard.tsx') as typeof import('../src/app/admin/_components/AdminWorkGuard.tsx');
+const { AdminOverlayProvider } = require('../src/app/admin/_components/AdminOverlayProvider.tsx') as typeof import('../src/app/admin/_components/AdminOverlayProvider.tsx');
 
 Object.assign(globalThis, { React });
 function resolveComponent<T>(component: T): T {
@@ -44,7 +45,7 @@ assert.equal(
   '/experience/preview/daily-experience-wedding/simple'
 );
 
-const adminContext = '/admin?section=events&tab=pages&pageQ=test&page=3&pageSize=20&pageSort=name&published=private&event=birthday-minseo-picnic&detail=overview';
+const adminContext = '/admin?section=events&tab=pages&pageQ=test&page=3&pageSize=20&pageSort=name&published=private&review=stale&event=birthday-minseo-picnic&detail=overview';
 const contextualRoutes = withAdminWizardReturnTo(production, adminContext);
 const editUrl = new URL(contextualRoutes.wizardEdit('birthday-minseo-picnic'), 'https://invitation.test');
 assert.equal(editUrl.pathname, '/page-wizard/birthday-minseo-picnic');
@@ -101,9 +102,11 @@ const birthdayPage: InvitationPageSummary = {
   displayPeriodEnabled: false, displayPeriodStart: null, displayPeriodEnd: null,
   variants: {}, dataSource: 'firestore', hasCustomConfig: true, ownershipKind: 'unassigned',
 };
-const detailMarkup = renderToStaticMarkup(React.createElement(resolveComponent(AdminWorkGuardProvider), null,
+function renderEventDetail(page: InvitationPageSummary, selectedDetailTab: 'overview' | 'period' = 'overview') {
+  return renderToStaticMarkup(React.createElement(resolveComponent(AdminOverlayProvider), null,
+  React.createElement(resolveComponent(AdminWorkGuardProvider), null,
   React.createElement(resolveComponent(AdminEventDetailPanel), {
-    page: birthdayPage, eventError: null, eventRefreshing: false, selectedDetailTab: 'overview', mobileReadOnly: false,
+    page, eventError: null, eventRefreshing: false, selectedDetailTab, mobileReadOnly: false,
     onDetailTabChange: noAction, onNavigate: noAction, updatingPublished: false, updatingTier: false,
     updatingVariantToken: null, deleting: false, issuingInvite: false, comments: [], commentsLoading: false,
     commentsRefreshing: false, commentsError: null, customerAccounts: [], accountsLoading: false, accountsError: null,
@@ -112,13 +115,27 @@ const detailMarkup = renderToStaticMarkup(React.createElement(resolveComponent(A
     onRefreshAccounts: noAction, onDeleteComment: noAction, onAssignCustomerOwnership: noAction,
     onClearCustomerOwnership: noAction, onIssueOwnershipInvite: noAction, onDelete: noAction,
     routes: contextualRoutes, experience: false,
-  })));
+  }))));
+}
+const detailMarkup = renderEventDetail(birthdayPage);
 const renderedPreviewPaths = [...detailMarkup.matchAll(/<a[^>]+href="([^"]+)"[^>]*>\s*미리보기\s*<\/a>/g)].map((match) => match[1]);
 assert.deepEqual(renderedPreviewPaths, [
   '/birthday-minseo-picnic/birthday-minimal',
-  '/birthday-minseo-picnic/birthday-minimal',
-], 'both detail preview actions must use the event type');
+], 'one detail preview action uses the event type');
+const reviewMarkup = renderEventDetail({
+  ...birthdayPage,
+  publicationReview: { status: 'pending', requestedContentVersion: 3, requestedAt: '2026-12-10T00:00:00Z' },
+});
+assert.ok(reviewMarkup.indexOf('최신 미리보기 열기') < reviewMarkup.indexOf('확인한 내용 공개'));
+assert.match(reviewMarkup, /<button[^>]+disabled=""[^>]*>확인한 내용 공개<\/button>/);
+const heldPage = { ...birthdayPage, billingAccessHeld: true };
+assert.match(renderEventDetail(heldPage), /환불 검토로 공개 이용이 보류되었습니다/);
+const heldPeriodMarkup = renderEventDetail(heldPage, 'period');
+assert.match(heldPeriodMarkup, /<select[^>]+disabled=""[^>]*aria-label="민서 생일 공개 설정"/);
+assert.match(heldPeriodMarkup, /href="\/admin\?view=home"/);
+assert.doesNotMatch(heldPeriodMarkup, /최신 내용을 미리 본 뒤 공개/);
 const listMarkup = renderToStaticMarkup(React.createElement(resolveComponent(AdminEventList), {
+  now: new Date(),
   pages: [birthdayPage], selectedSlug: birthdayPage.slug, onSelect: noAction, routes: contextualRoutes, experience: false,
 }));
 for (const markup of [detailMarkup, listMarkup]) {
