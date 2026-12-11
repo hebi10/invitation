@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { rebaseEditorDraft, resolveEditorSavePolicy } from '../apps/mobile/src/features/manage/editorSavePolicy';
 import { MobileApiError } from '../apps/mobile/src/lib/apiErrors';
 import { validateEditorRows } from '../apps/mobile/src/features/manage/editorDelimitedRows';
+import { parseInvitationIntroChoice } from '../apps/mobile/src/lib/invitationIntroCatalog';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
 
 // React Native is not available in Node. Keep state/ref slots across renders;
@@ -114,6 +115,7 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
     };
     if (id === '../../../contexts/AuthContext') return { useAuth: () => ({ runHighRiskAction: async (_options: unknown, action: () => Promise<boolean>) => confirmPublication ? action() : false }) };
     if (id === '@react-navigation/native') return { useIsFocused: () => false };
+    if (id === '../../../lib/invitationIntroCatalog') return { parseInvitationIntroChoice };
     if (id === '../editorSavePolicy') return { rebaseEditorDraft, resolveEditorSavePolicy };
     if (id === '../editorDelimitedRows') return { validateEditorRows };
     if (id === '../editorWeddingDateTime') return { getWeddingDateTimeInputError, readWeddingDateTimeInputs };

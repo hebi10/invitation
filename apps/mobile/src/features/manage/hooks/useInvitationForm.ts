@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../../../contexts/AuthContext';
 import type { RefreshInvitationDashboardOptions, SaveInvitationConfigResult } from '../../../contexts/InvitationOpsContext';
 import { useIsFocused } from '@react-navigation/native';
+import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
 import type {
   MobileInvitationDashboard,
   MobileInvitationSeed,
@@ -93,6 +94,8 @@ export function useInvitationForm({
   const [isSaving, setIsSaving] = useState(false);
   const [isContentDirty, setIsContentDirty] = useState(false);
   const [savedPublished, setSavedPublished] = useState(false);
+  const [savedIntroPresetId, setSavedIntroPresetId] = useState<InvitationIntroChoice | null>(null);
+  const [hasUnknownSavedIntroPreset, setHasUnknownSavedIntroPreset] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [hasSaveConflict, setHasSaveConflict] = useState(false);
@@ -103,10 +106,17 @@ export function useInvitationForm({
   const isFormHydrationLocked =
     editorModalVisible || editorPreparingVisible || onboardingVisible || isSaving;
 
+  const updateSavedIntroPreset = useCallback((value: unknown) => {
+    const choice = parseInvitationIntroChoice(value);
+    setSavedIntroPresetId(choice);
+    setHasUnknownSavedIntroPreset(typeof value === 'string' && choice === null);
+  }, []);
+
   const hydrateForm = useCallback((nextDashboard: MobileInvitationDashboard | null) => {
     formPageSlugRef.current = nextDashboard?.page.slug ?? null;
     formVersionRef.current = nextDashboard?.page.version;
     setSavedPublished(nextDashboard?.page.published ?? false);
+    updateSavedIntroPreset(nextDashboard?.page.config.introPresetId);
     setLastSavedAt(nextDashboard?.page.lastSavedAt ?? null);
     setSaveFailed(false);
     setHasSaveConflict(false);
@@ -115,7 +125,7 @@ export function useInvitationForm({
     formBaselineRef.current = savedForm;
     setFormState(savedForm);
     setIsContentDirty(false);
-  }, []);
+  }, [updateSavedIntroPreset]);
 
   const markFormDirty = useCallback(() => {
     if (isEditingForm) {
@@ -247,6 +257,12 @@ export function useInvitationForm({
     markFormDirty();
     setFormState((current) => ({ ...current, introStyle }));
   }, [form.introStyle, markFormDirty]);
+
+  const setIntroPresetId = useCallback((introPresetId: InvitationIntroChoice) => {
+    if (form.introPresetId === introPresetId) return;
+    markFormDirty();
+    setFormState((current) => ({ ...current, introPresetId }));
+  }, [form.introPresetId, markFormDirty]);
 
   const setMusicEnabled = useCallback(
     (musicEnabled: boolean) => {
@@ -482,6 +498,7 @@ export function useInvitationForm({
       }
       formBaselineRef.current = savedForm;
       setSavedPublished(savePolicy.published);
+      updateSavedIntroPreset(nextConfig.introPresetId);
       setIsContentDirty(false);
       setSaveFailed(false);
       setLastSavedAt(new Date().toISOString());
@@ -505,6 +522,7 @@ export function useInvitationForm({
       saveCurrentPageConfig,
       savedPublished,
       setNotice,
+      updateSavedIntroPreset,
     ]
   );
 
@@ -532,6 +550,7 @@ export function useInvitationForm({
     formVersionRef.current = conflictDashboard.page.version;
     setFormState(rebased);
     setSavedPublished(latest.published);
+    updateSavedIntroPreset(conflictDashboard.page.config.introPresetId);
     setLastSavedAt(conflictDashboard.page.lastSavedAt ?? null);
     setIsContentDirty(JSON.stringify({ ...rebased, published: latest.published }) !== JSON.stringify(latest));
     setHasSaveConflict(false);
@@ -539,7 +558,7 @@ export function useInvitationForm({
     setSaveFailed(false);
     clearAuthError();
     setNotice('최신 저장본에 내 변경사항을 적용했습니다. 내용을 확인한 뒤 저장해 주세요.');
-  }, [clearAuthError, conflictChanges, conflictDashboard, setNotice]);
+  }, [clearAuthError, conflictChanges, conflictDashboard, setNotice, updateSavedIntroPreset]);
 
   const handleSave = useCallback(async () => {
     const saved = await persistForm({
@@ -611,6 +630,8 @@ export function useInvitationForm({
     isContentDirty,
     isFormDirty,
     savedPublished,
+    savedIntroPresetId,
+    hasUnknownSavedIntroPreset,
     lastSavedAt,
     saveFailed,
     hasSaveConflict,
@@ -634,6 +655,7 @@ export function useInvitationForm({
     setDefaultTheme,
     setMusicEnabled,
     setIntroStyle,
+    setIntroPresetId,
     updatePersonField,
     updateParentField,
     requestDashboardSync,
