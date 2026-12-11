@@ -199,13 +199,19 @@ def exercise(state, result):
     result['preview_return'] = wait_for('returned-from-preview', after_preview)
     if result['preview_return'] == 'expo-home':
         launch(guide.lstrip('/'))
-        screen('editor-reopened-from-expo-home', '청첩장 편집', timeout=140)
-        open_intro()
-        screen('preview-did-not-save', '저장된 설정: 미니멀 라인')
-        select_preset()
+        returned_editor = screen('editor-reopened-from-expo-home', '청첩장 편집', timeout=140)
+        result['draft_resumed'] = card_action(returned_editor, '선택됨') is not None
+        if not result['draft_resumed']:
+            adb('shell', 'am', 'force-stop', PACKAGE)
+            launch(guide.lstrip('/'))
+            screen('editor-started-after-preview', '청첩장 편집', timeout=140)
+            open_intro()
+            screen('preview-did-not-save', '저장된 설정: 미니멀 라인')
+            select_preset()
     else:
         screen('returned-to-editor', '청첩장 편집', PREVIEW)
         wait_for('draft-still-selected', lambda tree: card_action(tree, '선택됨'))
+        result['draft_resumed'] = True
     press('현재 편집 내용 저장')
     wait_api('선택한 GIF 저장', lambda: state.snapshot()['introPresetId'] == PRESET)
     screen('native-save-complete', '청첩장 편집', '저장됨')
