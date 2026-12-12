@@ -106,3 +106,18 @@ for (const theme of homeSampleThemeKeys) {
   assert.equal(url.hash, '#theme-preview', '앱에서 예시를 열면 인트로를 건너뛰고 표지를 바로 볼 수 있어야 합니다.');
 }
 console.log('mobile stage 2 design contract tests passed');
+
+const themeActions = source('apps/mobile/src/features/manage/components/InvitationThemeActionList.tsx');
+assert.match(previewImages, /vow: vowPreview/);
+assert.match(previewImages, /theme-previews\/vow\.jpg/);
+assert.doesNotMatch(themeActions, /\?\? themePreviewImages\.romantic/);
+assert.match(gallery, /전체 .*종 보기/);
+assert.match(gallery, /사진 없이도/);
+assert.match(gallery, /designThemes/);
+for (const key of [...homeSampleThemeKeys, 'vow'] as const) {
+  const url = new URL(findGuideSamplePageUrl(key, 'premium')!);
+  assert.equal(url.pathname, `/shin-minje-kim-hyunji/${key}/`);
+  assert.equal(url.hash, '#theme-preview');
+}
+assert.equal(readFileSync('apps/mobile/assets/theme-previews/vow.jpg').readUInt16BE(0), 0xffd8);
+console.log('여섯 번째 웨딩 디자인의 표지 및 여섯 디자인의 샘플 경로 확인 통과');

@@ -69,3 +69,12 @@ for (const path of [
   assert.ok(read(path).length > 0, path);
 }
 console.log('mobile stage 8 keyboard, compact editor and payment modal UX checks passed');
+
+const settings = read('apps/mobile/src/features/manage/components/steps/SettingsEditorStep.tsx');
+assert.match(workspace, />\s*내용 저장\s*<\/ActionButton>/);
+assert.doesNotMatch(workspace, /편집 단계 \{activeStepIndex/);
+assert.match(settings, /\$\{preset.label\} 인트로 선택/);
+assert.match(settings, /저장 예정: \$\{draftLabel\}/);
+const pcHome = read('src/app/page.tsx');
+assert.ok(pcHome.indexOf('<ExperienceStartButton />') > pcHome.indexOf('</ol>'));
+assert.ok(pcHome.indexOf('href="/admin"') > pcHome.indexOf('<footer'));

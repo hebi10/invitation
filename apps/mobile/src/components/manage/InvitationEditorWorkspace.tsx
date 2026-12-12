@@ -83,7 +83,7 @@ export function InvitationEditorWorkspace({
                 disabled={busy}
                 accessibilityLabel="현재 편집 내용 저장"
               >
-                저장
+                내용 저장
               </ActionButton>
             ) : null}
             <ActionButton variant="secondary" onPress={onClose} disabled={busy}>닫기</ActionButton>
@@ -163,9 +163,6 @@ export function InvitationEditorWorkspace({
             </View>
           ) : null}
           <View style={styles.sectionHeading}>
-            {!compactLayout ? <AppText variant="caption" color={palette.accent} style={styles.sectionEyebrow}>
-              편집 단계 {activeStepIndex + 1} / {steps.length}
-            </AppText> : null}
             <AppText variant="display" accessibilityRole="header" style={styles.sectionTitle}>{title}</AppText>
             <AppText variant="muted">{description}</AppText>
           </View>
@@ -222,7 +219,6 @@ const styles = StyleSheet.create({
   scrollContentNarrow: { paddingVertical: APP_SPACING.sm, gap: APP_SPACING.sm },
   contents: { borderWidth: 1, padding: APP_SPACING.md, gap: APP_SPACING.xs },
   sectionHeading: { gap: APP_SPACING.sm },
-  sectionEyebrow: { fontWeight: '600' },
   sectionTitle: { fontWeight: '700' },
   fields: { gap: APP_SPACING.md },
   footerNarrow: { padding: APP_SPACING.xs, gap: APP_SPACING.xs },

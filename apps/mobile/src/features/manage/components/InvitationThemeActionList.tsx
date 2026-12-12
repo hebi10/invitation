@@ -48,13 +48,13 @@ export function InvitationThemeActionList({
             },
           ]}
         >
-          <Image
-            source={themePreviewImages[theme] ?? themePreviewImages.romantic}
+          {themePreviewImages[theme] ? <Image
+            source={themePreviewImages[theme]}
             style={[styles.thumbnail, compactLayout ? styles.thumbnailCompact : null, { backgroundColor: palette.surfaceMuted }]}
             contentFit="contain"
             contentPosition="top"
             alt={`${getInvitationThemeLabel(theme)} 디자인 샘플 이미지`}
-          />
+          /> : null}
           <View style={styles.details}>
             <AppText variant="cardTitle" style={styles.name}>
               {getInvitationThemeLabel(theme)}

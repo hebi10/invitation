@@ -77,7 +77,7 @@ async def main():
         await page.route("**/assets/invitation-intro/universal-2s.gif*",
                          lambda route: route.fulfill(status=404, body="missing"))
         await page.goto(target(slug="qa-gif-error"), wait_until="domcontentloaded")
-        await page.get_by_text("GIF를 불러오지 못해 정지 이미지를 표시합니다.").wait_for()
+        await page.get_by_text("애니메이션을 불러오지 못했습니다. 초대장은 바로 볼 수 있습니다.").wait_for()
         await page.locator("[data-public-invitation-gif-intro] img[src*='poster.webp']").wait_for()
         await capture(page, "gif-error-poster")
         await failure.close()
