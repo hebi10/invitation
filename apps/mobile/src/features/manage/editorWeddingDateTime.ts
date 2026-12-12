@@ -2,7 +2,8 @@ import {
   formatWeddingTimeLabel,
   isValidWeddingDateTime,
 } from '../../../../../src/contracts/weddingDateTime';
-import type { MobileInvitationSeed } from '../../types/mobileInvitation';
+import { KOREA_UTC_OFFSET_HOURS } from '../../lib/invitationProductPolicy';
+import type { MobileDisplayPeriodSummary, MobileInvitationSeed } from '../../types/mobileInvitation';
 
 export type WeddingDateTimeInputs = {
   weddingDateInput: string;
@@ -99,6 +100,21 @@ export function getWeddingDateTimeInputError(inputs: WeddingDateTimeInputs, requ
   }
   if (!parseInput(inputs)) return '예식 시간을 24시간제 숫자 4자리로 입력해 주세요. 예: 1430';
   return null;
+}
+
+export function getWeddingSchedulePreview(inputs: WeddingDateTimeInputs, period?: MobileDisplayPeriodSummary) {
+  const dateTime = parseInput(inputs);
+  if (!dateTime) return null;
+  const { year, month, day, hour, minute } = dateTime;
+  const at = Date.UTC(year, month, day, hour - KOREA_UTC_OFFSET_HOURS, minute);
+  const weekday = weekdays[new Date(Date.UTC(year, month, day)).getUTCDay()];
+  return {
+    label: `${year}년 ${month + 1}월 ${day}일 ${weekday} · ${formatWeddingTimeLabel(dateTime)}`,
+    outsidePeriod: Boolean(period?.enabled && (
+      (period.startDate && at < Date.parse(period.startDate)) ||
+      (period.endDate && at > Date.parse(period.endDate))
+    )),
+  };
 }
 
 export function resolveWeddingDateTimeForSave(config: StoredWeddingSchedule, inputs: WeddingDateTimeInputs) {

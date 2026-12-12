@@ -161,10 +161,42 @@ assert.equal(records.has('billingFulfillments/GPA.unauthorized'), false);
 records.set('events/event1', seedEvent(new Date('2025-01-31T00:00:00.000Z')));
 const beforeExpired = new Date();
 const expired = await repo.fulfillPeriodExtension(input('GPA.expired-renew'));
-const lower = getInvitationDisplayPeriodEnd(beforeExpired, 6).getTime();
-const upper = getInvitationDisplayPeriodEnd(new Date(), 6).getTime();
+const lower = getInvitationDisplayPeriodEnd(beforeExpired, 6, 'legacy-utc').getTime();
+const upper = getInvitationDisplayPeriodEnd(new Date(), 6, 'legacy-utc').getTime();
 assert.ok(expired.endDate.getTime() >= lower && expired.endDate.getTime() <= upper,
   'Expired invitation should renew from now, not the past end date');
 assert.equal(records.get('events/event1')?.version, 2);
 
 console.log('Stage 11: 5,000 KRW single creation SKU, retired new renewal purchase and historic receipt atomic safety passed');
+
+for (const [start, end] of [
+  ['2027-03-01T08:00:00.123+09:00', '2027-09-01T08:00:00.123+09:00'],
+  ['2027-03-01T09:00:00.000+09:00', '2027-09-01T09:00:00.000+09:00'],
+  ['2027-08-31T08:00:00.000+09:00', '2028-02-29T08:00:00.000+09:00'],
+  ['2026-08-31T23:59:59.999+09:00', '2027-02-28T23:59:59.999+09:00'],
+  ['2026-12-01T00:00:00.000+09:00', '2027-06-01T00:00:00.000+09:00'],
+]) {
+  const created = new Date(start);
+  assert.equal(getInvitationDisplayPeriodEnd(created).getTime(), Date.parse(end), start);
+  assert.equal(created.getTime(), Date.parse(start), '생성 시각 보존');
+}
+const { getWeddingSchedulePreview } = await import('../apps/mobile/src/features/manage/editorWeddingDateTime');
+const inputs = { weddingDateInput: '20270901', weddingTimeInput: '0800' };
+const period = { enabled: true, startDate: '2027-03-01T08:00:00+09:00', endDate: '2027-09-01T08:00:00+09:00' };
+assert.equal(getWeddingSchedulePreview(inputs, period)?.outsidePeriod, false);
+assert.equal(getWeddingSchedulePreview({ ...inputs, weddingTimeInput: '0801' }, period)?.outsidePeriod, true);
+assert.equal(getWeddingSchedulePreview(inputs, { ...period, enabled: false })?.outsidePeriod, false);
+assert.equal(getWeddingSchedulePreview({ ...inputs, weddingTimeInput: '2500' }, period), null);
+assert.match(getWeddingSchedulePreview(inputs, period)!.label, /수요일.*오전 8:00/);
+assert.doesNotMatch(create, /autoOpenedForUid/);
+assert.match(create, /예상 종료/);
+assert.match(create, /onPress=.*setPaymentVisible\(true\)/);
+console.log('한국 달력 6개월과 예식일 경계 확인 통과');
+
+records.set('events/event1', seedEvent(new Date('2031-08-31T08:00:00+09:00')));
+const carryOver = await repo.fulfillPeriodExtension(input('GPA.legacy-boundary'));
+assert.equal(carryOver.endDate.toISOString(), '2032-02-29T23:00:00.000Z',
+  '과거 연장 거래의 미처리 영수증에는 원래의 UTC 월말 정산 정책을 유지합니다.');
+const replayedCarryOver = await repo.fulfillPeriodExtension(input('GPA.legacy-boundary'));
+assert.equal(replayedCarryOver.applied, false);
+assert.equal(replayedCarryOver.endDate.toISOString(), carryOver.endDate.toISOString());

@@ -25,6 +25,7 @@ type PaymentConfirmModalProps = {
   selectedThemeLabel: string;
   slugPreview: string;
   totalPrice: number;
+  estimatedEndLabel?: string;
 };
 
 export function PaymentConfirmModal({
@@ -42,6 +43,7 @@ export function PaymentConfirmModal({
   selectedThemeLabel,
   slugPreview,
   totalPrice,
+  estimatedEndLabel,
 }: PaymentConfirmModalProps) {
   return (
     <AppModalFrame
@@ -67,7 +69,7 @@ export function PaymentConfirmModal({
             </ActionButton>
           ) : null}
           <ActionButton variant="secondary" onPress={onClose} disabled={loading} fullWidth>
-            {hasPendingPurchase ? '닫기' : '다시 확인하기'}
+            {hasPendingPurchase ? '닫기' : '상품 정보로 돌아가기'}
           </ActionButton>
         </ModalActionStack>
       )}
@@ -86,6 +88,9 @@ export function PaymentConfirmModal({
           value={`생성일부터 ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월`}
           palette={palette}
         />
+        {!hasPendingPurchase && estimatedEndLabel ? (
+          <ModalSummaryRow label="예상 종료" palette={palette} value={`${estimatedEndLabel} (한국 시간)`} />
+        ) : null}
         <ModalSummaryRow label="청첩장 주소" value={slugPreview} palette={palette} />
         <ModalSummaryRow
           label={hasPendingPurchase ? '기존 거래 금액' : '결제 예정 금액'}

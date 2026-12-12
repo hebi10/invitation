@@ -1,5 +1,6 @@
 import { AppText } from '../../../components/AppText';
 import { TextField } from '../../../components/TextField';
+import { getWeddingSchedulePreview } from '../editorWeddingDateTime';
 import type { ManageFormState, ManageStringFieldKey } from '../shared';
 
 type Props = {
@@ -8,6 +9,7 @@ type Props = {
 };
 
 export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
+  const preview = getWeddingSchedulePreview(form);
   return (
     <>
       {form.legacyWeddingDateTimeLabel ? (
@@ -31,6 +33,7 @@ export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
         placeholder="예: 1430"
         helperText="24시간제로 입력해 주세요. 오후 2시 30분은 1430입니다."
       />
+      {preview ? <AppText accessibilityLiveRegion="polite">{preview.label} (한국 시간)</AppText> : null}
     </>
   );
 }

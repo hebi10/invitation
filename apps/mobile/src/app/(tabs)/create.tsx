@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatPeriodEnd } from '../../features/manage/linkedInvitationDisplay';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
 import { AccountHelpLinks } from '../../components/AccountHelpLinks';
@@ -31,6 +32,7 @@ import {
   type PurchaseRequest,
 } from '../../lib/pendingBillingPurchase';
 import {
+  getInvitationDisplayPeriodEnd,
   INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS,
   INVITATION_PREMIUM_PRICE_KRW,
   INVITATION_PREMIUM_PRICE_LABEL,
@@ -87,7 +89,7 @@ export default function CreateScreen() {
   const [paymentVisible, setPaymentVisible] = useState(false);
   const [creationCompleted, setCreationCompleted] = useState(false);
   const [showDesignPreview, setShowDesignPreview] = useState(false);
-  const autoOpenedForUid = useRef<string | null>(null);
+  const [estimateAt, setEstimateAt] = useState(() => new Date());
   const pendingCheckVersion = useRef(0);
   const checkoutCheckVersion = useRef(0);
   const customerUid = customerSession?.uid ?? null;
@@ -159,7 +161,6 @@ export default function CreateScreen() {
     if (!accountKey) {
       setCheckoutVerification(null);
       setPaymentVisible(false);
-      autoOpenedForUid.current = null;
       return;
     }
     void verifyCheckoutAccount();
@@ -168,12 +169,12 @@ export default function CreateScreen() {
     };
   }, [accountKey, verifyCheckoutAccount]));
 
-  useEffect(() => {
-    if (!customerUid || !canUseCheckout || recoveryStatus !== 'none') return;
-    if (autoOpenedForUid.current === customerUid) return;
-    autoOpenedForUid.current = customerUid;
-    setPaymentVisible(true);
-  }, [customerUid, canUseCheckout, recoveryStatus]);
+  useFocusEffect(useCallback(() => {
+    setEstimateAt(new Date());
+    const timer = setInterval(() => setEstimateAt(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []));
+  const estimatedEndLabel = formatPeriodEnd(getInvitationDisplayPeriodEnd(estimateAt));
 
   const signIn = async () => {
     if (isCustomerAuthenticating) return;
@@ -319,6 +320,11 @@ export default function CreateScreen() {
             <AppText variant="muted">웨딩 디자인 {designThemes.length}종 모두 제공</AppText>
             <AppText style={styles.summaryStrong}>추가 요금 없음</AppText>
           </View>
+          {!hasRecovery ? (
+            <AppText variant="caption" color={palette.textMuted}>
+              지금 만들면 예상 종료일은 {estimatedEndLabel}입니다. 한국 시간 기준이며 제작 기간을 포함합니다. 신규 연장은 제공하지 않습니다.
+            </AppText>
+          ) : null}
         </SectionCard>
 
         {!customerSession ? (
@@ -469,7 +475,7 @@ export default function CreateScreen() {
                 <>
                   <AppText variant="muted">복구할 이전 결제가 없습니다.</AppText>
                   <ActionButton
-                    onPress={() => setPaymentVisible(true)}
+                    onPress={() => { setEstimateAt(new Date()); setPaymentVisible(true); }}
                     disabled={isSubmitting}
                     fullWidth
                   >
@@ -523,6 +529,7 @@ export default function CreateScreen() {
         palette={palette}
         serviceName="프리미엄 청첩장"
         selectedThemeLabel="모든 웨딩 디자인"
+        estimatedEndLabel={estimatedEndLabel}
         slugPreview="결제 후 자동 생성"
         totalPrice={INVITATION_PREMIUM_PRICE_KRW}
       />
