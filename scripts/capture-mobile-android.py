@@ -343,7 +343,7 @@ def capture_responsive_views():
                 screen_tree = wait_screen(name, route, expected)
                 if label == 'checkout':
                     audit_visible_action(name, screen_tree, '5,000원 결제하기')
-                    audit_visible_action(name, screen_tree, '다시 확인하기')
+                    audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
                     audit_visible_action(name, screen_tree, '저장 후 다음')
                 elif label == 'renew':

@@ -16,13 +16,17 @@ export function isLegacyMobilePurchaseDate(purchaseDate: string | null | undefin
 
 export const INVITATION_PREMIUM_PRICE_LABEL = `${INVITATION_PREMIUM_PRICE_KRW.toLocaleString('ko-KR')}원`;
 
+export const KOREA_UTC_OFFSET_HOURS = 9;
+
 export function getInvitationDisplayPeriodEnd(
   startDate: Date,
   months = INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS
 ) {
-  const endDate = new Date(startDate);
+  // Apply the month-end clamp to the Korean calendar, then store the UTC instant.
+  const offset = KOREA_UTC_OFFSET_HOURS * 60 * 60 * 1000;
+  const endDate = new Date(startDate.getTime() + offset);
   const startDay = endDate.getUTCDate();
   endDate.setUTCMonth(endDate.getUTCMonth() + months + 1, 0);
   endDate.setUTCDate(Math.min(startDay, endDate.getUTCDate()));
-  return endDate;
+  return new Date(endDate.getTime() - offset);
 }

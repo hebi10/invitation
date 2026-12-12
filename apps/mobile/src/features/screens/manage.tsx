@@ -14,6 +14,8 @@ import { ManageEditorStepContent } from '../manage/components/ManageEditorStepCo
 import { OnboardingModal } from '../manage/components/OnboardingModal';
 import { PeriodExtensionModal } from '../manage/components/PeriodExtensionModal';
 import { useAddressSearch } from '../manage/hooks/useAddressSearch';
+import { getWeddingSchedulePreview } from '../manage/editorWeddingDateTime';
+import { formatDisplayPeriod } from '../manage/linkedInvitationDisplay';
 import { getEditorFinalActionLabel } from '../manage/editorSavePolicy';
 import { useGuestbook } from '../manage/hooks/useGuestbook';
 import { useImageUpload } from '../manage/hooks/useImageUpload';
@@ -264,6 +266,9 @@ export default function ManageScreen() {
     isEditorFinalizing ||
     (invitationForm.hasSaveConflict && dashboardLoading) ||
     Boolean(imageUpload.uploadProgress);
+  const displayPeriod = dashboard?.displayPeriod ?? pageSummary?.displayPeriod;
+  const schedule = getWeddingSchedulePreview(invitationForm.form, displayPeriod);
+  const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
   const finalSaveLabel = getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published);
 
   const {
@@ -844,6 +849,11 @@ export default function ManageScreen() {
         {notice ? <AppText accessibilityRole="alert" color={invitationForm.saveFailed ? palette.danger : palette.textMuted}>{notice}</AppText> : null}
         {authError ? <AppText accessibilityRole="alert" color={palette.danger}>{authError}</AppText> : null}
         {conflictRecovery}
+        {showSchedule && schedule?.outsidePeriod ? (
+          <AppText accessibilityRole="alert" color={palette.notice}>
+            예식 시각에는 하객이 청첩장을 열 수 없습니다. 이용 기간을 확인해 주세요. {formatDisplayPeriod(displayPeriod)}
+          </AppText>
+        ) : null}
         <ManageEditorStepContent
           stepKey={invitationForm.currentEditorStep.key}
           form={invitationForm.form}
