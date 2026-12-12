@@ -31,6 +31,10 @@ assert.equal(buildWeddingMapProviderUrl('google', exact), 'https://www.google.co
 assert.match(buildWeddingMapProviderUrl('kakao', fallback), /^https:\/\/map\.kakao\.com\/link\/search\//);
 assert.match(buildWeddingMapProviderUrl('google', fallback), /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
 assert.equal(buildWeddingMapProviderUrl('naver', { venueName: place, address: '' }), '');
+const pinOnly = { ...exact, venueName: '', address: ' ' };
+assert.equal(buildWeddingMapProviderUrl('naver', pinOnly), '');
+assert.ok(buildWeddingMapProviderUrl('kakao', pinOnly));
+assert.ok(buildWeddingMapProviderUrl('google', pinOnly));
 assert.equal(buildWeddingMapProviderUrl('google', { ...exact, latitude: Number.NaN }), buildWeddingMapProviderUrl('google', fallback));
 assert.deepEqual(
   WEDDING_MAP_PROVIDERS.map((provider) => new URL(buildWeddingMapProviderUrl(provider, exact)).hostname),

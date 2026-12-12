@@ -145,6 +145,10 @@ export default function ManageScreen() {
 
   const addressSearch = useAddressSearch({
     apiBaseUrl,
+    editorSlug: invitationForm.editorModalVisible && !invitationForm.isSaving
+      && invitationForm.currentEditorStep.key === 'location' && session?.pageSlug === dashboard?.page.slug
+      ? dashboard?.page.slug ?? null : null,
+    address: invitationForm.form.ceremonyAddress,
     setForm: invitationForm.setForm,
     setNotice,
   });

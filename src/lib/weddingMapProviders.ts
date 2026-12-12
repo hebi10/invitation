@@ -33,6 +33,7 @@ export function buildWeddingMapProviderUrl(provider: WeddingMapProvider, destina
   if (!address && !hasCoordinates) return '';
 
   if (provider === 'naver') {
+    if (!address && !venueName) return '';
     // HTTPS search is usable without an installed Naver Map app.
     return `https://map.naver.com/p/search/${encodeURIComponent(address || venueName)}`;
   }
