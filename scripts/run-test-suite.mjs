@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 const core = [
+  'test-mobile-play-update',
   'test-mobile-account-intro',
   'test-invitation-intro-2b-parity',
   'test-mobile-editor-save-policy',

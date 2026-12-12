@@ -27,6 +27,7 @@ type AppModalFrameProps = PropsWithChildren<{
   footer?: ReactNode;
   contentDisabled?: boolean;
   closeDisabled?: boolean;
+  hideBackdropFromAccessibility?: boolean;
   cardStyle?: StyleProp<ViewStyle>;
   palette?: AppPalette;
   fontScale?: number;
@@ -41,6 +42,7 @@ export function AppModalFrame({
   footer,
   contentDisabled = false,
   closeDisabled = false,
+  hideBackdropFromAccessibility = false,
   cardStyle,
   palette: suppliedPalette,
   fontScale: suppliedFontScale,
@@ -74,6 +76,7 @@ export function AppModalFrame({
           { paddingTop: insets.top + APP_SPACING.md, paddingBottom: Math.max(insets.bottom, APP_SPACING.md) },
         ]}>
           <Pressable
+            importantForAccessibility={hideBackdropFromAccessibility ? 'no' : 'auto'}
             accessibilityRole="button"
             accessibilityLabel={closeDisabled ? '처리 중에는 팝업을 닫을 수 없습니다' : '팝업 닫기'}
             style={styles.backdrop}
