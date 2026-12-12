@@ -10,12 +10,18 @@ type DisclosureProps = PropsWithChildren<{
   title: string;
   description?: string;
   defaultExpanded?: boolean;
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
   expandWhenPopulated?: boolean;
 }>;
 
-export function Disclosure({ title, description, defaultExpanded = false, expandWhenPopulated = false, children }: DisclosureProps) {
+export function Disclosure({
+  title, description, defaultExpanded = false, expandWhenPopulated = false, children,
+  expanded: controlledExpanded, onExpandedChange,
+}: DisclosureProps) {
   const { palette } = useVisualPreferences();
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [localExpanded, setExpanded] = useState(defaultExpanded);
+  const expanded = controlledExpanded ?? localExpanded;
 
   useEffect(() => {
     if (expandWhenPopulated && defaultExpanded) setExpanded(true);
@@ -28,7 +34,10 @@ export function Disclosure({ title, description, defaultExpanded = false, expand
         accessibilityLabel={title}
         accessibilityHint={expanded ? '접으려면 두 번 탭하세요' : '내용을 펼치려면 두 번 탭하세요'}
         accessibilityState={{ expanded }}
-        onPress={() => setExpanded((current) => !current)}
+        onPress={() => {
+          if (controlledExpanded === undefined) setExpanded(!expanded);
+          onExpandedChange?.(!expanded);
+        }}
         style={({ pressed }) => [
           styles.toggle,
           expanded || pressed ? { backgroundColor: palette.surfaceMuted } : null,

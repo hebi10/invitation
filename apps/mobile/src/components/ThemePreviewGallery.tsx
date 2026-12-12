@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
@@ -24,7 +25,9 @@ export function ThemePreviewGallery({ tier = 'premium', variant = 'detailed' }: 
   const { width } = useWindowDimensions();
   const { showToast } = useAppFeedback();
   const isCompact = variant === 'compact';
-  const themes = isCompact ? homeSampleThemes : designThemes;
+  const [showAll, setShowAll] = useState(false);
+  const gallery = useRef<ScrollView>(null);
+  const themes = isCompact && !showAll ? homeSampleThemes : designThemes;
   const spaceAroundCards = 2 * (APP_SPACING.md + APP_SPACING.sm) + APP_SPACING.lg;
   const itemWidth = isCompact
     ? Math.min(160, Math.max(96, Math.floor((width - spaceAroundCards) / 2)))
@@ -45,14 +48,31 @@ export function ThemePreviewGallery({ tier = 'premium', variant = 'detailed' }: 
   return (
     <View style={styles.wrapper}>
       {isCompact ? (
-        <AppText variant="title" accessibilityRole="header">
-          예시 청첩장 {themes.length}종
-        </AppText>
+        <View style={styles.header}>
+          <AppText variant="title" accessibilityRole="header">
+            {showAll ? '전체 디자인' : '대표 예시'} {themes.length}종
+          </AppText>
+          <ActionButton
+            variant="secondary"
+            accessibilityState={{ expanded: showAll }}
+            onPress={() => setShowAll(current => !current)}
+          >
+            {showAll ? '대표 예시 보기' : `전체 ${designThemes.length}종 보기`}
+          </ActionButton>
+        </View>
       ) : null}
       <AppText variant="caption" color={palette.textMuted}>
-        옆으로 넘겨 웨딩 디자인을 비교해 보세요.
+        {isCompact && showAll
+          ? '한글 서약장은 사진 없이도 이름과 예식 일정으로 완성할 수 있어요.'
+          : '옆으로 넘겨 웨딩 디자인을 비교해 보세요.'}
       </AppText>
       <ScrollView
+        ref={gallery}
+        onContentSizeChange={() => {
+          if (!isCompact) return;
+          if (showAll) gallery.current?.scrollToEnd({ animated: false });
+          else gallery.current?.scrollTo({ x: 0, animated: false });
+        }}
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityLabel="청첩장 디자인 미리보기"
@@ -137,6 +157,7 @@ export function ThemePreviewGallery({ tier = 'premium', variant = 'detailed' }: 
 
 const styles = StyleSheet.create({
   wrapper: { gap: APP_SPACING.sm },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: APP_SPACING.xs },
   gallery: { gap: APP_SPACING.sm, paddingBottom: 4, alignItems: 'stretch' },
   item: { borderWidth: 1, borderRadius: 0, gap: 0 },
   image: { width: '100%', aspectRatio: 9 / 14 },

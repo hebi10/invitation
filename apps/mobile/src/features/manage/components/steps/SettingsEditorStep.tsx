@@ -42,6 +42,7 @@ export function SettingsEditorStep({
   onPreviewIntroPreset,
 }: SettingsEditorStepProps) {
   const { palette } = useVisualPreferences();
+  const [introOpen, setIntroOpen] = useState(false);
   const [failedPosters, setFailedPosters] = useState<Record<string, boolean>>({});
   const [activeGroup, setActiveGroup] = useState<InvitationIntroGroup | 'all'>('all');
   const options = listAvailableInvitationIntroPresets(eventType);
@@ -71,7 +72,11 @@ export function SettingsEditorStep({
     <>
       <Disclosure
         title="인트로 GIF (선택)"
-        description={`저장된 설정: ${savedLabel} · 변경하려면 펼쳐 주세요.`}
+        expanded={introOpen}
+        onExpandedChange={setIntroOpen}
+        description={draftLabel !== savedLabel
+          ? `저장 예정: ${draftLabel} · 아직 저장하지 않았습니다.`
+          : `저장된 설정: ${savedLabel} · 변경하려면 펼쳐 주세요.`}
       >
         <AppText variant="muted">
           초대장 디자인과 별개로 GIF 한 종류 또는 사용 안 함을 선택할 수 있습니다.
@@ -109,7 +114,8 @@ export function SettingsEditorStep({
           <ActionButton
             fullWidth
             variant={selectedChoice === 'none' ? 'primary' : 'secondary'}
-            onPress={() => onSetIntroPresetId('none')}
+            accessibilityLabel="인트로 사용 안 함 선택"
+            onPress={() => { onSetIntroPresetId('none'); setIntroOpen(false); }}
             accessibilityState={{ selected: selectedChoice === 'none' }}
           >
             {selectedChoice === 'none' ? '선택됨' : '사용 안 함 선택'}
@@ -164,7 +170,8 @@ export function SettingsEditorStep({
                 <ActionButton
                   fullWidth
                   variant={isSelected ? 'primary' : 'secondary'}
-                  onPress={() => onSetIntroPresetId(preset.id)}
+                  accessibilityLabel={`${preset.label} 인트로 선택`}
+                  onPress={() => { onSetIntroPresetId(preset.id); setIntroOpen(false); }}
                   accessibilityState={{ selected: isSelected }}
                 >
                   {isSelected ? '선택됨' : '이 GIF 선택'}
@@ -220,7 +227,9 @@ export function SettingsEditorStep({
             {savedPublished ? '공개' : '비공개'}
           </AppText>
           <AppText variant="muted" style={manageStyles.helperText}>
-            실제 하객 노출 여부는 이용 기간 설정도 함께 확인합니다.
+            {savedPublished
+              ? '공개 중에는 내용 저장 시 하객 화면에도 바로 반영됩니다.'
+              : '실제 하객 노출 여부는 이용 기간 설정도 함께 확인합니다.'}
           </AppText>
         </View>
 
