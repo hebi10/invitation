@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useContext } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { useAppFeedback } from '../contexts/AppFeedbackContext';
@@ -7,6 +8,7 @@ import { usePreferences } from '../contexts/PreferencesContext';
 import { formatDateLabel } from '../features/manage/linkedInvitationDisplay';
 import { ActionButton } from './ActionButton';
 import { AppText } from './AppText';
+import { PlayUpdateDraftWork } from './PlayUpdateDialog';
 import { SectionCard } from './SectionCard';
 
 export function DraftInvitationsSection() {
@@ -14,22 +16,27 @@ export function DraftInvitationsSection() {
   const { drafts, isReady, removeDraft } = useDrafts();
   const { palette } = usePreferences();
   const { showToast } = useAppFeedback();
+  const setDraftBusy = useContext(PlayUpdateDraftWork);
 
   if (!isReady || drafts.length === 0) return null;
 
   const handleDelete = (draftId: string) => {
+    let deleting = false;
+    setDraftBusy(true);
     Alert.alert('초안을 삭제할까요?', '삭제한 초안은 다시 복구할 수 없습니다.', [
-      { text: '취소', style: 'cancel' },
+      { text: '취소', style: 'cancel', onPress: () => setDraftBusy(false) },
       {
         text: '삭제',
         style: 'destructive',
         onPress: () => {
+          deleting = true;
           void removeDraft(draftId)
             .then(() => showToast('초안을 삭제했습니다.', { tone: 'success' }))
-            .catch(() => showToast('초안을 삭제하지 못했습니다. 다시 시도해 주세요.', { tone: 'error' }));
+            .catch(() => showToast('초안을 삭제하지 못했습니다. 다시 시도해 주세요.', { tone: 'error' }))
+            .finally(() => setDraftBusy(false));
         },
       },
-    ]);
+    ], { onDismiss: () => { if (!deleting) setDraftBusy(false); } });
   };
 
   return (

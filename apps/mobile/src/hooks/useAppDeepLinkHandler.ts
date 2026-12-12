@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import { useAppFeedback } from '../contexts/AppFeedbackContext';
@@ -9,6 +9,7 @@ export function useAppDeepLinkHandler() {
   const router = useRouter();
   const { showToast } = useAppFeedback();
   const lastHandledUrlRef = useRef<string | null>(null);
+  const [isReady, setIsReady] = useState(Platform.OS === 'web');
 
   const handleAppDeepLink = useCallback(
     (url: string, mode: 'replace' | 'push') => {
@@ -44,20 +45,22 @@ export function useAppDeepLinkHandler() {
       return;
     }
 
-    void Linking.getInitialURL().then((initialUrl) => {
-      if (!initialUrl) {
-        return;
-      }
-
-      handleAppDeepLink(initialUrl, 'replace');
-    });
+    let active = true;
+    void Linking.getInitialURL()
+      .then((initialUrl) => {
+        if (initialUrl && active) handleAppDeepLink(initialUrl, 'replace');
+      })
+      .catch(() => undefined)
+      .finally(() => { if (active) setIsReady(true); });
 
     const subscription = Linking.addEventListener('url', ({ url }) => {
       handleAppDeepLink(url, 'push');
     });
 
     return () => {
+      active = false;
       subscription.remove();
     };
   }, [handleAppDeepLink]);
+  return isReady;
 }
