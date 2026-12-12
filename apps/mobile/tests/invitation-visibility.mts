@@ -28,3 +28,30 @@ for (const incompletePeriod of [
 }
 
 console.log('mobile invitation visibility tests passed');
+
+const sharing = await import('../src/lib/invitationSharing');
+assert.equal(typeof sharing.getMobilePublicLinkTarget, 'function', '주소 복사 시에도 공개 기간을 확인해야 합니다.');
+const origin = 'https://invite.msgnote.kr';
+const card = { slug: 'wedding', publicUrl: origin + '/wedding', published: true, displayPeriod: period };
+for (const [item, at, allowed] of [
+  [card, now, true],
+  [card, Date.parse(period.startDate), true],
+  [card, Date.parse(period.endDate), true],
+  [card, Date.parse(period.startDate) - 1, false],
+  [card, Date.parse(period.endDate) + 1, false],
+  [{ ...card, published: false }, now, false],
+  [{ ...card, displayPeriod: { ...period, endDate: null } }, now, false],
+  [{ ...card, displayPeriod: { ...period, startDate: 'invalid' } }, now, false],
+  [{ ...card, displayPeriod: { ...period, enabled: false } }, now, true],
+] as const) {
+  const copy = sharing.getMobilePublicLinkTarget(origin, item, at);
+  const kakao = sharing.buildMobileKakaoShareTarget(origin, item, 'simple', at);
+  assert.equal(copy.url, allowed ? card.publicUrl : null);
+  assert.equal(Boolean(copy.url), Boolean(kakao.url));
+  if (!allowed) assert.equal(copy.notice, kakao.notice);
+}
+for (const publicUrl of [null, '', 'wedding', origin + '/other', 'https://other.test/wedding',
+  origin + '/wedding?preview=true', origin + '/wedding#private', 'javascript:invalid']) {
+  assert.equal(sharing.getMobilePublicLinkTarget(origin, { ...card, publicUrl }, now).url, null);
+}
+console.log('공유 및 주소 복사 경계와 공개 URL 검증 통과');

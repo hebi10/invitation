@@ -53,7 +53,7 @@ export function RecentLinkedInvitationsSection({
         const canContinue = canActivateLinkedInvitationCard(card);
         const displayName = card.displayName.trim() || '최근 연동한 청첩장';
         const visibility = getInvitationVisibility(card.published, card.displayPeriod);
-        const hasPublicUrl = Boolean(card.publicUrl?.trim());
+        const hasPublicUrl = visibility.isPublic && Boolean(card.publicUrl?.trim());
 
         return (
           <View
@@ -85,7 +85,7 @@ export function RecentLinkedInvitationsSection({
                 공개 상태: {visibility.label}
               </AppText>
               <AppText variant="muted">최근 연동: {formatRecentLinkedAt(card.updatedAt)}</AppText>
-              {card.publicUrl ? (
+              {hasPublicUrl ? (
                 <AppText variant="muted" style={styles.linkText} numberOfLines={2}>
                   {card.publicUrl}
                 </AppText>

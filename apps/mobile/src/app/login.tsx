@@ -17,6 +17,7 @@ import {
   type LinkedInvitationCard,
 } from '../lib/linkedInvitationCards';
 import { normalizeLoginRedirectPath } from '../lib/appDeepLink';
+import { getMobilePublicLinkTarget } from '../lib/invitationSharing';
 import { copyTextWithFallback } from '../lib/textTransfer';
 
 function resolveNextPath(value: string | string[] | undefined): Href {
@@ -47,7 +48,7 @@ export default function LoginScreen() {
     activateStoredSession,
     clearAuthError,
   } = useAuth();
-  const { isReady: isPreferencesReady, palette } = usePreferences();
+  const { isReady: isPreferencesReady, palette, apiBaseUrl } = usePreferences();
   const isExpoWebPreview = Platform.OS === 'web';
   const isBootstrapping = !(isAuthReady && isPreferencesReady);
   const [notice, setNotice] = useState('');
@@ -135,10 +136,9 @@ export default function LoginScreen() {
   ]);
 
   const handleCopyLinkedInvitationLink = useCallback(async (card: LinkedInvitationCard) => {
-    const address = card.publicUrl?.trim();
-
+    const { url: address, notice } = getMobilePublicLinkTarget(apiBaseUrl, card);
     if (!address) {
-      setNotice('하객용 공개 주소를 아직 확인하지 못했습니다.');
+      setNotice(notice);
       return;
     }
 
@@ -152,7 +152,7 @@ export default function LoginScreen() {
     } catch {
       setNotice('청첩장 주소를 전달하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
-  }, []);
+  }, [apiBaseUrl]);
 
   const handleContinueLinkedInvitation = useCallback(
     async (card: LinkedInvitationCard) => {

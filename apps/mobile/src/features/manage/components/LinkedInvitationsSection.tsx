@@ -102,7 +102,7 @@ function LinkedInvitationCardPanel({
             <AppText variant="muted">
               배경음악 {card.showMusic ? '사용 가능' : '미제공'} · 방명록 {card.showGuestbook ? '제공' : '미제공'}
             </AppText>
-            {publicUrl ? <AppText selectable variant="muted">하객용 주소 · {publicUrl}</AppText> : null}
+            {visibility.isPublic && publicUrl ? <AppText selectable variant="muted">하객용 주소 · {publicUrl}</AppText> : null}
           </View>
         </View>
       ) : null}
