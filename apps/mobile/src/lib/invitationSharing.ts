@@ -2,16 +2,43 @@ import { getInvitationVisibility } from '../features/manage/invitationVisibility
 import type { LinkedInvitationCard } from './linkedInvitationCards';
 import { buildInvitationShareLinks } from './invitationShareLinks';
 
+type ShareCard = Pick<LinkedInvitationCard, 'slug' | 'published' | 'displayPeriod'>;
+
+function getShareBlockNotice(card: ShareCard, now: number) {
+  const visibility = getInvitationVisibility(card.published, card.displayPeriod, now);
+  return visibility.isPublic ? '' : `${visibility.label} 상태입니다. 공개 상태와 노출 기간을 확인한 뒤 공유해 주세요.`;
+}
+
+export function getMobilePublicLinkTarget(
+  origin: string,
+  card: ShareCard & Pick<LinkedInvitationCard, 'publicUrl'>,
+  now = Date.now()
+) {
+  const notice = getShareBlockNotice(card, now);
+  if (notice) return { url: null, notice };
+
+  // The dashboard supplies a bare /slug link. Never copy a session URL or a slug alone.
+  const address = card.publicUrl?.trim();
+  try {
+    const site = new URL(origin);
+    if (address && /^https?:$/.test(site.protocol) && /^[a-z0-9][a-z0-9_-]{0,119}$/i.test(card.slug)
+      && address.replace(/\/$/, '') === `${site.origin}/${card.slug}`) {
+      return { url: address, notice: '' };
+    }
+  } catch {
+    // An invalid origin cannot be used to check a cached invitation.
+  }
+  return { url: null, notice: '하객용 공개 주소를 확인할 수 없습니다. 청첩장을 다시 열어 주세요.' };
+}
+
 export function buildMobileKakaoShareTarget(
   origin: string,
-  card: Pick<LinkedInvitationCard, 'slug' | 'published' | 'displayPeriod'>,
+  card: ShareCard,
   theme: string,
   now = Date.now()
 ) {
-  const visibility = getInvitationVisibility(card.published, card.displayPeriod, now);
-  if (!visibility.isPublic) {
-    return { url: null, notice: `${visibility.label} 상태입니다. 공개 상태와 노출 기간을 확인한 뒤 공유해 주세요.` };
-  }
+  const notice = getShareBlockNotice(card, now);
+  if (notice) return { url: null, notice };
   const links = buildInvitationShareLinks(origin, card.slug, theme);
   return links
     ? { url: links.kakaoShareUrl, notice: '' }

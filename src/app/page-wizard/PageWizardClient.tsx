@@ -9,7 +9,7 @@ import { parseInvitationIntroChoice, type InvitationIntroChoice } from '@/lib/in
 import { createWizardMutationGuard } from './wizardImageUploadState';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -992,6 +992,12 @@ export default function PageWizardClient({
     handleAccountAdd, handleAccountRemove, handleAccountChange,
   } = createWizardFormActions({ eventType, updateForm });
 
+  const venueRequestId = useRef(0);
+  useLayoutEffect(() => () => {
+    venueRequestId.current += 1;
+    setIsSearchingVenueAddress(false);
+  }, [editorIdentity, persistedSlug, activeStepKey, formState?.pageData?.ceremonyAddress, isSaving, isReloading]);
+
   const handleVenueAddressSearch = async () => {
     const query = formState?.pageData?.ceremonyAddress?.trim() ?? '';
     if (!query) {
@@ -1007,10 +1013,12 @@ export default function PageWizardClient({
       return;
     }
 
+    const requestId = ++venueRequestId.current;
     setIsSearchingVenueAddress(true);
 
     try {
       const result = await searchKakaoLocalAddress(query);
+      if (requestId !== venueRequestId.current || formStateRef.current?.pageData?.ceremonyAddress?.trim() !== query) return;
 
       updateForm((draft) => {
         if (!draft.pageData) {
@@ -1032,9 +1040,9 @@ export default function PageWizardClient({
       });
 
     } catch (error) {
-      showErrorNotice(error, '주소 검색에 실패했습니다.');
+      if (requestId === venueRequestId.current) showErrorNotice(error, '주소 검색에 실패했습니다.');
     } finally {
-      setIsSearchingVenueAddress(false);
+      if (requestId === venueRequestId.current) setIsSearchingVenueAddress(false);
     }
   };
 

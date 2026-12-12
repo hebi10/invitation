@@ -87,3 +87,79 @@ assert.doesNotMatch(route, /bucket.file\(path\).delete/);
 const upload = readFileSync('src/server/editableImageUploadService.ts', 'utf8');
 assert.equal((upload.match(/\.\.\.\(mobileEditorSessionHash \? \{ mobileEditorSessionHash \} : \{\}\)/g) ?? []).length, 3);
 console.log('Mobile staged upload session binding, reference guards and generation-pinned cleanup checks passed');
+
+// Exercise the native hook against the cleanup service without a device or live bucket.
+const { default: ts } = await import('typescript');
+const { runInNewContext } = await import('node:vm');
+const hook = {};
+const source = readFileSync('apps/mobile/src/features/manage/hooks/useImageUpload.ts', 'utf8');
+const staged = new Map();
+const batches: number[] = [];
+let uploadedCount = 0;
+let interruptAt = 0;
+let offline = false;
+let form = { galleryImages: [], galleryImageThumbnailUrls: [] };
+const gallery = Array.from({ length: 18 }, (_, i) => ({
+  uri: 'file:///fixture-' + i + '.webp', width: 640, height: 480, fileSize: 4096, mimeType: 'image/webp',
+}));
+runInNewContext(ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, {
+  exports: hook, FormData,
+  require(id) {
+    if (id === 'react') return {
+      useRef: value => ({ current: value }), useCallback: fn => fn, useState: value => [value, () => {}],
+    };
+    if (id === 'expo-image-picker') return { launchImageLibraryAsync: async () => ({ assets: gallery }) };
+    if (id === 'expo-file-system/legacy') return {};
+    if (id.endsWith('/shared')) return { buildUploadFileName: () => 'fixture.webp' };
+    if (id.endsWith('/id')) return { createRandomSuffix: () => 'fixture' };
+    if (id.endsWith('/nativeEditorMedia')) return { selectNativeUploadPreviewReference: image => image.previewUrl };
+    if (id.endsWith('/api')) return {
+      async uploadMobileInvitationImage() {
+        const n = ++uploadedCount;
+        if (n === interruptAt) throw new Error('interrupted');
+        const group = getMobileUploadVariantPaths(slug, prefix + 'gallery-' + n + '-abc.webp', 'original')!;
+        group.forEach((path, i) => staged.set(path, { ...records[i], path }));
+        return { originalPath: group[0], path: group[1], thumbnailPath: group[2], url: group[1], thumbnailUrl: group[2] };
+      },
+      async deleteMobileInvitationImages(_base, _slug, _token, request) {
+        batches.push(request.paths.length);
+        if (offline && batches.length === 2) throw new Error('offline');
+        await cleanupMobileStagedImages({ ...input, paths: request.paths }, {
+          ...deps, inspect: async path => staged.get(path) ?? null, remove: async path => { staged.delete(path); },
+        });
+      },
+    };
+    throw new Error(id);
+  },
+});
+const editor = hook.useImageUpload({
+  dashboard: { page: { slug, features: { maxGalleryImages: gallery.length } } },
+  session: { pageSlug: slug }, galleryPreviewItems: [], setForm: update => { form = update(form); }, setNotice() {},
+});
+await editor.handleUploadImage('gallery');
+assert.equal(form.galleryImages.length, 18);
+assert.equal(staged.size, 54);
+offline = true;
+assert.equal(await editor.discardTrackedUploads(), false);
+assert.equal(staged.size, 15, 'Only the interrupted second batch should remain');
+offline = false;
+assert.equal(await editor.discardTrackedUploads(), true);
+assert.equal(staged.size, 0, 'Retry must accept already removed variants');
+form = { galleryImages: [], galleryImageThumbnailUrls: [] };
+interruptAt = uploadedCount + 16;
+await editor.handleUploadImage('gallery');
+assert.equal(staged.size, 0, 'A failed upload must clean up the first 15 complete photos');
+assert.equal(form.galleryImages.length, 0);
+await editor.handleUploadImage('gallery');
+assert.equal(form.galleryImages.length, 18);
+assert.equal(new Set(form.galleryImages).size, 18, 'Retry must not duplicate gallery items');
+const retained = form.galleryImages[0];
+assert.equal(await editor.finalizeTrackedUploads({
+  coverImageUrl: '', sharePreviewImageUrl: '', kakaoCardImageUrl: '', galleryImages: [retained],
+}), true);
+assert.equal(staged.size, 3);
+assert.ok(staged.has(retained), 'A saved image and both related variants must remain');
+assert.ok(batches.every(count => count > 0 && count <= 40 && count % 3 === 0));
+console.log('18-photo discard, interrupted cleanup retry and partial upload rollback passed');

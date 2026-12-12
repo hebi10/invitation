@@ -56,7 +56,7 @@
 .actions {
   width: min(100%, 360px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -86,7 +86,10 @@
 
 .skip {
   width: min(100%, 360px);
-  border-color: #b5b5b5;
+  color: #555;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .primary:focus-visible,

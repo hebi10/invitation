@@ -46,6 +46,9 @@ for (const [name, source] of [
 }
 assert.doesNotMatch(payment, /getInvitationDisplayPeriodEnd/, 'Do not imply a confirmed expiration date before creation');
 assert.match(payment, /실제 생성일부터/);
+assert.match(payment, /!hasPendingPurchase && estimatedEndLabel/);
+assert.match(payment, /예상 종료/);
+assert.match(payment, /상품 정보로 돌아가기/);
 assert.match(payment, /기존 거래 금액/);
 assert.match(payment, /추가 결제를 요청하지 않습니다/);
 assert.match(payment, /INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS/);

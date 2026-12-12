@@ -29,7 +29,7 @@
 .workflow li::marker { color: #626262; font-size: 14px; font-variant-numeric: tabular-nums; }
 .workflow h3 { margin: 0; font-size: 15px; font-weight: 500; }
 .workflow p { margin: 12px 0 0; color: #666; font-size: 13px; line-height: 1.8; word-break: keep-all; }
-.footer { display: flex; justify-content: space-between; align-items: center; margin-top: 48px; color: #737373; font-size: 12px; }
+.footer { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-top: 48px; color: #737373; font-size: 12px; }
 .page :is(a,button):focus-visible { outline: 2px solid #555; outline-offset: 4px; }
 @media (max-width: 700px) {
  .page { padding: 16px 20px 28px; }

@@ -103,7 +103,7 @@ export default function PublicInvitationGifIntro({
         </figure>
         <p className={styles.description} aria-live="polite">
           {gifError
-            ? 'GIF를 불러오지 못해 정지 이미지를 표시합니다.'
+            ? '애니메이션을 불러오지 못했습니다. 초대장은 바로 볼 수 있습니다.'
             : !motionEnabled
               ? '모션 감소 설정에 따라 정지 이미지를 표시합니다.'
               : `${preset.label} · ${preset.durationMs / 1000}초`}
