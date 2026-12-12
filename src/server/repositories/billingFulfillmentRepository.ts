@@ -328,7 +328,8 @@ export const firestoreBillingFulfillmentRepository: BillingFulfillmentRepository
       const baseDate = summary.displayPeriod?.endDate && summary.displayPeriod.endDate > now
         ? summary.displayPeriod.endDate
         : now;
-      const nextEndDate = getInvitationDisplayPeriodEnd(baseDate, INVITATION_EXTENSION_DISPLAY_PERIOD_MONTHS);
+      // Only pre-transition receipts reach extension settlement. Retain their original calendar.
+      const nextEndDate = getInvitationDisplayPeriodEnd(baseDate, INVITATION_EXTENSION_DISPLAY_PERIOD_MONTHS, 'legacy-utc');
       const startDate = summary.displayPeriod?.startDate ?? now;
       transaction.set(eventRef, {
         displayPeriod: { isActive: true, startDate, endDate: nextEndDate },

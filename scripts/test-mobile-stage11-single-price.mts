@@ -161,8 +161,8 @@ assert.equal(records.has('billingFulfillments/GPA.unauthorized'), false);
 records.set('events/event1', seedEvent(new Date('2025-01-31T00:00:00.000Z')));
 const beforeExpired = new Date();
 const expired = await repo.fulfillPeriodExtension(input('GPA.expired-renew'));
-const lower = getInvitationDisplayPeriodEnd(beforeExpired, 6).getTime();
-const upper = getInvitationDisplayPeriodEnd(new Date(), 6).getTime();
+const lower = getInvitationDisplayPeriodEnd(beforeExpired, 6, 'legacy-utc').getTime();
+const upper = getInvitationDisplayPeriodEnd(new Date(), 6, 'legacy-utc').getTime();
 assert.ok(expired.endDate.getTime() >= lower && expired.endDate.getTime() <= upper,
   'Expired invitation should renew from now, not the past end date');
 assert.equal(records.get('events/event1')?.version, 2);
@@ -192,3 +192,11 @@ assert.doesNotMatch(create, /autoOpenedForUid/);
 assert.match(create, /예상 종료/);
 assert.match(create, /onPress=.*setPaymentVisible\(true\)/);
 console.log('한국 달력 6개월과 예식일 경계 확인 통과');
+
+records.set('events/event1', seedEvent(new Date('2031-08-31T08:00:00+09:00')));
+const carryOver = await repo.fulfillPeriodExtension(input('GPA.legacy-boundary'));
+assert.equal(carryOver.endDate.toISOString(), '2032-02-29T23:00:00.000Z',
+  '과거 연장 거래의 미처리 영수증에는 원래의 UTC 월말 정산 정책을 유지합니다.');
+const replayedCarryOver = await repo.fulfillPeriodExtension(input('GPA.legacy-boundary'));
+assert.equal(replayedCarryOver.applied, false);
+assert.equal(replayedCarryOver.endDate.toISOString(), carryOver.endDate.toISOString());

@@ -20,10 +20,11 @@ export const KOREA_UTC_OFFSET_HOURS = 9;
 
 export function getInvitationDisplayPeriodEnd(
   startDate: Date,
-  months = INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS
+  months = INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS,
+  calendar: 'Asia/Seoul' | 'legacy-utc' = 'Asia/Seoul'
 ) {
   // Apply the month-end clamp to the Korean calendar, then store the UTC instant.
-  const offset = KOREA_UTC_OFFSET_HOURS * 60 * 60 * 1000;
+  const offset = calendar === 'legacy-utc' ? 0 : KOREA_UTC_OFFSET_HOURS * 60 * 60 * 1000;
   const endDate = new Date(startDate.getTime() + offset);
   const startDay = endDate.getUTCDate();
   endDate.setUTCMonth(endDate.getUTCMonth() + months + 1, 0);
