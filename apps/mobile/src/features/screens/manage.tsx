@@ -51,7 +51,7 @@ import { createPrivatePreviewUrl } from '../../lib/apiPreview';
 import type { InvitationIntroPresetId } from '../../lib/invitationIntroCatalog';
 import { buildInvitationIntroSamplePreviewUrl } from '../../lib/weddingIntroPreview';
 import { normalizeEventTypeKey } from '../../../../../src/lib/eventTypes';
-import { buildMobileKakaoShareTarget } from '../../lib/invitationSharing';
+import { buildMobileKakaoShareTarget, getMobilePublicLinkTarget } from '../../lib/invitationSharing';
 import type {
   MobileInvitationThemeKey,
 } from '../../types/mobileInvitation';
@@ -293,14 +293,15 @@ export default function ManageScreen() {
     }
   };
 
+  const resolveShareCard = (card: LinkedInvitationCard) =>
+    card.slug === session?.pageSlug && pageSummary?.slug === card.slug
+      ? { ...card, published: pageSummary.published, displayPeriod: pageSummary.displayPeriod }
+      : card;
+
   const handleCopyPublicUrl = async (card: LinkedInvitationCard) => {
-    if (!card.published) {
-      setNotice('미리보기로 내용을 확인한 뒤 공개해 주세요. 공개 후 하객에게 주소를 공유할 수 있습니다.');
-      return;
-    }
-    const address = card.publicUrl?.trim() || card.slug;
+    const { url: address, notice } = getMobilePublicLinkTarget(apiBaseUrl, resolveShareCard(card));
     if (!address) {
-      setNotice('복사할 청첩장 주소를 아직 확인하지 못했습니다.');
+      setNotice(notice);
       return;
     }
 
@@ -317,9 +318,7 @@ export default function ManageScreen() {
   };
 
   const handleOpenKakaoShare = (card: LinkedInvitationCard) => {
-    const targetCard = card.slug === session?.pageSlug && pageSummary
-      ? { ...card, published: pageSummary.published, displayPeriod: pageSummary.displayPeriod }
-      : card;
+    const targetCard = resolveShareCard(card);
     const theme = getLinkedInvitationThemeKeys(targetCard)[0] ?? targetCard.defaultTheme;
     const target = buildMobileKakaoShareTarget(apiBaseUrl, targetCard, theme);
     if (!target.url) {
@@ -333,7 +332,7 @@ export default function ManageScreen() {
   const handleShareTheme = async (card: LinkedInvitationCard, theme: MobileInvitationThemeKey) => {
     if (isOpeningKakaoShare) return;
     setShareError('');
-    const target = buildMobileKakaoShareTarget(apiBaseUrl, card, theme);
+    const target = buildMobileKakaoShareTarget(apiBaseUrl, resolveShareCard(card), theme);
     if (!target.url) {
       setShareError(target.notice);
       return;
