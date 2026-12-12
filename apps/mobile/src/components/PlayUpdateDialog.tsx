@@ -40,8 +40,12 @@ export function PlayUpdateDialog({ ready }: { ready: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  card: { maxWidth: 340 },
+  card: {
+    maxWidth: 280,
+    paddingHorizontal: APP_SPACING.sm,
+    gap: APP_SPACING.xs / 2,
+  },
   actions: { flexDirection: 'row', gap: APP_SPACING.xs },
   stacked: { flexDirection: 'column' },
-  action: { flex: 1 },
+  action: { flex: 1, paddingHorizontal: APP_SPACING.xs },
 });
