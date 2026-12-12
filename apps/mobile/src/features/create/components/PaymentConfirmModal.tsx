@@ -89,7 +89,7 @@ export function PaymentConfirmModal({
           palette={palette}
         />
         {!hasPendingPurchase && estimatedEndLabel ? (
-          <ModalSummaryRow label="예상 종료" value={`${estimatedEndLabel} (한국 시간)`} />
+          <ModalSummaryRow label="예상 종료" palette={palette} value={`${estimatedEndLabel} (한국 시간)`} />
         ) : null}
         <ModalSummaryRow label="청첩장 주소" value={slugPreview} palette={palette} />
         <ModalSummaryRow
