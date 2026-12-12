@@ -86,6 +86,8 @@ const CLIENT_MAX_IMAGE_PIXELS = 16_000_000;
 const CLIENT_TARGET_IMAGE_LONG_EDGE = 2400;
 const CLIENT_IMAGE_PICKER_QUALITY = 0.82;
 const CLIENT_IMAGE_MANIPULATOR_QUALITY = 0.82;
+// The API accepts 40 paths and validates all three variants of each photo together.
+const CLEANUP_IMAGES_PER_REQUEST = Math.floor(40 / 3);
 
 function dedupePaths(paths: string[]) {
   return Array.from(
@@ -437,20 +439,16 @@ export function useImageUpload({
         return false;
       }
 
-      const paths = dedupePaths(
-        entries.flatMap((entry) => [entry.path, entry.originalPath, entry.thumbnailPath])
-      );
-      if (!paths.length) {
-        return true;
-      }
-
       try {
-        await deleteMobileInvitationImages(
-          apiBaseUrl,
-          session.pageSlug,
-          session.token,
-          { paths }
-        );
+        for (let offset = 0; offset < entries.length; offset += CLEANUP_IMAGES_PER_REQUEST) {
+          const batch = entries.slice(offset, offset + CLEANUP_IMAGES_PER_REQUEST);
+          const paths = dedupePaths(
+            batch.flatMap((entry) => [entry.path, entry.originalPath, entry.thumbnailPath])
+          );
+          if (paths.length) {
+            await deleteMobileInvitationImages(apiBaseUrl, session.pageSlug, session.token, { paths });
+          }
+        }
         return true;
       } catch {
         return false;
