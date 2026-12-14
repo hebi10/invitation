@@ -72,7 +72,7 @@ with sync_playwright() as pw:
                       mainColor:main?getComputedStyle(main).backgroundColor:null,
                       loaded:!!(photo?.complete&&photo.naturalWidth>0),
                       horizontalOverflow:document.documentElement.scrollWidth>innerWidth,
-                      dateVisible:main?.innerText.includes('2027년 4월 17일')
+                      dateVisible:cover?.innerText.includes('2027.04.17')
                     };
                 }""")
                 metrics=row["metrics"]
@@ -80,9 +80,9 @@ with sync_playwright() as pw:
                 assert not metrics["horizontalOverflow"]
                 assert metrics["loaded"] and metrics["dateVisible"]
                 assert metrics["coverColor"]=="rgb(250, 249, 246)",metrics
-                assert abs(metrics["photoWidthPercent"]-92)<0.6,metrics
-                assert abs(metrics["photoRatio"]-0.75)<0.015,metrics
-                assert metrics["headingSize"]==(24 if width<=359 else 26),metrics
+                assert abs(metrics["photoWidthPercent"]-100)<0.6,metrics
+                assert abs(metrics["photoRatio"]-0.8)<0.015,metrics
+                assert abs(metrics["headingSize"]-min(32,max(24,width*0.075)))<0.1,metrics
                 assert "Wedding Myeongjo" in metrics["headingFont"],metrics
                 assert "이서준" in metrics["headingText"] and "김하은" in metrics["headingText"]
                 if errors:raise RuntimeError("React browser JS errors: "+str(errors))
@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     finally: browser.close()
 data["summary"]={"passed":sum(x["passed"] for x in data["cases"]),
                  "total":len(data["cases"]),
-                 "photos_92pct_3to4":sum(bool(x["passed"]) for x in data["cases"])}
+                 "photos_full_width_4to5":sum(bool(x["passed"]) for x in data["cases"])}
 (OUT/"manifest.json").write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n","utf8")
 (OUT/"SUMMARY.md").write_text(
     "# Invitation P1 기본형 표지 · 실제 React/CSS QA\n\n"+

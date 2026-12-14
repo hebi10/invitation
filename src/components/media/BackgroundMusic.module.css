@@ -239,6 +239,7 @@
 .musicPlayer.invitationAligned {
   top: max(12px, calc(env(safe-area-inset-top) + 8px));
   right: max(12px, calc(env(safe-area-inset-right) + 8px), calc(50vw - 228px));
+  right: max(12px, calc(env(safe-area-inset-right) + 8px), calc(50vw - var(--wedding-invitation-width, 480px) / 2 + 12px));
   gap: 8px;
 }
 .musicPlayer.invitationAligned .toggleButton {

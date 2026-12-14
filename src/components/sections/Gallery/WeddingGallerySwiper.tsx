@@ -16,12 +16,13 @@ interface Props {
   images: string[];
   previewImages?: string[];
   variant: WeddingGalleryVariant;
+  showThumbnails?: boolean;
   reducedMotion: boolean;
   altPrefix: string;
   onOpen: (index: number, trigger: HTMLButtonElement) => void;
 }
 
-export default function WeddingGallerySwiper({ images, previewImages, variant, reducedMotion, altPrefix, onOpen }: Props) {
+export default function WeddingGallerySwiper({ images, previewImages, variant, showThumbnails = false, reducedMotion, altPrefix, onOpen }: Props) {
   const swiperRef = useRef<SwiperInstance | null>(null);
   const [index, setIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
@@ -33,6 +34,11 @@ export default function WeddingGallerySwiper({ images, previewImages, variant, r
   const companionIndexes = album
     ? Array.from({ length: Math.min(2, Math.max(0, count - 1)) }, (_, offset) => (activeIndex + offset + 1) % count)
     : [];
+  const thumbnailCount = showThumbnails && count > 1 ? Math.min(3, count) : 0;
+  const firstThumbnailIndex = Math.max(0, Math.min(activeIndex - 1, count - thumbnailCount));
+  const thumbnailIndexes = showThumbnails
+    ? Array.from({ length: thumbnailCount }, (_, offset) => firstThumbnailIndex + offset)
+    : companionIndexes;
   const effect = reducedMotion ? 'slide' : variant === 'romantic' ? 'fade' : variant === 'gyeol' ? 'creative' : 'slide';
   const move = (direction: -1 | 1) => {
     const swiper = swiperRef.current;
@@ -41,7 +47,7 @@ export default function WeddingGallerySwiper({ images, previewImages, variant, r
     else swiper.slidePrev();
   };
 
-  return <div className={styles.gallery} data-gallery-variant={variant}
+  return <div className={styles.gallery} data-gallery-variant={variant} data-gallery-thumbnails={showThumbnails || undefined}
     onKeyDown={(event) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
@@ -128,13 +134,14 @@ export default function WeddingGallerySwiper({ images, previewImages, variant, r
       </button> : null}
     </div> : null}
     </div>
-    {companionIndexes.length > 0 ? <div className={styles.companions} role="group" aria-label="다른 사진 선택">
-      {companionIndexes.map((imageIndex, slot) => {
+    {thumbnailIndexes.length > 0 ? <div className={styles.companions} role="group" aria-label={showThumbnails ? '갤러리 사진 선택' : '다른 사진 선택'}>
+      {thumbnailIndexes.map((imageIndex, slot) => {
         const image = images[imageIndex];
         const preview = previewImages?.[imageIndex] || image;
         const src = failedImages.has(preview) ? image : preview;
-        return <button key={slot} type="button" className={styles.companion}
+        return <button key={showThumbnails ? imageIndex : slot} type="button" className={styles.companion}
           aria-label={`${altPrefix} ${imageIndex + 1}번째 사진 선택`}
+          aria-current={showThumbnails && imageIndex === activeIndex ? 'true' : undefined}
           onClick={() => {
             const swiper = swiperRef.current;
             if (swiper && !swiper.destroyed) swiper.slideTo(imageIndex);
@@ -143,7 +150,7 @@ export default function WeddingGallerySwiper({ images, previewImages, variant, r
           {failedImages.has(src) ? <span className={styles.error}>사진 선택</span> : <Image
             key={src}
             unoptimized
-            width={600} height={400} sizes="(max-width: 700px) 45vw, 300px"
+            width={600} height={400} sizes={showThumbnails ? '(max-width: 480px) 30vw, 144px' : '(max-width: 700px) 45vw, 300px'}
             className={styles.photo} src={src} alt="" loading="lazy" decoding="async"
             onError={() => setFailedImages((current) => new Set([...current, src]))}
           />}

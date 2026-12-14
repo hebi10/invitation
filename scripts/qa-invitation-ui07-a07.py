@@ -20,6 +20,7 @@ VIEWPORTS = {"320": (320, 740), "390": (390, 844), "430": (430, 932), "768": (76
 CASES = ("full", "groom", "bride", "empty", "long")
 FULL_SECTIONS = ("invitation", "contact", "gallery", "ceremony", "schedule", "transport", "gift", "guestbook")
 REDUCED_SECTIONS = ("invitation", "ceremony", "schedule")
+CALENDAR_SELECTOR = '[data-public-invitation-feature="calendar-countdown"]'
 SUMMARY_SELECTORS = (
     '[data-wedding-section="contact"] > summary',
     '[data-wedding-section="ceremony"] details > summary',
@@ -213,6 +214,7 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
     if scenario == "empty":
         assert metrics["contact_links"] == metrics["gift_details"] == 0
         assert metrics["calendar_details"] == metrics["guestbook_form_details"] == 0
+        assert main.locator(CALENDAR_SELECTOR).count() == 0
     elif scenario in ("groom", "bride"):
         assert metrics["gift_details"] == 1, (scenario, metrics)
         assert metrics["contact_links"] == 2, (scenario, metrics)
@@ -223,11 +225,13 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
         assert metrics["gift_details"] == 2, (scenario, metrics)
         assert metrics["contact_links"] == 4, (scenario, metrics)
     if width >= 768 and not zoom:
-        assert abs(metrics["main_width"] - 480) <= 2
-        assert abs(metrics["main_left"] - (width - 480) / 2) <= 2
+        main_width = 430 if theme == "simple" else 480
+        assert abs(metrics["main_width"] - main_width) <= 2
+        assert abs(metrics["main_left"] - (width - main_width) / 2) <= 2
     if zoom:
         assert metrics["zoom"] == "2", metrics["zoom"]
     if scenario != "empty":
+        assert main.locator(CALENDAR_SELECTOR).is_visible() == (theme == "simple")
         contact = page.locator('[data-wedding-section="contact"]')
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "Collapsed contact exposed phone link"
         gift = page.locator('[data-wedding-section="gift"]')
@@ -248,6 +252,8 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
     if scenario == "full" and not zoom and not text_zoom and width == 390:
         keyboard_checks = 0
         for selector in SUMMARY_SELECTORS:
+            if theme == "simple" and selector == SUMMARY_SELECTORS[1]:
+                continue
             focus_keyboard(page, selector)
             keyboard_checks += 1
         focus_keyboard(page, SUMMARY_SELECTORS[3], index=1)

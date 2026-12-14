@@ -95,6 +95,39 @@
 .gallery[data-gallery-variant='simple'] .controls button { min-height: 48px; padding-inline: 0; }
 .gallery[data-gallery-variant='simple'] .hint { margin-top: 12px; font-size: 13px; line-height: 1.8; }
 
+.gallery[data-gallery-thumbnails='true'] .photoButton {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--base-radius, 0);
+}
+
+.gallery[data-gallery-thumbnails='true'] .companions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border: 2px solid transparent;
+  border-radius: var(--base-radius, 0);
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -5px;
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion .error {
+  padding: 4px;
+  font-size: 12px;
+  text-align: center;
+}
+
 
 /* UI-R04: romantic gallery controls and companion images, without changing slide order. */
 .gallery[data-gallery-variant='romantic'] .composition[data-has-companions='true'] {

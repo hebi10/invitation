@@ -142,8 +142,9 @@ def verify(page, theme, width, scenario, row):
     assert first["button"]["y"] >= 12, "button collides with top safe-area"
     assert not first["horizontal_overflow"]
     if width >= 768:
-        assert abs(first["main"]["width"] - 480) <= 2
-        assert abs(first["main"]["x"] - (width - 480) / 2) <= 2
+        main_width = 430 if theme == "simple" else 480
+        assert abs(first["main"]["width"] - main_width) <= 2
+        assert abs(first["main"]["x"] - (width - main_width) / 2) <= 2
     if width in (390, 1440) and scenario == "basic":
         row["screens"].append(capture(page, theme, width, "paused"))
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import {
   useCallback,
   useEffect,
@@ -45,12 +45,14 @@ export interface GalleryGridSharedProps {
   overviewIndices?: number[];
   imagesLoading?: boolean;
   title?: string;
+  titleContent?: ReactNode;
   styles: Record<string, string>;
   preloadAllImages?: boolean;
   showButtonIcons?: boolean;
   imageAltPrefix?: string;
   layout?: 'grid' | 'carousel';
   swiperVariant?: WeddingGalleryVariant;
+  showSwiperThumbnails?: boolean;
   gridOverview?: boolean;
   editorialOverview?: boolean;
   modernOverview?: boolean;
@@ -92,12 +94,14 @@ export default function GalleryGridShared({
   overviewIndices,
   imagesLoading = false,
   title = '소중한 순간들',
+  titleContent,
   styles,
   preloadAllImages = false,
   showButtonIcons = false,
   imageAltPrefix,
   layout = 'grid',
   swiperVariant,
+  showSwiperThumbnails,
   gridOverview = false,
   editorialOverview = false,
   modernOverview = false,
@@ -306,10 +310,18 @@ export default function GalleryGridShared({
   return (
     <>
       <section ref={elementRef as RefObject<HTMLElement>} className={styles.container}>
-        <h2 className={styles.title}>{title}</h2>
+        <h2 className={styles.title}>{titleContent ?? title}</h2>
 
         {swiperVariant && hasImages ? (
-          <WeddingGallerySwiper images={images} previewImages={previewImages} variant={swiperVariant} reducedMotion={prefersReducedMotion} altPrefix={resolvedImageAltPrefix} onOpen={openPopup} />
+          <WeddingGallerySwiper
+            images={images}
+            previewImages={previewImages}
+            variant={swiperVariant}
+            showThumbnails={showSwiperThumbnails}
+            reducedMotion={prefersReducedMotion}
+            altPrefix={resolvedImageAltPrefix}
+            onOpen={openPopup}
+          />
         ) : shouldRenderImages && hasImages ? (
           <div className={isCarousel ? styles.carousel : styles.imageGrid} data-photo-count={displayIndices.length}>
             {(isCarousel ? [carouselIndex] : displayIndices).map((index, offset) => {

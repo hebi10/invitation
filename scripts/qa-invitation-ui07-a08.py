@@ -57,6 +57,7 @@ def metrics(page):
       const disclosure = transport.querySelector('details');
       const guide = transport.querySelector('[class*="guideSummary"]');
       const accounts = section('gift').querySelector('[class*="accountsContainer"]');
+      const accountSummaries = [...accounts.querySelectorAll('details > summary')];
       const css = getComputedStyle(accounts);
       const surface = getComputedStyle(disclosure);
       const rect = main.getBoundingClientRect();
@@ -70,19 +71,21 @@ def metrics(page):
         contact: section('contact').querySelector('summary').textContent.trim(),
         contact_links: section('contact').querySelectorAll('a[href^="tel:"],a[href^="sms:"]').length,
         calendar: section('ceremony').querySelector('details > summary')?.textContent?.trim(),
+        inline_calendar: !!section('ceremony').querySelector('[data-wedding-base-calendar]')?.getClientRects().length,
         guide_summary: guide?.textContent?.trim(),
         guide_before_disclosure: !!guide && !!disclosure &&
           Boolean(guide.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
         transport_summary: disclosure.querySelector('summary').textContent.trim(),
         transport_background: surface.backgroundColor,
         gift_border: [css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
+        gift_card_borders: accountSummaries.map(summary => getComputedStyle(summary).borderTopWidth),
         gift_surface: css.backgroundColor,
         gift_accounts: section('gift').querySelectorAll('details').length,
         gallery_images: gallery?.querySelectorAll('img').length || 0,
         gallery_variant: gallery?.querySelector('[data-gallery-variant]')?.dataset.galleryVariant ?? null,
         gallery_active_photo: !!gallery?.querySelector('.swiper-slide-active button[aria-label*="크게 보기"]'),
         guestbook_form: section('guestbook').querySelectorAll('form').length,
-        guestbook_has_title: section('guestbook').textContent.includes('축하의 마음')
+        guestbook_title: section('guestbook').querySelector('h2')?.textContent?.trim()
       };
     }""")
 
@@ -175,21 +178,31 @@ with sync_playwright() as playwright:
                     assert a["gallery_images"] > 0 and b["gallery_images"] > 0, "gallery images unavailable"
                     assert b["gallery_variant"] == theme and b["gallery_active_photo"], "new theme slider unavailable"
                     assert a["guestbook_form"] == b["guestbook_form"] == 1, "guestbook form changed"
-                    assert a["guestbook_has_title"] and b["guestbook_has_title"], "guestbook title"
+                    assert a["guestbook_title"] and b["guestbook_title"], "guestbook title"
                     assert "연락처 확인" in b["contact"], "contact summary not improved"
-                    assert "이 페이지에서 달력 확인" in (b["calendar"] or ""), "calendar semantics"
+                    if theme == "simple":
+                        assert b["inline_calendar"], "calendar visible without opening a disclosure"
+                        assert "방명록" in b["guestbook_title"], "default design guestbook title"
+                    else:
+                        assert "이 페이지에서 달력 확인" in (b["calendar"] or ""), "calendar semantics"
+                        assert "축하의 마음" in b["guestbook_title"], "legacy guestbook title"
                     assert b["guide_before_disclosure"], "transport guide order"
                     assert "교통·방문 상세 내용 보기" in b["transport_summary"], "transport action"
                     assert b["transport_background"] not in TRANSPARENT, "missing transport panel"
                     if theme == "gyeol":
                         assert set(b["gift_border"]) == {"0px"}, "gyeol frame exception"
                         assert b["gift_surface"] not in TRANSPARENT, "gyeol paper missing"
+                    elif theme == "simple":
+                        assert set(b["gift_border"]) == {"0px"}, "no second account panel border"
+                        assert b["gift_card_borders"] == ["1px", "1px"], "account disclosure borders"
                     else:
                         assert set(b["gift_border"]) == {"1px"}, "missing single gift frame"
-                    assert b["height"] <= a["height"] * 1.15, "excessive page-length growth"
+                    if theme != "simple":
+                        assert b["height"] <= a["height"] * 1.15, "excessive page-length growth"
                     if width == 1440:
-                        assert abs(a["width"] - 480) <= 2 and abs(b["width"] - 480) <= 2, "canvas width"
-                        assert abs(b["left"] - 480) <= 2, "canvas centered"
+                        main_width = 430 if theme == "simple" else 480
+                        assert abs(a["width"] - 480) <= 2 and abs(b["width"] - main_width) <= 2, "canvas width"
+                        assert abs(b["left"] - (width - main_width) / 2) <= 2, "canvas centered"
                     targets = ALL_SECTIONS if width == 390 else ("transport", "gift", "guestbook")
                     for section in targets:
                         selector = f'[data-wedding-section="{section}"]'

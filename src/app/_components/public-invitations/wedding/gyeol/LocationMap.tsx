@@ -22,6 +22,8 @@ interface LocationMapProps {
   address: string;
   copyAddress?: string;
   venueName: string;
+  venueContact?: { href: string; label: string };
+  showMap?: boolean;
   kakaoMapConfig?: {
     latitude: number;
     longitude: number;
@@ -40,7 +42,17 @@ function getStoredLinkProvider(url: URL): WeddingMapProvider {
   return 'kakao';
 }
 
-export default function LocationMap({ address, copyAddress = '', venueName, kakaoMapConfig, mapHref, mapProviders, appearance }: LocationMapProps) {
+export default function LocationMap({
+  address,
+  copyAddress = '',
+  venueName,
+  venueContact,
+  showMap = true,
+  kakaoMapConfig,
+  mapHref,
+  mapProviders,
+  appearance,
+}: LocationMapProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<KakaoMapInstance | null>(null);
@@ -55,6 +67,8 @@ export default function LocationMap({ address, copyAddress = '', venueName, kaka
   const selectedProviders = normalizeWeddingMapProviders(mapProviders);
   const geocoded = resolvedCoordinates?.address === address ? resolvedCoordinates : null;
   const hasSavedCoordinates = latitude !== undefined && longitude !== undefined && validCoordinates(latitude, longitude);
+  const hasVenueCard = appearance === 'simple';
+  const showViewport = showMap && (!hasVenueCard || hasSavedCoordinates || Boolean(address.trim()));
   const destination = {
     venueName,
     address,
@@ -73,12 +87,13 @@ export default function LocationMap({ address, copyAddress = '', venueName, kaka
     ? normalizePublicWeddingMapUrl(buildKakaoMapPinUrl(kakaoMapConfig?.markerTitle?.trim() || venueName.trim() || '위치', latitude, longitude))
     : '';
   const savedLinkHref = safeMapHref && selectedProviders.includes(getStoredLinkProvider(new URL(safeMapHref)))
-    && safeMapHref !== buildKakaoMapSearchUrl(address || venueName.trim())
+    && (!showViewport || safeMapHref !== buildKakaoMapSearchUrl(address || venueName.trim()))
     && safeMapHref !== generatedPinHref
     && !providerLinks.some(link => link.href === safeMapHref)
     ? safeMapHref : '';
 
   useEffect(() => {
+    if (!showViewport) return;
     const section = sectionRef.current;
     if (!section || typeof IntersectionObserver === 'undefined') {
       setShouldLoad(true);
@@ -112,10 +127,10 @@ export default function LocationMap({ address, copyAddress = '', venueName, kaka
       window.removeEventListener('scroll', checkWithinRange);
       window.removeEventListener('resize', checkWithinRange);
     };
-  }, []);
+  }, [showViewport]);
 
   useEffect(() => {
-    if (!shouldLoad) return;
+    if (!showViewport || !shouldLoad) return;
     let cancelled = false;
     let marker: KakaoMarkerInstance | null = null;
     let resizeObserver: ResizeObserver | null = null;
@@ -193,7 +208,7 @@ export default function LocationMap({ address, copyAddress = '', venueName, kaka
       instanceRef.current = null;
       container?.replaceChildren();
     };
-  }, [address, latitude, longitude, level, shouldLoad, venueName]);
+  }, [address, latitude, longitude, level, shouldLoad, showViewport, venueName]);
 
   const toggleControls = () => {
     const map = instanceRef.current;
@@ -212,12 +227,64 @@ export default function LocationMap({ address, copyAddress = '', venueName, kaka
     ? (copyFeedback.copied ? '주소를 복사했습니다.' : '복사하지 못했습니다. 주소를 선택해 직접 복사해 주세요.')
     : '';
 
+  const copyButton = copyAddress ? (
+    <button type="button" className={styles.copyButton} onClick={copyVenueAddress}>주소 복사</button>
+  ) : null;
+  const copyStatus = copyAddress ? <span role="status" className={styles.copyStatus}>{copyMessage}</span> : null;
+  const mapActions = showMap && providerLinks.length > 0 ? (
+    <nav className={styles.actions} aria-label="지도 바로가기" data-count={providerLinks.length}>
+      {providerLinks.map((link) => (
+        <a key={link.provider} href={link.href} target="_blank" rel="noopener noreferrer">
+          <WeddingActionIcon kind={link.provider === 'kakao' ? 'route' : 'pin'} />
+          <span>{link.label}</span>
+        </a>
+      ))}
+    </nav>
+  ) : null;
+  const savedLink = showMap && savedLinkHref ? (
+    <a className={styles.savedLink} href={savedLinkHref} target="_blank" rel="noopener noreferrer">지도에서 위치 보기</a>
+  ) : null;
+  const mapViewport = showViewport ? (
+    <div className={styles.viewport}>
+      <div
+        ref={containerRef}
+        className={`${styles.map} ${controlsEnabled ? styles.interactive : ''}`}
+        role="img"
+        aria-label={`${kakaoMapConfig?.markerTitle || venueName} 위치 지도`}
+        aria-hidden={status !== 'ready'}
+        style={{ visibility: status === 'ready' ? 'visible' : 'hidden' }}
+      />
+      {status !== 'ready' ? (
+        <div className={styles.message} role="status">
+          <p>{status === 'failed' ? '지도를 불러오지 못했습니다.' : '지도를 불러오는 중입니다.'}</p>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={styles.mapControl}
+          onClick={toggleControls}
+          aria-pressed={controlsEnabled}
+        >
+          <WeddingActionIcon kind="move" />
+          <span>{controlsEnabled ? '지도 조작 마치기' : '지도 확대·이동'}</span>
+        </button>
+      )}
+    </div>
+  ) : null;
+  const mapHint = showViewport && status === 'ready' ? (
+    <p className={styles.mapHint} aria-live="polite">
+      {controlsEnabled
+        ? '지도를 조작 중입니다. 스크롤하려면 지도 조작을 마쳐 주세요.'
+        : '지도를 움직이려면 확대·이동 버튼을 눌러 주세요.'}
+    </p>
+  ) : null;
+
   return (
     <div
       ref={sectionRef}
       className={styles.locationMap}
-      data-appearance={appearance ?? 'simple'}
-      data-map-status={status}
+      data-appearance={appearance ?? 'basic'}
+      data-map-status={showViewport ? status : undefined}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && controlsEnabled) {
           event.stopPropagation();
@@ -225,58 +292,32 @@ export default function LocationMap({ address, copyAddress = '', venueName, kaka
         }
       }}
     >
-      {copyAddress ? (
-        <div className={styles.copyRow}>
-          <button type="button" className={styles.copyButton} onClick={copyVenueAddress}>주소 복사</button>
-          <span role="status" className={styles.copyStatus}>{copyMessage}</span>
-        </div>
-      ) : null}
-      {providerLinks.length > 0 ? (
-        <nav className={styles.actions} aria-label="지도 바로가기" data-count={providerLinks.length}>
-          {providerLinks.map((link) => (
-            <a key={link.provider} href={link.href} target="_blank" rel="noopener noreferrer">
-              <WeddingActionIcon kind={link.provider === 'kakao' ? 'route' : 'pin'} />
-              <span>{link.label}</span>
-            </a>
-          ))}
-        </nav>
-      ) : null}
-      {savedLinkHref ? (
-        <a className={styles.savedLink} href={savedLinkHref} target="_blank" rel="noopener noreferrer">지도에서 위치 보기</a>
-      ) : null}
-      <div className={styles.viewport}>
-        <div
-          ref={containerRef}
-          className={`${styles.map} ${controlsEnabled ? styles.interactive : ''}`}
-          role="img"
-          aria-label={`${kakaoMapConfig?.markerTitle || venueName} 위치 지도`}
-          aria-hidden={status !== 'ready'}
-          style={{ visibility: status === 'ready' ? 'visible' : 'hidden' }}
-        />
-        {status !== 'ready' ? (
-          <div className={styles.message} role="status">
-            <p>{status === 'failed' ? '지도를 불러오지 못했습니다.' : '지도를 불러오는 중입니다.'}</p>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className={styles.mapControl}
-            onClick={toggleControls}
-            aria-pressed={controlsEnabled}
-          >
-            <WeddingActionIcon kind="move" />
-            <span>{controlsEnabled ? '지도 조작 마치기' : '지도 확대·이동'}</span>
-          </button>
-        )}
-      </div>
-
-      {status === 'ready' ? (
-        <p className={styles.mapHint} aria-live="polite">
-          {controlsEnabled
-            ? '지도를 조작 중입니다. 스크롤하려면 지도 조작을 마쳐 주세요.'
-            : '지도를 움직이려면 확대·이동 버튼을 눌러 주세요.'}
-        </p>
-      ) : null}
+      {hasVenueCard ? (
+        <>
+          {venueName || copyAddress || venueContact ? (
+            <div className={styles.venueCard}>
+              <div className={styles.venueDetails}>
+                {venueName ? <p className={styles.venueName}>{venueName}</p> : null}
+                {copyAddress ? <address className={styles.venueAddress}>{copyAddress}</address> : null}
+                {venueContact ? <a className={styles.venuePhone} href={venueContact.href} aria-label="예식장에 전화하기">{venueContact.label}</a> : null}
+              </div>
+              {copyButton}
+              {copyStatus}
+            </div>
+          ) : null}
+          {mapViewport}
+          {mapActions}
+          {savedLink}
+        </>
+      ) : (
+        <>
+          {copyButton ? <div className={styles.copyRow}>{copyButton}{copyStatus}</div> : null}
+          {mapActions}
+          {savedLink}
+          {mapViewport}
+        </>
+      )}
+      {mapHint}
     </div>
   );
 }

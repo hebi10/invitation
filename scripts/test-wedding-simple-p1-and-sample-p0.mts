@@ -11,12 +11,12 @@ const legacySeed = readFileSync('src/config/pages/shin-minje-kim-hyunji.ts', 'ut
 
 assert.match(coverCss, /\.basic\s*\{\s*background:\s*var\(--paper,\s*#faf9f6\)/);
 assert.match(coverCss, /\.basic \.names\s*\{\s*font-family:\s*'Wedding Myeongjo',\s*serif;\s*font-size:\s*26px;\s*font-weight:\s*400/);
-assert.match(coverCss, /\.basic \.photoFrame\s*\{\s*width:\s*92%;\s*margin-inline:\s*auto;\s*aspect-ratio:\s*3\s*\/\s*4/);
+assert.match(coverCss, /\.basic \.photoFrame\s*\{\s*width:\s*100%;\s*margin-inline:\s*auto;\s*aspect-ratio:\s*4\s*\/\s*5/);
 assert.match(coverCss, /\.editorial \.photoFrame\s*\{\s*aspect-ratio:\s*4\s*\/\s*5/);
 assert.match(coverCss, /\.basic \.names\s*\{\s*gap:\s*10px;\s*font-size:\s*clamp\(24px,\s*6\.667vw,\s*26px\)/);
 assert.match(baseCss, /\.page\[data-design='simple'\]\s*\{[\s\S]*?--paper:\s*#faf9f6/);
-assert.match(design, /표지 사진은 콘텐츠 폭의 92%, 3:4 비율/);
-assert.match(design, /표지 이름은 26px\(359px 이하 24px\)/);
+assert.match(design, /표지 사진은 전체 폭의 4:5 비율/);
+assert.match(design, /표지 이름은 24~32px/);
 
 for (const selector of ['.photographic', '.editorial', '.traditional', '.letter']) {
   assert.ok(coverCss.includes(selector), 'Theme must remain: ' + selector);

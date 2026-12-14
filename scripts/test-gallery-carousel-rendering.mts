@@ -274,6 +274,17 @@ for (const theme of ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional'] as
     `${theme}: old thumbnail grid or more-button must not replace the slider`);
 }
 
+for (const theme of ['simple', 'vow'] as const) {
+  for (const count of [0, 1, 2, 5]) {
+    const gallery = renderToStaticMarkup(React.createElement(WeddingGallery, {
+      theme, images: albumImages.slice(0, count), imageAltPrefix: '웨딩', styles,
+    }));
+    const thumbnailCount = theme === 'simple' && count > 1 ? Math.min(count, 3) : 0;
+    assert.equal((gallery.match(/aria-label="웨딩 \d+번째 사진 선택"/g) ?? []).length, thumbnailCount);
+    assert.equal(gallery.includes('aria-current="true"'), thumbnailCount > 0);
+  }
+}
+
 for (const count of [0, 1, 2, 3, 4, 5]) {
   const gallery = renderToStaticMarkup(React.createElement(WeddingGallery, {
     theme: 'emotional', images: albumImages.slice(0, count),

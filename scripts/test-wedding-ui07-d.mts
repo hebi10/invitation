@@ -14,7 +14,7 @@ for (const value of [
   'setStatus(\'failed\')', 'map.setZoomable(false)', 'map.setDraggable(false)',
   'marker?.setMap(null)', 'resizeObserver?.disconnect()',
   'setResolvedCoordinates(', 'relayout()', 'setCenter(position)',
-  'data-map-status={status}', 'aria-pressed={controlsEnabled}',
+  'data-map-status={showViewport ? status : undefined}', 'aria-pressed={controlsEnabled}',
   'role="img"', 'aria-label="지도 바로가기"',
   '지도에서 위치 보기', 'WEDDING_MAP_PROVIDER_LABELS', 'providerLinks.map(',
   "event.key === 'Escape'", '<WeddingActionIcon kind="move" />',
@@ -43,7 +43,10 @@ for (const value of [
 ]) {
   assert.ok(css.includes(value), 'UI-07-D layout contract missing: ' + value);
 }
-assert.doesNotMatch(css, /(?:box-shadow|border-radius|linear-gradient|radial-gradient)\s*:/);
+assert.doesNotMatch(css, /(?:box-shadow|linear-gradient|radial-gradient)\s*:/);
+assert.match(css, /\.venueCard\s*\{[^}]*border-radius:\s*var\(--base-radius, 0\)/s);
+assert.match(map, /className=\{styles\.venueCard\}[\s\S]*?<address[\s\S]*?\{copyButton\}[\s\S]*?\{mapViewport\}\s*\{mapActions\}/,
+  'The base venue card groups the address and copy action, followed by the map and its directions');
 
 assert.match(wedding, /showMap && storedContent\.mapHref/);
 assert.match(wedding, /<LocationMap/);
