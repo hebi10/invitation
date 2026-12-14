@@ -3,7 +3,8 @@ import { createInvitationPageFromSeed, getRequiredWeddingPageBySlug } from '../s
 import { getEventPreviewThemeKeys, getWeddingPreviewThemeKeys } from '../src/lib/eventPreviewLinks.ts';
 import { mergeInvitationPageSeed } from '../src/lib/invitationPagePersistence.ts';
 import { getInvitationPublicAccessState } from '../src/lib/invitationPublicAccess.ts';
-import { resolveWeddingRouteTheme } from '../src/lib/weddingThemePolicy.ts';
+import { buildInvitationSharePaths } from '../src/lib/invitationShareLinks.ts';
+import { preserveWeddingDesignAccess, resolveWeddingRouteTheme } from '../src/lib/weddingThemePolicy.ts';
 import { buildDraftConfigFromSeed } from '../src/services/invitationPageSeedDrafts.ts';
 
 const seed = structuredClone(getRequiredWeddingPageBySlug('kim-shinlang-na-sinbu'));
@@ -37,7 +38,21 @@ assert.ok(birthday);
 assert.notEqual(birthday.variants.romantic?.available, true, 'other event policies must remain unchanged');
 const draft = buildDraftConfigFromSeed(seed, {
   slug: 'new-wedding', eventType: 'wedding', groomName: '신랑', brideName: '신부',
-  productTier: 'premium', theme: 'simple',
+  productTier: 'premium', theme: 'vow',
 });
-for (const theme of themes) assert.equal(draft.variants[theme]?.available, true);
+assert.equal(resolveWeddingRouteTheme(draft, null, 'vow'), 'simple');
+for (const theme of themes) {
+  assert.equal(draft.variants[theme]?.available === true, theme === 'simple');
+  assert.equal(resolveWeddingRouteTheme(draft, theme), theme === 'simple' ? theme : null);
+  assert.ok(buildInvitationSharePaths(seed.slug, theme), `Legacy sharing must still accept ${theme}`);
+}
+const reloadedDraft = mergeInvitationPageSeed(undefined, draft as unknown as Record<string, unknown>, draft.slug);
+assert.ok(reloadedDraft);
+assert.equal(resolveWeddingRouteTheme(reloadedDraft, 'vow'), null, 'The single-design policy survives persistence');
+assert.equal(resolveWeddingRouteTheme(reloadedDraft, 'simple'), 'simple');
+assert.deepEqual(getEventPreviewThemeKeys({ eventType: 'wedding', weddingDesignAccess: reloadedDraft.weddingDesignAccess }), ['simple']);
+const oldEditorPayload = { ...reloadedDraft };
+delete oldEditorPayload.weddingDesignAccess;
+assert.equal(resolveWeddingRouteTheme(preserveWeddingDesignAccess(oldEditorPayload, 'base-only'), 'vow'), null);
+assert.equal(resolveWeddingRouteTheme(preserveWeddingDesignAccess({ ...seed, weddingDesignAccess: 'base-only' }, undefined), 'vow'), 'vow');
 console.log('Wedding URL theme policy passed.');

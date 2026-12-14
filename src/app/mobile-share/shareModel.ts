@@ -2,6 +2,7 @@ import { getEventThemeDefinition } from '@/app/_components/eventPageThemes';
 import { normalizeKakaoShareImageUrl } from '@/app/_components/kakaoShareUtils';
 import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
 import { buildInvitationSharePaths } from '@/lib/invitationShareLinks';
+import { resolveWeddingRouteTheme } from '@/lib/weddingThemePolicy';
 import type { InvitationPage } from '@/types/invitationPage';
 
 function normalizeShareImage(value: unknown) {
@@ -19,6 +20,7 @@ export function buildMobileInvitationShareModel(
   now = new Date()
 ) {
   if ((page.eventType ?? 'wedding') !== 'wedding' || !getInvitationPublicAccessState(page, now).isPublic) return null;
+  if (resolveWeddingRouteTheme(page, theme) !== theme) return null;
   const paths = buildInvitationSharePaths(page.slug, theme);
   if (!paths) return null;
   const definition = getEventThemeDefinition(theme);

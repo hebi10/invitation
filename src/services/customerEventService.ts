@@ -32,6 +32,7 @@ export interface CustomerOwnedEventSummary {
   eventId: string;
   slug: string;
   eventType: EventTypeKey;
+  weddingDesignAccess?: InvitationPage['weddingDesignAccess'];
   title: string | null;
   displayName: string | null;
   published: boolean;
@@ -161,6 +162,7 @@ function normalizeOwnedEvent(input: unknown): CustomerOwnedEventSummary | null {
     eventId,
     slug,
     eventType: normalizeEventTypeKey(record.eventType, DEFAULT_EVENT_TYPE),
+    ...(record.weddingDesignAccess === 'base-only' ? { weddingDesignAccess: 'base-only' as const } : {}),
     title: typeof record.title === 'string' && record.title.trim() ? record.title.trim() : null,
     displayName:
       typeof record.displayName === 'string' && record.displayName.trim()

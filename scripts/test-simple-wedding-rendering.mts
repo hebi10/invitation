@@ -97,7 +97,9 @@ const directionsDisabled = render('simple', {
 });
 assert.doesNotMatch(directionsDisabled, /aria-label="지도 바로가기"|https:\/\/map\.kakao\.com\/test-saved/);
 assert.match(directionsDisabled, /주소 복사/, 'Map provider settings do not disable copying a displayed address');
-assert.doesNotMatch(render('simple', state, false), /data-map-status|aria-label="지도 바로가기"|주소 복사/);
+const directionsPreview = render('simple', state, false);
+assert.doesNotMatch(directionsPreview, /data-map-status|aria-label="지도 바로가기"/);
+assert.match(directionsPreview, /주소 복사/, 'The address remains copyable without an embedded map');
 for (const [mapUrl, provider] of [['https://maps.app.goo.gl/test-saved', 'google'], ['https://naver.me/test-saved', 'naver']] as const) {
   for (const mapProviders of [['kakao'], [provider]] as const) {
     const html = render('simple', {
@@ -122,6 +124,10 @@ for (const section of order) {
   previous = position;
 }
 assert.ok(simple.includes('캘린더에 저장'));
+assert.match(simple, /wedding-base-calendar[^>]+data-public-invitation-feature="calendar-countdown"/);
+assert.doesNotMatch(simple, /예식 달력 보기/, 'The base calendar is visible without opening a disclosure');
+assert.match(nonSimple, /예식 달력 보기/, 'Existing themes keep their calendar disclosure');
+assert.match(simple, />Gallery<\/span>갤러리<\/h2>/);
 assert.equal((simple.match(/id="wedding-info"/g) ?? []).length, 1);
 assert.equal((simple.match(/id="wedding-location"/g) ?? []).length, 1);
 for (const theme of ['classic-r', 'romantic', 'gyeol', 'emotional'] as const) {
@@ -148,6 +154,7 @@ for (const section of ['invitation', 'contact', 'gallery', 'transport', 'gift', 
   assert.ok(!emptyMarkup.includes(`data-wedding-section="${section}"`), `Empty optional content should be omitted: ${section}`);
 }
 assert.ok(!emptyMarkup.includes('예식 달력 보기'));
+assert.doesNotMatch(emptyMarkup, /data-public-invitation-feature=/, 'The saved calendar visibility setting still applies');
 for (const theme of ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional'] as const) {
   const noPhoto = render(theme, { ...state, pageConfig: empty, mainImageUrl: '', heroImageUrl: '', galleryImageUrls: [], galleryPreviewImageUrls: [] });
   assert.ok(!noPhoto.includes('data-wedding-cover-photo'), `${theme}: no blank cover image`);

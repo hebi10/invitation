@@ -1,4 +1,4 @@
-import type { InvitationThemeKey as RegisteredInvitationThemeKey } from '@/lib/invitationThemes';
+import type { InvitationThemeKey as RegisteredInvitationThemeKey, WeddingDesignAccess } from '@/lib/invitationThemes';
 import type { EventTypeKey } from '@/lib/eventTypes';
 import type { WeddingIntroStyle } from '@/lib/weddingIntro';
 import type { InvitationIntroChoice } from '@/lib/invitationIntroCatalog';
@@ -152,6 +152,7 @@ export type InvitationPageVariants = Partial<
 
 export interface InvitationPage {
   eventType?: EventTypeKey;
+  weddingDesignAccess?: WeddingDesignAccess;
   slug: string;
   displayName: string;
   description: string;

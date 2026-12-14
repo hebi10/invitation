@@ -20,7 +20,7 @@ export const servicePlans = [
     description: '사진 최대 18장, 배경음악, 카카오톡 카드 공유, 캘린더·카운트다운과 방명록을 모두 제공합니다.',
     features: [
       `기본 노출 기간 ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월`,
-      '모든 웨딩 디자인 포함',
+      '기본형 청첩장',
       '갤러리 최대 18장',
       '배경음악 지원',
       '카카오톡 카드 공유',
@@ -29,14 +29,6 @@ export const servicePlans = [
     ],
   },
 ] as const;
-
-export const homeSampleThemeKeys = [
-  'simple',
-  'classic-r',
-  'romantic',
-  'gyeol',
-  'emotional',
-] as const satisfies readonly MobileInvitationThemeKey[];
 
 export function getDesignPreview(key: MobileInvitationThemeKey) {
   return {
@@ -56,7 +48,7 @@ export const guideSections = [
     items: [
       '계정이 없다면 회원가입 후 이메일 인증을 완료합니다.',
       '만들기 탭에서 고객 계정으로 로그인합니다.',
-      `모든 웨딩 디자인을 포함한 단일 상품 ${INVITATION_PREMIUM_PRICE_LABEL} · ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용 조건을 확인합니다.`,
+      `기본형 청첩장 ${INVITATION_PREMIUM_PRICE_LABEL} · ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용 조건을 확인합니다.`,
       'Google Play 결제가 확인되면 청첩장 주소와 비공개 초안이 생성됩니다. 결제 전에는 두 사람의 정보를 입력하지 않습니다.',
       '마이페이지에서 신랑·신부 이름, 예식 정보, 사진 등을 7단계로 입력하고 저장합니다.',
       '미리보기로 확인한 뒤 공개 여부를 설정합니다. 웹 미리보기에서는 결제와 실제 생성을 진행하지 않습니다.',
@@ -84,7 +76,7 @@ export const guideSections = [
     title: '이용 기간',
     description: `기본 이용 기간 ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 · 기간 연장 상품 없음`,
     items: [
-      `제작 결제 ${INVITATION_PREMIUM_PRICE_LABEL}에 모든 웨딩 디자인과 기능이 포함됩니다.`,
+      `기본형 청첩장 제작 비용은 ${INVITATION_PREMIUM_PRICE_LABEL}입니다.`,
       `기본 이용 기간은 청첩장 생성일부터 ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월이며 제작 중인 기간도 포함됩니다.`,
       '이용 기간을 추가로 구매하는 연장 상품과 별도 티켓 상품은 제공하지 않습니다.',
       '이전 결제가 처리되지 않았다면 새 결제를 하지 말고 내 청첩장의 기존 결제 복구를 이용하거나 고객 지원으로 확인해 주세요.',
@@ -158,8 +150,7 @@ export function findGuideSamplePageUrl(
 }
 
 export const sampleInvitations = [
-  '감성형 디자인 샘플 둘러보기',
-  '심플형 디자인 샘플 둘러보기',
+  '기본형 청첩장 샘플 둘러보기',
   '서비스 금액과 구성 확인하기',
 ] as const;
 

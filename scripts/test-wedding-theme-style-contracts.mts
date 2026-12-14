@@ -197,8 +197,10 @@ for (const css of activeThemeCss) {
 for (const css of [dateFeatureCss, storedContentCss]) {
   assert.doesNotMatch(css, /(?:linear|radial|conic)-gradient/);
   assert.doesNotMatch(css, /box-shadow/);
-  assert.doesNotMatch(css, /border-radius/);
 }
+assert.doesNotMatch(storedContentCss, /border-radius/);
+assert.doesNotMatch(dateFeatureCss.replace(/\.card \.[\w]+\s*\{[^}]*\}/g, ''), /border-radius/);
+assert.match(dateFeatureCss, /\.card \.eventDay\s*\{[^}]*border-radius:\s*50%;/s);
 assert.match(storedContentCss, /min-height:\s*44px/);
 assert.match(storedContentCss, /:focus-visible/);
 assert.match(dateFeatureCss, /\.eventDay\s*\{[^}]*font-weight:\s*700;/s);

@@ -18,7 +18,7 @@ import { HeartIcon, HeartIconSimple } from '@/components/icons';
 interface GuestbookThemedProps {
   pageSlug: string;
   styles: Record<string, string>;
-  title: string;
+  title: ReactNode;
   subtitle: string;
   statusColors: {
     success: string;

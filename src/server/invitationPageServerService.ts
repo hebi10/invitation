@@ -44,7 +44,7 @@ import {
   normalizeInvitationTheme,
   readString,
 } from '@/lib/invitationPageNormalization';
-import { withWeddingThemeAvailability } from '@/lib/weddingThemePolicy';
+import { resolveInvitationCreationTheme, withWeddingThemeAvailability } from '@/lib/weddingThemePolicy';
 import type {
   EventDeletionMetadata,
   InvitationFeatureFlags,
@@ -301,7 +301,9 @@ function buildDraftConfigFromSeed(
     availability: createInvitationVariantAvailability([overrides.theme as InvitationVariantKey]),
   });
 
-  return withWeddingThemeAvailability(nextSeed);
+  return withWeddingThemeAvailability(overrides.eventType === 'wedding'
+    ? { ...nextSeed, weddingDesignAccess: 'base-only' }
+    : nextSeed);
 }
 
 async function isInvitationPageSlugTaken(pageSlug: string) {
@@ -673,13 +675,15 @@ export async function createServerInvitationPageDraftFromSeed(
   }
 
   const slug = await createUniqueInvitationPageSlug(input.slugBase);
+  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
+  const defaultTheme = resolveInvitationCreationTheme(eventType, normalizeInvitationTheme(input.defaultTheme));
   const config = buildDraftConfigFromSeed(seed, {
     slug,
-    eventType: normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE),
+    eventType,
     groomName,
     brideName,
     productTier: DEFAULT_INVITATION_PRODUCT_TIER,
-    theme: normalizeInvitationTheme(input.defaultTheme),
+    theme: defaultTheme,
   });
   const now = new Date();
   const version = await firestoreEventRepository.saveContentBySlug({
@@ -687,7 +691,7 @@ export async function createServerInvitationPageDraftFromSeed(
     config,
     expectedVersion: 0,
     published: input.published ?? false,
-    defaultTheme: input.defaultTheme ?? DEFAULT_INVITATION_THEME,
+    defaultTheme,
     seedSourceSlug: seed.slug,
     createdAt: now,
     updatedAt: now,

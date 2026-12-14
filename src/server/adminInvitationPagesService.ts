@@ -104,6 +104,7 @@ export function buildAdminInvitationPageSummary(
   return {
     slug: summary.slug,
     eventType: normalizeEventTypeKey(page?.eventType ?? summary.eventType, DEFAULT_EVENT_TYPE),
+    ...(page?.weddingDesignAccess ? { weddingDesignAccess: page.weddingDesignAccess } : {}),
     displayName,
     description: page?.description || summary.summary || '',
     date: page?.date || '',

@@ -51,7 +51,7 @@ assert(
 
 const homePage = readText('src/app/page.tsx');
 assert(
-  /<Link\b[^>]*href=\{SAMPLE_INVITATION_PATH\}[^>]*>청첩장 샘플 보기<\/Link>/.test(homePage),
+  /<Link\b[^>]*href=\{SAMPLE_INVITATION_PATH\}[^>]*>기본형 청첩장 샘플 보기<\/Link>/.test(homePage),
   'Home page must expose an explicit link to the shared sample invitation route.'
 );
 assert(

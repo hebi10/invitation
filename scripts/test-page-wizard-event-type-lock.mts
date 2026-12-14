@@ -7,6 +7,7 @@ import {
   type PageCategoryTabKey,
 } from '../src/app/admin/_components/adminPageUtils.ts';
 import {
+  getDefaultThemeForEventType,
   getPageWizardCreateHrefForEventType,
   getSelectableThemeKeysForEventType,
   isDedicatedPageWizardEventType,
@@ -17,7 +18,6 @@ import { getSelectableFirstBirthdayThemeKeys } from '../src/lib/firstBirthdayThe
 import { GENERAL_EVENT_THEME_KEYS } from '../src/lib/generalEventThemes.ts';
 import { OPENING_THEME_KEYS } from '../src/lib/openingThemes.ts';
 import type { EventTypeKey } from '../src/lib/eventTypes.ts';
-import { getSelectableInvitationThemeKeys } from '../src/lib/invitationThemes.ts';
 
 const lockedCreateRoutes: Array<{
   category: PageCategoryTabKey;
@@ -100,15 +100,10 @@ for (const { category, href, eventType } of lockedCreateRoutes) {
 
 assert.deepEqual(
   getSelectableThemeKeysForEventType('wedding'),
-  getSelectableInvitationThemeKeys().filter(
-    (theme) =>
-      !theme.startsWith('first-birthday-') &&
-      !theme.startsWith('birthday-') &&
-      !theme.startsWith('general-event-') &&
-      !theme.startsWith('opening-')
-  ),
-  'wedding wizard should only show wedding themes'
+  ['simple'],
+  'The wedding create wizard offers only the base theme'
 );
+assert.equal(getDefaultThemeForEventType('wedding'), 'simple');
 
 assert.deepEqual(
   getSelectableThemeKeysForEventType('birthday'),

@@ -1,4 +1,5 @@
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
+import { differenceInKoreanCalendarDays } from '@/lib/weddingCalendar';
 import type { InvitationPage } from '@/types/invitationPage';
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
@@ -59,10 +60,12 @@ export function buildPublicInvitationDateFeature(
     mode,
     now = new Date(),
     eventInstant = eventDate,
+    countdownTimeZone,
   }: {
     mode: PublicInvitationDateFeatureMode;
     now?: Date;
     eventInstant?: Date;
+    countdownTimeZone?: 'Asia/Seoul';
   }
 ): PublicInvitationDateFeatureModel | null {
   const features = resolveInvitationFeatures(page.productTier, page.features);
@@ -71,9 +74,9 @@ export function buildPublicInvitationDateFeature(
     return null;
   }
 
-  const remainingDays = Math.ceil(
-    (eventInstant.getTime() - now.getTime()) / DAY_IN_MS
-  );
+  const remainingDays = countdownTimeZone === 'Asia/Seoul'
+    ? differenceInKoreanCalendarDays(eventInstant, now)
+    : Math.ceil((eventInstant.getTime() - now.getTime()) / DAY_IN_MS);
 
   return {
     calendarWeeks:

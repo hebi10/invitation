@@ -89,6 +89,7 @@ import {
   getDefaultThemeForEventType,
   isThemeSelectableForEventType,
 } from './pageWizardEventConfig';
+import { resolveWeddingRouteTheme } from '@/lib/weddingThemePolicy';
 import { getPageWizardPresentation } from './pageWizardPresentation';
 import {
   buildWizardSections,
@@ -509,9 +510,11 @@ export default function PageWizardClient({
       const nextDefaultTheme =
         editableConfig.defaultTheme ?? getDefaultThemeForEventType(nextEventType);
       setDefaultTheme(
-        isThemeSelectableForEventType(nextEventType, nextDefaultTheme)
-          ? nextDefaultTheme
-          : getDefaultThemeForEventType(nextEventType)
+        nextEventType === 'wedding'
+          ? resolveWeddingRouteTheme(nextConfig, null, editableConfig.defaultTheme) ?? nextDefaultTheme
+          : isThemeSelectableForEventType(nextEventType, nextDefaultTheme)
+            ? nextDefaultTheme
+            : getDefaultThemeForEventType(nextEventType)
       );
       setLastSavedAt(toDate(editableConfig.lastSavedAt));
       setHasUnsavedChanges(false);
@@ -1663,7 +1666,7 @@ export default function PageWizardClient({
       setupOnly={setupOnly}
       setupContent={isAdminLoggedIn && setupOnly ? <WizardCustomerConnection slug={resolvedPersistedSlug} disabled={isSaving}
         experience={experience} onBusyChange={setIsConnectingCustomer} /> : undefined}
-        fullPreview={eventType === 'wedding' ? <WeddingWizardPreview formState={wizardMedia.displayConfig ?? formState} theme={defaultTheme} activeStepKey={activeStepKey} showSampleCover={setupOnly} /> : undefined}
+        fullPreview={eventType === 'wedding' ? <WeddingWizardPreview formState={wizardMedia.displayConfig ?? formState} theme={defaultTheme} weddingDesignAccess={initialSlug ? formState.weddingDesignAccess : 'base-only'} activeStepKey={activeStepKey} showSampleCover={setupOnly} /> : undefined}
       title={`${eventTypeMeta.label} ${setupOnly ? '생성 및 고객 연결' : '내용 입력'}`}
       subtitle={resolvedPersistedSlug ? `${formState.displayName || eventTypeMeta.label} · /${resolvedPersistedSlug}` : '관리자 전용 · 초대장을 만든 뒤 고객에게 연결해 주세요.'}
       sections={wizardSections}

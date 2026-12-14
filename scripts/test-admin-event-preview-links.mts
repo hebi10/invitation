@@ -47,8 +47,21 @@ assert.deepEqual(
 );
 assert.deepEqual(
   INVITATION_THEME_KEYS.filter((theme) => getInvitationThemeSalesPolicy(theme).isSelectableAtCreation),
-  expectedWeddingThemes
+  ['simple']
 );
+
+assert.deepEqual(getPageCategoryPreviewLinks('invitation', {
+  slug: 'legacy-wedding', eventType: 'wedding',
+}).map((link) => link.key), expectedWeddingThemes);
+assert.deepEqual(getPageCategoryPreviewLinks('invitation', {
+  slug: 'new-wedding', eventType: 'wedding', weddingDesignAccess: 'base-only',
+}).map((link) => link.path), ['/new-wedding/simple']);
+assert.deepEqual(getEventPreviewLinks({
+  slug: 'new-wedding', eventType: 'wedding', weddingDesignAccess: 'base-only',
+  availableThemes: ['simple', 'gyeol'], defaultTheme: 'gyeol',
+}).map(({ path, isDefault }) => ({ path, isDefault })), [
+  { path: '/new-wedding/simple', isDefault: true },
+]);
 
 const expectedInvitationThemeMetadata = [
   ['emotional', '내추럴형', '은은한 초록빛과 식물 장식, 편안한 여백으로 두 사람의 시작을 전하는 청첩장입니다.', '/emotional'],
@@ -277,9 +290,9 @@ for (const theme of expectedWeddingThemes) {
   assert.deepEqual(getInvitationThemeSalesPolicy(theme), {
     isDefault: theme === 'emotional',
     canBeDefault: true,
-    isSelectableAtCreation: true,
-    isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    isSelectableAtCreation: theme === 'simple',
+    isPurchasable: theme === 'simple',
+    allowsAdditionalPurchase: false,
   });
 }
 

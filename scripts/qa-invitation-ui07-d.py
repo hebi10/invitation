@@ -115,6 +115,7 @@ def measure(page):
         frame_width: Math.round(box.width * 10) / 10,
         frame_height: Math.round(box.height * 10) / 10,
         frame_top: box.top,
+        frame_bottom: box.bottom,
         copy_rect: copy?.getBoundingClientRect().toJSON() ?? null,
         provider_rects: Array.from(providerLinks, link => link.getBoundingClientRect().toJSON()),
         ratio: Math.round(box.width / box.height * 100) / 100,
@@ -166,15 +167,24 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
           });
         }""")
 
+    if theme == "simple" and mode == "failure":
+        page.wait_for_function("""() => {
+          const frame = document.querySelector('main[data-design="simple"] [data-map-status="failed"] [class*="viewport"]');
+          const height = frame?.getBoundingClientRect().height;
+          return height >= 67 && height <= 120;
+        }""", timeout=10000)
     data = measure(page)
     record["metrics"] = data
     assert data["map_status"] == expected_status
     assert not data["horizontal_overflow"], ("horizontal overflow", mode, theme, width)
-    assert data["frame_height"] >= 207, "Map min-height should stay usable"
-    assert data["frame_height"] <= 294, "Map must not grow beyond the visual limit"
+    if theme == "simple" and mode == "failure":
+        assert 67 <= data["frame_height"] <= 120, ("compact failure message", data["frame_height"])
+    else:
+        assert 207 <= data["frame_height"] <= 294, ("usable map viewport", data["frame_height"])
     if width >= 768:
-        assert abs(data["main_width"] - 480) <= 2, data
-        assert abs(data["main_left"] - (width - 480) / 2) <= 2, data
+        main_width = 430 if theme == "simple" else 480
+        assert abs(data["main_width"] - main_width) <= 2, data
+        assert abs(data["main_left"] - (width - main_width) / 2) <= 2, data
 
     assert tuple(links.all_text_contents()) == labels, (provider_case, expected_status)
     # Measure the controls and map in the same layout snapshot after resizing text.
@@ -184,7 +194,10 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     assert copy_bounds["height"] >= 47.5 and copy_bounds["width"] >= 47.5
     for link, bounds in zip(links.all(), data["provider_rects"], strict=True):
         assert bounds["height"] >= 47.5 and bounds["width"] >= 47.5
-        assert bounds["bottom"] <= frame_top, ("external links precede the map", bounds, frame_top)
+        if theme == "simple":
+            assert bounds["top"] >= data["frame_bottom"] - 1, ("directions below the map", bounds, data)
+        else:
+            assert bounds["bottom"] <= frame_top, ("external links precede the map", bounds, frame_top)
         assert link.get_attribute("target") == "_blank"
         assert link.get_attribute("rel") == "noopener noreferrer"
         assert link.get_attribute("href").startswith((

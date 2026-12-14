@@ -12,7 +12,7 @@ const seed = structuredClone(getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna
 assert.equal(resolveWeddingRouteTheme(seed, 'vow'), 'vow', 'The added design must resolve on existing wedding URLs');
 assert.equal(DEFAULT_INVITATION_THEME, 'emotional', 'Existing default selection must remain unchanged');
 assert.deepEqual(getWeddingPreviewThemeKeys(), ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional', 'vow']);
-assert.ok(getSelectableInvitationThemeKeys().includes('vow'));
+assert.deepEqual(getSelectableInvitationThemeKeys(), ['simple'], 'The existing vow design is offered only to legacy invitations');
 assert.ok(getEventPreviewLinks({ slug: seed.slug, eventType: 'wedding' }).some(link => link.path === `/${seed.slug}/vow`));
 
 Object.assign(globalThis, { React });

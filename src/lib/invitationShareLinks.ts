@@ -1,12 +1,12 @@
-import { buildInvitationThemeRoutePath, getSelectableInvitationThemeKeys, type InvitationThemeKey } from './invitationThemes';
+import { buildInvitationThemeRoutePath, isWeddingInvitationThemeKey } from './invitationThemes';
 
 export function buildInvitationSharePaths(slug: string, theme: string) {
   const normalizedSlug = slug.trim();
   if (!/^[a-z0-9][a-z0-9_-]{0,119}$/i.test(normalizedSlug) ||
-    !getSelectableInvitationThemeKeys().includes(theme as InvitationThemeKey)) return null;
+    !isWeddingInvitationThemeKey(theme)) return null;
 
   return {
-    publicPath: buildInvitationThemeRoutePath(normalizedSlug, theme as InvitationThemeKey),
+    publicPath: buildInvitationThemeRoutePath(normalizedSlug, theme),
     kakaoSharePath: `/mobile-share/${normalizedSlug}/${theme}`,
   };
 }

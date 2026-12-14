@@ -311,6 +311,16 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
 
 export type InvitationThemeDefinition = (typeof INVITATION_THEME_METADATA_REGISTRY)[number];
 export type InvitationThemeKey = InvitationThemeDefinition['key'];
+export const BASE_WEDDING_THEME = 'simple' satisfies InvitationThemeKey;
+export type WeddingDesignAccess = 'base-only';
+export const WEDDING_INVITATION_THEME_KEYS = [
+  BASE_WEDDING_THEME, 'classic-r', 'romantic', 'gyeol', 'emotional', 'vow',
+] as const satisfies readonly InvitationThemeKey[];
+
+export function isWeddingInvitationThemeKey(value: unknown): value is typeof WEDDING_INVITATION_THEME_KEYS[number] {
+  const keys: readonly unknown[] = WEDDING_INVITATION_THEME_KEYS;
+  return keys.includes(value);
+}
 
 export type InvitationThemeSalesPolicy = {
   isDefault: boolean;
@@ -324,44 +334,44 @@ export const INVITATION_THEME_SALES_POLICY_REGISTRY = {
   emotional: {
     isDefault: true,
     canBeDefault: true,
-    isSelectableAtCreation: true,
-    isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    isSelectableAtCreation: false,
+    isPurchasable: false,
+    allowsAdditionalPurchase: false,
   },
   romantic: {
     isDefault: false,
     canBeDefault: true,
-    isSelectableAtCreation: true,
-    isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    isSelectableAtCreation: false,
+    isPurchasable: false,
+    allowsAdditionalPurchase: false,
   },
   gyeol: {
     isDefault: false,
     canBeDefault: true,
-    isSelectableAtCreation: true,
-    isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    isSelectableAtCreation: false,
+    isPurchasable: false,
+    allowsAdditionalPurchase: false,
   },
   simple: {
     isDefault: false,
     canBeDefault: true,
     isSelectableAtCreation: true,
     isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    allowsAdditionalPurchase: false,
   },
   'classic-r': {
     isDefault: false,
     canBeDefault: true,
-    isSelectableAtCreation: true,
-    isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    isSelectableAtCreation: false,
+    isPurchasable: false,
+    allowsAdditionalPurchase: false,
   },
   vow: {
     isDefault: false,
     canBeDefault: true,
-    isSelectableAtCreation: true,
-    isPurchasable: true,
-    allowsAdditionalPurchase: true,
+    isSelectableAtCreation: false,
+    isPurchasable: false,
+    allowsAdditionalPurchase: false,
   },
   'first-birthday-pink': {
     isDefault: false,

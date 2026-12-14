@@ -34,8 +34,8 @@ export function WeddingClosing({
       {theme === 'simple' ? (
         <>
           <p className={styles.simpleNames}>{groomName} · {brideName}</p>
-          <p className={styles.simpleThanks}>귀한 걸음과 따뜻한 마음에 감사드립니다</p>
           {weddingDateTime ? <p className={styles.simpleDate}>{weddingDateTime.year}. {String(weddingDateTime.month + 1).padStart(2, '0')}. {String(weddingDateTime.day).padStart(2, '0')}</p> : null}
+          <p className={styles.simpleThanks}>귀한 걸음과 따뜻한 마음에 감사드립니다</p>
         </>
       ) : theme === 'classic-r' ? (
         <>

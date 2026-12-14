@@ -19,6 +19,8 @@ type PublicInvitationDateFeatureProps = {
   page: Pick<InvitationPage, 'features' | 'productTier'>;
   title: string;
   titleClassName?: string;
+  presentation?: 'card';
+  countdownTimeZone?: 'Asia/Seoul';
 };
 
 export function PublicInvitationDateFeature({
@@ -30,9 +32,11 @@ export function PublicInvitationDateFeature({
   page,
   title,
   titleClassName,
+  presentation,
+  countdownTimeZone,
 }: PublicInvitationDateFeatureProps) {
   const [now, setNow] = useState(() => new Date());
-  const model = buildPublicInvitationDateFeature(page, eventDate, { mode, now, eventInstant });
+  const model = buildPublicInvitationDateFeature(page, eventDate, { mode, now, eventInstant, countdownTimeZone });
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -43,19 +47,25 @@ export function PublicInvitationDateFeature({
     return null;
   }
 
+  const card = presentation === 'card';
+  const summary = (
+    <div className={featureStyles.summary}>
+      <time className={featureStyles.date} dateTime={model.dateTime}>
+        {model.dateLabel}{eventTimeLabel ? ` · ${eventTimeLabel}` : ''}
+      </time>
+      <strong className={featureStyles.countdown}>{model.countdownLabel}</strong>
+    </div>
+  );
+
   return (
     <section
-      className={[featureStyles.section, className].filter(Boolean).join(' ')}
+      className={[featureStyles.section, card && featureStyles.card, className].filter(Boolean).join(' ')}
+      data-wedding-base-calendar={card ? '' : undefined}
       data-public-invitation-feature={model.mode}
       aria-label={title}
     >
-      <h2 className={titleClassName || featureStyles.title}>{title}</h2>
-      <div className={featureStyles.summary}>
-        <time className={featureStyles.date} dateTime={model.dateTime}>
-          {model.dateLabel}{eventTimeLabel ? ` · ${eventTimeLabel}` : ''}
-        </time>
-        <strong className={featureStyles.countdown}>{model.countdownLabel}</strong>
-      </div>
+      {!card ? <h2 className={titleClassName || featureStyles.title}>{title}</h2> : null}
+      {!card ? summary : null}
 
       {model.mode === 'calendar-countdown' ? (
         <div className={featureStyles.calendar} aria-label={`${model.monthLabel} 달력`}>
@@ -90,6 +100,7 @@ export function PublicInvitationDateFeature({
           ))}
         </div>
       ) : null}
+      {card ? summary : null}
     </section>
   );
 }

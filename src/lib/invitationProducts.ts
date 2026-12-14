@@ -3,6 +3,8 @@ import {
   DEFAULT_INVITATION_THEME as DEFAULT_THEME_KEY,
   getInvitationThemeLabel,
   INVITATION_THEME_KEYS,
+  isInvitationThemeSelectableAtCreation,
+  isWeddingInvitationThemeKey,
 } from '@/lib/invitationThemes';
 import type {
   InvitationFeatureFlags,
@@ -88,7 +90,9 @@ export function resolveInvitationFeatures(
 }
 
 export function buildInvitationTemplateDefinitions(seedSlug: string) {
-  const definitions = INVITATION_THEME_KEYS.map((theme) => ({
+  const definitions = INVITATION_THEME_KEYS.filter((theme) =>
+    !isWeddingInvitationThemeKey(theme) || isInvitationThemeSelectableAtCreation(theme)
+  ).map((theme) => ({
     theme,
     productTier: DEFAULT_INVITATION_PRODUCT_TIER,
     displayName: getInvitationThemeLabel(theme),

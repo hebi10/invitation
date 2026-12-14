@@ -15,11 +15,8 @@ import {
   OPENING_THEME_KEYS,
 } from '@/app/_components/opening/openingThemes';
 import { DEFAULT_EVENT_TYPE, type EventTypeKey } from '@/lib/eventTypes';
-import {
-  DEFAULT_INVITATION_THEME,
-  getSelectableInvitationThemeKeys,
-  type InvitationThemeKey,
-} from '@/lib/invitationThemes';
+import { getWeddingPreviewThemeKeys } from '@/lib/eventPreviewLinks';
+import { BASE_WEDDING_THEME, DEFAULT_INVITATION_THEME, type InvitationThemeKey } from '@/lib/invitationThemes';
 
 export type PageWizardEventConfig = {
   eventType: EventTypeKey;
@@ -28,26 +25,12 @@ export type PageWizardEventConfig = {
   selectableThemeKeys: readonly InvitationThemeKey[];
 };
 
-const WEDDING_THEME_EXCLUDED_PREFIXES = [
-  'first-birthday-',
-  'birthday-',
-  'general-event-',
-  'opening-',
-] as const;
-
-function getWeddingThemeKeys() {
-  return getSelectableInvitationThemeKeys().filter(
-    (theme) =>
-      !WEDDING_THEME_EXCLUDED_PREFIXES.some((prefix) => theme.startsWith(prefix))
-  );
-}
-
 export const PAGE_WIZARD_EVENT_CONFIGS = {
   wedding: {
     eventType: 'wedding',
     createHref: '/page-wizard/edit',
-    defaultTheme: DEFAULT_INVITATION_THEME,
-    selectableThemeKeys: getWeddingThemeKeys(),
+    defaultTheme: BASE_WEDDING_THEME,
+    selectableThemeKeys: [BASE_WEDDING_THEME],
   },
   birthday: {
     eventType: 'birthday',
@@ -77,13 +60,13 @@ export const PAGE_WIZARD_EVENT_CONFIGS = {
     eventType: 'seventieth',
     createHref: '/page-wizard',
     defaultTheme: DEFAULT_INVITATION_THEME,
-    selectableThemeKeys: getWeddingThemeKeys(),
+    selectableThemeKeys: getWeddingPreviewThemeKeys(),
   },
   etc: {
     eventType: 'etc',
     createHref: '/page-wizard',
     defaultTheme: DEFAULT_INVITATION_THEME,
-    selectableThemeKeys: getWeddingThemeKeys(),
+    selectableThemeKeys: getWeddingPreviewThemeKeys(),
   },
 } satisfies Record<EventTypeKey, PageWizardEventConfig>;
 

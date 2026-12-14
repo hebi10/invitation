@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { copyTextToClipboard } from '@/utils';
 
@@ -18,7 +18,7 @@ export interface GiftInfoProps {
 
 interface GiftInfoThemedProps extends GiftInfoProps {
   styles: Record<string, string>;
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   groomSectionTitle: string;
   brideSectionTitle: string;

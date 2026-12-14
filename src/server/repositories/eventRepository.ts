@@ -5,7 +5,8 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey } from '@/lib/eventTypes';
 import { assertInvitationReadyForPublication } from '@/lib/invitationPublication';
 import { normalizeInvitationPageSlugInput, stripUndefinedDeep } from '@/lib/invitationPagePersistence';
-import { DEFAULT_INVITATION_THEME, type InvitationThemeKey } from '@/lib/invitationThemes';
+import { BASE_WEDDING_THEME, DEFAULT_INVITATION_THEME, type InvitationThemeKey } from '@/lib/invitationThemes';
+import { preserveWeddingDesignAccess } from '@/lib/weddingThemePolicy';
 import type {
   InvitationPageSeed,
 } from '@/types/invitationPage';
@@ -225,8 +226,9 @@ function buildEventSummaryFromRepositoryState(options: {
     title: content?.config.displayName ?? existing?.title ?? null,
     displayName: content?.config.displayName ?? existing?.displayName ?? null,
     summary: content?.config.description ?? existing?.summary ?? null,
-    supportedVariants:
-      Object.keys(content?.config.variants ?? {}).filter((entry) => entry.trim().length > 0)
+    supportedVariants: content?.config.weddingDesignAccess === 'base-only'
+      ? [BASE_WEDDING_THEME]
+      : Object.keys(content?.config.variants ?? {}).filter((entry) => entry.trim().length > 0)
         .length > 0
         ? Object.keys(content?.config.variants ?? {}).filter((entry) => entry.trim().length > 0)
         : existing?.supportedVariants ?? [],
@@ -1144,9 +1146,12 @@ export const firestoreEventRepository: EventRepository = {
       const trustedConfig = currentContent
         ? buildServerTrustedMobileInvitationPageConfigForSave(input.config, currentContent.config)
         : input.config;
+      const contentConfig = current
+        ? preserveWeddingDesignAccess({ ...trustedConfig, eventType: current.eventType }, readEventContentFields(stored).weddingDesignAccess)
+        : trustedConfig;
       const nextContent: StoredInvitationPageConfigRecord = {
         slug: normalizedPageSlug,
-        config: current ? { ...trustedConfig, eventType: current.eventType } : trustedConfig,
+        config: contentConfig,
         version: currentVersion + 1,
         createdAt: stored.createdAt ?? input.createdAt ?? now, updatedAt: now,
         seedSourceSlug: input.seedSourceSlug?.trim() || stored.seedSourceSlug || null,
@@ -1176,7 +1181,9 @@ export const firestoreEventRepository: EventRepository = {
         registry: {
           docId: normalizedPageSlug, pageSlug: normalizedPageSlug,
           published,
-          defaultTheme: (isCustomerSave ? current?.defaultTheme : input.defaultTheme) ?? current?.defaultTheme ?? DEFAULT_INVITATION_THEME,
+          defaultTheme: contentConfig.weddingDesignAccess === 'base-only'
+            ? BASE_WEDDING_THEME
+            : (isCustomerSave ? current?.defaultTheme : input.defaultTheme) ?? current?.defaultTheme ?? DEFAULT_INVITATION_THEME,
           hasCustomConfig: true, createdAt: current?.createdAt ?? now, updatedAt: now,
         },
       });

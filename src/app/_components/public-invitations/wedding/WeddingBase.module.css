@@ -406,7 +406,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   --section-space: 56px; font-size: 15px; padding-bottom: 40px;
 }
 :global(body):has(.page[data-design='simple']) { background: #faf9f6; }
-:global(html):has(.page[data-design='simple']) { --paper: #faf9f6; --ink: #282725; }
+:global(html):has(.page[data-design='simple']) { --paper: #faf9f6; --ink: #282725; --wedding-invitation-width: 430px; }
 .page[data-design='simple'] ::selection { background: var(--line); color: var(--ink); }
 .page[data-design='simple'] :is(.invitationSection, .scheduleSection, .container, .ceremonySection, .transportSection) { width: calc(100% - 48px); margin-top: 56px; padding: 0; text-align: center; }
 .page[data-design='simple'] :is(.transportSection, [data-wedding-section='gift'] > .container, [data-wedding-section='guestbook'] > .container) { position: relative; }
@@ -2301,7 +2301,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   }
 }
 
-.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks a[href='#wedding-location'] {
+.page:is([data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks a[href='#wedding-location'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--paper);
@@ -2312,4 +2312,186 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   .page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks {
     margin-top: 12px;
   }
+}
+
+/* The base invitation uses one paper, content width and section rhythm. */
+.page[data-design='simple'] {
+  --ink: #292520;
+  --muted: #6a5b4c;
+  --accent: #4d4237;
+  --line: #ded7cd;
+  --control-line: #9a8a79;
+  --input-surface: #fffefa;
+  --base-radius: 8px;
+  --base-gutter: clamp(18px, 5.2vw, 24px);
+  --base-content-width: calc(100% - 2 * var(--base-gutter));
+  --base-section-space: clamp(64px, 17vw, 76px);
+  width: min(100%, var(--wedding-invitation-width, 430px));
+}
+
+.page[data-design='simple'] :is(.invitationSection, .contactSection, .ceremonySection, .scheduleSection, .transportSection, .quickLinks, .returnLinks, [data-wedding-section] > .container) {
+  width: var(--base-content-width);
+  margin-inline: auto;
+}
+
+.page[data-design='simple'] :is(.invitationSection, .ceremonySection, .scheduleSection, .transportSection, [data-wedding-section] > .container) {
+  margin-top: var(--base-section-space);
+}
+
+.page[data-design='simple'] :is(.heading, .title),
+.page[data-design='simple'] :is(.ceremonySection, .scheduleSection, .transportSection) > .heading,
+.page[data-design='simple'] [data-wedding-section='gallery'] .title {
+  display: block;
+  margin: 0 0 24px;
+  color: var(--ink);
+  font-family: 'Wedding Myeongjo', serif;
+  font-size: clamp(22px, 6.2vw, 26px);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.sectionLabel {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.page[data-design='simple'] .quickLinks {
+  max-width: none;
+  margin-top: 12px;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+
+.page[data-design='simple'] .quickLinks a {
+  flex-direction: row;
+  gap: 5px;
+  min-height: 44px;
+  padding: 7px 3px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--base-radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  word-break: keep-all;
+}
+
+.page[data-design='simple'] .quickLinks svg {
+  width: 16px;
+  height: 16px;
+}
+
+.invitationRule {
+  display: grid;
+  grid-template-columns: 1fr 38px 1fr;
+  align-items: center;
+  gap: 7px;
+  width: min(54%, 176px);
+  margin: -4px auto 16px;
+}
+
+.invitationRule::before,
+.invitationRule::after {
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.invitationRule > span {
+  height: 22px;
+  background: url('/images/wedding-concepts/garden-sprig.webp') center / contain no-repeat;
+  filter: grayscale(1) sepia(.45);
+  opacity: .64;
+}
+
+.page[data-design='simple'] .invitationCopy {
+  max-width: 100%;
+  line-height: 1.9;
+}
+
+.page[data-design='simple'] .classicFamilies {
+  margin-top: 24px;
+  font-size: 14px;
+  white-space: normal;
+}
+
+.page[data-design='simple'] .classicFamilies p {
+  margin: 0;
+}
+
+.page[data-design='simple'] .classicFamilies :is(span, strong) {
+  display: inline;
+}
+
+.page[data-design='simple'] .classicFamilies strong {
+  font-weight: 700;
+}
+
+.page[data-design='simple'] .ceremonySection {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.page[data-design='simple'] :is(.baseCalendar, .ceremonyContent) {
+  margin: 0;
+  padding: 20px clamp(13px, 4.4vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--base-radius);
+  background: var(--input-surface);
+}
+
+.page[data-design='simple'] .ceremonySection > button {
+  margin-top: 8px;
+  border-color: var(--line);
+  border-radius: var(--base-radius);
+  background: transparent;
+  color: var(--accent);
+  text-align: center;
+  text-decoration: none;
+}
+
+.page[data-design='simple'] :is(.contactSection .disclosureSummary, .guideDisclosure .disclosureSummary, .accountSection .accountSummary) {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--base-radius);
+  background: var(--input-surface);
+  color: var(--ink);
+}
+
+.page[data-design='simple'] [data-wedding-section='transport'] .guideDisclosure {
+  padding: 0;
+  background: transparent;
+}
+
+.page[data-design='simple'] [data-wedding-section='guestbook'] .formSummary {
+  border-radius: var(--base-radius);
+  background: var(--ink);
+  color: var(--input-surface);
+}
+
+.page[data-design='simple'] [data-wedding-section='gift'] .accountsContainer {
+  padding: 0;
+  border: 0;
+}
+
+.page[data-design='simple'] [data-wedding-section='gift'] .accountCard {
+  margin-inline: 8px;
+}
+
+.page[data-design='simple'] .returnLinks {
+  margin-top: 28px;
+  padding: 0;
+}
+
+.page[data-design='simple'] .returnLinks a {
+  font-size: 12px;
 }

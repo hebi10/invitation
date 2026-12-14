@@ -32,7 +32,7 @@ jobs:
       - name: Install Next.js and Chromium
         run: |
           npm ci
-          python -m pip install --disable-pip-version-check playwright==1.56.0
+          python -m pip install --disable-pip-version-check playwright==1.56.0 pillow==11.3.0
           python -m playwright install --with-deps chromium
       - name: Start development-only synthetic wedding preview without production credentials
         env:
@@ -60,6 +60,23 @@ jobs:
         env:
           INVITATION_R08_BASE: http://127.0.0.1:3000
         run: python scripts/qa-invitation-ui-r08-visual05.py
+      - name: Upload basic wedding preview screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invitation-basic-wedding-screens
+          path: |
+            artifacts/ui-r08-visual05/simple-375-full.png
+            artifacts/ui-r08-visual05/simple-430-full.png
+            artifacts/ui-r08-visual05/simple-1440-full.png
+            artifacts/ui-r08-visual05/simple-375-no-photos.png
+            artifacts/ui-r08-visual05/simple-390-cover.png
+            artifacts/ui-r08-visual05/simple-390-gallery.png
+            artifacts/ui-r08-visual05/simple-390-ceremony.png
+            artifacts/ui-r08-visual05/simple-390-schedule.png
+            artifacts/ui-r08-visual05/manifest.json
+          retention-days: 30
+          if-no-files-found: warn
       - name: Upload all full-page screenshots, section captures and SHA256 manifest
         if: always()
         uses: actions/upload-artifact@v4

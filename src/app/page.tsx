@@ -19,7 +19,7 @@ export default function Home() {
           <h1 id="service-title" className={styles.title}>소중한 날을 담아,<br />한 장의 청첩장으로.</h1>
           <p className={styles.description}>Android 앱에서 직접 만들거나 제작을 문의하세요. 이미 만든 청첩장은 웹에서도 내용을 수정하고 링크로 전할 수 있습니다.</p>
           <div className={styles.heroLinks}>
-            <Link href={SAMPLE_INVITATION_PATH} className={styles.primaryLink}>청첩장 샘플 보기</Link>
+            <Link href={SAMPLE_INVITATION_PATH} className={styles.primaryLink}>기본형 청첩장 샘플 보기</Link>
             <a href="https://kmong.com/gig/686626" {...getHomeLinkRenderProps(true)} className={styles.secondaryLink}>제작 문의 <span>새 창</span></a>
           </div>
           <Link href="/my-invitations" className={styles.textLink}>이미 제작하셨나요? 내 청첩장 관리</Link>

@@ -43,7 +43,7 @@ function WeddingThemeChoices({
   const [previewTheme, setPreviewTheme] = useState<InvitationThemeKey | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogLayer(dialogRef, { open: previewTheme !== null, onClose: () => setPreviewTheme(null) });
-  const themes = getSelectableThemeKeysForEventType('wedding');
+  const themes = isSelectionLocked ? [defaultTheme] : getSelectableThemeKeysForEventType('wedding');
 
   const selectTheme = (theme: InvitationThemeKey) => {
     if (isSelectionLocked) return;
@@ -64,7 +64,7 @@ function WeddingThemeChoices({
       <div className={styles.choiceSectionHeader}>
         <h3 className={styles.choiceSectionTitle}>청첩장 디자인</h3>
         <p className={styles.choiceSectionText}>
-          같은 예시 사진과 이름으로 실제 표지를 비교해 보세요. ‘크게 보기’에서는 입력한 내용으로 전체 청첩장을 볼 수 있습니다.
+          ‘크게 보기’에서 입력한 내용으로 전체 청첩장을 볼 수 있습니다.
         </p>
         <p className={styles.fieldHint}>
           {isSelectionLocked
@@ -73,7 +73,7 @@ function WeddingThemeChoices({
         </p>
       </div>
       <div className={themeStyles.grid}>
-        {themes.filter((theme) => !isSelectionLocked || theme === defaultTheme).map((theme) => {
+        {themes.map((theme) => {
           const selected = theme === defaultTheme;
           const label = getThemeLabel(theme);
           return (

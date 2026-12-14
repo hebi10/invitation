@@ -113,8 +113,9 @@ def full_case(page, theme, width, scenario, row):
 
     if width >= 768:
         box = main.bounding_box()
-        assert box and abs(box["width"] - 480) < 2, box
-        assert abs(box["x"] - (width - 480) / 2) < 2, box
+        main_width = 430 if theme == "simple" else 480
+        assert box and abs(box["width"] - main_width) < 2, box
+        assert abs(box["x"] - (width - main_width) / 2) < 2, box
     if scenario == "empty":
         assert main.locator('[data-wedding-section="contact"]').count() == 0
         assert main.locator('[data-wedding-section="guestbook"]').count() == 0
@@ -130,7 +131,7 @@ def full_case(page, theme, width, scenario, row):
     layout = page.evaluate("""() => {
       const root = document.querySelector('main[data-design]');
       const section = name => root.querySelector('[data-wedding-section="' + name + '"]');
-      const schedule = section('schedule')?.querySelector('[class*="scheduleContent"]');
+      const schedule = section('schedule')?.querySelector('[class*="scheduleContent"], [class*="venueCard"]');
       const transport = section('transport')?.querySelector('[class*="guideDisclosure"]');
       const gift = section('gift');
       const guest = section('guestbook');
@@ -147,7 +148,7 @@ def full_case(page, theme, width, scenario, row):
         return { width: Math.round(box.width * 10)/10, height: Math.round(box.height * 10)/10 };
       };
       return {
-        ceremonyText: section('ceremony')?.querySelector('[class*="ceremonyContent"]')?.textContent?.trim(),
+        ceremonyText: section('ceremony')?.querySelector('[class*="ceremonyContent"], [data-wedding-base-calendar]')?.textContent?.trim(),
         venueText: schedule?.querySelector('[class*="venueName"]')?.textContent?.trim(),
         venueSurface: scheduleCSS?.backgroundColor,
         venuePadding: scheduleCSS ? parseFloat(scheduleCSS.paddingLeft) : 0,
@@ -208,10 +209,12 @@ def full_case(page, theme, width, scenario, row):
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     save = ceremony.get_by_role("button", name="캘린더에 저장")
     assert save.count() == 1
-    calendar = ceremony.locator("details")
-    assert not calendar.locator('[data-public-invitation-feature="calendar-countdown"]').is_visible()
-    press_summary(page, calendar.locator("summary").first, True)
-    assert calendar.locator('[data-public-invitation-feature="calendar-countdown"]').is_visible()
+    calendar = ceremony.locator('[data-public-invitation-feature="calendar-countdown"]')
+    calendar_disclosure = ceremony.locator("details")
+    if theme != "simple":
+        assert not calendar.is_visible()
+        press_summary(page, calendar_disclosure.locator("summary").first, True)
+    assert calendar.is_visible()
     if width == 390 and scenario == "full":
         with page.expect_download(timeout=15000) as event:
             save.click()
@@ -221,7 +224,8 @@ def full_case(page, theme, width, scenario, row):
         assert "BEGIN:VCALENDAR" in body and "BEGIN:VEVENT" in body
         assert "DTSTART" in body and "SUMMARY" in body
         row["ics_verified"] = True
-    calendar.locator("summary").first.click()
+    if theme != "simple":
+        calendar_disclosure.locator("summary").first.click()
 
     gallery = main.locator('[data-wedding-section="gallery"]')
     trigger = gallery.locator('button[aria-label*="번째 사진 크게 보기"]').first

@@ -95,6 +95,39 @@
 .gallery[data-gallery-variant='simple'] .controls button { min-height: 48px; padding-inline: 0; }
 .gallery[data-gallery-variant='simple'] .hint { margin-top: 12px; font-size: 13px; line-height: 1.8; }
 
+.gallery[data-gallery-thumbnails='true'] .photoButton {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--base-radius, 0);
+}
+
+.gallery[data-gallery-thumbnails='true'] .companions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border: 2px solid transparent;
+  border-radius: var(--base-radius, 0);
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -5px;
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion .error {
+  padding: 4px;
+  font-size: 12px;
+  text-align: center;
+}
+
 
 /* UI-R04: romantic gallery controls and companion images, without changing slide order. */
 .gallery[data-gallery-variant='romantic'] .composition[data-has-companions='true'] {
@@ -330,4 +363,29 @@
     height: 44px;
     min-height: 44px;
   }
+}
+
+.gallery[data-gallery-thumbnails='true'] .companion .photo {
+  object-fit: cover;
+}
+
+.gallery[data-gallery-thumbnails='true'] .primary .controls button {
+  position: relative;
+  border: 0;
+  background: transparent;
+}
+
+.gallery[data-gallery-thumbnails='true'] .primary .controls button::before {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(41, 37, 32, .82);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+.gallery[data-gallery-thumbnails='true'] .primary .chevron {
+  position: relative;
 }

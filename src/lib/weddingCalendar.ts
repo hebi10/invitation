@@ -1,5 +1,8 @@
 import { isValidWeddingDateTime, type WeddingDateTime } from '../contracts/weddingDateTime';
 
+const KOREA_UTC_OFFSET_HOURS = 9;
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
+
 export interface WeddingCalendarEvent {
   eventDate: Date;
   title: string;
@@ -10,7 +13,13 @@ export interface WeddingCalendarEvent {
 export function toKoreanWeddingInstant(wallDate: WeddingDateTime): Date {
   if (!isValidWeddingDateTime(wallDate)) return new Date(NaN);
   const { year, month, day, hour, minute } = wallDate;
-  return new Date(Date.UTC(year, month, day, hour - 9, minute));
+  return new Date(Date.UTC(year, month, day, hour - KOREA_UTC_OFFSET_HOURS, minute));
+}
+
+export function differenceInKoreanCalendarDays(eventDate: Date, now: Date): number {
+  const offset = KOREA_UTC_OFFSET_HOURS * 60 * 60 * 1000;
+  const calendarDay = (instant: Date) => Math.floor((instant.getTime() + offset) / DAY_IN_MILLISECONDS);
+  return calendarDay(eventDate) - calendarDay(now);
 }
 
 function calendarTimestamp(date: Date): string | null {

@@ -96,11 +96,13 @@ with sync_playwright() as pw:
                       const main = document.querySelector('main[data-design]');
                       const section = (name) => main.querySelector('[data-wedding-section="' + name + '"]');
                       const gift = section('gift')?.querySelector('[class*="accountsContainer"]');
+                      const accountSummaries = [...gift.querySelectorAll('details > summary')];
                       const transport = section('transport');
                       const guideSummary = transport?.querySelector('[class*="guideSummary"]');
                       const disclosure = transport?.querySelector('details');
                       const c = getComputedStyle(gift);
                       const t = getComputedStyle(disclosure);
+                      const summary = getComputedStyle(disclosure.querySelector('summary'));
                       const m = main.getBoundingClientRect();
                       return {
                         sectionOrder: [...main.querySelectorAll('[data-wedding-section]')]
@@ -108,13 +110,17 @@ with sync_playwright() as pw:
                         hasOverflow: document.documentElement.scrollWidth > innerWidth + 1,
                         mainWidth: m.width, mainLeft: m.left,
                         transportBackground: t.backgroundColor,
+                        transportSummaryBackground: summary.backgroundColor,
+                        transportSummaryBorder: summary.borderTopWidth,
                         transportSummaryBeforeDetails: !!guideSummary &&
                           !!disclosure && Boolean(guideSummary.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
                         accountCount: section('gift')?.querySelectorAll('details').length,
                         accountBorder: [c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth],
+                        accountCardBorders: accountSummaries.map(summary => getComputedStyle(summary).borderTopWidth),
                         accountSurface: c.backgroundColor,
                         contactSummary: section('contact')?.querySelector('summary')?.textContent?.trim(),
                         calendarSummary: section('ceremony')?.querySelector('details > summary')?.textContent?.trim(),
+                        inlineCalendar: !!section('ceremony')?.querySelector('[data-wedding-base-calendar]')?.getClientRects().length,
                         panelPadding: getComputedStyle(main).getPropertyValue('--ui07-panel-padding-inline').trim(),
                       }
                     }""")
@@ -123,18 +129,29 @@ with sync_playwright() as pw:
                     assert not data["hasOverflow"], data
                     assert data["accountCount"] == 2, data
                     assert "신랑측·신부측 연락처 확인" in data["contactSummary"], data
-                    assert "이 페이지에서 달력 확인" in data["calendarSummary"], data
+                    if theme == "simple":
+                        assert data["inlineCalendar"], data
+                    else:
+                        assert "이 페이지에서 달력 확인" in data["calendarSummary"], data
                     assert data["transportSummaryBeforeDetails"], data
-                    assert data["transportBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
+                    if theme == "simple":
+                        assert data["transportSummaryBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
+                        assert data["transportSummaryBorder"] == "1px", data
+                    else:
+                        assert data["transportBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
                     if theme == "gyeol":
                         assert all(b == "0px" for b in data["accountBorder"]), data
                         assert data["accountSurface"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
+                    elif theme == "simple":
+                        assert set(data["accountBorder"]) == {"0px"}, data
+                        assert data["accountCardBorders"] == ["1px", "1px"], data
                     else:
                         assert all(b == "1px" for b in data["accountBorder"]), data
                     assert data["panelPadding"] == ("16px" if width <= 359 else "20px"), data
                     if width >= 768:
-                        assert abs(data["mainWidth"] - 480) <= 2, data
-                        assert abs(data["mainLeft"] - (width - 480) / 2) <= 2, data
+                        main_width = 430 if theme == "simple" else 480
+                        assert abs(data["mainWidth"] - main_width) <= 2, data
+                        assert abs(data["mainLeft"] - (width - main_width) / 2) <= 2, data
 
                     if screen in ("mobile390", "desktop1440"):
                         for section in ("transport", "gift", "guestbook"):
@@ -149,6 +166,8 @@ with sync_playwright() as pw:
                             '[data-wedding-section="guestbook"] details > summary',
                         )
                         for selector in selectors:
+                            if theme == "simple" and selector == selectors[1]:
+                                continue
                             check_disclosure_keyboard(page, selector)
                             record["disclosure_tests"] += 1
                         assert page.locator('[data-wedding-section="gift"] details').count() == 2

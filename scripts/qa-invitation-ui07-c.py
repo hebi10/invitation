@@ -109,7 +109,14 @@ def inspect_case(page, theme, width, variant, doubled, record):
     assert page.evaluate("(id) => document.getElementById(id)?.textContent?.trim()", description_id) == "일정 파일(.ics) 다운로드"
     assert save.bounding_box()["height"] >= 71.5, "ICS action min 72px"
     disclosure = ceremony.locator("details")
-    assert disclosure.count() == (0 if variant == "empty" else 1), "inline calendar conditional rendering"
+    calendar = ceremony.locator('[data-public-invitation-feature="calendar-countdown"]')
+    assert calendar.count() == (0 if variant == "empty" else 1), "inline calendar conditional rendering"
+    assert disclosure.count() == (0 if variant == "empty" or theme == "simple" else 1)
+    if theme == "simple" and variant != "empty":
+        assert calendar.is_visible()
+        assert calendar.locator('[aria-current="date"]').count() == 1
+        if width in (390, 1440) and not doubled:
+            record["shots"].append(capture(page, theme, width, variant, "calendar-inline", ceremony))
     if theme == "classic-r":
         appearance = page.evaluate("""() => {
           const panel = document.querySelector('main[data-design="classic-r"] [data-wedding-section="ceremony"]');
@@ -155,11 +162,11 @@ def inspect_case(page, theme, width, variant, doubled, record):
         inline = disclosure.locator("summary")
         assert "이 페이지에서 달력 확인" in inline.inner_text()
         assert inline.bounding_box()["height"] >= 71.5, "inline calendar min 72px"
-        assert not disclosure.locator('[data-public-invitation-feature="calendar-countdown"]').is_visible()
+        assert not calendar.is_visible()
         inline.focus()
         page.keyboard.press("Enter")
         assert disclosure.get_attribute("open") is not None, "Enter did not expand inline calendar"
-        assert disclosure.locator('[data-public-invitation-feature="calendar-countdown"]').is_visible()
+        assert calendar.is_visible()
         if width in (390, 1440) and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "calendar-open", ceremony))
         page.keyboard.press("Space")
@@ -180,8 +187,9 @@ def inspect_case(page, theme, width, variant, doubled, record):
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"), "overflow after interaction"
     if width >= 1440 and not doubled:
         panel = main.bounding_box()
-        assert panel and abs(panel["width"] - 480) <= 2, "480px wedding canvas altered"
-        assert abs(panel["x"] - (width - 480) / 2) <= 2, "wedding canvas not centered"
+        main_width = 430 if theme == "simple" else 480
+        assert panel and abs(panel["width"] - main_width) <= 2, "Unexpected wedding canvas width"
+        assert abs(panel["x"] - (width - main_width) / 2) <= 2, "wedding canvas not centered"
 
 
 with sync_playwright() as playwright:

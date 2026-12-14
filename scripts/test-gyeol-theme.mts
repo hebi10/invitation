@@ -38,10 +38,11 @@ assert.equal(
 );
 
 const policy = getInvitationThemeSalesPolicy(themeKey);
-assert.equal(policy.isSelectableAtCreation, true);
-assert.equal(policy.isPurchasable, true);
-assert.equal(policy.allowsAdditionalPurchase, true);
-assert.equal(getSelectableInvitationThemeKeys().includes(themeKey), true);
+assert.equal(policy.canBeDefault, true, 'GYEOL remains an eligible default for existing invitations.');
+assert.equal(policy.isSelectableAtCreation, false);
+assert.equal(policy.isPurchasable, false);
+assert.equal(policy.allowsAdditionalPurchase, false);
+assert.equal(getSelectableInvitationThemeKeys().includes(themeKey), false);
 
 const pagePath = path.resolve(
   process.cwd(),
@@ -84,9 +85,11 @@ assert.match(pageSource, /\{gallery\}/);
 assert.match(pageSource, /data-wedding-section="ceremony"/);
 assert.match(
   pageSource,
-  /features\.showCountdown\s*&&\s*Number\.isFinite\(calendarInstant\.getTime\(\)\)\s*\?\s*<details\b/,
+  /const showCalendar = features\.showCountdown\s*&&\s*Number\.isFinite\(calendarInstant\.getTime\(\)\)\s*&&\s*Number\.isFinite\(state\.weddingDate\.getTime\(\)\)/,
   'The calendar disclosure requires countdown support and a valid wedding date.'
 );
+assert.match(pageSource, /!isBase\s*&&\s*showCalendar\s*\?\s*<details\b/,
+  'The GYEOL design keeps its calendar disclosure.');
 
 assert.doesNotMatch(
   cssSource

@@ -25,8 +25,6 @@ for (const ticketCount of [0, 1, 5, 10, 99]) {
 assert.deepEqual(purchase.getCreatePurchaseSummary({ servicePlan: 'premium' }),
   { ticketCount: 0, estimatedPrice: 5000 }, '선택한 서비스의 생성 상품 금액을 표시해야 합니다.');
 
-console.log('mobile purchase summary tests passed');
-
 assert.equal(purchase.servicePlans.length, 1);
 assert.equal(purchase.servicePlans[0].tier, 'premium');
 assert.deepEqual(billing.MOBILE_BILLING_PAGE_CREATION_PRODUCT_IDS, ['page_creation_premium']);
@@ -35,8 +33,11 @@ assert.equal(billing.getMobileBillingPageCreationProductId('deluxe'), 'page_crea
 assert.equal(billing.isMobileBillingProductId('page_creation_standard'), true, '기존 결제 영수증은 계속 검증할 수 있어야 합니다.');
 
 assert.equal(content.servicePlans[0].priceLabel, '5,000원');
-assert.equal(content.designThemes.length, 6, '단일 상품에 기존 웨딩 디자인 6개가 모두 포함되어야 합니다.');
+assert.deepEqual(content.designThemes.map((theme) => theme.key), ['simple'], '신규 제작 상품은 기본형 청첩장만 제공합니다.');
+assert.ok(content.servicePlans[0].features.includes('기본형 청첩장'));
 assert.deepEqual(billing.MOBILE_BILLING_TICKET_PACK_COUNTS, [1, 3, 6]);
 for (const tier of ['standard', 'deluxe', 'premium'] as const) {
   assert.equal(purchase.getCreatePurchaseSummary({ servicePlan: tier }).estimatedPrice, 5000);
 }
+
+console.log('mobile purchase summary tests passed');

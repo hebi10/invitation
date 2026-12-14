@@ -125,10 +125,8 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
       {photo}
       <div className={styles.details} data-wedding-cover-details>
         {!overlay ? heading() : null}
-        <p className={styles.basicDate} data-wedding-motion="copy">
-          {page.weddingDateTime.year}.{String(page.weddingDateTime.month + 1).padStart(2, '0')}.{String(page.weddingDateTime.day).padStart(2, '0')}
-        </p>
         <p className={styles.basicSchedule} data-wedding-motion="copy">
+          <span className={styles.basicDate}>{page.weddingDateTime.year}.{String(page.weddingDateTime.month + 1).padStart(2, '0')}.{String(page.weddingDateTime.day).padStart(2, '0')}</span>
           <span>{new Date(Date.UTC(page.weddingDateTime.year, page.weddingDateTime.month, page.weddingDateTime.day)).toLocaleDateString('ko-KR', { weekday: 'long', timeZone: 'UTC' })}</span>
           {time ? <span>{time}</span> : null}
         </p>

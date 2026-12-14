@@ -77,3 +77,63 @@
     gap: 0.5rem;
   }
 }
+
+.card .calendar {
+  margin: 0 auto;
+}
+
+.card .month {
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.card .weekdays {
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.card .weekdays span {
+  opacity: 1;
+}
+
+.card .day {
+  width: min(100%, 36px);
+  min-height: 36px;
+  margin-inline: auto;
+  font-size: 14px;
+}
+
+.card .eventDay {
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--input-surface);
+}
+
+.card .summary {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.card .date {
+  font-size: 14px;
+}
+
+.card .countdown {
+  padding: 2px 12px;
+  border-radius: 20px;
+  background: var(--paper-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}

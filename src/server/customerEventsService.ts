@@ -55,6 +55,7 @@ export interface CustomerOwnedEventSummary {
   eventId: string;
   slug: string;
   eventType: EventTypeKey;
+  weddingDesignAccess?: InvitationPageSeed['weddingDesignAccess'];
   title: string | null;
   displayName: string | null;
   published: boolean;
@@ -134,6 +135,7 @@ function toCustomerOwnedEventSummary(
     eventId: summary.eventId,
     slug: summary.slug,
     eventType: summary.eventType,
+    ...(config?.weddingDesignAccess ? { weddingDesignAccess: config.weddingDesignAccess } : {}),
     title: summary.title,
     displayName: summary.displayName,
     published: summary.visibility?.published ?? summary.published,

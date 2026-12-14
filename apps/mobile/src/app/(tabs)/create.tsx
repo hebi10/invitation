@@ -12,7 +12,6 @@ import { TextField } from '../../components/TextField';
 import { ThemePreviewGallery } from '../../components/ThemePreviewGallery';
 import { WeddingIntroHero } from '../../components/WeddingIntroHero';
 import { WebPreviewNotice } from '../../components/WebPreviewNotice';
-import { designThemes } from '../../constants/content';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import { CreationCompletedView } from '../../features/create/components/CreationCompletedView';
@@ -21,7 +20,7 @@ import { listMobileCustomerInvitations } from '../../lib/apiAccount';
 import { MobileApiError } from '../../lib/apiErrors';
 import { purchaseBillingProduct } from '../../lib/billing';
 import { createRandomSuffix } from '../../lib/id';
-import { DEFAULT_INVITATION_THEME } from '../../lib/invitationThemes';
+import { BASE_WEDDING_THEME } from '../../lib/invitationThemes';
 import {
   getMobileBillingPageCreationProductId,
 } from '../../lib/mobileBillingProducts';
@@ -59,7 +58,7 @@ function buildPrivateInvitationDraft(): MobileInvitationCreationInput {
     groomEnglishName: '',
     brideEnglishName: '',
     servicePlan: 'premium',
-    theme: DEFAULT_INVITATION_THEME,
+    theme: BASE_WEDDING_THEME,
   };
 }
 
@@ -317,7 +316,7 @@ export default function CreateScreen() {
         <SectionCard compact title="프리미엄 청첩장" badge={`${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용`} badgeTone="neutral">
           <AppText variant="display" style={styles.productPrice}>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
           <View style={styles.summaryRow}>
-            <AppText variant="muted">웨딩 디자인 {designThemes.length}종 모두 제공</AppText>
+            <AppText variant="muted">기본형 청첩장</AppText>
             <AppText style={styles.summaryStrong}>추가 요금 없음</AppText>
           </View>
           {!hasRecovery ? (
@@ -528,7 +527,7 @@ export default function CreateScreen() {
         onRecover={() => void recoverPurchase()}
         palette={palette}
         serviceName="프리미엄 청첩장"
-        selectedThemeLabel="모든 웨딩 디자인"
+        selectedThemeLabel="기본형 청첩장"
         estimatedEndLabel={estimatedEndLabel}
         slugPreview="결제 후 자동 생성"
         totalPrice={INVITATION_PREMIUM_PRICE_KRW}

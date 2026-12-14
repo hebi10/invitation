@@ -242,6 +242,9 @@ export function useWizardPersistence({
         // The creation API reserves the address; persist the editor content as well.
         const sourceConfig = formState;
         const prepared = prepareWizardConfigForSave(sourceConfig, nextSlug);
+        if (draftState.config?.weddingDesignAccess) {
+          prepared.weddingDesignAccess = draftState.config.weddingDesignAccess;
+        }
         const currentAvailableVariantKeys = getAvailableInvitationVariantKeys(
           sourceConfig.variants
         );
