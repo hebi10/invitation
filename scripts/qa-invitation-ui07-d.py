@@ -167,6 +167,12 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
           });
         }""")
 
+    if theme == "simple" and mode == "failure":
+        page.wait_for_function("""() => {
+          const frame = document.querySelector('main[data-design="simple"] [data-map-status="failed"] [class*="viewport"]');
+          const height = frame?.getBoundingClientRect().height;
+          return height >= 67 && height <= 120;
+        }""", timeout=10000)
     data = measure(page)
     record["metrics"] = data
     assert data["map_status"] == expected_status

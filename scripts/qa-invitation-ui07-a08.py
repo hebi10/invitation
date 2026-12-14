@@ -60,6 +60,8 @@ def metrics(page):
       const accountSummaries = [...accounts.querySelectorAll('details > summary')];
       const css = getComputedStyle(accounts);
       const surface = getComputedStyle(disclosure);
+      const transportSummary = disclosure.querySelector('summary');
+      const transportControl = getComputedStyle(transportSummary);
       const rect = main.getBoundingClientRect();
       const gallery = section('gallery');
       return {
@@ -75,8 +77,10 @@ def metrics(page):
         guide_summary: guide?.textContent?.trim(),
         guide_before_disclosure: !!guide && !!disclosure &&
           Boolean(guide.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
-        transport_summary: disclosure.querySelector('summary').textContent.trim(),
+        transport_summary: transportSummary.textContent.trim(),
         transport_background: surface.backgroundColor,
+        transport_control_background: transportControl.backgroundColor,
+        transport_control_border: transportControl.borderTopWidth,
         gift_border: [css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
         gift_card_borders: accountSummaries.map(summary => getComputedStyle(summary).borderTopWidth),
         gift_surface: css.backgroundColor,
@@ -188,7 +192,11 @@ with sync_playwright() as playwright:
                         assert "축하의 마음" in b["guestbook_title"], "legacy guestbook title"
                     assert b["guide_before_disclosure"], "transport guide order"
                     assert "교통·방문 상세 내용 보기" in b["transport_summary"], "transport action"
-                    assert b["transport_background"] not in TRANSPARENT, "missing transport panel"
+                    if theme == "simple":
+                        assert b["transport_control_background"] not in TRANSPARENT, "missing transport control surface"
+                        assert b["transport_control_border"] == "1px", "missing transport control border"
+                    else:
+                        assert b["transport_background"] not in TRANSPARENT, "missing transport panel"
                     if theme == "gyeol":
                         assert set(b["gift_border"]) == {"0px"}, "gyeol frame exception"
                         assert b["gift_surface"] not in TRANSPARENT, "gyeol paper missing"

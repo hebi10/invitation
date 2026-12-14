@@ -94,10 +94,15 @@ def cover_check(main, theme, no_cover=False):
         assert cover.locator('[class*="letterSprig"]').count() == 1
     return cover
 
-def check_map_fallback(section):
+def check_map_fallback(page, section):
     map_box = section.locator('[data-map-status]')
     map_box.scroll_into_view_if_needed()
     map_box.get_by_text("지도를 불러오지 못했습니다.", exact=True).wait_for(state="visible")
+    page.wait_for_function("""() => {
+      const frame = document.querySelector('main[data-design="simple"] [data-map-status="failed"] [class*="viewport"]');
+      const height = frame?.getBoundingClientRect().height;
+      return height >= 67 && height <= 120;
+    }""", timeout=10000)
     links = section.get_by_role("navigation", name="지도 바로가기").get_by_role("link")
     assert tuple(links.all_text_contents()) == MAP_PROVIDERS
     assert section.get_by_role("button", name="주소 복사").is_visible()
@@ -264,7 +269,7 @@ def check_full(page, main, theme, width, row):
         row["images"].append(save(page, theme + "-390-cover.png", selector="section[data-cover-position]"))
         row["images"].append(save(page, theme + "-390-closing.png", selector='[data-wedding-closing]'))
     if theme == "simple":
-        check_map_fallback(schedule)
+        check_map_fallback(page, schedule)
         row["map_sdk_status"] = "unavailable"
         # Full-page screenshots do not consistently trigger off-screen lazy images.
         gallery.get_by_role("group", name="갤러리 사진 선택").scroll_into_view_if_needed()

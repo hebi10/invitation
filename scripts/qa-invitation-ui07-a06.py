@@ -102,6 +102,7 @@ with sync_playwright() as pw:
                       const disclosure = transport?.querySelector('details');
                       const c = getComputedStyle(gift);
                       const t = getComputedStyle(disclosure);
+                      const summary = getComputedStyle(disclosure.querySelector('summary'));
                       const m = main.getBoundingClientRect();
                       return {
                         sectionOrder: [...main.querySelectorAll('[data-wedding-section]')]
@@ -109,6 +110,8 @@ with sync_playwright() as pw:
                         hasOverflow: document.documentElement.scrollWidth > innerWidth + 1,
                         mainWidth: m.width, mainLeft: m.left,
                         transportBackground: t.backgroundColor,
+                        transportSummaryBackground: summary.backgroundColor,
+                        transportSummaryBorder: summary.borderTopWidth,
                         transportSummaryBeforeDetails: !!guideSummary &&
                           !!disclosure && Boolean(guideSummary.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
                         accountCount: section('gift')?.querySelectorAll('details').length,
@@ -131,7 +134,11 @@ with sync_playwright() as pw:
                     else:
                         assert "이 페이지에서 달력 확인" in data["calendarSummary"], data
                     assert data["transportSummaryBeforeDetails"], data
-                    assert data["transportBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
+                    if theme == "simple":
+                        assert data["transportSummaryBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
+                        assert data["transportSummaryBorder"] == "1px", data
+                    else:
+                        assert data["transportBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
                     if theme == "gyeol":
                         assert all(b == "0px" for b in data["accountBorder"]), data
                         assert data["accountSurface"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
