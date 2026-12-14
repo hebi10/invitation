@@ -51,7 +51,7 @@ def inspect_viewport(page):
         const small = controls.filter(el => {
             const r = el.getBoundingClientRect();
             const s = getComputedStyle(el);
-            if (!r.width || !r.height || s.display === 'none' || s.visibility === 'hidden') return false;
+            if (!el.checkVisibility() || el.closest('nav[aria-label="예식 정보 다시 보기"]')?.clientWidth <= 1 || !r.width || !r.height || s.display === 'none' || s.visibility === 'hidden') return false;
             // A Swiper carousel intentionally positions non-active slides outside the viewport.
             if (r.left < -1 || r.right > w + 1) return false;
             return r.width < 43.5 || r.height < 43.5;

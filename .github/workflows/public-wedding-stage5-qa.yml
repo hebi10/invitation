@@ -30,7 +30,22 @@ jobs:
             https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.3/axe.min.js \
             --output artifacts/axe-core-4.10.3.min.js
           test -s artifacts/axe-core-4.10.3.min.js
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Start the candidate version for pull request checks
+        if: github.event_name == 'pull_request'
+        env:
+          NEXT_PUBLIC_USE_FIREBASE: 'false'
+        run: |
+          npm ci
+          npm run dev -- -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/invitation-stage5.log" 2>&1 &
+          curl --fail --retry 20 --retry-connrefused --retry-delay 2 'http://127.0.0.1:3000/sample-invitation/?theme=hanji' -o /dev/null
       - name: Audit public invitation in eight responsive widths
+        env:
+          INVITATION_STAGE5_BASE: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:3000' || 'https://invite.msgnote.kr' }}
         run: python scripts/qa-public-wedding-stage5.py
       - name: Preserve QA manifest and actual Chromium screenshots
         if: always()
