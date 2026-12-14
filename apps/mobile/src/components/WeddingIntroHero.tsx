@@ -13,17 +13,10 @@ export function WeddingIntroHero() {
       <View style={styles.previews}>
         <Image
           source={themePreviewImages.simple}
-          style={[styles.preview, styles.portraitPreview, { backgroundColor: palette.surfaceMuted }]}
+          style={[styles.preview, { backgroundColor: palette.surfaceMuted }]}
           contentFit="cover"
           contentPosition="center"
           alt="신민제·김현지 기본형 청첩장 공개 샘플 이미지"
-        />
-        <Image
-          source={themePreviewImages.romantic}
-          style={[styles.preview, { backgroundColor: palette.surfaceMuted }]}
-          contentFit="cover"
-          contentPosition="bottom"
-          alt="신민제·김현지 포토형 청첩장 공개 샘플 이미지"
         />
       </View>
       <View style={styles.copy}>
@@ -34,7 +27,7 @@ export function WeddingIntroHero() {
           우리의 이야기를 담은 청첩장
         </AppText>
         <AppText variant="muted">
-          실제 공개 청첩장 화면으로 5가지 디자인을 비교해 보세요.
+          실제 공개 화면에서 기본형 청첩장을 둘러보세요.
         </AppText>
       </View>
     </View>
@@ -52,6 +45,5 @@ const styles = StyleSheet.create({
   eyebrow: { fontWeight: '600', letterSpacing: 0.6 },
   title: { fontWeight: '700' },
   previews: { flexDirection: 'row', aspectRatio: 1.83 },
-  preview: { flex: 39, minWidth: 0 },
-  portraitPreview: { flex: 61 },
+  preview: { flex: 1, minWidth: 0 },
 });

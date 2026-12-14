@@ -88,6 +88,11 @@ async function main() {
 
   const selectableThemes = getSelectableInvitationThemeKeys();
   const purchasableThemes = getPurchasableInvitationThemeKeys();
+  pushFailure(
+    failures,
+    purchasableThemes.length === 1 && purchasableThemes[0] === 'simple',
+    'New purchases must offer only the base wedding theme.'
+  );
 
   pushFailure(
     failures,
@@ -290,9 +295,8 @@ async function main() {
 
     pushFailure(
       failures,
-      purchasableThemes.includes(tertiaryTheme) &&
-        ticketTargetState.canPurchaseTargetTheme,
-      'The third theme must be purchasable in the ticket flow when it is not yet linked.'
+      !purchasableThemes.includes(tertiaryTheme) && ticketTargetState.canPurchaseTargetTheme,
+      'The legacy ticket state remains readable while new purchases exclude legacy wedding themes.'
     );
 
     const appSchemeResolution = resolveAppDeepLink(

@@ -20,6 +20,9 @@ const { runInNewContext } = await import('node:vm');
 const { default: ts } = await import('typescript');
 const { getAllWeddingPageSeeds } = await import('../src/config/weddingPages.ts');
 const { getWeddingPreviewThemeKeys } = await import('../src/lib/eventPreviewLinks.ts');
+const { isWeddingInvitationThemeKey } = await import('../src/lib/invitationThemes.ts');
+assert.deepEqual(buildInvitationTemplateDefinitions('sample').map(template => template.theme)
+  .filter(isWeddingInvitationThemeKey), ['simple']);
 
 type Period = { isActive?: boolean; startDate?: Date; endDate?: Date; displayPeriodEnabled?: boolean; displayPeriodStart?: Date; displayPeriodEnd?: Date };
 const legacySeed = structuredClone(getAllWeddingPageSeeds()[0]!);
@@ -45,7 +48,7 @@ function creationFixture(side: 'server' | 'pc', createdAt = new Date('2026-08-31
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   let period: Period | undefined;
-  let saved: { config: typeof legacySeed; published: boolean } | undefined;
+  let saved: { config: typeof legacySeed; published: boolean; defaultTheme: string } | undefined;
   const exports: Record<string, unknown> = {};
   const repository = {
     isAvailable: () => true,
@@ -67,7 +70,7 @@ function creationFixture(side: 'server' | 'pc', createdAt = new Date('2026-08-31
     },
   });
   const create = exports[side === 'server' ? 'createServerInvitationPageDraftFromSeed' : 'createInvitationPageDraftFromSeed'] as (
-    input: { seedSlug: string; slugBase: string; groomName?: string; brideName?: string; productTier?: 'standard' | 'deluxe' | 'premium' }
+    input: { seedSlug: string; slugBase: string; groomName?: string; brideName?: string; productTier?: 'standard' | 'deluxe' | 'premium'; defaultTheme?: 'vow' }
   ) => Promise<{ config: typeof legacySeed }>;
   return { create, period: () => period, saved: () => saved };
 }
@@ -100,7 +103,7 @@ assert.equal(freshDraft.saved()?.published, false);
 for (const side of ['server', 'pc'] as const) {
   for (const tier of ['standard', 'deluxe', 'premium'] as const) {
     const fixture = creationFixture(side);
-    const result = await fixture.create({ seedSlug: legacySeed.slug, slugBase: 'policy-page', productTier: tier });
+    const result = await fixture.create({ seedSlug: legacySeed.slug, slugBase: 'policy-page', productTier: tier, defaultTheme: 'vow' });
     assert.equal(result.config.productTier, 'premium', `${side}: 신규 생성에는 과거 등급을 저장하면 안 됩니다.`);
     assert.deepEqual(result.config.features, {
       maxGalleryImages: 18, showGuestbook: true, showCountdown: true, showMusic: true, shareMode: 'card',
@@ -110,7 +113,8 @@ for (const side of ['server', 'pc'] as const) {
     assert.equal((period.startDate ?? period.displayPeriodStart)?.toISOString(), '2026-08-31T12:00:00.000Z');
     assert.equal((period.endDate ?? period.displayPeriodEnd)?.toISOString(), '2027-02-28T12:00:00.000Z', `${side}: 6개월 뒤에 같은 날짜가 없으면 해당 월 마지막 날로 제한해야 합니다.`);
     assert.equal(fixture.saved()?.published, false, `${side}: 기간 설정만으로 비공개 초안을 공개하면 안 됩니다.`);
-    assert.ok(getWeddingPreviewThemeKeys().every(theme => result.config.variants?.[theme]?.available === true), `${side}: 기존 웨딩 디자인 6개를 모두 사용할 수 있어야 합니다.`);
+    assert.equal(fixture.saved()?.defaultTheme, 'simple', `${side}: 신규 청첩장은 기본형으로 저장해야 합니다.`);
+    assert.ok(getWeddingPreviewThemeKeys().every(theme => result.config.variants?.[theme]?.available === (theme === 'simple')), `${side}: 신규 청첩장은 기본형만 열 수 있어야 합니다.`);
   }
 }
 console.log('Server and PC premium creation, six-month defaults and legacy feature isolation passed.');

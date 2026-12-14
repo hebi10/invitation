@@ -468,6 +468,9 @@ export function mergeInvitationPageSeed(
   const normalizedSeed: InvitationPageSeed = {
     ...(base ?? {}),
     eventType: normalizedEventType,
+    ...(normalizedEventType === 'wedding' && candidate.weddingDesignAccess === 'base-only'
+      ? { weddingDesignAccess: 'base-only' }
+      : {}),
     slug,
     displayName,
     description,

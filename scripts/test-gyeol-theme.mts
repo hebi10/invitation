@@ -41,7 +41,7 @@ const policy = getInvitationThemeSalesPolicy(themeKey);
 assert.equal(policy.isSelectableAtCreation, true);
 assert.equal(policy.isPurchasable, true);
 assert.equal(policy.allowsAdditionalPurchase, true);
-assert.equal(getSelectableInvitationThemeKeys().includes(themeKey), true);
+assert.equal(getSelectableInvitationThemeKeys().includes(themeKey), false);
 
 const pagePath = path.resolve(
   process.cwd(),

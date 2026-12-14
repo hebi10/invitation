@@ -341,6 +341,7 @@ export function getAdminEventPreviewLinks(page: InvitationPageSummary) {
     eventType: page.eventType,
     availableThemes,
     defaultTheme: page.defaultTheme,
+    weddingDesignAccess: page.weddingDesignAccess,
     labelMode: 'admin',
   });
 }

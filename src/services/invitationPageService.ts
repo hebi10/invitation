@@ -49,6 +49,7 @@ import {
 
 import { getCurrentFirebaseIdToken, refreshCurrentFirebaseSession } from './adminAuth';
 import { isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
+import { resolveInvitationCreationTheme } from '@/lib/weddingThemePolicy';
 import {
   buildDraftConfigFromSeed,
   cloneInvitationPageSeed,
@@ -60,6 +61,7 @@ export { normalizeInvitationPageSlugBase } from '@/lib/invitationPagePersistence
 export interface InvitationPageSummary {
   slug: string;
   eventType: EventTypeKey;
+  weddingDesignAccess?: InvitationPage['weddingDesignAccess'];
   displayName: string;
   description: string;
   date: string;
@@ -187,6 +189,7 @@ function normalizeAdminInvitationPageSummary(
   return {
     slug,
     eventType: normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE),
+    ...(input.weddingDesignAccess === 'base-only' ? { weddingDesignAccess: 'base-only' as const } : {}),
     displayName:
       typeof input.displayName === 'string' && input.displayName.trim()
         ? input.displayName.trim()
@@ -324,6 +327,7 @@ function toInvitationPageSummary(
   return {
     slug: page.slug,
     eventType: normalizeEventTypeKey(page.eventType, DEFAULT_EVENT_TYPE),
+    ...(page.weddingDesignAccess ? { weddingDesignAccess: page.weddingDesignAccess } : {}),
     displayName: page.displayName,
     description: page.description,
     date: page.date,
@@ -625,13 +629,15 @@ export async function createInvitationPageDraftFromSeed(
   }
 
   const slug = await createUniqueInvitationPageSlug(firestore, input.slugBase);
+  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
+  const defaultTheme = resolveInvitationCreationTheme(eventType, normalizeInvitationTheme(input.defaultTheme));
   const config = buildDraftConfigFromSeed(seed, {
     slug,
-    eventType: normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE),
+    eventType,
     groomName,
     brideName,
     productTier: DEFAULT_INVITATION_PRODUCT_TIER,
-    theme: normalizeInvitationTheme(input.defaultTheme),
+    theme: defaultTheme,
   });
   const now = new Date();
 
@@ -640,7 +646,7 @@ export async function createInvitationPageDraftFromSeed(
     config,
     expectedVersion: 0,
     published: input.published ?? false,
-    defaultTheme: input.defaultTheme ?? DEFAULT_INVITATION_THEME,
+    defaultTheme,
     seedSourceSlug: seed.slug,
     createdAt: now,
     updatedAt: now,

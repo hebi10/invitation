@@ -5,8 +5,10 @@ import {
   type EventTypeKey,
 } from '@/lib/eventTypes';
 import {
+  BASE_WEDDING_THEME,
   getInvitationThemeAdminLabel,
   type InvitationThemeKey,
+  type WeddingDesignAccess,
 } from '@/lib/invitationThemes';
 import {
   buildEventPreviewPath,
@@ -265,6 +267,7 @@ type VariantLink = {
 type VariantCarrier = {
   slug: string;
   eventType?: EventTypeKey;
+  weddingDesignAccess?: WeddingDesignAccess;
   variants?: Partial<Record<ShortcutKey, VariantLink>>;
 };
 
@@ -290,7 +293,9 @@ export function formatDateTime(date: Date) {
 
 export function getAvailableShortcuts(page: VariantCarrier) {
   return SHORTCUT_ITEMS.filter(({ key }) =>
-    (!page.eventType || page.eventType === 'wedding') || page.variants?.[key]?.available
+    page.weddingDesignAccess === 'base-only'
+      ? key === BASE_WEDDING_THEME
+      : (!page.eventType || page.eventType === 'wedding') || page.variants?.[key]?.available
   ).map(
     ({ key, label }) => ({
       key,

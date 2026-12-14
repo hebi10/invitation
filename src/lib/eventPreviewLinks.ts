@@ -29,13 +29,15 @@ import {
 import { normalizeEventTypeKey, type EventTypeKey } from '@/lib/eventTypes';
 import {
   buildInvitationThemeRoutePath,
+  BASE_WEDDING_THEME,
   DEFAULT_INVITATION_THEME,
   getInvitationThemeAdminLabel,
   getInvitationThemeLabel,
-  INVITATION_THEME_KEYS,
-  isInvitationThemeKey,
+  isWeddingInvitationThemeKey,
   normalizeInvitationThemeKey,
+  WEDDING_INVITATION_THEME_KEYS,
   type InvitationThemeKey,
+  type WeddingDesignAccess,
 } from '@/lib/invitationThemes';
 
 export type EventPreviewLink = {
@@ -74,11 +76,11 @@ export function isEventSpecificPreviewThemeKey(theme: unknown) {
 export function isWeddingPreviewThemeKey(
   theme: unknown
 ): theme is InvitationThemeKey {
-  return isInvitationThemeKey(theme) && !isEventSpecificPreviewThemeKey(theme);
+  return isWeddingInvitationThemeKey(theme);
 }
 
-export function getWeddingPreviewThemeKeys() {
-  return INVITATION_THEME_KEYS.filter(isWeddingPreviewThemeKey);
+export function getWeddingPreviewThemeKeys(access?: WeddingDesignAccess): InvitationThemeKey[] {
+  return access === 'base-only' ? [BASE_WEDDING_THEME] : [...WEDDING_INVITATION_THEME_KEYS];
 }
 
 function normalizeWeddingPreviewTheme(value: unknown) {
@@ -137,10 +139,12 @@ export function getEventPreviewThemeKeys({
   eventType,
   availableThemes = [],
   defaultTheme,
+  weddingDesignAccess,
 }: {
   eventType: unknown;
   availableThemes?: readonly unknown[];
   defaultTheme?: unknown;
+  weddingDesignAccess?: WeddingDesignAccess;
 }) {
   const normalizedEventType = normalizeEventTypeKey(eventType);
 
@@ -154,7 +158,7 @@ export function getEventPreviewThemeKeys({
     case 'opening':
       return [...OPENING_PREVIEW_THEME_KEYS];
     case 'wedding':
-      return getWeddingPreviewThemeKeys();
+      return getWeddingPreviewThemeKeys(weddingDesignAccess);
     default: {
       const validAvailableThemes = availableThemes.filter(isWeddingPreviewThemeKey);
       const fallbackTheme = getEventTypeDefaultPreviewTheme(
@@ -215,20 +219,25 @@ export function getEventPreviewLinks({
   eventType,
   availableThemes,
   defaultTheme,
+  weddingDesignAccess,
   labelMode = 'default',
 }: {
   slug: string;
   eventType: unknown;
   availableThemes?: readonly unknown[];
   defaultTheme?: unknown;
+  weddingDesignAccess?: WeddingDesignAccess;
   labelMode?: EventPreviewLabelMode;
 }): EventPreviewLink[] {
-  const defaultPreviewTheme = getEventTypeDefaultPreviewTheme(eventType, defaultTheme);
+  const defaultPreviewTheme = weddingDesignAccess === 'base-only' && normalizeEventTypeKey(eventType) === 'wedding'
+    ? BASE_WEDDING_THEME
+    : getEventTypeDefaultPreviewTheme(eventType, defaultTheme);
 
   return getEventPreviewThemeKeys({
     eventType,
     availableThemes,
     defaultTheme,
+    weddingDesignAccess,
   }).map((theme) => {
     const path = buildEventPreviewPath(slug, eventType, theme);
     return {

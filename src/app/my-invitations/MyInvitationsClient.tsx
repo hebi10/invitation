@@ -153,6 +153,7 @@ function OwnedEventCard({
     eventType: event.eventType,
     availableThemes: event.availableThemes,
     defaultTheme: event.defaultTheme,
+    weddingDesignAccess: event.weddingDesignAccess,
   }).map((preview) => ({
     ...preview,
     href: experience ? routes.preview(event.slug, preview.theme) : buildCustomerInvitationPreviewPath(event.slug, preview.theme),

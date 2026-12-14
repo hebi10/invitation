@@ -14,7 +14,7 @@ import {
   clampInvitationMusicVolume,
   DEFAULT_INVITATION_MUSIC_VOLUME,
 } from '@/lib/musicLibrary';
-import { withWeddingThemeAvailability } from '@/lib/weddingThemePolicy';
+import { resolveInvitationCreationTheme, withWeddingThemeAvailability } from '@/lib/weddingThemePolicy';
 import type {
   InvitationFeatureFlags,
   InvitationPageSeed,
@@ -171,7 +171,7 @@ export function buildDraftConfigFromSeed(
   nextSeed.musicUrl = '';
   nextSeed.variants = buildInvitationVariants(overrides.slug, '', {
     availability: createInvitationVariantAvailability([
-      overrides.theme as InvitationVariantKey,
+      resolveInvitationCreationTheme(overrides.eventType, overrides.theme),
     ]),
   });
   nextSeed.pageData = {
@@ -207,5 +207,7 @@ export function buildDraftConfigFromSeed(
     },
   };
 
-  return withWeddingThemeAvailability(nextSeed);
+  return withWeddingThemeAvailability(overrides.eventType === 'wedding'
+    ? { ...nextSeed, weddingDesignAccess: 'base-only' }
+    : nextSeed);
 }

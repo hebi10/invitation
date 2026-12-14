@@ -5,6 +5,7 @@ import AppQueryProvider from '@/app/AppQueryProvider';
 import { useProtectedInvitationPreviewMedia } from '@/hooks/useProtectedInvitationPreviewMedia';
 import { EventInvitationRoutePage } from '@/app/_components/EventInvitationPage';
 import type { InvitationPage, InvitationThemeKey } from '@/types/invitationPage';
+import { BASE_WEDDING_THEME } from '@/lib/invitationThemes';
 
 export default function MobileInvitationPreviewClient({ slug, theme }: { slug: string; theme: InvitationThemeKey }) {
   const [loaded, setLoaded] = useState<{ slug: string; token: string; page: InvitationPage } | null>(null);
@@ -32,12 +33,13 @@ export default function MobileInvitationPreviewClient({ slug, theme }: { slug: s
   const readMediaToken = useCallback(async () => token || null, [token]);
   const media = useProtectedInvitationPreviewMedia(loaded?.slug === slug && loaded.token === token ? loaded.page : null, slug, 'mobile', slug, readMediaToken);
   const page = media.page;
-  const message = error || media.error;
+  const hasTheme = page?.weddingDesignAccess !== 'base-only' || theme === BASE_WEDDING_THEME;
+  const message = error || media.error || (!hasTheme ? '이 청첩장에서는 기본형 디자인을 미리볼 수 있습니다.' : '');
   return <>
     <div role="status" style={{ padding: 16, background: '#f4f4f4', color: '#222', textAlign: 'center', fontSize: 14 }}>
       {message || '편집자 미리보기입니다. 확인 후 브라우저를 닫고 앱에서 공개·공유해 주세요.'}
     </div>
-    {page ? <AppQueryProvider key={slug}>
+    {page && hasTheme ? <AppQueryProvider key={slug}>
       <EventInvitationRoutePage slug={slug} theme={theme} initialPageConfig={page}
         pageLoader={async () => page} queryScope="experience" showGuestbook={false} allowStorageImages={media.protectedMedia ? false : undefined}
         externalShareEnabled={false} />
