@@ -8,5 +8,5 @@ export const metadata: Metadata = { robots: { index: false, follow: false }, ref
 export default async function PreviewPage({ params }: { params: Promise<{ slug: string; theme: string }> }) {
   const { slug, theme } = await params;
   if (!isInvitationThemeKey(theme)) notFound();
-  return <MobileInvitationPreviewClient slug={slug} theme={theme} />;
+  return <MobileInvitationPreviewClient key={`${slug}:${theme}`} slug={slug} theme={theme} />;
 }

@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createInvitationPageFromSeed, getRequiredWeddingPageBySlug } from '../src/config/weddingPages.ts';
 import type { WeddingPageReadyState } from '../src/app/_components/weddingPageState.tsx';
-import type { InvitationThemeKey } from '../src/lib/invitationThemes.ts';
+import { WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey as InvitationThemeKey } from '../src/lib/invitationThemes.ts';
 import { resolveWeddingCoverImage } from '../src/lib/weddingCoverImage.ts';
 
 const savedCover = 'https://firebasestorage.googleapis.com/v0/b/test/o/saved-cover.jpg';
@@ -32,7 +32,6 @@ const { QueryClient, QueryClientProvider } = require('@tanstack/react-query') as
 const { default: WeddingBase } = await import('../src/app/_components/public-invitations/wedding/WeddingBase.tsx');
 const { default: WeddingGallery } = await import('../src/app/_components/public-invitations/wedding/WeddingGallery.tsx');
 const { WeddingClosing } = await import('../src/app/_components/WeddingClosing.tsx');
-const { withWeddingClosing } = await import('../src/app/_components/weddingPageRenderers.tsx');
 
 const page = createInvitationPageFromSeed(structuredClone(getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna')));
 page.groomName = '저장신랑';
@@ -73,7 +72,7 @@ function render(theme: InvitationThemeKey, suppliedState = state, showMap = true
 }
 const before = JSON.stringify(state);
 const simple = render('simple');
-const nonSimple = render('romantic');
+const nonSimple = render('garden');
 assert.equal(JSON.stringify(state), before, 'Rendering must not mutate persisted input');
 for (const html of [simple, nonSimple]) {
   for (const value of ['저장신랑', '저장신부', page.date, page.venue, '오후 2시 30분', '저장주소 123', '저장서명', '저장아버지', '저장 교통 설명', '저장피로연', '저장주차내용', '저장화환내용', '저장예금주', '111-222-333']) {
@@ -114,8 +113,7 @@ const venueOnly = render('simple', {
 });
 assert.doesNotMatch(venueOnly, /주소 복사/, 'A venue label alone must not be copied as an address');
 assert.ok(simple.includes('기본형전용인사말'));
-assert.ok(nonSimple.includes('공통인사말'));
-assert.ok(!nonSimple.includes('기본형전용인사말'));
+assert.ok(nonSimple.includes('기본형전용인사말'), 'All new designs render the same saved content');
 const order = ['invitation', 'contact', 'gallery', 'ceremony', 'schedule', 'transport', 'gift', 'guestbook'];
 let previous = -1;
 for (const section of order) {
@@ -126,11 +124,11 @@ for (const section of order) {
 assert.ok(simple.includes('캘린더에 저장'));
 assert.match(simple, /wedding-base-calendar[^>]+data-public-invitation-feature="calendar-countdown"/);
 assert.doesNotMatch(simple, /예식 달력 보기/, 'The base calendar is visible without opening a disclosure');
-assert.match(nonSimple, /예식 달력 보기/, 'Existing themes keep their calendar disclosure');
+assert.doesNotMatch(nonSimple, /예식 달력 보기/, 'The new designs show the calendar inline');
 assert.match(simple, />Gallery<\/span>갤러리<\/h2>/);
 assert.equal((simple.match(/id="wedding-info"/g) ?? []).length, 1);
 assert.equal((simple.match(/id="wedding-location"/g) ?? []).length, 1);
-for (const theme of ['classic-r', 'romantic', 'gyeol', 'emotional'] as const) {
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const html = render(theme);
   let lastPosition = -1;
   for (const section of order) {
@@ -140,7 +138,9 @@ for (const theme of ['classic-r', 'romantic', 'gyeol', 'emotional'] as const) {
   }
   assert.ok(html.includes('캘린더에 저장'));
   const contactMarkup = html.slice(html.indexOf('data-wedding-section="contact"'), html.indexOf('data-wedding-section="gallery"'));
-  assert.ok(contactMarkup.indexOf('href="tel:01011112222"') < contactMarkup.indexOf('저장아버지'));
+  const calls = [...contactMarkup.matchAll(/href="tel:([0-9]+)"/g)].map(match => match[1]);
+  assert.deepEqual(calls.slice(0, 2), theme === 'hanji' ? ['01033334444', '01011112222'] : ['01011112222', '01033334444'],
+    theme + ': prioritize the appropriate contact when the family names are expanded');
   assert.ok(html.includes(state.mainImageUrl));
   assert.equal((html.match(/id="wedding-info"/g) ?? []).length, 1);
   assert.equal((html.match(/id="wedding-location"/g) ?? []).length, 1);
@@ -155,7 +155,7 @@ for (const section of ['invitation', 'contact', 'gallery', 'transport', 'gift', 
 }
 assert.ok(!emptyMarkup.includes('예식 달력 보기'));
 assert.doesNotMatch(emptyMarkup, /data-public-invitation-feature=/, 'The saved calendar visibility setting still applies');
-for (const theme of ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional'] as const) {
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const noPhoto = render(theme, { ...state, pageConfig: empty, mainImageUrl: '', heroImageUrl: '', galleryImageUrls: [], galleryPreviewImageUrls: [] });
   assert.ok(!noPhoto.includes('data-wedding-cover-photo'), `${theme}: no blank cover image`);
   assert.ok(!noPhoto.includes('href="#wedding-gallery"'), `${theme}: no empty gallery jump`);
@@ -165,14 +165,14 @@ for (const theme of ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional'] as
     const images = Array.from({ length: count }, (_, index) => `https://example.com/photo-${index}.jpg`);
     const previews = images.map((image) => image.replace('.jpg', '-thumb.jpg'));
     const gallery = WeddingGallery({ theme, images, previewImages: previews, imageAltPrefix: '저장된 사진', styles: { popup: 'shared-dialog' } });
-    assert.equal(gallery.props.layout, 'carousel');
-    assert.equal(gallery.props.swiperVariant, theme);
+    assert.equal(gallery.props.layout, theme === 'simple' ? 'carousel' : 'grid');
+    assert.equal(gallery.props.swiperVariant, theme === 'simple' ? theme : undefined);
     assert.deepEqual(gallery.props.images, images, `${theme}: original order and full gallery retained`);
     assert.deepEqual(gallery.props.previewImages, previews);
     assert.equal(gallery.props.styles.popup, 'shared-dialog', `${theme}: accessible enlargement reused`);
   }
 }
-console.log('wedding stored content and shared section order across five designs passed');
+console.log('wedding stored content and shared section order across six designs passed');
 
 // The printed Korean date must preserve the stored month, day, weekday and ceremony time.
 for (const dateCase of [
@@ -184,32 +184,13 @@ for (const dateCase of [
   suppliedPage.date = dateCase.label;
   suppliedPage.weddingDateTime = { ...page.weddingDateTime, year: dateCase.year, month: dateCase.month, day: dateCase.day };
   const beforeDateRender = JSON.stringify(suppliedPage);
-  const html = render('gyeol', { ...state, pageConfig: suppliedPage });
-  const ceremony = html.slice(html.indexOf('id="wedding-info"'), html.indexOf('id="wedding-location"'));
+  const html = render('hanji', { ...state, pageConfig: suppliedPage });
+  const ceremony = html.slice(0, html.indexOf('id="wedding-info"'));
   const ceremonyText = ceremony.replace(/^[^>]*>/, '').replace(/<[^>]+>/g, '').replace(/\s/g, '');
-  assert.ok(ceremonyText.includes(dateCase.expected), `GYEOL ceremony must show the saved Korean date and time: ${dateCase.label}`);
+  assert.ok(ceremonyText.includes(dateCase.expected), `Hanji ceremony must show the saved Korean date and time: ${dateCase.label}`);
   assert.equal(JSON.stringify(suppliedPage), beforeDateRender, 'Date presentation must not mutate saved data');
 }
-console.log('GYEOL Korean ceremony date, leap day and month boundaries passed');
-
-// The garden letter separates its date from details without changing saved facts.
-for (const dateCase of [
-  { year: 2030, month: 0, day: 1, label: '2030년 1월 1일 화요일', expected: '2030년01.01화요일오후2시30분' },
-  { year: 2028, month: 1, day: 29, label: '2028년 2월 29일 화요일', expected: '2028년02.29화요일오후2시30분' },
-  { year: 2030, month: 11, day: 31, label: '2030년 12월 31일 화요일', expected: '2030년12.31화요일오후2시30분' },
-]) {
-  const suppliedPage = structuredClone(page);
-  suppliedPage.date = dateCase.label;
-  suppliedPage.weddingDateTime = { ...page.weddingDateTime, year: dateCase.year, month: dateCase.month, day: dateCase.day };
-  const beforeDateRender = JSON.stringify(suppliedPage);
-  const html = render('emotional', { ...state, pageConfig: suppliedPage });
-  const ceremony = html.slice(html.indexOf('id="wedding-info"'), html.indexOf('id="wedding-location"'));
-  const ceremonyText = ceremony.replace(/^[^>]*>/, '').replace(/<[^>]+>/g, '').replace(/\s/g, '');
-  assert.ok(ceremonyText.includes(dateCase.expected), `Garden letter must preserve the saved date and time: ${dateCase.label}`);
-  assert.equal((ceremonyText.match(/오후2시30분/g) ?? []).length, 1, 'Ceremony time should appear once');
-  assert.equal(JSON.stringify(suppliedPage), beforeDateRender, 'Garden date presentation must not mutate saved data');
-}
-console.log('Garden letter ceremony date, leap day and month boundaries passed');
+console.log('Hanji Korean ceremony date, leap day and month boundaries passed');
 
 // The compact cover leads with the photo while preserving saved event facts and date boundaries.
 for (const dateCase of [
@@ -236,58 +217,24 @@ for (const dateCase of [
 }
 console.log('Simple cover event order, numeric date and month boundaries passed');
 
-for (const theme of ['simple', 'emotional', 'classic-r'] as const) {
+const expected = {
+  simple: '예식 안내', hanji: '혼주에게 전화하기', swiss: '예식 요약',
+  magazine: 'THE WEDDING', garden: '그리고', postcard: 'Always Together',
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const html = render(theme);
-  const coverStart = html.indexOf('aria-labelledby="wedding-cover-title"');
-  const cover = html.slice(coverStart, html.indexOf('</section>', coverStart));
-  const photoPosition = cover.indexOf('data-wedding-cover-photo');
-  assert.ok(photoPosition >= 0 && photoPosition < cover.indexOf('<h1'), `${theme}: cover photo should precede the names`);
-  assert.ok(photoPosition < cover.indexOf('<p'), `${theme}: cover photo should precede introductory text`);
-  assert.equal((cover.match(/data-wedding-cover-photo/g) ?? []).length, 1, `${theme}: use the saved main image once`);
+  const cover = html.slice(html.indexOf('aria-labelledby="wedding-cover-title"'), html.indexOf('</section>'));
+  assert.ok(html.includes(expected[theme]), theme);
+  assert.equal((cover.match(/data-wedding-cover-photo/g) ?? []).length, 1, theme);
+  assert.equal(cover.indexOf('<h1') < cover.indexOf('data-wedding-cover-photo'), theme === 'swiss', theme);
+  assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+  assert.match(html, /data-public-invitation-feature="calendar-countdown"/);
+  assert.ok(!html.includes('예식 달력 보기'));
+  for (const id of html.matchAll(/href="#(wedding-[\w-]+)"/g)) {
+    assert.ok(html.includes('id="' + id[1] + '"'), theme + ': missing ' + id[1]);
+  }
 }
-console.log('Simple, natural and modern covers lead with the saved photograph');
 
-// Selecting a story preview must not repeat cover/closing photos or hide originals from the viewer.
-const storyCover = '/story-cover.jpg';
-function renderPhotoStory(images: string[]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const Story = withWeddingClosing(
-    (props) => React.createElement(WeddingBase, { ...props, theme: 'romantic', demoComments: [], showMap: false }),
-    { theme: 'romantic' },
-  );
-  try {
-    return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
-      React.createElement(Story, {
-        state: { ...state, mainImageUrl: storyCover, heroImageUrl: storyCover, galleryImageUrls: images, galleryPreviewImageUrls: images },
-        options: { slug: page.slug, theme: 'romantic' },
-      }),
-    ));
-  } finally { client.clear(); }
-}
-const photoStoryImages = [storyCover, '/story-a.jpg', '/story-a.jpg', '/story-b.jpg', '/story-c.jpg'];
-const photoStory = renderPhotoStory(photoStoryImages);
-const photoSources = [...photoStory.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map((match) => {
-  const url = new URL(match[1].replaceAll('&amp;', '&'), 'https://example.com');
-  return url.searchParams.get('url') ?? match[1];
-});
-assert.ok(photoSources.includes(storyCover) && photoSources.includes('/story-b.jpg') && photoSources.includes('/story-c.jpg'),
-  'Cover and stored gallery photos remain present in the rendered story');
-assert.match(photoStory, /data-gallery-variant="romantic"/, 'Photo theme uses its slider');
-for (const position of [1, 2, 3, 4, 5]) {
-  assert.match(photoStory, new RegExp(position + '번째 사진 크게 보기'),
-    'The full saved photo sequence remains reachable in the slider');
-}
-assert.deepEqual(photoStoryImages, [storyCover, '/story-a.jpg', '/story-a.jpg', '/story-b.jpg', '/story-c.jpg']);
-for (const images of [[], ['/story-a.jpg'], ['/story-a.jpg', '/story-b.jpg'], [storyCover]]) {
-  const html = renderPhotoStory(images);
-  const footer = html.slice(html.indexOf('<footer'));
-  assert.doesNotMatch(footer, /<img\b/, 'Small collections end with thanks without repeating a photograph');
-  assert.ok(footer.includes('귀한 걸음과 따뜻한 마음에'));
-  if (images.length) assert.ok(html.includes(`data-gallery-variant="romantic"`));
-}
-console.log('Romantic cover, gallery and closing image allocation passed');
-
-// The editor preview must show the same design and closing content as the public renderer.
 const { buildPreview, WeddingPreviewContent } = await import('../src/app/wizard-preview/WizardPreviewClient.tsx');
 const { getWeddingThemeRenderer } = await import('../src/app/_components/themeRenderers/registry.ts');
 const previewSeed = structuredClone(getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna'));
@@ -300,7 +247,7 @@ previewSeed.pageData = {
   themeOverrides: { romantic: { greetingMessage: '사진형 전용 인사말' } },
 };
 const beforePreview = JSON.stringify(previewSeed);
-for (const theme of ['simple', 'emotional', 'romantic', 'gyeol', 'classic-r'] as const) {
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const previewState = buildPreview(previewSeed, theme);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
@@ -322,11 +269,11 @@ for (const theme of ['simple', 'emotional', 'romantic', 'gyeol', 'classic-r'] as
   } finally { client.clear(); }
 }
 assert.equal(JSON.stringify(previewSeed), beforePreview, 'Design previews must not mutate the input draft');
-console.log('Five wedding designs preserve public body and closing content in the editor preview');
+console.log('Six wedding designs preserve public body and closing content in the editor preview');
 
 previewSeed.pageData.galleryImages = ['/preview-cover.jpg', '/preview-a.jpg', '/preview-a.jpg', '/preview-b.jpg'];
-for (const theme of ['simple', 'emotional', 'romantic', 'gyeol', 'classic-r'] as const) {
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   assert.deepEqual(buildPreview(previewSeed, theme).galleryImageUrls, previewSeed.pageData.galleryImages,
     `${theme}: the preview must retain all saved gallery images and order, including a selected cover image`);
 }
-console.log('Editor previews retain the configured gallery across five wedding designs');
+console.log('Editor previews retain the configured gallery across six wedding designs');

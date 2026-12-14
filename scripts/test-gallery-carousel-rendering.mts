@@ -26,7 +26,7 @@ const findImages = (node: React.ReactNode): React.ReactElement<{ src: string; on
   const children = typeof props.children === 'function' ? props.children({ isActive: true }) : props.children;
   return React.Children.toArray(children).flatMap(findImages);
 };
-for (const variant of ['simple', 'gyeol'] as const) {
+for (const showThumbnails of [false, true]) {
   for (const distinctPreview of [true, false]) {
     const original = 'https://example.com/original.jpg';
     const preview = distinctPreview ? 'https://example.com/preview.jpg' : original;
@@ -34,11 +34,11 @@ for (const variant of ['simple', 'gyeol'] as const) {
     function FailureHarness() {
       const tree = WeddingGallerySwiper({
         images: ['/first.jpg', original], previewImages: ['/first.jpg', preview],
-        variant, reducedMotion: true, altPrefix: '갤러리', onOpen: () => undefined,
+        variant: 'simple', showThumbnails, reducedMotion: true, altPrefix: '갤러리', onOpen: () => undefined,
       });
       const failedPhoto = findImages(tree).filter((image) => image.props.src === preview || image.props.src === original);
       if (failedPhoto.length) {
-        assert.equal(failedPhoto.length, variant === 'gyeol' ? 2 : 1,
+        assert.equal(failedPhoto.length, showThumbnails ? 2 : 1,
           'The slide and any companion should share the same fallback source');
         attempts.push(failedPhoto[0].props.src);
         assert.ok(attempts.length <= 2, 'Image failures must not retry indefinitely');
@@ -51,7 +51,7 @@ for (const variant of ['simple', 'gyeol'] as const) {
     assert.match(failed, /사진을 불러오지 못했습니다/);
     assert.match(failed, /눌러서 원본 보기/);
     assert.match(failed, /2번째 사진 크게 보기/, 'Failed photos retain their enlargement action');
-    if (variant === 'gyeol') {
+    if (showThumbnails) {
       assert.match(failed, /2번째 사진 선택/, 'Failed companions remain selectable');
     }
   }
@@ -258,23 +258,19 @@ for (const count of [1, 18]) {
   assert.equal(phase, 11);
 }
 
-for (const theme of ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional'] as const) {
+for (const [theme, limit] of Object.entries({ simple: 5, hanji: 4, swiss: 6, magazine: 3, garden: 4, postcard: 4 })) {
   const themed = renderToStaticMarkup(React.createElement(WeddingGallery, {
-    theme, images: albumImages, previewImages: albumPreviews,
-    overviewIndices: [2], imageAltPrefix: '테마', styles,
+    theme, images: albumImages, previewImages: albumPreviews, imageAltPrefix: '테마', styles,
   }));
-  assert.match(themed, new RegExp(`data-gallery-variant="${theme}"`),
-    `${theme}: must use its own swiper variant`);
   assert.deepEqual(
-    [...themed.matchAll(/aria-label="테마 (\d+)번째 사진 크게 보기"/g)].map((match) => Number(match[1])),
-    [1, 2, 3, 4, 5],
-    `${theme}: every saved photo remains in the slider in its original order`
+    [...themed.matchAll(/aria-label="테마 (\d+)번째 사진 크게 보기"/g)].map(match => Number(match[1])),
+    Array.from({ length: Math.min(limit, albumImages.length) }, (_, i) => i + 1),
+    theme + ': preview photos follow the saved order'
   );
-  assert.doesNotMatch(themed, /(?:data-photo-position|더보기)/,
-    `${theme}: old thumbnail grid or more-button must not replace the slider`);
+  if (theme === 'simple') assert.match(themed, /data-gallery-variant="simple"/);
+  else assert.match(themed, /aria-label="전체 사진 5장 보기"/);
 }
-
-for (const theme of ['simple', 'vow'] as const) {
+for (const theme of ['simple', 'swiss'] as const) {
   for (const count of [0, 1, 2, 5]) {
     const gallery = renderToStaticMarkup(React.createElement(WeddingGallery, {
       theme, images: albumImages.slice(0, count), imageAltPrefix: '웨딩', styles,
@@ -287,18 +283,18 @@ for (const theme of ['simple', 'vow'] as const) {
 
 for (const count of [0, 1, 2, 3, 4, 5]) {
   const gallery = renderToStaticMarkup(React.createElement(WeddingGallery, {
-    theme: 'emotional', images: albumImages.slice(0, count),
+    theme: 'garden', images: albumImages.slice(0, count),
     imageAltPrefix: '가든', styles,
   }));
   if (count === 0) {
     assert.equal(gallery, '', 'Empty natural galleries have no heading or unusable slider');
     continue;
   }
-  assert.match(gallery, /data-gallery-variant="emotional"/);
+  assert.ok(gallery.includes('전체 사진 ' + count + '장 보기'));
   assert.deepEqual(
     [...gallery.matchAll(/aria-label="가든 (\d+)번째 사진 크게 보기"/g)].map((match) => Number(match[1])),
-    Array.from({ length: count }, (_, index) => index + 1),
-    `Natural gallery with ${count} saved photos exposes every ordered slide`
+    Array.from({ length: Math.min(count, 4) }, (_, index) => index + 1),
+    `Natural gallery with ${count} saved photos preserves the preview order`
   );
 }
 
@@ -347,7 +343,7 @@ assert.deepEqual(overviewFailures, ['/two-preview.jpg', '/two.jpg']);
 assert.match(unavailableOverview, /사진을 불러오지 못했습니다/);
 assert.match(unavailableOverview, /3번째 사진 크게 보기/);
 
-for (const swiperVariant of ['simple', 'romantic', 'emotional', 'classic-r', 'gyeol'] as const) {
+for (const swiperVariant of ['simple'] as const) {
   const renderSwiper = (images: string[]) => renderToStaticMarkup(React.createElement(GalleryGridShared, {
     images, layout: 'carousel', swiperVariant, styles,
   }));
@@ -361,19 +357,6 @@ for (const swiperVariant of ['simple', 'romantic', 'emotional', 'classic-r', 'gy
   assert.doesNotMatch(seven, /더보기/);
   assert.match(seven, /다음 사진/);
   assert.match(seven, /aria-label="7장 중 1번째 사진"/, 'The current photo remains available through the numeric counter');
-  if (swiperVariant === 'simple' || swiperVariant === 'gyeol') {
-    assert.doesNotMatch(seven, /<span style="width:/, 'Simple and classic galleries use the counter without a duplicate progress indicator');
-  } else {
-    assert.match(seven, /<span style="width:/, 'Other gallery variants retain their progress indicator');
-  }
-  if (swiperVariant === 'romantic' || swiperVariant === 'gyeol') {
-    assert.match(seven, /aria-label="다른 사진 선택"/);
-    assert.equal((seven.match(/번째 사진 선택"/g) ?? []).length, 2, 'Albums provide two companion photos');
-    assert.doesNotMatch(seven, /1번째 사진 선택"/, 'The active hero is excluded from companion photos');
-    const two = renderSwiper(['/one.jpg', '/two.jpg']);
-    assert.equal((two.match(/번째 사진 선택"/g) ?? []).length, 1, 'A two-photo album never repeats a companion');
-  } else {
-    assert.doesNotMatch(seven, /다른 사진 선택/, 'Single-photo and strip layouts stay focused on their track');
-  }
+  assert.doesNotMatch(seven, /<span style="width:/, 'Simple gallery uses a single counter');
 }
-console.log('Gallery carousel server rendering checks passed');
+console.log('Gallery carousel and six wedding designs passed');

@@ -47,6 +47,7 @@ const nextConfig: NextConfig = {
     : {}),
   images: {
     unoptimized: true,
+    qualities: [60, 75],
   },
   async headers() {
     const securityHeaders = [

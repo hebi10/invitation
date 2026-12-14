@@ -29,7 +29,6 @@ import {
 import { normalizeEventTypeKey, type EventTypeKey } from '@/lib/eventTypes';
 import {
   buildInvitationThemeRoutePath,
-  BASE_WEDDING_THEME,
   DEFAULT_INVITATION_THEME,
   getInvitationThemeAdminLabel,
   getInvitationThemeLabel,
@@ -38,6 +37,7 @@ import {
   WEDDING_INVITATION_THEME_KEYS,
   type InvitationThemeKey,
   type WeddingDesignAccess,
+  type WeddingThemeKey,
 } from '@/lib/invitationThemes';
 
 export type EventPreviewLink = {
@@ -75,12 +75,13 @@ export function isEventSpecificPreviewThemeKey(theme: unknown) {
 
 export function isWeddingPreviewThemeKey(
   theme: unknown
-): theme is InvitationThemeKey {
+): theme is WeddingThemeKey {
   return isWeddingInvitationThemeKey(theme);
 }
 
-export function getWeddingPreviewThemeKeys(access?: WeddingDesignAccess): InvitationThemeKey[] {
-  return access === 'base-only' ? [BASE_WEDDING_THEME] : [...WEDDING_INVITATION_THEME_KEYS];
+// The stored access marker only controls historical URLs, never preview choices.
+export function getWeddingPreviewThemeKeys(_access?: WeddingDesignAccess): WeddingThemeKey[] {
+  return [...WEDDING_INVITATION_THEME_KEYS];
 }
 
 function normalizeWeddingPreviewTheme(value: unknown) {
@@ -229,9 +230,7 @@ export function getEventPreviewLinks({
   weddingDesignAccess?: WeddingDesignAccess;
   labelMode?: EventPreviewLabelMode;
 }): EventPreviewLink[] {
-  const defaultPreviewTheme = weddingDesignAccess === 'base-only' && normalizeEventTypeKey(eventType) === 'wedding'
-    ? BASE_WEDDING_THEME
-    : getEventTypeDefaultPreviewTheme(eventType, defaultTheme);
+  const defaultPreviewTheme = getEventTypeDefaultPreviewTheme(eventType, defaultTheme);
 
   return getEventPreviewThemeKeys({
     eventType,

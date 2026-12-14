@@ -19,7 +19,7 @@ function photoIdentity(imageUrl: string): string {
   return value;
 }
 
-export function getRomanticPhotoSequence(
+export function getPostcardPhotoSequence(
   images: string[],
   coverImageUrl: string,
   previewImages?: string[]
@@ -44,10 +44,10 @@ export function getRomanticPhotoSequence(
     if (!isDuplicate) candidateIndices.push(index);
   });
 
-  const closingIndex = candidateIndices.length >= 3 ? candidateIndices.pop() : undefined;
+  const closingIndex = candidateIndices.length > 4 ? candidateIndices.pop() : undefined;
 
   return {
-    previewIndices: candidateIndices.slice(0, 5),
+    previewIndices: candidateIndices.slice(0, 4),
     closingImageUrl: closingIndex === undefined ? undefined : images[closingIndex],
   };
 }

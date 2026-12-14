@@ -31,6 +31,7 @@ import {
   type WizardSaveStatus,
 } from './pageWizardWorkspaceState';
 import type { InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
+import { BASE_WEDDING_THEME } from '@/lib/invitationThemes';
 import styles from './PageWizardWorkspace.module.css';
 import { WizardFieldValidationProvider } from './WizardFieldValidation';
 import { useDialogLayer } from '@/hooks/useDialogLayer';
@@ -151,9 +152,7 @@ export default function PageWizardWorkspace({
   const [isFullPreviewOpen, setIsFullPreviewOpen] = useState(false);
   const [focusedPreviewStep, setFocusedPreviewStep] = useState<PreviewStep>(activeStepKey);
   const [introPreview, setIntroPreview] = useState<WeddingIntroPreview | null>(null);
-  const configuredPreviewTheme = isValidElement<{ theme: InvitationThemeKey }>(fullPreview) ? fullPreview.props.theme : null;
-  const [previewTheme, setPreviewTheme] = useState(configuredPreviewTheme);
-  useEffect(() => { setPreviewTheme(configuredPreviewTheme); }, [configuredPreviewTheme]);
+  const [previewTheme, setPreviewTheme] = useState<InvitationThemeKey>(BASE_WEDDING_THEME);
   useEffect(() => {
     setFocusedPreviewStep(activeStepKey);
     setIntroPreview(null);
@@ -175,7 +174,7 @@ export default function PageWizardWorkspace({
     ? cloneElement(fullPreview as ReactElement<{ theme?: InvitationThemeKey; onThemeChange: (theme: InvitationThemeKey) => void; activeStepKey: PreviewStep; introPreview: WeddingIntroPreview | null }>, {
       activeStepKey: focusedPreviewStep,
       introPreview,
-      theme: previewTheme ?? configuredPreviewTheme ?? undefined,
+      theme: previewTheme,
       onThemeChange: setPreviewTheme,
     })
     : fullPreview;

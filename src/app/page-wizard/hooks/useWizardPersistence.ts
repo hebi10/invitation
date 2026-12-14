@@ -43,6 +43,7 @@ export type WizardPersistDraftOptions = {
 
 export function useWizardPersistence({
   formState,
+  storedConfig,
   previewFormState,
   eventType,
   defaultTheme,
@@ -68,6 +69,7 @@ export function useWizardPersistence({
   mutationGuard,
 }: {
   formState: InvitationPageSeed | null;
+  storedConfig?: InvitationPageSeed | null;
   previewFormState: InvitationPageSeed | null;
   eventType: EventTypeKey;
   defaultTheme: InvitationThemeKey;
@@ -241,7 +243,7 @@ export function useWizardPersistence({
 
         // The creation API reserves the address; persist the editor content as well.
         const sourceConfig = formState;
-        const prepared = prepareWizardConfigForSave(sourceConfig, nextSlug);
+        const prepared = prepareWizardConfigForSave(sourceConfig, nextSlug, storedConfig);
         if (draftState.config?.weddingDesignAccess) {
           prepared.weddingDesignAccess = draftState.config.weddingDesignAccess;
         }
@@ -312,6 +314,7 @@ export function useWizardPersistence({
       defaultTheme,
       ensureDraftCreated,
       formState,
+      storedConfig,
       gateway,
       mutationGuard,
       isAdminLoggedIn,

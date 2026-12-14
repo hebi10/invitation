@@ -16,7 +16,7 @@ import { ImageManager, MemoryPageManager } from '@/components/admin';
 import {
   getAdminEventCapabilities,
   getAdminEventDetailTabs,
-  getAdminEventPreviewLinks,
+  getAdminEventDefaultPreviewHref,
   getAdminEventPublicationPage,
   getAdminEventRelatedQuery,
   getAdminEventReviewLabel,
@@ -159,8 +159,6 @@ function EventDetailWorkspace({
   const tabs = experience
     ? getAdminEventDetailTabs(page).filter((tab) => tab.key === 'overview' || tab.key === 'design')
     : getAdminEventDetailTabs(page);
-  const previewLinks = getAdminEventPreviewLinks(page);
-  const preview = previewLinks.find((link) => link.isDefault) ?? previewLinks[0];
   const visibility = getAdminEventVisibility(page);
   const publicationBlocked = visibility.key === 'held' || visibility.key === 'deleting';
   const reviewLabel = getAdminEventReviewLabel(page);
@@ -173,7 +171,7 @@ function EventDetailWorkspace({
   const isReadOnlySeed = experience && page.slug.startsWith('demo-seed-');
   const activeTab = resolveAdminEventDetailTab(selectedDetailTab, tabs);
   const showReviewActions = !isReadOnlySeed && !publicationBlocked && (reviewLabel || requiresReviewPreview);
-  const previewHref = preview ? routes.preview(page.slug, preview.theme, page.eventType) : null;
+  const previewHref = getAdminEventDefaultPreviewHref(page, routes, experience);
   const orientation = mobileReadOnly ? 'horizontal' : 'vertical';
   const changeTab = (tab: AdminEventDetailTabKey, focus = false) => {
     if (busy || activeTab === tab) return;

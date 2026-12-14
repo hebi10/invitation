@@ -1,4 +1,5 @@
 import { getAllWeddingPageSeeds } from '@/config/weddingPages';
+import { WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
 import {
   buildInvitationVariants,
   createInvitationVariantAvailability,
@@ -7,7 +8,7 @@ import type {
   DemoExperienceComment,
   DemoExperienceSeedEvent,
 } from '@/types/demoExperience';
-import type { InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
+import type { InvitationPageSeed } from '@/types/invitationPage';
 
 export const DEMO_EXPERIENCE_DAILY_SLUG = 'daily-experience-wedding';
 
@@ -18,13 +19,6 @@ export const DEMO_EXPERIENCE_IMAGE_OPTIONS = [
   '/images/experience/gallery-03.webp',
   '/images/experience/gallery-04.webp',
 ] as const;
-
-const THEME_SEQUENCE: InvitationThemeKey[] = [
-  'emotional',
-  'romantic',
-  'simple',
-  'classic-r',
-];
 
 const COUPLES = [
   ['김하늘', '이바다'],
@@ -97,13 +91,13 @@ function buildConfig(index: number, dateKey: string): InvitationPageSeed {
   const config = structuredClone(baseSeed) as InvitationPageSeed;
   const [groomName, brideName] = COUPLES[index];
   const slug = `demo-seed-${String(index + 1).padStart(2, '0')}`;
-  const theme = THEME_SEQUENCE[index % THEME_SEQUENCE.length];
   const date = parseDateKey(dateKey);
   date.setUTCDate(date.getUTCDate() + (index - 4) * 7);
   const displayName = `${groomName} · ${brideName}`;
   const image = DEMO_EXPERIENCE_IMAGE_OPTIONS[index % DEMO_EXPERIENCE_IMAGE_OPTIONS.length];
 
   config.eventType = 'wedding';
+  config.weddingDesignAccess = 'six-designs';
   config.slug = slug;
   config.displayName = displayName;
   config.description = `${displayName}의 체험용 모바일 청첩장입니다.`;
@@ -129,7 +123,7 @@ function buildConfig(index: number, dateKey: string): InvitationPageSeed {
     config.pageData.galleryImages = [image];
   }
   config.variants = buildInvitationVariants(slug, displayName, {
-    availability: createInvitationVariantAvailability([theme]),
+    availability: createInvitationVariantAvailability(WEDDING_INVITATION_THEME_KEYS),
   });
 
   return config;
@@ -149,7 +143,7 @@ export function createDemoExperienceSeedEvents(dateKey: string): DemoExperienceS
       kind: 'seed',
       ownerUid: index % 3 === 0 ? null : `demo-customer-${String(index + 1).padStart(2, '0')}`,
       published: index % 4 !== 0,
-      defaultTheme: THEME_SEQUENCE[index % THEME_SEQUENCE.length],
+      defaultTheme: WEDDING_INVITATION_THEME_KEYS[index % WEDDING_INVITATION_THEME_KEYS.length],
       version: 1,
       config,
       createdAt: new Date(baseDate.getTime() - (index + 1) * 24 * 60 * 60 * 1000),

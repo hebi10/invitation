@@ -20,10 +20,10 @@ const { default: GuestbookThemed } = await import(
 const { WeddingClosing } = await import('../src/app/_components/WeddingClosing.tsx');
 for (const month of [0, 5, 11]) {
   const closing = renderToStaticMarkup(React.createElement(WeddingClosing, {
-    groomName: '김신랑', brideName: '이신부', theme: 'gyeol',
+    groomName: '김신랑', brideName: '이신부', theme: 'hanji',
     weddingDateTime: { year: 2026, month, day: 20, hour: 15, minute: 0 },
   }));
-  assert.ok(closing.includes(`2026년 ${month + 1}월 20일`), 'Classic closing must display zero-based stored months as Korean calendar months');
+  assert.ok(closing.includes(`2026년 ${month + 1}월 20일`), 'Hanji closing must display zero-based stored months as Korean calendar months');
 }
 
 const giftProps = {

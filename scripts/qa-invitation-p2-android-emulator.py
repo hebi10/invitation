@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -15,7 +16,7 @@ from urllib.parse import urlencode
 OUTPUT = Path("artifacts/invitation-p2-android-emulator")
 OUTPUT.mkdir(parents=True, exist_ok=True)
 BASE = "http://127.0.0.1:3000/sample-invitation/"
-THEMES = ("classic-r", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 report = {
     "source": "local isolated fictional sample on GitHub hosted Android emulator",
     "device_kind": "Android API35 Pixel 7 emulator (NOT a physical device)",
@@ -91,10 +92,10 @@ if report["device"]["sdk"] != "35" or not report["device"]["chrome"]:
 adb("reverse", "tcp:3000", "tcp:3000")
 
 for theme in THEMES:
-    url = BASE + "?" + urlencode({"qaTheme": theme, "embed": "1"})
+    url = BASE + "?" + urlencode({"theme": theme, "embed": "1"})
     result = {"theme": theme, "passed": False}
     try:
-        adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, timeout=60)
+        adb("shell", "am start -W -a android.intent.action.VIEW -d " + shlex.quote(url), timeout=60)
         loaded = False
         last_text = ""
         for attempt in range(24):
@@ -107,7 +108,7 @@ for theme in THEMES:
                     (OUTPUT / (theme + "-accessibility.xml")).write_text(xml, encoding="utf-8")
                     break
                 if dismiss_first_run(tree) or attempt in (4, 9, 14, 19):
-                    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url, check=False)
+                    adb("shell", "am start -a android.intent.action.VIEW -d " + shlex.quote(url), check=False)
             except (ET.ParseError, subprocess.TimeoutExpired, RuntimeError):
                 pass
         result["wedding_couple_visible_in_native_accessibility_tree"] = loaded

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import type { InvitationThemeKey } from '@/lib/invitationThemes';
 import type { KakaoMapInstance, KakaoMarkerInstance } from '@/types/kakao';
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard';
 import { buildKakaoMapPinUrl, buildKakaoMapSearchUrl, loadKakaoMapsSdk } from '@/utils/kakaoMaps';
@@ -12,18 +13,20 @@ import {
   normalizeWeddingMapProviders,
   type WeddingMapProvider,
 } from '@/lib/weddingMapProviders';
-import { normalizePublicWeddingMapUrl } from '../../shared/weddingStoredContentModel';
-import WeddingActionIcon from '../WeddingActionIcon';
+import { normalizePublicWeddingMapUrl } from '../shared/weddingStoredContentModel';
+import WeddingActionIcon from './WeddingActionIcon';
 
 import styles from './LocationMap.module.css';
 
 interface LocationMapProps {
+  design?: InvitationThemeKey;
   appearance?: 'simple' | 'natural' | 'classic' | 'photo' | 'basic';
   address: string;
   copyAddress?: string;
   venueName: string;
   venueContact?: { href: string; label: string };
   showMap?: boolean;
+  sampleMap?: boolean;
   kakaoMapConfig?: {
     latitude: number;
     longitude: number;
@@ -48,10 +51,12 @@ export default function LocationMap({
   venueName,
   venueContact,
   showMap = true,
+  sampleMap = false,
   kakaoMapConfig,
   mapHref,
   mapProviders,
   appearance,
+  design,
 }: LocationMapProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -231,7 +236,11 @@ export default function LocationMap({
     <button type="button" className={styles.copyButton} onClick={copyVenueAddress}>주소 복사</button>
   ) : null;
   const copyStatus = copyAddress ? <span role="status" className={styles.copyStatus}>{copyMessage}</span> : null;
-  const mapActions = showMap && providerLinks.length > 0 ? (
+  const mapActions = sampleMap && !showMap && design !== 'simple' && selectedProviders.length ? (
+    <div className={styles.actions} data-count={selectedProviders.length} aria-label="지도 앱 표시 예시">
+      {selectedProviders.map(provider => <span key={provider}>{WEDDING_MAP_PROVIDER_LABELS[provider]}</span>)}
+    </div>
+  ) : showMap && providerLinks.length > 0 ? (
     <nav className={styles.actions} aria-label="지도 바로가기" data-count={providerLinks.length}>
       {providerLinks.map((link) => (
         <a key={link.provider} href={link.href} target="_blank" rel="noopener noreferrer">
@@ -244,7 +253,11 @@ export default function LocationMap({
   const savedLink = showMap && savedLinkHref ? (
     <a className={styles.savedLink} href={savedLinkHref} target="_blank" rel="noopener noreferrer">지도에서 위치 보기</a>
   ) : null;
-  const mapViewport = showViewport ? (
+  const mapViewport = sampleMap && !showMap ? (
+    <div className={styles.sampleMap} role="img" aria-label="디자인 확인용 가상 지도">
+      <span><WeddingActionIcon kind="pin" />예시 지도</span>
+    </div>
+  ) : showViewport ? (
     <div className={styles.viewport}>
       <div
         ref={containerRef}
@@ -283,6 +296,7 @@ export default function LocationMap({
     <div
       ref={sectionRef}
       className={styles.locationMap}
+      data-map-design={design}
       data-appearance={appearance ?? 'basic'}
       data-map-status={showViewport ? status : undefined}
       onKeyDown={(event) => {

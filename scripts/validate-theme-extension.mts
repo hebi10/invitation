@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises';
+import { register } from 'node:module';
+import './test-css-module-register.cjs';
 import path from 'node:path';
 
 import {
+  DEFAULT_INVITATION_THEME,
+  WEDDING_INVITATION_THEME_KEYS,
   INVITATION_THEME_KEYS,
   getInvitationThemeLabel,
   getInvitationThemeSalesPolicy,
@@ -27,10 +31,6 @@ const sourceFiles = {
   ticketModal: path.join(
     projectRoot,
     'apps/mobile/src/features/manage/components/PeriodExtensionModal.tsx'
-  ),
-  rendererRegistry: path.join(
-    projectRoot,
-    'src/app/_components/themeRenderers/registry.ts'
   ),
 };
 
@@ -64,20 +64,25 @@ async function readSource(filePath: string) {
 async function main() {
   const failures: string[] = [];
   const expectedThemeCount = parseExpectedThemeCount();
-  const themeKeys = [...INVITATION_THEME_KEYS];
+  const themeKeys = [...WEDDING_INVITATION_THEME_KEYS];
+  const expectedDesigns = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'];
+  pushFailure(failures,
+    JSON.stringify(themeKeys) === JSON.stringify(expectedDesigns) && DEFAULT_INVITATION_THEME === 'simple',
+    'The six wedding designs must start with the default simple theme in the agreed order.'
+  );
 
   pushFailure(
     failures,
-    themeKeys.length >= expectedThemeCount,
-    `Expected at least ${expectedThemeCount} registered themes, but found ${themeKeys.length}.`
+    INVITATION_THEME_KEYS.length >= expectedThemeCount,
+    `Expected at least ${expectedThemeCount} registered themes, but found ${INVITATION_THEME_KEYS.length}.`
   );
   pushFailure(
     failures,
-    new Set(themeKeys).size === themeKeys.length,
+    new Set(INVITATION_THEME_KEYS).size === INVITATION_THEME_KEYS.length,
     'Theme keys must be unique.'
   );
 
-  const defaultThemeCount = themeKeys.filter(
+  const defaultThemeCount = INVITATION_THEME_KEYS.filter(
     (themeKey) => getInvitationThemeSalesPolicy(themeKey).isDefault
   ).length;
   pushFailure(
@@ -96,7 +101,7 @@ async function main() {
 
   pushFailure(
     failures,
-    designThemes.length === selectableThemes.length,
+    selectableThemes.length === 1 && selectableThemes[0] === 'simple' && designThemes.length === selectableThemes.length,
     'Mobile create theme list must match selectable theme policies.'
   );
   selectableThemes.forEach((themeKey) => {
@@ -109,10 +114,10 @@ async function main() {
 
   pushFailure(
     failures,
-    guideSamplePages.length === selectableThemes.length,
-    'Mobile guide samples must cover the themes selectable in the mobile app.'
+    guideSamplePages.length === themeKeys.length,
+    'Mobile guide samples must cover all six wedding designs.'
   );
-  selectableThemes.forEach((themeKey) => {
+  themeKeys.forEach((themeKey) => {
     pushFailure(
       failures,
       guideSamplePages.some((page) => page.themeKey === themeKey),
@@ -120,14 +125,11 @@ async function main() {
     );
   });
 
-  const [
-    themeStepSource,
-    ticketModalSource,
-    rendererRegistrySource,
-  ] = await Promise.all([
+  register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
+  const [themeStepSource, ticketModalSource, registry] = await Promise.all([
     readSource(sourceFiles.themeStep),
     readSource(sourceFiles.ticketModal),
-    readSource(sourceFiles.rendererRegistry),
+    import('../src/app/_components/themeRenderers/registry.ts'),
   ]);
 
   pushFailure(
@@ -149,11 +151,13 @@ async function main() {
     'The legacy recovery modal must not sell extensions or ticket packs.'
   );
 
-  selectableThemes.forEach((themeKey) => {
-    const registryPattern = new RegExp(`key:\\s*'${themeKey}'`);
+  const renderers = registry.WEDDING_THEME_RENDERER_REGISTRY;
+  pushFailure(failures, JSON.stringify(renderers.map(entry => entry.key)) === JSON.stringify(expectedDesigns),
+    'The public renderer registry must expose exactly the six active designs.');
+  themeKeys.forEach((themeKey) => {
     pushFailure(
       failures,
-      registryPattern.test(rendererRegistrySource),
+      typeof registry.getWeddingThemeRenderer(themeKey) === 'function',
       `Web wedding renderer registry is missing selectable theme "${themeKey}".`
     );
   });
@@ -334,7 +338,7 @@ async function main() {
   }
 
   console.log(
-    `Theme extension validation passed for ${themeKeys.length} registered theme(s).`
+    `Theme extension validation passed for ${themeKeys.length} wedding designs and ${INVITATION_THEME_KEYS.length} registered themes.`
   );
   console.log(
     'For a new theme rollout, run this script with the updated registered theme count and follow docs/theme-extension-test-plan.md.'

@@ -11,7 +11,7 @@ assert.equal(
 const files = [
   'src/components/sections/LocationMap/LocationMap.tsx',
   'src/components/sections/LocationMap/LocationMapSimple.tsx',
-  'src/app/_components/themeRenderers/romanticLocationMap.tsx',
+  'src/app/_components/public-invitations/wedding/LocationMap.tsx',
 ];
 
 for (const file of files) {

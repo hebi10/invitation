@@ -20,7 +20,11 @@ const { runInNewContext } = await import('node:vm');
 const { default: ts } = await import('typescript');
 const { getAllWeddingPageSeeds } = await import('../src/config/weddingPages.ts');
 const { getWeddingPreviewThemeKeys } = await import('../src/lib/eventPreviewLinks.ts');
-const { isWeddingInvitationThemeKey } = await import('../src/lib/invitationThemes.ts');
+const { DEFAULT_INVITATION_THEME, getPurchasableInvitationThemeKeys, isWeddingInvitationThemeKey } = await import('../src/lib/invitationThemes.ts');
+assert.equal(DEFAULT_INVITATION_THEME, 'simple');
+assert.deepEqual(getPurchasableInvitationThemeKeys(), ['simple']);
+const designs = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'];
+assert.deepEqual(getWeddingPreviewThemeKeys(), designs);
 assert.deepEqual(buildInvitationTemplateDefinitions('sample').map(template => template.theme)
   .filter(isWeddingInvitationThemeKey), ['simple']);
 
@@ -35,6 +39,7 @@ legacySeed.pageData = {
   coverImageThumbnailUrl: '/sample/cover-thumbnail.png',
   galleryImageThumbnailUrls: ['/sample/gallery-thumbnail.png'],
   programItems: [{ time: '12:00', title: '샘플 예식 순서' }],
+  themeOverrides: { simple: { greetingMessage: '샘플 전용 인사' }, vow: { ceremonyTime: '옛 시간' } },
   weddingCover: { focusX: 30, focusY: 60, textPosition: 'bottom' },
 };
 function creationFixture(side: 'server' | 'pc', createdAt = new Date('2026-08-31T12:00:00Z')) {
@@ -114,7 +119,10 @@ for (const side of ['server', 'pc'] as const) {
     assert.equal((period.endDate ?? period.displayPeriodEnd)?.toISOString(), '2027-02-28T12:00:00.000Z', `${side}: 6개월 뒤에 같은 날짜가 없으면 해당 월 마지막 날로 제한해야 합니다.`);
     assert.equal(fixture.saved()?.published, false, `${side}: 기간 설정만으로 비공개 초안을 공개하면 안 됩니다.`);
     assert.equal(fixture.saved()?.defaultTheme, 'simple', `${side}: 신규 청첩장은 기본형으로 저장해야 합니다.`);
-    assert.ok(getWeddingPreviewThemeKeys().every(theme => result.config.variants?.[theme]?.available === (theme === 'simple')), `${side}: 신규 청첩장은 기본형만 열 수 있어야 합니다.`);
+    assert.equal(result.config.weddingDesignAccess, 'six-designs');
+    assert.equal(result.config.pageData?.themeOverrides, undefined, '신규 초안에 샘플 전용 내용을 복사하면 안 됩니다.');
+    assert.deepEqual(Object.keys(result.config.variants).filter(key => result.config.variants[key]?.available),
+      designs, `${side}: 단일 상품에 웨딩 디자인 6종이 모두 포함되어야 합니다.`);
   }
 }
 console.log('Server and PC premium creation, six-month defaults and legacy feature isolation passed.');

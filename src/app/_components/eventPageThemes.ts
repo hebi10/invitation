@@ -5,7 +5,8 @@ import { getWeddingShareContainer, WEDDING_SHARE_PALETTES } from './weddingTheme
 import {
   getInvitationThemeDefinition,
   INVITATION_THEME_KEYS,
-  type InvitationThemeKey,
+  type LegacyWeddingThemeKey,
+  type ActiveInvitationThemeKey,
 } from '@/lib/invitationThemes';
 import type { EventTypeKey } from '@/lib/eventTypes';
 import type { InvitationPage } from '@/types/invitationPage';
@@ -15,6 +16,7 @@ export type EventThemeKey = string;
 export interface EventInvitationRouteOptions {
   slug: string;
   theme: EventThemeKey;
+  legacyWeddingTheme?: LegacyWeddingThemeKey;
   initialPageConfig?: InvitationPage | null;
   initialBlockMessage?: string | null;
   loadingDelay?: number;
@@ -51,16 +53,6 @@ const defaultShareContainer = {
   },
 } satisfies EventThemeDefinition['shareContainer'];
 
-const classicShareContainer = {
-  className: 'kakao_share',
-  style: {
-    backgroundColor: '#fbfaf7',
-    borderBottom: '1px solid rgba(48, 42, 36, 0.18)',
-    padding: '12px 20px 24px',
-    display: 'block',
-  },
-} satisfies EventThemeDefinition['shareContainer'];
-
 const buildDefaultInvitationDescription = (pageConfig: InvitationPage) =>
   `${pageConfig.date}\n${pageConfig.venue}\n소중한 분들을 모시고 저희의 새로운 시작을 함께하고자 합니다.`;
 
@@ -83,8 +75,8 @@ const themeDefinitions = INVITATION_THEME_KEYS.reduce<Record<EventThemeKey, Even
     accumulator[theme] = {
       documentTitleSuffix: definition.documentTitleSuffix,
       ariaLabelSuffix: definition.ariaLabelSuffix,
-      shareButtonVariant: WEDDING_SHARE_PALETTES[theme] ? 'minimal' : theme === 'classic-r' ? 'classic' : 'default',
-      shareContainer: getWeddingShareContainer(theme) ?? (theme === 'classic-r' ? classicShareContainer : defaultShareContainer),
+      shareButtonVariant: WEDDING_SHARE_PALETTES[theme] ? 'minimal' : 'default',
+      shareContainer: getWeddingShareContainer(theme) ?? defaultShareContainer,
       getShareTitle: resolveShareTitle,
       getShareDescription: resolveShareDescription,
     };
@@ -95,8 +87,8 @@ const themeDefinitions = INVITATION_THEME_KEYS.reduce<Record<EventThemeKey, Even
 );
 
 export function getEventThemeDefinition(theme: EventThemeKey) {
-  const themeKey = INVITATION_THEME_KEYS.includes(theme as InvitationThemeKey)
-    ? (theme as InvitationThemeKey)
+  const themeKey = INVITATION_THEME_KEYS.includes(theme as ActiveInvitationThemeKey)
+    ? (theme as ActiveInvitationThemeKey)
     : INVITATION_THEME_KEYS[0];
 
   return themeDefinitions[themeKey];

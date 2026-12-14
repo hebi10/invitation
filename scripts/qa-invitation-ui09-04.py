@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("INVITATION_LOCAL_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-09-04")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 SIZES = ((320, 740), (390, 844), (768, 1024), (1440, 900))
 GUESTBOOK = '[data-wedding-section="guestbook"]'
 manifest = {
@@ -137,7 +137,7 @@ with sync_playwright() as p:
                     page.on("pageerror", lambda error: errors.append(str(error)[:300]))
                     row = {"theme": theme, "width": width, "zoom_200": zoom, "passed": False}
                     try:
-                        query = urlencode({"qaTheme": theme, "qaUI07": "1", "embed": "1"})
+                        query = urlencode({"theme": theme, "qaUI07": "1", "embed": "1"})
                         response = page.goto(BASE + "/sample-invitation/?" + query, wait_until="domcontentloaded", timeout=90000)
                         assert response and response.status == 200, "Fictional sample must be HTTP 200"
                         section = page.locator(GUESTBOOK)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { renderWeddingSample, themes } from './wedding-ui-test-helpers.mts';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const wedding = read('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
@@ -26,21 +27,31 @@ assert.match(exportButton, /일정 파일\(\.ics\) 다운로드/);
 assert.match(exportButton, /buildWeddingCalendar\(props\)/);
 assert.match(exportButton, /link\.download = 'wedding\.ics'/);
 assert.match(wedding, /<WeddingCalendarDownload/);
-assert.match(wedding, /const showCalendar = features\.showCountdown && Number\.isFinite\(calendarInstant\.getTime\(\)\)/);
-assert.match(wedding, /\{isBase && showCalendar \? calendar :/);
-assert.match(wedding, /\{!isBase && showCalendar \? <details className=\{styles\.calendarDisclosure\}>/);
-assert.match(wedding, /예식 달력 보기/);
-assert.match(wedding, /이 페이지에서 달력 확인/);
+for (const theme of themes) {
+  const html = await renderWeddingSample(theme);
+  const calendarSection = html.slice(html.indexOf('id="wedding-info"'), html.indexOf('id="wedding-location"'));
+  assert.match(calendarSection, /data-public-invitation-feature="calendar-countdown"/);
+  assert.match(calendarSection, /aria-current="date">17<\/span>/);
+  assert.match(calendarSection, /aria-label="캘린더에 저장"/);
+  assert.doesNotMatch(calendarSection, /<details/);
+  assert.equal((html.match(/data-contact-group-start="true"/g) ?? []).length, 2);
+  assert.equal((html.match(/href="tel:000-?0000-?0000"/g) ?? []).length, 3);
+  assert.equal((html.match(/href="sms:000-?0000-?0000"/g) ?? []).length, 3);
+  if (theme === 'hanji') {
+    assert.ok(html.includes('혼주에게 전화하기'));
+    assert.ok(html.indexOf('이정호에게 전화하기') < html.indexOf('이서준에게 전화하기'));
+  }
+}
 assert.match(calendar, /mode = 'countdown'/);
 assert.match(calendar, /model\.mode === 'calendar-countdown'/);
 
 for (const token of ['contactSide', 'contactActions a', 'min-height: 48px', 'data-contact-group-start',
-  "data-wedding-section='ceremony'", 'min-height: 72px', 'calendarDisclosure > summary',
-  ':focus-visible', "data-design='gyeol'"]) {
+  "data-wedding-section='ceremony'", 'min-height: 72px', 'baseCalendar',
+  ':focus-visible', "data-design='simple'"]) {
   assert.ok(weddingCSS.includes(token), 'UI-07-C visual contract missing: ' + token);
 }
 assert.match(exportCSS, /\.buttonHint/);
 assert.match(exportCSS, /\.buttonTitle/);
 assert.doesNotMatch(exportButton, /\b(?:setDoc|updateDoc|deleteDoc|addDoc)\(/);
 
-console.log('UI-07-C: family contact grouping, native disclosure, ICS/export semantics and 5-theme styles verified');
+console.log('UI-07-C: family contact grouping, native disclosure, ICS/export semantics and six wedding calendars verified');

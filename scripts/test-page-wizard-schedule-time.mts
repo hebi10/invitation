@@ -49,21 +49,8 @@ assert.equal(prepared.weddingDateTime.minute, 30);
 assert.match(prepared.pageData?.ceremonyTime ?? '', /^(?:오후|PM) 2:30$/);
 assert.match(prepared.pageData?.ceremony?.time ?? '', /^(?:오후|PM) 2:30$/);
 
-for (const rendererPath of [
-  'src/app/_components/themeRenderers/emotional.tsx',
-  'src/app/_components/themeRenderers/simple.tsx',
-]) {
-  const source = fs.readFileSync(rendererPath, 'utf8');
-  assert.equal(
-    source.includes('weddingDate={`${state.pageConfig.date} ${pageData?.ceremonyTime ?? \'\'}'),
-    false,
-    `${rendererPath} should pass the date separately so Cover does not duplicate ceremony time`
-  );
-  assert.equal(
-    source.includes('weddingDate={state.pageConfig.date}'),
-    true,
-    `${rendererPath} should let Cover append ceremonyTime once`
-  );
-}
+const wedding = fs.readFileSync('src/app/_components/public-invitations/wedding/WeddingBase.tsx', 'utf8');
+assert.match(wedding, /<WeddingCover [^>]+page=\{page\} [^>]+time=\{ceremony\?\.time\}/,
+  'The saved time is passed separately from the date to all wedding covers');
 
 console.log('page wizard schedule time checks passed');

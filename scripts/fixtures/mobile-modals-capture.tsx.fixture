@@ -7,12 +7,12 @@ import { AppModalFrame } from '../components/AppModalFrame';
 import { ActionButton } from '../components/ActionButton';
 import { TextField } from '../components/TextField';
 import { HighRiskActionModal } from '../components/manage/HighRiskActionModal';
-import { InvitationEditorModalShell } from '../components/manage/InvitationEditorModalShell';
+import { WEDDING_INVITATION_THEME_KEYS } from '../lib/invitationThemes';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 import { PaymentConfirmModal } from '../features/create/components/PaymentConfirmModal';
 import { EditorPreparingModal } from '../features/manage/components/EditorPreparingModal';
 import { GuestbookModal } from '../features/manage/components/GuestbookModal';
-import { InvitationThemeActionList } from '../features/manage/components/InvitationThemeActionList';
+import { InvitationDesignModal } from '../features/manage/components/InvitationThemeActionList';
 import { OnboardingModal } from '../features/manage/components/OnboardingModal';
 import { PeriodExtensionModal } from '../features/manage/components/PeriodExtensionModal';
 import type { MobileGuestbookComment } from '../types/mobileInvitation';
@@ -118,20 +118,16 @@ export default function ModalDesignCheck() {
 
   if (kind === 'preview' || kind === 'share') {
     return (
-      <InvitationEditorModalShell
-        visible onClose={noop}
-        title={kind === 'preview' ? '청첩장 미리보기' : '카카오톡 카드 공유'}
-        description="현재 청첩장을 공유하기 전에 디자인별 결과를 확인하세요."
-        palette={palette} fontScale={fontScale}
-      >
-        <AppText variant="title">김도윤 · 이서연 결혼식</AppText>
-        <InvitationThemeActionList
-          themes={['simple', 'romantic', 'gyeol', 'classic-r', 'emotional']}
-          currentTheme="simple"
-          action={kind === 'preview' ? 'preview' : 'share'}
-          onSelect={noop}
-        />
-      </InvitationEditorModalShell>
+      <InvitationDesignModal
+        name="김도윤 · 이서연 결혼식"
+        themes={WEDDING_INVITATION_THEME_KEYS}
+        currentTheme={kind === 'preview' ? 'simple' : 'hanji'}
+        pending={null}
+        feedback={null}
+        onSelect={noop}
+        onShare={noop}
+        onClose={noop}
+      />
     );
   }
 

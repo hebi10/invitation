@@ -26,127 +26,60 @@ function buildThemePreviewUrl(path: string) {
   return new URL(path, PUBLIC_SITE_URL).toString();
 }
 
+export const BASE_WEDDING_THEME = 'simple';
+export const WEDDING_INVITATION_THEME_KEYS = [
+  BASE_WEDDING_THEME, 'hanji', 'swiss', 'magazine', 'garden', 'postcard',
+] as const;
+export type WeddingThemeKey = typeof WEDDING_INVITATION_THEME_KEYS[number];
+// Only invitations issued before the base-only rollout can have these old URLs.
+export const LEGACY_WEDDING_THEME_KEYS = [
+  'classic-r', 'romantic', 'gyeol', 'emotional', 'vow',
+] as const;
+export type LegacyWeddingThemeKey = typeof LEGACY_WEDDING_THEME_KEYS[number];
+export type WeddingDesignAccess = 'base-only' | 'six-designs';
+
+export function isWeddingDesignAccess(value: unknown): value is WeddingDesignAccess {
+  return value === 'base-only' || value === 'six-designs';
+}
+
+export function isWeddingInvitationThemeKey(value: unknown): value is WeddingThemeKey {
+  return WEDDING_INVITATION_THEME_KEYS.some(key => key === value);
+}
+
+export function isLegacyWeddingThemeKey(value: unknown): value is LegacyWeddingThemeKey {
+  return LEGACY_WEDDING_THEME_KEYS.some(key => key === value);
+}
+
+const weddingDesigns = {
+  simple: ['기본형', '이름과 예식 일정, 장소를 간결하게 정리한 기본 청첩장입니다.'],
+  hanji: ['전통 한지', '어른과 가족이 혼주 연락처와 오시는 길을 쉽게 찾도록 큰 한글과 한지 문양으로 꾸몄습니다.'],
+  swiss: ['스위스 포멀', '직장 동료와 거래처에 예식 일정, 장소, 주차와 교통 정보를 한눈에 전합니다.'],
+  magazine: ['다크 매거진', '친구와 동기에게 두 사람의 이야기를 흑백 표지와 큼직한 사진으로 전합니다.'],
+  garden: ['가든 보태니컬', '수채화 잎사귀와 아치형 사진으로 야외 예식의 분위기를 담았습니다.'],
+  postcard: ['빈티지 엽서', '가까운 지인을 초대하는 소규모 예식에 어울리는 손편지와 엽서 모양의 청첩장입니다.'],
+} as const satisfies Record<WeddingThemeKey, readonly [string, string]>;
+
 export const INVITATION_THEME_METADATA_REGISTRY = [
-  {
-    key: 'emotional',
-    label: '내추럴형',
-    adminLabel: '내추럴형',
-    variantLabel: '내추럴형',
-    pathSuffix: '/emotional',
-    wizardDescription: '은은한 초록빛과 식물 장식, 편안한 여백으로 두 사람의 시작을 전하는 청첩장입니다.',
-    preview: {
-      description: '은은한 초록빛과 식물 장식, 편안한 여백으로 두 사람의 시작을 전하는 청첩장입니다.',
-      sampleUrls: {
-        standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/emotional/'),
-        deluxe: buildThemePreviewUrl('/lee-junho-park-somin/emotional/'),
-        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/emotional/`),
+  ...WEDDING_INVITATION_THEME_KEYS.map((key, index) => {
+    const [label, description] = weddingDesigns[key];
+    const sample = buildThemePreviewUrl(`/sample-invitation/?theme=${key}`);
+    return {
+      key,
+      label,
+      adminLabel: label,
+      variantLabel: label,
+      pathSuffix: `/${key}`,
+      wizardDescription: description,
+      preview: {
+        description,
+        sampleUrls: { standard: sample, deluxe: sample, premium: sample },
       },
-    },
-    shareTitleMode: 'metadata',
-    documentTitleSuffix: '',
-    ariaLabelSuffix: '',
-    sortOrder: 50,
-  },
-  {
-    key: 'romantic',
-    label: '포토형',
-    adminLabel: '포토형',
-    variantLabel: '포토형',
-    pathSuffix: '/romantic',
-    wizardDescription: '따뜻한 색감과 큰 사진, 앨범처럼 이어지는 갤러리로 두 사람의 순간을 담은 청첩장입니다.',
-    preview: {
-      description: '따뜻한 색감과 큰 사진, 앨범처럼 이어지는 갤러리로 두 사람의 순간을 담은 청첩장입니다.',
-      sampleUrls: {
-        standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/romantic/'),
-        deluxe: buildThemePreviewUrl('/lee-junho-park-somin/romantic/'),
-        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/romantic/`),
-      },
-    },
-    shareTitleMode: 'metadata',
-    documentTitleSuffix: ' (Romantic)',
-    ariaLabelSuffix: ' (Romantic)',
-    sortOrder: 30,
-  },
-  {
-    key: 'gyeol',
-    label: '클래식형',
-    adminLabel: '클래식형',
-    variantLabel: '클래식형',
-    pathSuffix: '/gyeol',
-    wizardDescription: '크림색 바탕과 명조 글씨, 섬세한 장식으로 예식의 격식을 담은 청첩장입니다.',
-    preview: {
-      description: '크림색 바탕과 명조 글씨, 섬세한 장식으로 예식의 격식을 담은 청첩장입니다.',
-      sampleUrls: {
-        standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/gyeol/'),
-        deluxe: buildThemePreviewUrl('/lee-junho-park-somin/gyeol/'),
-        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/gyeol/`),
-      },
-    },
-    shareTitleMode: 'metadata',
-    documentTitleSuffix: ' (GYEOL)',
-    ariaLabelSuffix: ' (결)',
-    sortOrder: 40,
-  },
-  {
-    key: 'simple',
-    label: '기본형',
-    adminLabel: '기본형',
-    variantLabel: '기본형',
-    pathSuffix: '/simple',
-    wizardDescription: '이름과 예식 일정, 장소를 간결하게 정리한 기본 청첩장입니다.',
-    preview: {
-      description: '이름과 예식 일정, 장소를 간결하게 정리한 기본 청첩장입니다.',
-      sampleUrls: {
-        standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/simple/'),
-        deluxe: buildThemePreviewUrl('/lee-junho-park-somin/simple/'),
-        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/simple/`),
-      },
-    },
-    shareTitleMode: 'couple',
-    documentTitleSuffix: ' (Simple)',
-    ariaLabelSuffix: ' (Simple)',
-    sortOrder: 10,
-  },
-  {
-    key: 'classic-r',
-    label: '모던형',
-    adminLabel: '모던형',
-    variantLabel: '모던형',
-    pathSuffix: '/classic-r',
-    wizardDescription: '흑백 대비와 단정한 고딕 글씨, 또렷한 제목과 여백으로 잡지처럼 구성한 청첩장입니다.',
-    preview: {
-      description: '흑백 대비와 단정한 고딕 글씨, 또렷한 제목과 여백으로 잡지처럼 구성한 청첩장입니다.',
-      sampleUrls: {
-        standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/classic-r/'),
-        deluxe: buildThemePreviewUrl('/lee-junho-park-somin/classic-r/'),
-        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/classic-r/`),
-      },
-    },
-    shareTitleMode: 'metadata',
-    documentTitleSuffix: ' (Classic Renewal)',
-    ariaLabelSuffix: ' (Classic Renewal)',
-    sortOrder: 20,
-  },
-  {
-    key: 'vow',
-    label: '한글 서약장',
-    adminLabel: '한글 서약장',
-    variantLabel: '한글 서약장',
-    pathSuffix: '/vow',
-    wizardDescription: '큰 대표 사진과 한글 약속이 이어지는 청첩장입니다. 사진 없이도 두 사람의 이름과 예식 일정으로 완성됩니다.',
-    preview: {
-      description: '대표 사진을 크게 보여준 뒤 두 사람의 이름과 약속을 전하는 한글 청첩장입니다. 사진이 없으면 글 중심 표지로 보여줍니다.',
-      sampleUrls: {
-        standard: buildThemePreviewUrl('/kim-taehyun-choi-yuna/vow/'),
-        deluxe: buildThemePreviewUrl('/lee-junho-park-somin/vow/'),
-        premium: buildThemePreviewUrl(`/${FEATURED_WEDDING_SAMPLE_SLUG}/vow/`),
-      },
-    },
-    shareTitleMode: 'metadata',
-    documentTitleSuffix: '',
-    ariaLabelSuffix: '',
-    sortOrder: 60,
-  },
+      shareTitleMode: 'couple',
+      documentTitleSuffix: key === 'simple' ? ' (Simple)' : ` (${label})`,
+      ariaLabelSuffix: key === 'simple' ? ' (Simple)' : ` (${label})`,
+      sortOrder: (index + 1) * 10,
+    } satisfies InvitationThemeMetadataEntry;
+  }),
   {
     key: 'first-birthday-pink',
     label: '퍼스트 챕터',
@@ -310,17 +243,9 @@ export const INVITATION_THEME_METADATA_REGISTRY = [
 ] as const satisfies readonly InvitationThemeMetadataEntry[];
 
 export type InvitationThemeDefinition = (typeof INVITATION_THEME_METADATA_REGISTRY)[number];
-export type InvitationThemeKey = InvitationThemeDefinition['key'];
-export const BASE_WEDDING_THEME = 'simple' satisfies InvitationThemeKey;
-export type WeddingDesignAccess = 'base-only';
-export const WEDDING_INVITATION_THEME_KEYS = [
-  BASE_WEDDING_THEME, 'classic-r', 'romantic', 'gyeol', 'emotional', 'vow',
-] as const satisfies readonly InvitationThemeKey[];
-
-export function isWeddingInvitationThemeKey(value: unknown): value is typeof WEDDING_INVITATION_THEME_KEYS[number] {
-  const keys: readonly unknown[] = WEDDING_INVITATION_THEME_KEYS;
-  return keys.includes(value);
-}
+export type ActiveInvitationThemeKey = InvitationThemeDefinition['key'];
+// Historical keys may still appear in persisted defaultTheme and themeOverrides.
+export type InvitationThemeKey = ActiveInvitationThemeKey | LegacyWeddingThemeKey;
 
 export type InvitationThemeSalesPolicy = {
   isDefault: boolean;
@@ -330,49 +255,27 @@ export type InvitationThemeSalesPolicy = {
   allowsAdditionalPurchase: boolean;
 };
 
+const includedWeddingDesign = {
+  isDefault: false,
+  canBeDefault: true,
+  isSelectableAtCreation: false,
+  isPurchasable: false,
+  allowsAdditionalPurchase: false,
+} as const;
+
 export const INVITATION_THEME_SALES_POLICY_REGISTRY = {
-  emotional: {
-    isDefault: true,
-    canBeDefault: true,
-    isSelectableAtCreation: false,
-    isPurchasable: false,
-    allowsAdditionalPurchase: false,
-  },
-  romantic: {
-    isDefault: false,
-    canBeDefault: true,
-    isSelectableAtCreation: false,
-    isPurchasable: false,
-    allowsAdditionalPurchase: false,
-  },
-  gyeol: {
-    isDefault: false,
-    canBeDefault: true,
-    isSelectableAtCreation: false,
-    isPurchasable: false,
-    allowsAdditionalPurchase: false,
-  },
   simple: {
-    isDefault: false,
+    isDefault: true,
     canBeDefault: true,
     isSelectableAtCreation: true,
     isPurchasable: true,
     allowsAdditionalPurchase: false,
   },
-  'classic-r': {
-    isDefault: false,
-    canBeDefault: true,
-    isSelectableAtCreation: false,
-    isPurchasable: false,
-    allowsAdditionalPurchase: false,
-  },
-  vow: {
-    isDefault: false,
-    canBeDefault: true,
-    isSelectableAtCreation: false,
-    isPurchasable: false,
-    allowsAdditionalPurchase: false,
-  },
+  hanji: includedWeddingDesign,
+  swiss: includedWeddingDesign,
+  magazine: includedWeddingDesign,
+  garden: includedWeddingDesign,
+  postcard: includedWeddingDesign,
   'first-birthday-pink': {
     isDefault: false,
     canBeDefault: true,
@@ -429,7 +332,7 @@ export const INVITATION_THEME_SALES_POLICY_REGISTRY = {
     isPurchasable: false,
     allowsAdditionalPurchase: false,
   },
-} as const satisfies Record<InvitationThemeKey, InvitationThemeSalesPolicy>;
+} as const satisfies Record<ActiveInvitationThemeKey, InvitationThemeSalesPolicy>;
 
 export const INVITATION_THEME_REGISTRY = INVITATION_THEME_METADATA_REGISTRY;
 
@@ -439,7 +342,7 @@ const sortedInvitationThemes = [...INVITATION_THEME_METADATA_REGISTRY].sort(
 
 const invitationThemeByKey = Object.fromEntries(
   sortedInvitationThemes.map((theme) => [theme.key, theme])
-) as Record<InvitationThemeKey, InvitationThemeDefinition>;
+) as Record<ActiveInvitationThemeKey, InvitationThemeDefinition>;
 
 export const INVITATION_THEME_KEYS = sortedInvitationThemes.map(
   (theme) => theme.key
@@ -449,7 +352,7 @@ function getSortedThemeKeysByPolicy(
   predicate: (policy: InvitationThemeSalesPolicy) => boolean
 ) {
   return INVITATION_THEME_KEYS.filter((theme) =>
-    predicate(INVITATION_THEME_SALES_POLICY_REGISTRY[theme])
+    predicate(getInvitationThemeSalesPolicy(theme))
   );
 }
 
@@ -459,7 +362,7 @@ const DEFAULT_ELIGIBLE_INVITATION_THEME_KEYS = getSortedThemeKeysByPolicy(
 
 export const DEFAULT_INVITATION_THEME: InvitationThemeKey =
   INVITATION_THEME_KEYS.find(
-    (theme) => INVITATION_THEME_SALES_POLICY_REGISTRY[theme].isDefault
+    (theme) => getInvitationThemeSalesPolicy(theme).isDefault
   ) ??
   DEFAULT_ELIGIBLE_INVITATION_THEME_KEYS[0] ??
   sortedInvitationThemes[0].key;
@@ -476,7 +379,7 @@ export const ADDITIONAL_PURCHASABLE_INVITATION_THEME_KEYS = getSortedThemeKeysBy
   (policy) => policy.allowsAdditionalPurchase
 ) as InvitationThemeKey[];
 
-export function isInvitationThemeKey(value: unknown): value is InvitationThemeKey {
+export function isInvitationThemeKey(value: unknown): value is ActiveInvitationThemeKey {
   return (
     typeof value === 'string' &&
     INVITATION_THEME_KEYS.includes(value as InvitationThemeKey)
@@ -491,11 +394,13 @@ export function normalizeInvitationThemeKey(
 }
 
 export function getInvitationThemeDefinition(theme: InvitationThemeKey) {
-  return invitationThemeByKey[theme];
+  return invitationThemeByKey[isLegacyWeddingThemeKey(theme) ? BASE_WEDDING_THEME : theme];
 }
 
 export function getInvitationThemeSalesPolicy(theme: InvitationThemeKey) {
-  return INVITATION_THEME_SALES_POLICY_REGISTRY[theme];
+  return isLegacyWeddingThemeKey(theme)
+    ? { ...includedWeddingDesign, canBeDefault: false }
+    : INVITATION_THEME_SALES_POLICY_REGISTRY[theme];
 }
 
 export function canInvitationThemeBeDefault(theme: InvitationThemeKey) {

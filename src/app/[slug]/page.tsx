@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 
 import { resolveEventPageRenderer } from '@/app/_components/eventPageRendererRegistry';
 import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
+import { resolveLegacyWeddingTheme } from '@/lib/weddingThemePolicy';
 
 import {
   getCachedServerInvitationPreviewBySlug,
@@ -35,6 +36,9 @@ export default async function EventInvitationSlugPage({
   return renderer.renderPage({
     slug,
     theme,
+    legacyWeddingTheme: resolvedEventType === 'wedding'
+      ? resolveLegacyWeddingTheme(previewPage, defaultTheme)
+      : undefined,
     initialPageConfig: page ?? undefined,
     initialBlockMessage:
       !page && previewPage

@@ -33,13 +33,12 @@
 .page *, .page *::before, .page *::after { box-sizing: border-box; }
 .page ::selection { background: #e9e1f0; color: var(--ink); }
 :global(html):has(.page) {
+  --wedding-invitation-width: 430px;
   --paper: #ffffff;
   --ink: #292929;
   scrollbar-color: var(--ink) var(--paper);
   scrollbar-width: thin;
 }
-
-/* Space, rather than panels, separates the passages. */
 .invitationSection, .scheduleSection, .container {
   width: 100%;
   margin: 0 auto;
@@ -151,8 +150,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   cursor: pointer;
 }
 .copyButton { flex-shrink: 0; }
-
-/* One whole photograph at a time, with the existing enlargement dialog. */
 .carousel { max-width: 320px; margin: 0 auto; }
 .imageGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .imageWrapper { position: relative; min-width: 0; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; }
@@ -223,8 +220,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     transition-duration: 0.01ms !important;
   }
 }
-
-/* Wedding reading rhythm: invitation first, practical information always reachable. */
 .page { --section-space: clamp(60px, 17vw, 82px); }
 .invitationSection, .scheduleSection, .container { padding-top: var(--section-space); }
 .heading, .title { font-size: 16px; margin-bottom: 26px; letter-spacing: .06em; }
@@ -249,8 +244,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .commentDate { font-size: 12px; }
 .commentMessage { margin-top: 8px; line-height: 1.9; }
 @media (max-width: 359px) { .contactList li { flex-wrap: wrap; } .contactActions { margin-left: auto; } }
-
-/* Simple Wedding: shared content and interactions, with one measured paper layout. */
 .page[data-design='simple'] {
   --paper: #faf9f6; --paper-soft: #f0ede7; --ink: #282725;
   --muted: #716e69; --accent: #514c44; --line: #e6e2dc;
@@ -303,76 +296,16 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page .formSummary { color: var(--ink); }
 .page :is(.label, .commentsCount, .commentsCount strong, .commentDate) { font-size: 13px; }
 .page .commentMessage { font-size: 15px; }
-
-/* Shared controls remain familiar; each paper has its own reading composition. */
 .page:not([data-design='simple']) { font-size: 16px; line-height: 1.8; --section-space: 80px; }
 .page:not([data-design='simple']) :is(.invitationSection, .scheduleSection, .container, .ceremonySection, .transportSection) { margin-top: var(--section-space); }
-.page[data-design='classic-r'] {
-  --paper: #fff; --paper-soft: #f3f3f1; --ink: #20201e; --muted: #62635e;
-  --accent: #20201e; --line: #c9cac5; --control-line: #858780; --focus: #20201e;
-}
-.page[data-design='romantic'] {
-  --paper: #fbf8f3; --paper-soft: #f1eae0; --ink: #4d4135; --muted: #766657;
-  --accent: #65543f; --line: #d9cfc0; --control-line: #948572; --focus: #65543f;
-  --section-space: 88px;
-}
-.page[data-design='gyeol'] {
-  --paper: #f8f3e9; --paper-soft: #f0e8da; --ink: #493b2f; --muted: #786550;
-  --accent: #705a3f; --line: #b8a17c; --control-line: #988164; --focus: #705a3f;
-  font-family: 'Wedding Myeongjo', serif;
-}
-.page[data-design='emotional'] {
-  --paper: #f8f9f5; --paper-soft: #eef1e8; --ink: #344638; --muted: #61705a;
-  --accent: #536649; --line: #c2cdbb; --control-line: #839278; --focus: #536649;
-  --section-space: 80px;
-}
 .page:not([data-design='simple']) ::selection { background: var(--paper-soft); color: var(--ink); }
 .page :is(.heading, .title)::after { content: none; }
 .page[data-design='simple'] :is(.heading, .title) { font-size: 22px; justify-content: center; text-align: center; }
 .page[data-design='simple'] .invitationSection { margin-top: 64px; }
 
-/* Modern: a narrow title column and a generous reading column. */
-.page[data-design='classic-r'] :is(.heading, .title) { font-family: var(--font-sans), sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -.03em; }
-.page[data-design='classic-r'] .invitationSection { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 24px; text-align: left; }
-.page[data-design='classic-r'] .invitationSection .heading { display: block; font-size: 18px; margin: 0; }
-.page[data-design='classic-r'] .invitationCopy { text-align: left; margin: 0; max-width: none; line-height: 2; }
-.page[data-design='classic-r'] .invitationAuthor { text-align: left; }
-.page[data-design='classic-r'] :is(.venueName, .ceremonyContent .venueName, .scheduleContent .venueName) { font-family: var(--font-sans), sans-serif; font-weight: 700; }
-.page[data-design='classic-r'] .ceremonySection { width: 100%; padding: 40px 24px; background: var(--ink); color: var(--paper); --control-line: #898b84; --focus: #ffffff; }
-.page[data-design='classic-r'] .ceremonySection :is(.heading, .disclosureSummary, button) { color: var(--paper); }
-.page[data-design='classic-r'] .ceremonyContent { text-align: left; font-size: 18px; }
-.page[data-design='classic-r'] .ceremonyContent .venueName { margin-top: 24px; font-size: 26px; }
-.page[data-design='classic-r'] .calendarDisclosure[open] { padding-bottom: 16px; }
-.page[data-design='classic-r'] .dateSection { background: var(--paper); padding: 24px 12px; }
-.page[data-design='classic-r'] .scheduleContent { text-align: left; }
-.page[data-design='classic-r'] :is(.message, .subtitle) { margin-left: 0; text-align: left; }
-
-/* Photo story: quiet passages between the cover and the album. */
-.page[data-design='romantic'] :is(.heading, .title) { justify-content: center; text-align: center; font-size: 22px; }
-.page[data-design='romantic'] .invitationSection { width: calc(100% - 80px); margin-top: 72px; }
-.page[data-design='romantic'] .invitationCopy { font-family: 'Wedding Myeongjo', serif; font-size: 16px; line-height: 2.2; }
-.page[data-design='romantic'] .contactSection { margin-top: 36px; }
-.page[data-design='romantic'] .ceremonySection { padding: 40px 24px; background: var(--paper-soft); }
-.page[data-design='romantic'] .ceremonyContent { font-family: 'Wedding Myeongjo', serif; font-size: 18px; gap: 10px; }
-.page[data-design='romantic'] .ceremonyContent .venueName { margin-top: 18px; font-size: 24px; }
-
-/* Formal: the ceremony becomes a printed invitation inside the paper. */
-.page[data-design='gyeol'] :is(.heading, .title) { justify-content: center; text-align: center; gap: 14px; letter-spacing: .04em; }
-.page[data-design='gyeol'] .invitationCopy { line-height: 2.25; }
-.page[data-design='gyeol'] .ceremonySection { padding: 40px 20px; border: 1px solid var(--line); }
-.page[data-design='gyeol'] .ceremonyContent { gap: 12px; font-size: 17px; }
-.page[data-design='gyeol'] .ceremonyContent .venueName { margin-block: 16px; font-size: 24px; }
-.page[data-design='gyeol'] .contactSection { margin-top: 40px; }
-.page[data-design='gyeol'] .contactIdentity { gap: 6px; }
-
 @media (max-width: 359px) {
   .page:not([data-design='simple']) :is(.heading, .title) { font-size: 20px; }
-  .page[data-design='classic-r'] .invitationSection { grid-template-columns: 1fr; gap: 24px; }
-  .page[data-design='romantic'] .invitationSection { width: calc(100% - 48px); }
-  .page[data-design='emotional'] .ceremonyContent { grid-template-columns: 1fr; }
 }
-
-/* Display faces carry the invitation; practical information uses clear Gothic text. */
 .page :is(.invitationCopy, .invitationAuthor, .scheduleContent, .address, .travelNote,
   .storedSection, .message, .subtitle, .accountRow, .accountHolder, .commentMessage,
   .contactIdentity strong, .authorName) { font-size: 16px; }
@@ -394,19 +327,16 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page .dateSection strong { font-size: 22px; }
 .page .dateSection [aria-label$='달력'] span { font-size: 14px; }
 .page .invitationCopy { max-width: 340px; line-height: 2; }
-.page[data-design='classic-r'] .invitationCopy { max-width: none; }
 .page :is(.message, .subtitle, .commentMessage, .storedSection) { line-height: 1.9; }
 .page .accountRow { overflow-wrap: anywhere; }
 .page .ceremonyContent { font-size: 16px; }
-
-/* Simple invitation: clear facts and familiar controls on neutral paper. */
 .page[data-design='simple'] {
   --paper: #faf9f6; --paper-soft: #f4f4f4; --ink: #282725; --muted: #716e69;
   --accent: #514c44; --line: #e6e2dc; --control-line: #888888; --focus: #514c44;
   --section-space: 56px; font-size: 15px; padding-bottom: 40px;
 }
 :global(body):has(.page[data-design='simple']) { background: #faf9f6; }
-:global(html):has(.page[data-design='simple']) { --paper: #faf9f6; --ink: #282725; --wedding-invitation-width: 430px; }
+:global(html):has(.page[data-design='simple']) { --paper: #faf9f6; --ink: #282725; }
 .page[data-design='simple'] ::selection { background: var(--line); color: var(--ink); }
 .page[data-design='simple'] :is(.invitationSection, .scheduleSection, .container, .ceremonySection, .transportSection) { width: calc(100% - 48px); margin-top: 56px; padding: 0; text-align: center; }
 .page[data-design='simple'] :is(.transportSection, [data-wedding-section='gift'] > .container, [data-wedding-section='guestbook'] > .container) { position: relative; }
@@ -471,367 +401,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 @media (max-width: 359px) {
   .page[data-design='simple'] :is(.invitationSection, .scheduleSection, .container, .ceremonySection, .transportSection, .contactSection, .quickLinks) { width: calc(100% - 40px); }
 }
-
-/* Modern editorial: numbered sections, precise grids and two dark anchors. */
-.page[data-design='classic-r'] {
-  --paper: #ffffff; --paper-soft: #f5f4ef; --ink: #252523; --muted: #6f6f69;
-  --accent: #191917; --line: #d9d9d4; --control-line: #85857e; --focus: #191917;
-  --section-space: 64px; --editorial-gutter: 48px;
-  counter-reset: modern-section; font-family: var(--font-sans); font-size: 15px; padding-bottom: 56px;
-}
-:global(body):has(.page[data-design='classic-r']) { background: #f3f3f1; }
-.page[data-design='classic-r'] ::selection { background: #deded8; color: #191917; }
-.page[data-design='classic-r'] :is(.invitationSection, .scheduleSection, .container, .transportSection) { width: calc(100% - 48px); margin-top: var(--section-space); padding: 0; text-align: left; }
-.page[data-design='classic-r'] .invitationSection { display: block; }
-.page[data-design='classic-r'] :is(.heading, .title), .page[data-design='classic-r'] .invitationSection .heading {
-  position: relative; display: block; min-height: 50px; padding: 18px 0 0 var(--editorial-gutter); margin: 0 0 24px;
-  counter-increment: modern-section; font-family: var(--font-sans); font-size: 22px; font-weight: 500; line-height: 1.5; letter-spacing: -.03em; text-align: left;
-}
-.page[data-design='classic-r'] :is(.heading, .title)::before { content: counter(modern-section, decimal-leading-zero); position: absolute; top: 0; left: 0; font-family: 'Wedding Myeongjo', serif; font-size: 34px; font-weight: 400; line-height: 1.5; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.page[data-design='classic-r'] :is(.heading, .title)::after { position: absolute; top: 0; left: var(--editorial-gutter); display: block; height: auto; width: auto; background: none; color: var(--muted); font-size: 11px; letter-spacing: .12em; line-height: 1.6; }
-.page[data-design='classic-r'] .invitationSection .heading::after { content: 'INVITATION'; }
-.page[data-design='classic-r'] [data-wedding-section='gallery'] .title::after { content: 'GALLERY'; }
-.page[data-design='classic-r'] .ceremonySection > .heading::after { content: 'THE WEDDING DAY'; }
-.page[data-design='classic-r'] .scheduleSection .heading::after { content: 'LOCATION'; }
-/* Practical information shares one left edge, without editorial labels. */
-.page[data-design='classic-r'] :is(.transportSection, [data-wedding-section='gift'], [data-wedding-section='guestbook']) :is(.heading, .title) { min-height: 0; padding: 0; margin-bottom: 16px; counter-increment: none; }
-.page[data-design='classic-r'] :is(.transportSection, [data-wedding-section='gift'], [data-wedding-section='guestbook']) :is(.heading, .title)::before,
-.page[data-design='classic-r'] :is(.transportSection, [data-wedding-section='gift'], [data-wedding-section='guestbook']) :is(.heading, .title)::after { content: none; }
-.page[data-design='classic-r'] .quickLinks { width: calc(100% - 48px); padding: 8px 0; margin: 0 auto; gap: 8px; }
-.page[data-design='classic-r'] .quickLinks a { font-size: 13px; min-height: 48px; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='classic-r'] .invitationCopy { max-width: none; margin: 0; font-size: 15px; line-height: 2; }
-.page[data-design='classic-r'] .invitationCopy .invitationAuthor { margin-top: 24px; font-size: 14px; color: var(--muted); }
-.page[data-design='classic-r'] .contactSection { margin-top: 24px; }
-.page[data-design='classic-r'] :is(.disclosureSummary, .accountSummary, .formSummary, .copyButton) { min-height: 48px; font-size: 14px; font-weight: 500; background: transparent; border: 0; padding: 12px 0; justify-content: space-between; text-align: left; }
-.page[data-design='classic-r'] .contactSection > summary { padding-inline: 16px; background: var(--paper-soft); }
-.page[data-design='classic-r'] :is(.guideDisclosure, .accountSection) > summary { padding-inline: 0 4px; }
-.page[data-design='classic-r'] :is(.guideDisclosure, .accountSection) > summary::after { flex-shrink: 0; }
-.page[data-design='classic-r'] .ceremonySection {
-  --ink: #f5f4ef; --muted: #b9b9b1; --accent: #f5f4ef; --focus: #f5f4ef; --control-line: #85857e;
-  width: 100%; margin-top: var(--section-space); padding: 40px 24px; background: #191917; color: var(--ink);
-}
-.page[data-design='classic-r'] .ceremonyContent { grid-template-columns: minmax(0, 1fr); margin-left: 0; font-size: 16px; gap: 8px; text-align: left; }
-.page[data-design='classic-r'] :is(.ceremonyContent, .scheduleContent) > * { min-width: 0; overflow-wrap: anywhere; }
-.page[data-design='classic-r'] .photoDate { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 4px 12px; }
-.page[data-design='classic-r'] .photoDate span { font-size: 14px; color: var(--muted); }
-.page[data-design='classic-r'] .photoDate span:first-child { grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
-.page[data-design='classic-r'] .photoDate strong { font-family: 'Wedding Myeongjo', serif; font-weight: 400; font-size: 34px; line-height: 1.4; font-variant-numeric: tabular-nums; }
-.page[data-design='classic-r'] .ceremonyContent .venueName { font-family: var(--font-sans); font-size: 20px; font-weight: 500; line-height: 1.6; margin-top: 16px; word-break: keep-all; }
-.page[data-design='classic-r'] .ceremonySection > button { min-height: 48px; font-size: 14px; text-align: left; padding-inline: 16px; }
-.page[data-design='classic-r'] .calendarDisclosure > summary { border: 1px solid var(--control-line); padding-inline: 16px; color: var(--ink); }
-.page[data-design='classic-r'] .dateSection {
-  --ink: #252523; --muted: #6f6f69; --accent: #191917; --focus: #191917;
-  color: var(--ink); background: #f5f4ef; width: 100%; max-width: none; padding: 24px 12px;
-}
-.page[data-design='classic-r'] .dateSection .heading { counter-increment: none; padding: 0; min-height: 0; color: var(--ink); }
-.page[data-design='classic-r'] .dateSection .heading::before, .page[data-design='classic-r'] .dateSection .heading::after { content: none; }
-.page[data-design='classic-r'] .scheduleContent { grid-template-columns: minmax(0, 1fr); margin-left: 0; gap: 8px; font-size: 15px; }
-.page[data-design='classic-r'] .scheduleContent .venueName { font-family: var(--font-sans); font-size: 20px; font-weight: 500; text-wrap: pretty; }
-.page[data-design='classic-r'] :is(.address, .venuePhone, .travelNote) { font-size: 14px; }
-.page[data-design='classic-r'] .venuePhone { justify-content: flex-start; }
-.page[data-design='classic-r'] .travelNote { margin: 12px 0 0; }
-.page[data-design='classic-r'] .guideDisclosure { margin-top: 0; }
-.page[data-design='classic-r'] .transportSection { margin-top: 40px; }
-.page[data-design='classic-r'] .storedSection { padding-top: 24px; font-size: 15px; }
-.page[data-design='classic-r'] .storedSection > div { gap: 24px; }
-.page[data-design='classic-r'] .storedSection > div > div { gap: 12px; padding: 0; }
-.page[data-design='classic-r'] .storedSection h3 { font-size: 16px; font-weight: 500; }
-.page[data-design='classic-r'] .storedSection li { grid-template-columns: minmax(0, 72px) minmax(0, 1fr); column-gap: 16px; }
-.page[data-design='classic-r'] .storedSection li > :only-child { grid-column: 1 / -1; }
-.page[data-design='classic-r'] .storedSection li span { color: var(--muted); }
-.page[data-design='classic-r'] :is(.message, .subtitle) { max-width: none; margin: 0 0 20px; font-size: 15px; line-height: 1.9; text-align: left; }
-.page[data-design='classic-r'] .accountsContainer { gap: 4px; }
-.page[data-design='classic-r'] .accountCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 16px; padding: 20px 0; }
-.page[data-design='classic-r'] .accountRow { display: grid; gap: 2px; font-size: 14px; }
-.page[data-design='classic-r'] .accountHolder { font-size: 15px; margin-bottom: 6px; }
-.page[data-design='classic-r'] .accountNumber { color: var(--ink); }
-.page[data-design='classic-r'] .copyButton { text-decoration: underline; text-underline-offset: 5px; font-size: 13px; }
-.page[data-design='classic-r'] .contactIdentity strong { font-size: 15px; }
-.page[data-design='classic-r'] .formSummary { padding-inline: 16px; justify-content: space-between; background: var(--ink); color: var(--paper); }
-.page[data-design='classic-r'] .commentsList { margin-top: 32px; }
-.page[data-design='classic-r'] .commentsGrid { counter-reset: modern-message; gap: 28px; margin-top: 24px; }
-.page[data-design='classic-r'] .commentItem { position: relative; counter-increment: modern-message; padding: 0 0 0 var(--editorial-gutter); }
-.page[data-design='classic-r'] .commentItem::before { content: counter(modern-message, decimal-leading-zero); position: absolute; left: 0; top: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.page[data-design='classic-r'] .commentHeader { justify-content: flex-start; gap: 4px 12px; }
-.page[data-design='classic-r'] :is(.commentsCount, .commentsCount strong, .pageInfo, .commentDate, .refreshButton) { font-size: 13px; }
-.page[data-design='classic-r'] .authorName { font-size: 14px; font-weight: 500; }
-.page[data-design='classic-r'] .commentMessage { margin: 10px 0 0; font-size: 16px; line-height: 1.9; }
-.page[data-design='classic-r'] :is(.pageNumber, .pageButton) { border: 0; min-width: 44px; min-height: 44px; padding: 6px; font-size: 13px; background: transparent; }
-.page[data-design='classic-r'] :is(.active, .pageButtonActive) { background: var(--accent); color: white; }
-@media (max-width: 359px) {
-  .page[data-design='classic-r'] { --editorial-gutter: 44px; }
-  .page[data-design='classic-r'] :is(.invitationSection, .scheduleSection, .container, .transportSection, .contactSection, .quickLinks) { width: calc(100% - 40px); }
-  .page[data-design='classic-r'] .ceremonySection { padding-inline: 20px; }
-  .page[data-design='classic-r'] :is(.invitationCopy, .scheduleContent, .message, .subtitle) { margin-left: 0; }
-  .page[data-design='classic-r'] :is(.heading, .title), .page[data-design='classic-r'] .invitationSection .heading { font-size: 20px; }
-  .page[data-design='classic-r'] .storedSection li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-}
-
-/* Photo story: one album leads into calm, closely grouped practical information. */
-.page[data-design='romantic'] {
-  --paper: #faf8f4; --paper-soft: #f1eae0; --ink: #2c2925; --muted: #70695f;
-  --accent: #292723; --line: #ddd7ce; --control-line: #91887a; --focus: #514a42;
-  --section-space: 56px; font-size: 15px; padding-bottom: 40px;
-}
-:global(body):has(.page[data-design='romantic']) { background: #eeece8; }
-.page[data-design='romantic'] :is(.invitationSection, .scheduleSection, .container, .transportSection) { width: calc(100% - 48px); margin-top: 56px; padding: 0; }
-.page[data-design='romantic'] :is(.heading, .title) { display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: 'Wedding Myeongjo', serif; font-size: 21px; font-weight: 400; line-height: 1.6; margin-bottom: 22px; }
-.page[data-design='romantic'] :is(.heading, .title)::before { font-family: 'Gyeol Brush', cursive; font-size: 23px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-.page[data-design='romantic'] .invitationSection .heading::before { content: 'Invitation'; }
-.page[data-design='romantic'] .quickLinks { width: 100%; margin: 0; gap: 8px; padding: 12px 24px; background: var(--paper); }
-.page[data-design='romantic'] .quickLinks a { font-size: 13px; min-height: 48px; padding-inline: 4px; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='romantic'] .invitationCopy { max-width: 310px; font-family: 'Wedding Myeongjo', serif; font-size: 16px; font-weight: 400; line-height: 2; }
-.page[data-design='romantic'] .invitationCopy .invitationAuthor { margin-top: 24px; font-family: var(--font-sans); font-size: 14px; color: var(--muted); }
-.page[data-design='romantic'] .contactSection { width: calc(100% - 48px); margin-top: 24px; }
-.page[data-design='romantic'] :is(.disclosureSummary, .accountSummary, .formSummary, .copyButton) { min-height: 48px; font-size: 14px; font-weight: 500; background: transparent; color: var(--ink); border-color: var(--control-line); }
-.page[data-design='romantic'] .contactSection > summary { border: 0; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='romantic'] [data-wedding-section='gallery'] .container { width: calc(100% - 24px); }
-.page[data-design='romantic'] .ceremonySection { width: 100%; margin-top: 48px; padding: 36px 24px; background: var(--paper-soft); }
-.page[data-design='romantic'] .ceremonyContent { grid-template-columns: minmax(0, 1fr); gap: 8px; font-family: var(--font-sans); font-size: 16px; }
-.page[data-design='romantic'] :is(.ceremonyContent, .scheduleContent) > * { min-width: 0; overflow-wrap: anywhere; }
-.page[data-design='romantic'] .photoDate { display: grid; grid-template-columns: max-content max-content; justify-content: center; align-items: baseline; gap: 4px 10px; font-variant-numeric: tabular-nums; }
-.page[data-design='romantic'] .photoDate span:first-child { grid-column: 1 / -1; font-size: 15px; color: var(--muted); }
-.page[data-design='romantic'] .photoDate strong { font-family: 'Wedding Myeongjo', serif; font-size: 34px; font-weight: 400; line-height: 1.35; }
-.page[data-design='romantic'] .photoDate span:last-child { font-size: 14px; color: var(--muted); }
-.page[data-design='romantic'] .ceremonyContent .venueName { font-family: var(--font-sans); font-size: 20px; font-weight: 500; margin-top: 12px; line-height: 1.7; }
-.page[data-design='romantic'] .ceremonySection > button { min-height: 48px; width: auto; padding: 12px 16px; margin-inline: auto; font-size: 14px; background: transparent; color: var(--ink); border: 0; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='romantic'] .calendarDisclosure > summary { border: 0; padding-inline: 0; }
-.page[data-design='romantic'] .scheduleSection { margin-top: 44px; }
-.page[data-design='romantic'] .scheduleContent { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 20px; font-size: 15px; }
-.page[data-design='romantic'] .scheduleContent .venueName { font-family: var(--font-sans); font-size: 20px; font-weight: 500; }
-.page[data-design='romantic'] :is(.address, .venuePhone, .travelNote) { font-size: 14px; }
-.page[data-design='romantic'] .travelNote { margin: 14px 0 0; text-align: center; }
-.page[data-design='romantic'] .transportSection { margin-top: 32px; }
-.page[data-design='romantic'] .guideDisclosure > summary { border: 0; padding-inline: 0; background: transparent; }
-.page[data-design='romantic'] .storedSection { padding-top: 24px; font-family: var(--font-sans); font-size: 15px; }
-.page[data-design='romantic'] .storedSection > div { gap: 24px; }
-.page[data-design='romantic'] .storedSection > div > div { padding: 0; gap: 12px; }
-.page[data-design='romantic'] .storedSection h3 { font-size: 16px; }
-.page[data-design='romantic'] .storedSection li { gap: 6px; }
-.page[data-design='romantic'] .storedSection li span { color: var(--muted); }
-.page[data-design='romantic'] :is(.message, .subtitle) { max-width: 300px; margin: 0 auto 24px; font-size: 15px; line-height: 1.9; }
-.page[data-design='romantic'] .accountsContainer { gap: 4px; }
-.page[data-design='romantic'] .accountSummary { justify-content: space-between; padding: 12px 4px 12px 0; border: 0; background: transparent; }
-.page[data-design='romantic'] .accountCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 20px 0; }
-.page[data-design='romantic'] .accountRow { display: grid; gap: 2px; font-size: 14px; }
-.page[data-design='romantic'] .accountHolder { margin-bottom: 6px; font-size: 15px; }
-.page[data-design='romantic'] .accountNumber { color: var(--ink); }
-.page[data-design='romantic'] .copyButton { padding: 10px 0; border: 0; font-size: 13px; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='romantic'] .contactIdentity strong { font-size: 15px; }
-.page[data-design='romantic'] .formSummary { background: var(--accent); color: white; border-color: var(--accent); }
-.page[data-design='romantic'] .commentsHeader { gap: 8px; }
-.page[data-design='romantic'] :is(.commentsCount, .commentsCount strong, .pageInfo, .commentDate, .refreshButton) { font-size: 12px; }
-.page[data-design='romantic'] .commentsGrid { gap: 28px; margin-top: 24px; }
-.page[data-design='romantic'] .commentItem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0; }
-.page[data-design='romantic'] .commentHeader { display: contents; }
-.page[data-design='romantic'] .commentAuthor { order: 1; }
-.page[data-design='romantic'] .commentHeader > div:last-child { order: 2; }
-.page[data-design='romantic'] .authorName { font-size: 13px; font-weight: 500; color: var(--muted); }
-.page[data-design='romantic'] .commentMessage { order: 0; margin: 0 0 6px; font-family: 'Wedding Myeongjo', serif; font-size: 16px; font-weight: 400; line-height: 1.9; }
-.page[data-design='romantic'] .refreshButton { background: transparent; }
-.page[data-design='romantic'] :is(.pageNumber, .pageButton) { border: 0; min-width: 44px; min-height: 44px; padding: 6px; font-size: 13px; background: transparent; }
-.page[data-design='romantic'] :is(.active, .pageButtonActive) { background: var(--accent); color: white; }
-@media (max-width: 359px) {
-  .page[data-design='romantic'] :is(.invitationSection, .scheduleSection, .container, .transportSection, .contactSection) { width: calc(100% - 40px); }
-  .page[data-design='romantic'] :is(.ceremonySection, .quickLinks) { padding-inline: 20px; }
-  .page[data-design='romantic'] .invitationCopy { font-size: 15px; }
-}
-
-/* Classic print: Korean names and dates carry the quiet paper invitation. */
-.page[data-design='gyeol'] {
-  --paper: #f6f0e5; --paper-soft: #fbf8f2; --ink: #302b26; --muted: #70665c;
-  --accent: #57493c; --line: #d8c8b4; --control-line: #96816a; --focus: #57493c;
-  --input-surface: #fbf8f2;
-  --section-space: 56px; font-size: 15px; padding-bottom: 40px;
-}
-:global(body):has(.page[data-design='gyeol']) { background: #eeece8; }
-.page[data-design='gyeol'] :is(.invitationSection, .scheduleSection, .container, .transportSection) { width: 100%; margin-top: 0; padding: 56px 24px 0; }
-.page[data-design='gyeol'] .invitationSection { background: var(--paper-soft); padding-top: 48px; padding-bottom: 32px; }
-.page[data-design='gyeol'] :is(.heading, .title) { flex-direction: column; gap: 0; margin-bottom: 24px; font-family: 'Wedding Myeongjo', serif; font-size: 21px; font-weight: 400; line-height: 1.6; letter-spacing: .02em; }
-.page[data-design='gyeol'] :is(.heading, .title)::before,
-.page[data-design='gyeol'] :is(.heading, .title)::after { content: none; }
-.page[data-design='gyeol'] .quickLinks { width: 100%; margin: 0; padding: 8px 24px; gap: 8px; background: var(--paper-soft); }
-.page[data-design='gyeol'] .quickLinks a { font-size: 14px; text-decoration: underline; text-underline-offset: 5px; min-height: 48px; padding-inline: 0; color: var(--accent); }
-.page[data-design='gyeol'] .invitationCopy { max-width: 320px; font-family: 'Wedding Myeongjo', serif; font-size: 15px; font-weight: 400; line-height: 2.1; }
-.page[data-design='gyeol'] .invitationCopy .invitationAuthor { margin-top: 24px; font-size: 14px; color: var(--muted); }
-.page[data-design='gyeol'] .classicFamilies { display: grid; gap: 12px; margin-top: 32px; font-size: 14px; color: var(--muted); line-height: 1.9; white-space: normal; }
-.page[data-design='gyeol'] .classicFamilies p { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .55fr); align-items: baseline; gap: 8px; }
-.page[data-design='gyeol'] .classicFamilies span { min-width: 0; text-align: right; }
-.page[data-design='gyeol'] .classicFamilies strong { min-width: 0; color: var(--ink); font-size: 17px; font-weight: 400; text-align: left; }
-.page[data-design='gyeol'] .contactSection { width: 100%; margin: 0; padding: 0 24px 32px; background: var(--paper-soft); }
-.page[data-design='gyeol'] :is(.disclosureSummary, .accountSummary, .formSummary, .copyButton) { min-height: 48px; font-size: 14px; font-weight: 500; color: var(--accent); background: transparent; border: 0; }
-.page[data-design='gyeol'] :is(.disclosureSummary, .accountSummary, .formSummary)::after { flex-shrink: 0; }
-.page[data-design='gyeol'] .disclosureSummary { padding: 12px 0; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='gyeol'] .contactList { margin-top: 16px; }
-.page[data-design='gyeol'] .contactList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.page[data-design='gyeol'] .contactIdentity { min-width: 0; gap: 4px; }
-.page[data-design='gyeol'] .ceremonySection { position: relative; width: calc(100% - 48px); margin-top: 56px; padding: 32px 20px; border: 1px solid var(--line); outline: 1px solid var(--line); outline-offset: -6px; background: var(--paper-soft); }
-.page[data-design='gyeol'] .ceremonyContent { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; font-family: 'Wedding Myeongjo', serif; font-size: 15px; }
-.page[data-design='gyeol'] :is(.ceremonyContent, .scheduleContent) > * { min-width: 0; overflow-wrap: anywhere; }
-.page[data-design='gyeol'] .ceremonyContent .venueName { margin: 0; font-family: 'Wedding Myeongjo', serif; font-size: 20px; font-weight: 400; line-height: 1.7; }
-.page[data-design='gyeol'] .classicDate { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; color: var(--ink); }
-.page[data-design='gyeol'] .classicDate > span { min-width: 0; font-family: var(--font-sans); font-size: 15px; color: var(--muted); }
-.page[data-design='gyeol'] .classicDate strong { min-width: 0; font-size: 34px; font-weight: 400; line-height: 1.4; letter-spacing: -.02em; }
-.page[data-design='gyeol'] .classicDate .classicDateTime { display: flex; justify-content: center; flex-wrap: wrap; column-gap: 8px; color: var(--ink); }
-.page[data-design='gyeol'] .ceremonySection > button { min-height: 48px; margin-top: 0; padding: 10px 12px; background: transparent; border: 0; color: var(--ink); font-family: var(--font-sans); font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='gyeol'] .calendarDisclosure > summary { color: var(--muted); text-decoration: none; }
-.page[data-design='gyeol'] .calendarDisclosure { margin-top: 8px; }
-.page[data-design='gyeol'] .dateSection { margin-top: 16px; padding-inline: 0; }
-.page[data-design='gyeol'] :is(.scheduleSection, .transportSection, [data-wedding-section='gift'], [data-wedding-section='guestbook']) :is(.heading, .title) { align-items: flex-start; text-align: left; }
-.page[data-design='gyeol'] :is(.scheduleSection, .transportSection, .storedSection) { text-align: left; }
-.page[data-design='gyeol'] .scheduleContent { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; font-family: var(--font-sans); }
-.page[data-design='gyeol'] .scheduleContent .venueName { font-family: 'Wedding Myeongjo', serif; font-size: 20px; font-weight: 400; text-wrap: wrap; }
-.page[data-design='gyeol'] :is(.address, .venuePhone) { font-size: 14px; }
-.page[data-design='gyeol'] .venuePhone { justify-self: start; justify-content: flex-start; }
-.page[data-design='gyeol'] .travelNote { font-size: 14px; text-align: left; margin: 16px 0 0; }
-.page[data-design='gyeol'] .transportSection { padding-top: 32px; }
-.page[data-design='gyeol'] .guideDisclosure > summary { justify-content: space-between; text-align: left; }
-.page[data-design='gyeol'] .storedSection { padding-top: 24px; font-size: 15px; }
-.page[data-design='gyeol'] .storedSection > div { gap: 24px; }
-.page[data-design='gyeol'] .storedSection > div > div { padding: 0; gap: 12px; }
-.page[data-design='gyeol'] .storedSection h3 { font-size: 16px; }
-.page[data-design='gyeol'] .storedSection li { gap: 8px; }
-.page[data-design='gyeol'] .storedSection li span { color: var(--muted); }
-.page[data-design='gyeol'] :is(.message, .subtitle) { margin: 0 0 24px; max-width: none; font-family: var(--font-sans); font-size: 15px; line-height: 1.9; text-align: left; }
-.page[data-design='gyeol'] [data-wedding-section='gift'] .container { padding-top: 64px; }
-.page[data-design='gyeol'] [data-wedding-section='guestbook'] .container { padding-top: 72px; }
-.page[data-design='gyeol'] .accountsContainer { gap: 8px; }
-.page[data-design='gyeol'] .accountSummary { justify-content: space-between; padding: 12px 0; color: var(--ink); font-size: 15px; text-align: left; text-decoration: none; }
-.page[data-design='gyeol'] .accountCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; align-items: start; }
-.page[data-design='gyeol'] .accountRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 14px; }
-.page[data-design='gyeol'] .accountHolder { margin-bottom: 8px; font-size: 15px; }
-.page[data-design='gyeol'] .accountNumber { color: var(--ink); }
-.page[data-design='gyeol'] .copyButton { padding: 10px 0; font-size: 13px; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='gyeol'] .contactIdentity strong { font-size: 14px; }
-.page[data-design='gyeol'] .formDisclosure { margin-top: 24px; }
-.page[data-design='gyeol'] .formSummary { justify-content: space-between; padding: 12px 0; color: var(--ink); font-size: 15px; text-align: left; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='gyeol'] .formContainer { margin-top: 16px; }
-.page[data-design='gyeol'] .submitButton { background: var(--accent); border: 0; }
-.page[data-design='gyeol'] .commentsHeader { gap: 8px; }
-.page[data-design='gyeol'] :is(.commentsCount, .commentsCount strong, .pageInfo, .commentDate, .refreshButton) { font-size: 12px; }
-.page[data-design='gyeol'] .commentsGrid { gap: 28px; margin-top: 16px; }
-.page[data-design='gyeol'] .commentItem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0; }
-.page[data-design='gyeol'] .commentHeader { display: contents; }
-.page[data-design='gyeol'] .commentAuthor { order: 0; }
-.page[data-design='gyeol'] .commentHeader > div:last-child { order: 2; }
-.page[data-design='gyeol'] .authorName { font-size: 14px; font-weight: 500; }
-.page[data-design='gyeol'] .commentMessage { order: 1; font-size: 15px; margin: 0; line-height: 1.9; }
-.page[data-design='gyeol'] .refreshButton { padding-inline: 0; background: transparent; }
-.page[data-design='gyeol'] :is(.pageNumber, .pageButton) { border: 0; min-width: 44px; min-height: 44px; padding: 6px; font-size: 13px; background: transparent; }
-.page[data-design='gyeol'] :is(.active, .pageButtonActive) { color: white; background: var(--accent); }
-@media (max-width: 359px) {
-  .page[data-design='gyeol'] :is(.invitationSection, .scheduleSection, .container, .transportSection, .contactSection, .quickLinks) { padding-inline: 20px; }
-  .page[data-design='gyeol'] .ceremonySection { width: calc(100% - 40px); padding-inline: 16px; }
-  .page[data-design='gyeol'] .classicFamilies p { grid-template-columns: minmax(0, 1fr) minmax(0, .65fr); }
-}
-
-/* Garden letter: a personal note followed by calm, practical information. */
-.page[data-design='emotional'] {
-  --paper: #faf9f5; --paper-soft: #eef1e8; --ink: #2f342d; --muted: #626b5e;
-  --accent: #536649; --line: #cfd5c8; --control-line: #7a8671; --focus: #4f6149;
-  --section-space: 56px;
-  font-size: 15px;
-}
-:global(body):has(.page[data-design='emotional']) { background-color: #f3f4ef; }
-:global(html):has(.page[data-design='emotional']) { --paper: #faf9f5; --ink: #2f342d; }
-.page[data-design='emotional'] :is(.invitationSection, .scheduleSection, .container, .transportSection) {
-  width: calc(100% - 48px); margin-top: 56px; padding: 0; text-align: left;
-}
-.page[data-design='emotional'] :is(.heading, .title) {
-  display: block; margin-bottom: 24px; font-family: 'Gyeol Dodum', var(--font-sans); font-size: 20px; font-weight: 400; line-height: 1.6; text-align: left;
-}
-.page[data-design='emotional'] :is(.heading, .title)::before,
-.page[data-design='emotional'] :is(.heading, .title)::after { content: none; }
-.page[data-design='emotional'] .quickLinks {
-  width: calc(100% - 48px); margin: 8px auto 0; padding: 8px 0; gap: 8px; flex-wrap: nowrap;
-}
-.page[data-design='emotional'] .quickLinks a {
-  min-width: 0; flex-direction: column; gap: 6px; padding: 8px 4px; min-height: 64px;
-  font-size: 13px; color: var(--accent); text-decoration: none;
-}
-.page[data-design='emotional'] .invitationSection { margin-top: 44px; }
-.page[data-design='emotional'] .invitationCopy { max-width: none; margin: 0; font-family: 'Gyeol Dodum', var(--font-sans); font-size: 16px; font-weight: 400; line-height: 2.05; text-align: left; }
-.page[data-design='emotional'] .invitationCopy .invitationAuthor { margin-top: 24px; font-size: 15px; color: var(--muted); text-align: right; }
-.page[data-design='emotional'] .contactSection { margin-top: 20px; }
-.page[data-design='emotional'] :is(.disclosureSummary, .accountSummary, .formSummary) {
-  min-height: 48px; padding: 12px 0; border: 0; background: transparent;
-  font-size: 14px; font-weight: 500; color: var(--accent); text-align: left;
-}
-.page[data-design='emotional'] :is(.disclosureSummary, .accountSummary, .formSummary)::after { flex-shrink: 0; }
-.page[data-design='emotional'] .disclosureSummary { justify-content: space-between; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='emotional'] .contactList { margin-top: 12px; }
-.page[data-design='emotional'] .contactList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.page[data-design='emotional'] .contactIdentity { min-width: 0; gap: 4px; }
-.page[data-design='emotional'] .ceremonySection { width: 100%; margin-top: 56px; padding: 32px 24px 24px; background: var(--paper-soft); text-align: left; }
-.page[data-design='emotional'] .ceremonyContent { display: grid; grid-template-columns: minmax(0, .65fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 24px; font-size: 18px; line-height: 1.8; text-align: left; }
-.page[data-design='emotional'] :is(.ceremonyContent, .scheduleContent) > * { min-width: 0; overflow-wrap: anywhere; }
-.page[data-design='emotional'] .gardenDate { display: grid; gap: 8px; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-.page[data-design='emotional'] .gardenDate > span { font-family: var(--font-sans); font-size: 14px; color: var(--muted); }
-.page[data-design='emotional'] .gardenDate strong { font-size: 32px; font-weight: 500; line-height: 1.3; letter-spacing: -.02em; }
-.page[data-design='emotional'] .gardenDetails { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; font-weight: 500; }
-.page[data-design='emotional'] .gardenDateTime { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.page[data-design='emotional'] :is(.gardenDetails, .gardenDateTime) > * { min-width: 0; overflow-wrap: anywhere; }
-.page[data-design='emotional'] .ceremonyContent .venueName { margin: 0; font-family: var(--font-sans); font-size: 18px; font-weight: 500; line-height: 1.7; }
-.page[data-design='emotional'] .ceremonySection > button { min-height: 48px; margin: 0; padding: 12px 0; border: 0; background: transparent; color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='emotional'] .calendarDisclosure { margin-top: 0; }
-.page[data-design='emotional'] .dateSection { margin-top: 16px; padding: 16px 0 0; }
-.page[data-design='emotional'] .dateSection [aria-current='date'] { border-radius: 0; }
-.page[data-design='emotional'] .scheduleContent { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 20px; text-align: left; }
-.page[data-design='emotional'] .scheduleContent .venueName { font-family: var(--font-sans); font-size: 18px; font-weight: 500; text-wrap: wrap; }
-.page[data-design='emotional'] .address { font-size: 15px; line-height: 1.8; }
-.page[data-design='emotional'] .venuePhone { justify-self: start; justify-content: flex-start; min-height: 48px; font-size: 14px; }
-.page[data-design='emotional'] .travelNote { margin: 16px 0 0; font-size: 15px; line-height: 1.9; text-align: left; }
-.page[data-design='emotional'] .guideSummary { margin: 12px 0 0; font-size: 14px; line-height: 1.8; color: var(--muted); }
-.page[data-design='emotional'] .storedSection { padding-top: 24px; font-size: 15px; }
-.page[data-design='emotional'] .storedSection > div { gap: 24px; }
-.page[data-design='emotional'] .storedSection > div > div { padding: 0; gap: 12px; }
-.page[data-design='emotional'] .storedSection h3 { font-size: 16px; font-weight: 500; }
-.page[data-design='emotional'] .storedSection li { gap: 8px; }
-.page[data-design='emotional'] .storedSection li span { color: var(--muted); }
-.page[data-design='emotional'] :is(.message, .subtitle) { max-width: none; margin: 0 0 24px; font-size: 15px; line-height: 1.9; text-align: left; }
-.page[data-design='emotional'] .accountsContainer { gap: 12px; }
-.page[data-design='emotional'] .accountSummary { justify-content: flex-start; gap: 10px; font-size: 15px; }
-.page[data-design='emotional'] .accountActionLabel { margin-left: auto; font-size: 13px; color: var(--muted); }
-.page[data-design='emotional'] .accountCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 12px 0; gap: 12px; }
-.page[data-design='emotional'] .accountRow { display: grid; gap: 2px; }
-.page[data-design='emotional'] .accountHolder { margin-bottom: 6px; }
-.page[data-design='emotional'] .accountNumber { color: var(--ink); }
-.page[data-design='emotional'] :is(.accountRow, .accountHolder, .contactIdentity strong) { font-size: 15px; }
-.page[data-design='emotional'] .copyButton { min-height: 48px; padding: 12px 0; border: 0; font-size: 13px; color: var(--accent); text-decoration: underline; text-underline-offset: 5px; }
-.page[data-design='emotional'] .formSummary { justify-content: space-between; padding-inline: 16px; background: var(--accent); color: #fff; }
-.page[data-design='emotional'] .formDisclosure { margin-top: 24px; }
-.page[data-design='emotional'] .formContainer { margin-top: 20px; }
-.page[data-design='emotional'] .submitButton { border: 0; background: var(--accent); }
-.page[data-design='emotional'] .commentsList { margin-top: 28px; }
-.page[data-design='emotional'] .commentsHeader { gap: 8px; align-items: center; }
-.page[data-design='emotional'] :is(.commentsCount, .commentsCount strong, .pageInfo, .commentDate) { font-size: 13px; }
-.page[data-design='emotional'] .refreshButton { min-height: 48px; padding: 12px 0; background: transparent; font-size: 13px; }
-.page[data-design='emotional'] .commentsGrid { gap: 28px; margin-top: 20px; }
-.page[data-design='emotional'] .commentItem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0; }
-.page[data-design='emotional'] .commentHeader { display: contents; }
-.page[data-design='emotional'] .commentAuthor { order: 0; }
-.page[data-design='emotional'] .commentHeader > div:last-child { order: 2; }
-.page[data-design='emotional'] .authorName { font-size: 14px; font-weight: 500; }
-.page[data-design='emotional'] .commentDate { color: var(--muted); }
-.page[data-design='emotional'] .commentMessage { order: 1; margin: 0; font-size: 15px; line-height: 1.9; }
-.page[data-design='emotional'] .pagination { gap: 6px; margin-top: 24px; }
-.page[data-design='emotional'] .pageNumbers { gap: 4px; }
-.page[data-design='emotional'] :is(.pageNumber, .pageButton) { min-width: 44px; min-height: 44px; padding: 7px; border: 0; font-size: 13px; background: transparent; }
-.page[data-design='emotional'] :is(.active, .pageButtonActive) { background: var(--accent); color: white; }
-@media (max-width: 359px) {
-  .page[data-design='emotional'] :is(.invitationSection, .scheduleSection, .container, .transportSection, .contactSection, .quickLinks) { width: calc(100% - 40px); }
-  .page[data-design='emotional'] .ceremonySection { padding-inline: 20px; }
-  .page[data-design='emotional'] .gardenDate strong { font-size: 28px; }
-  .page[data-design='emotional'] .invitationCopy { font-size: 15px; }
-  .page[data-design='emotional'] .pagination { gap: 4px; }
-}
-
-/* Never override the native closed-details privacy boundary with grid styling. */
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) [data-wedding-section='gift'] .accountSection:not([open]) > .accountCard {
-  display: none;
-}
-
-/* Stage 2: shared reading rhythm without changing the individual themes. */
 .page .quickLinks {
   column-gap: clamp(8px, 3vw, 20px);
 }
@@ -856,28 +425,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page .scheduleSection .scheduleContent {
   row-gap: clamp(6px, 1.8vw, 9px);
   margin-bottom: 18px;
-}
-
-/* UI-R08-VISUAL-04: a readable venue/address group separate from map actions. */
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) .scheduleSection .scheduleContent {
-  display: grid;
-  row-gap: clamp(5px, 1.8vw, 8px);
-  min-width: 0;
-  margin-bottom: 16px;
-  padding: 16px clamp(14px, 4.5vw, 20px);
-  border: 1px solid var(--line);
-  background: var(--paper-soft);
-  color: var(--ink);
-  text-align: left;
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) .scheduleSection .scheduleContent .venueName {
-  margin: 0;
-  line-height: 1.5;
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) .scheduleSection .scheduleContent .venuePhone {
-  justify-self: start;
-  justify-content: flex-start;
-  min-height: 44px;
 }
 
 .page .scheduleSection .address {
@@ -923,8 +470,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     padding-inline: 12px;
   }
 }
-
-/* Stage 3: focused refinements for simple and modern wedding paper. */
 .page[data-design='simple'] [data-wedding-section='gallery'] > .container {
   width: calc(100% - 32px);
 }
@@ -941,112 +486,11 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   grid-template-columns: 42px minmax(0, 1fr);
   gap: 12px;
 }
-
-.page[data-design='classic-r'] {
-  --editorial-gutter: 44px;
-}
-.page[data-design='classic-r'] :is(.heading, .title),
-.page[data-design='classic-r'] .invitationSection .heading {
-  min-height: 46px;
-  padding-top: 15px;
-  margin-bottom: 20px;
-  font-size: 21px;
-  line-height: 1.45;
-}
-.page[data-design='classic-r'] :is(.heading, .title)::before {
-  font-size: 30px;
-}
-.page[data-design='classic-r'] :is(.heading, .title)::after {
-  font-size: 13px;
-  line-height: 1.5;
-  letter-spacing: .08em;
-}
-.page[data-design='classic-r'] [data-wedding-section='gallery'] > .container {
-  width: calc(100% - 40px);
-}
-.page[data-design='classic-r'] [data-wedding-section='gallery'] .title {
-  margin-bottom: 18px;
-}
-.page[data-design='classic-r'] .ceremonySection .photoDate {
-  gap: 2px 10px;
-}
-.page[data-design='classic-r'] .ceremonySection .ceremonyContent .venueName {
-  margin-top: 12px;
-  line-height: 1.55;
-}
 @media (max-width: 359px) {
   .page[data-design='simple'] [data-wedding-section='gallery'] > .container {
     width: calc(100% - 24px);
   }
-  .page[data-design='classic-r'] [data-wedding-section='gallery'] > .container {
-    width: calc(100% - 32px);
-  }
 }
-
-/* Stage 4: theme-specific spacing around real wedding content. */
-.page[data-design='romantic'] .invitationSection {
-  margin-top: 48px;
-}
-.page[data-design='romantic'] .ceremonySection {
-  margin-top: 42px;
-  padding-block: 30px;
-}
-.page[data-design='romantic'] .photoDate {
-  gap: 4px 8px;
-}
-.page[data-design='romantic'] .ceremonyContent .venueName {
-  margin-top: 10px;
-  line-height: 1.6;
-}
-
-.page[data-design='gyeol'] .ceremonySection {
-  margin-top: 44px;
-  padding: 26px 20px 22px;
-}
-.page[data-design='gyeol'] .ceremonyContent {
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.page[data-design='gyeol'] .classicDate {
-  gap: 6px;
-}
-.page[data-design='gyeol'] .classicDate > span {
-  color: #655746;
-}
-.page[data-design='gyeol'] .ceremonyContent .venueName {
-  line-height: 1.6;
-}
-.page[data-design='gyeol'] .calendarDisclosure {
-  margin-top: 4px;
-}
-
-.page[data-design='emotional'] .invitationSection {
-  margin-top: 36px;
-}
-.page[data-design='emotional'] .ceremonySection {
-  margin-top: 48px;
-  padding-block: 28px;
-}
-.page[data-design='emotional'] .invitationCopy {
-  line-height: 1.95;
-}
-.page[data-design='emotional'] .ceremonyContent .venueName {
-  line-height: 1.6;
-}
-
-/* P1: shorten only the photo-story gallery path to the ceremony details. */
-.page[data-design='romantic'] [data-wedding-section='gallery'] > .container {
-  margin-top: 36px;
-}
-.page[data-design='romantic'] [data-wedding-section='gallery'] .title {
-  margin-bottom: 16px;
-}
-.page[data-design='romantic'] .ceremonySection {
-  margin-top: 34px;
-}
-
-
-/* UI-07-A-06: scope section hierarchy to public wedding content only. */
 .page [data-wedding-section='contact'] > .disclosureSummary,
 .page [data-wedding-section='ceremony'] .calendarDisclosure > .disclosureSummary,
 .page [data-wedding-section='transport'] .guideDisclosure > .disclosureSummary,
@@ -1129,44 +573,10 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   padding: 4px var(--ui07-panel-padding-inline);
   border: var(--ui07-panel-border);
 }
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) [data-wedding-section='gift'] .accountSection[open] > .accountCard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px 12px;
-  min-width: 0;
-  padding-block: 14px;
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) [data-wedding-section='gift'] .accountInfo {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) [data-wedding-section='gift'] .accountRow {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) [data-wedding-section='gift'] .copyButton {
-  justify-self: end;
-  min-width: 72px;
-  min-height: 44px;
-  padding-inline: 8px;
-  white-space: normal;
-}
-@media (max-width: 359px) {
-  :is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) [data-wedding-section='gift'] .accountCard {
-    gap: 8px;
-  }
-}
 
 .page [data-wedding-section='gift'] .accountSummary {
   width: 100%;
   padding-block: 12px;
-}
-
-.page[data-design='gyeol'] [data-wedding-section='gift'] .accountsContainer {
-  border: 0;
-  background: var(--paper-soft);
 }
 
 .page[data-design='simple'] :is(
@@ -1177,27 +587,12 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   content: none;
 }
 
-.page[data-design='romantic'] [data-wedding-section='contact'] > .disclosureSummary,
-.page[data-design='gyeol'] [data-wedding-section='contact'] > .disclosureSummary,
-.page[data-design='emotional'] [data-wedding-section='contact'] > .disclosureSummary {
-  text-decoration: none;
-}
-
-.page[data-design='romantic'] [data-wedding-section='contact'] .summaryTitle,
-.page[data-design='gyeol'] [data-wedding-section='contact'] .summaryTitle,
-.page[data-design='emotional'] [data-wedding-section='contact'] .summaryTitle {
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
-
 @media (max-width: 359px) {
   .page {
     --ui07-panel-padding-inline: 16px;
     --ui07-action-gap: 8px;
   }
 }
-
-/* UI-07-A-07: accessible disclosure focus */
 .page [data-wedding-section='contact'] > .disclosureSummary:focus-visible,
 .page [data-wedding-section='ceremony'] .calendarDisclosure > .disclosureSummary:focus-visible,
 .page [data-wedding-section='transport'] .guideDisclosure > .disclosureSummary:focus-visible,
@@ -1208,9 +603,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   outline-width: 2px !important;
   outline-offset: 4px;
 }
-
-
-/* UI-07-C: group only available family contacts without duplicate side labels. */
 .page[data-design] [data-wedding-section='contact'] .contactList {
   display: grid;
   gap: 0;
@@ -1279,8 +671,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
-
-/* Both actions remain distinct: local .ics export versus in-page disclosure. */
 .page[data-design] [data-wedding-section='ceremony'] > button,
 .page[data-design] [data-wedding-section='ceremony'] .calendarDisclosure > summary {
   width: 100%;
@@ -1314,12 +704,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   margin-top: 0;
 }
 
-.page[data-design='gyeol'] [data-wedding-section='ceremony'] > button,
-.page[data-design='gyeol'] [data-wedding-section='ceremony'] .calendarDisclosure > summary {
-  border: 0;
-  background: var(--paper);
-}
-
 @media (max-width: 359px) {
   .page[data-design] [data-wedding-section='contact'] .contactList li {
     gap: 8px;
@@ -1338,9 +722,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     padding-inline: 10px;
   }
 }
-
-
-/* UI-08-02: canonical public wedding palette (UI-08-01); scoped to 5 sold themes. */
 .page[data-design='simple'] {
   --paper: #FAF9F6;
   --paper-soft: #F0EDE7;
@@ -1352,81 +733,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   --focus: #514C44;
   --on-accent: #FFFFFF;
 }
-
-.page[data-design='classic-r'] {
-  --paper: #FFFFFF;
-  --paper-soft: #F5F4EF;
-  --ink: #252523;
-  --muted: #6F6F69;
-  --accent: #191917;
-  --line: #D9D9D4;
-  --control-line: #85857E;
-  --focus: #191917;
-  --on-accent: #FFFFFF;
-}
-
-.page[data-design='romantic'] {
-  --paper: #FAF8F4;
-  --paper-soft: #F1EAE0;
-  --ink: #2C2925;
-  --muted: #70695F;
-  --accent: #292723;
-  --line: #DDD7CE;
-  --control-line: #91887A;
-  --focus: #514A42;
-  --on-accent: #FFFFFF;
-}
-
-.page[data-design='gyeol'] {
-  --paper: #F6F0E5;
-  --paper-soft: #FBF8F2;
-  --ink: #302B26;
-  --muted: #70665C;
-  --accent: #57493C;
-  --line: #D8C8B4;
-  --control-line: #96816A;
-  --focus: #57493C;
-  --on-accent: #FFFFFF;
-}
-
-.page[data-design='emotional'] {
-  --paper: #FAF9F5;
-  --paper-soft: #EEF1E8;
-  --ink: #2F342D;
-  --muted: #626B5E;
-  --accent: #536649;
-  --line: #CFD5C8;
-  --control-line: #7A8671;
-  --focus: #4F6149;
-  --on-accent: #FFFFFF;
-}
-
-/* Keep actions, disclosure panels, calendar and guestbook in the active theme. */
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) :is(.disclosureSummary, .accountSummary, .calendarDisclosure > summary, .copyButton, .carouselButton, .pageButton, .pageNumber) {
-  border-color: var(--control-line);
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) :is(.disclosureSummary, .accountSummary, .calendarDisclosure > summary) {
-  background-color: var(--paper);
-  color: var(--ink);
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) :is(.formSummary, .submitButton, .active, .pageButtonActive) {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) :is(.commentItem, .dateSection, .input, .textarea) {
-  color: var(--ink);
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) :is(.input, .textarea) {
-  border-color: var(--control-line);
-  background-color: var(--input-surface, var(--paper));
-}
-:is(.page[data-design='simple'], .page[data-design='classic-r'], .page[data-design='romantic'], .page[data-design='gyeol'], .page[data-design='emotional']) :is(.contactActions a, .copyButton, .returnLinks a) {
-  color: var(--accent);
-}
-
-
-/* UI-09-01 — consistent author/date/message reading order in all five wedding themes. */
 .page [data-wedding-section='guestbook'] .commentsGrid {
   display: grid;
   gap: 12px;
@@ -1484,21 +790,9 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
-.page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem {
-  padding-left: 46px;
-}
-.page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem::before {
-  left: 16px;
-  top: 16px;
-}
 @media (max-width: 359px) {
   .page [data-wedding-section='guestbook'] .commentItem { padding: 14px 12px; }
-  .page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem { padding-left: 42px; }
-  .page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem::before { left: 12px; top: 14px; }
 }
-
-
-/* UI-09-02 — five distinct, flat guestbook cards using the active wedding palette. */
 .page[data-design='simple'] [data-wedding-section='guestbook'] .commentsGrid {
   gap: 12px;
 }
@@ -1512,96 +806,11 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   line-height: 1.85;
 }
 
-.page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentsGrid {
-  gap: 12px;
-}
-.page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem {
-  padding: 18px 16px 18px 52px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-}
-.page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem::before {
-  left: 16px;
-  top: 18px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentMessage {
-  font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.8;
-}
-
-.page[data-design='romantic'] [data-wedding-section='guestbook'] .commentsGrid {
-  gap: 12px;
-}
-.page[data-design='romantic'] [data-wedding-section='guestbook'] .commentItem {
-  padding: 18px 16px;
-  background: var(--paper-soft);
-  border: 1px solid var(--line);
-}
-.page[data-design='romantic'] [data-wedding-section='guestbook'] .commentMessage {
-  margin-top: 12px;
-  font-family: 'Wedding Myeongjo', serif;
-  font-size: 16px;
-  line-height: 2;
-}
-.page[data-design='romantic'] [data-wedding-section='guestbook'] .authorName {
-  color: var(--ink);
-}
-
-.page[data-design='gyeol'] [data-wedding-section='guestbook'] .commentsGrid {
-  gap: 12px;
-}
-.page[data-design='gyeol'] [data-wedding-section='guestbook'] .commentItem {
-  padding: 18px 16px;
-  background: var(--paper-soft);
-  border: 1px solid var(--line);
-}
-.page[data-design='gyeol'] [data-wedding-section='guestbook'] .authorName {
-  font-family: 'Wedding Myeongjo', serif;
-  font-size: 15px;
-}
-.page[data-design='gyeol'] [data-wedding-section='guestbook'] .commentMessage {
-  font-family: 'Wedding Myeongjo', serif;
-  font-size: 16px;
-  line-height: 1.95;
-}
-
-.page[data-design='emotional'] [data-wedding-section='guestbook'] .commentsGrid {
-  gap: 12px;
-}
-.page[data-design='emotional'] [data-wedding-section='guestbook'] .commentItem {
-  padding: 18px 16px;
-  background: var(--paper-soft);
-  border: 1px solid var(--line);
-}
-.page[data-design='emotional'] [data-wedding-section='guestbook'] .authorName {
-  color: var(--accent);
-}
-.page[data-design='emotional'] [data-wedding-section='guestbook'] .commentMessage {
-  font-family: var(--font-sans);
-  line-height: 1.9;
-}
-
 @media (max-width: 359px) {
-  .page[data-design='simple'] [data-wedding-section='guestbook'] .commentItem,
-  .page[data-design='romantic'] [data-wedding-section='guestbook'] .commentItem,
-  .page[data-design='gyeol'] [data-wedding-section='guestbook'] .commentItem,
-  .page[data-design='emotional'] [data-wedding-section='guestbook'] .commentItem {
+  .page[data-design='simple'] [data-wedding-section='guestbook'] .commentItem {
     padding: 16px 12px;
   }
-  .page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem {
-    padding: 16px 12px 16px 44px;
-  }
-  .page[data-design='classic-r'] [data-wedding-section='guestbook'] .commentItem::before {
-    left: 12px;
-    top: 16px;
-  }
 }
-
-
-/* UI-09-03 — unified guestbook writing, refresh and cursor navigation controls. */
 .page [data-wedding-section='guestbook'] .formDisclosure {
   width: 100%;
   margin-top: 22px;
@@ -1715,51 +924,45 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     padding: 8px;
   }
 }
-
-
-/* UI-R01: shared mobile reading rhythm for the five public wedding themes only. */
-.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) {
+.page[data-design='simple'] {
   --r01-content-gutter: clamp(16px, 5.5vw, 24px);
   --r01-readable-width: 35ch;
   --r01-touch-target: 44px;
   --r01-primary-target: 48px;
 }
 
-.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) :is(.invitationCopy, .travelNote, .guideSummary) {
+.page[data-design='simple'] :is(.invitationCopy, .travelNote, .guideSummary) {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
 
-.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) :is(.disclosureSummary, .accountSummary, .formSummary) {
+.page[data-design='simple'] :is(.disclosureSummary, .accountSummary, .formSummary) {
   min-height: var(--r01-primary-target);
   max-width: 100%;
   font-size: max(13px, 0.875rem);
 }
 
-.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) :is(.contactActions a, .copyButton, .refreshButton, .pageButton, .pageNumber, .carouselButton) {
+.page[data-design='simple'] :is(.contactActions a, .copyButton, .refreshButton, .pageButton, .pageNumber, .carouselButton) {
   min-width: var(--r01-touch-target);
   min-height: var(--r01-touch-target);
 }
 
-.page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) :is(.disclosureSummary, .accountSummary, .formSummary, .quickLinks a, .contactActions a, .copyButton, .refreshButton, .pageButton, .pageNumber, .carouselButton):focus-visible {
+.page[data-design='simple'] :is(.disclosureSummary, .accountSummary, .formSummary, .quickLinks a, .contactActions a, .copyButton, .refreshButton, .pageButton, .pageNumber, .carouselButton):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
 @media (max-width: 359px) {
-  .page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks {
+  .page[data-design='simple'] .quickLinks {
     flex-wrap: wrap;
     column-gap: 8px;
   }
-  .page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks a {
+  .page[data-design='simple'] .quickLinks a {
     min-width: 0;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 }
-
-
-/* UI-R02: simple invitation mobile hierarchy; other themes are unchanged. */
 .page[data-design='simple'] .quickLinks {
   display: flex;
   justify-content: center;
@@ -1865,456 +1068,15 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     gap: 8px;
   }
 }
-
-
-/* UI-R03: modern editorial hierarchy, scoped to classic-r only. */
-.page[data-design='classic-r'] .quickLinks {
-  display: flex;
-  width: calc(100% - 40px);
-  max-width: 440px;
-  gap: 8px;
-  padding: 0;
-  margin: 18px auto 0;
-}
-.page[data-design='classic-r'] .quickLinks a {
-  display: inline-flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 66px;
-  padding: 10px 5px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 13px;
-  line-height: 1.4;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.page[data-design='classic-r'] .quickLinks a svg {
-  flex-shrink: 0;
-}
-.page[data-design='classic-r'] .invitationSection {
-  margin-top: 52px;
-}
-.page[data-design='classic-r'] .invitationCopy {
-  max-width: 36ch;
-  line-height: 1.95;
-}
-.page[data-design='classic-r'] .ceremonySection {
-  gap: 14px;
-  margin-top: 48px;
-  padding: 26px clamp(16px, 5vw, 24px);
-  background: #191917;
-  color: var(--on-accent, #fff);
-}
-.page[data-design='classic-r'] .ceremonySection > .heading {
-  color: var(--on-accent, #fff);
-  margin-bottom: 4px;
-}
-.page[data-design='classic-r'] .ceremonySection > .heading::before,
-.page[data-design='classic-r'] .ceremonySection > .heading::after {
-  color: var(--on-accent, #fff);
-}
-.page[data-design='classic-r'] .ceremonySection .ceremonyContent,
-.page[data-design='classic-r'] .ceremonySection .photoDate span,
-.page[data-design='classic-r'] .ceremonySection .photoDate strong,
-.page[data-design='classic-r'] .ceremonySection .venueName {
-  color: var(--on-accent, #fff);
-}
-.page[data-design='classic-r'] .ceremonySection .photoDate {
-  gap: 4px 10px;
-  min-width: 0;
-}
-.page[data-design='classic-r'] .ceremonySection .photoDate strong {
-  font-size: clamp(30px, 8vw, 38px);
-  line-height: 1.35;
-}
-.page[data-design='classic-r'] .ceremonySection .venueName {
-  margin-top: 12px;
-  overflow-wrap: anywhere;
-}
-.page[data-design='classic-r'] .ceremonySection > button,
-.page[data-design='classic-r'] .ceremonySection .calendarDisclosure > summary {
-  min-height: 72px;
-  border: 1px solid #85857e;
-  background: transparent;
-  color: var(--on-accent, #fff);
-}
-.page[data-design='classic-r'] .ceremonySection .calendarDisclosure > summary :is(.summaryTitle, .summaryDescription) {
-  color: var(--on-accent, #fff);
-}
-.page[data-design='classic-r'] .ceremonySection .calendarDisclosure > summary:focus-visible,
-.page[data-design='classic-r'] .ceremonySection > button:focus-visible {
-  outline: 2px solid var(--on-accent, #fff);
-  outline-offset: 3px;
-}
-.page[data-design='classic-r'] .returnLinks {
-  gap: 8px 20px;
-  margin-top: 48px;
-}
-.page[data-design='classic-r'] .returnLinks a {
-  min-height: 48px;
-  color: var(--accent);
-}
-@media (max-width: 359px) {
-  .page[data-design='classic-r'] .quickLinks {
-    width: calc(100% - 32px);
-    gap: 6px;
-  }
-  .page[data-design='classic-r'] .quickLinks a {
-    font-size: 12px;
-    padding-inline: 3px;
-  }
-  .page[data-design='classic-r'] .ceremonySection {
-    padding: 22px 16px;
-  }
-}
-
-
-/* UI-R04: romantic mobile spacing and wedding-information hierarchy only. */
-.page[data-design='romantic'] .quickLinks {
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 14px clamp(16px, 5.5vw, 24px);
-}
-.page[data-design='romantic'] .quickLinks a {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 48px;
-  padding: 10px 5px;
-  color: var(--accent);
-  font-size: 13px;
-  line-height: 1.5;
-  text-align: center;
-  white-space: normal;
-}
-.page[data-design='romantic'] .invitationSection {
-  margin-top: 48px;
-}
-.page[data-design='romantic'] .invitationCopy {
-  width: 100%;
-  max-width: 34ch;
-  margin-inline: auto;
-  overflow-wrap: anywhere;
-}
-.page[data-design='romantic'] [data-wedding-section='gallery'] > .container {
-  width: calc(100% - 32px);
-  margin-top: 40px;
-}
-.page[data-design='romantic'] [data-wedding-section='gallery'] .title {
-  margin-bottom: 20px;
-}
-.page[data-design='romantic'] .ceremonySection {
-  margin-top: 40px;
-  padding: 28px clamp(16px, 5.5vw, 24px);
-  background: var(--paper-soft);
-}
-.page[data-design='romantic'] .ceremonySection .ceremonyContent {
-  gap: 10px;
-  min-width: 0;
-}
-.page[data-design='romantic'] .ceremonySection .photoDate {
-  gap: 5px 10px;
-}
-.page[data-design='romantic'] .ceremonySection .photoDate strong {
-  font-size: clamp(30px, 8vw, 36px);
-  line-height: 1.35;
-}
-.page[data-design='romantic'] .ceremonySection .venueName {
-  margin-top: 10px;
-  font-size: clamp(17px, 5vw, 20px);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.page[data-design='romantic'] .ceremonySection > button,
-.page[data-design='romantic'] .calendarDisclosure > summary {
-  min-height: 72px;
-}
-.page[data-design='romantic'] .returnLinks {
-  gap: 8px 18px;
-  margin-top: 44px;
-}
-@media (max-width: 359px) {
-  .page[data-design='romantic'] [data-wedding-section='gallery'] > .container {
-    width: calc(100% - 24px);
-  }
-  .page[data-design='romantic'] .ceremonySection {
-    padding: 24px 16px;
-  }
-  .page[data-design='romantic'] .quickLinks {
-    padding-inline: 12px;
-  }
-  .page[data-design='romantic'] .quickLinks a {
-    font-size: 12px;
-  }
-}
-
-
-/* UI-R05: classic invitation rhythm, preserving data-driven sections. */
-.page[data-design='gyeol'] .quickLinks {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px clamp(16px, 5vw, 24px);
-}
-.page[data-design='gyeol'] .quickLinks a {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 48px;
-  padding: 10px 5px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--accent);
-  text-align: center;
-  white-space: normal;
-}
-.page[data-design='gyeol'] .invitationSection {
-  padding: 44px clamp(16px, 6vw, 30px) 32px;
-}
-.page[data-design='gyeol'] .invitationCopy {
-  max-width: 34ch;
-  margin-inline: auto;
-  line-height: 2;
-  overflow-wrap: anywhere;
-}
-.page[data-design='gyeol'] .classicFamilies {
-  gap: 12px;
-  margin-top: 24px;
-}
-.page[data-design='gyeol'] .ceremonySection {
-  width: calc(100% - 40px);
-  margin: 42px auto 0;
-  padding: 28px clamp(16px, 5vw, 24px) 24px;
-  background: var(--paper-soft);
-}
-.page[data-design='gyeol'] .ceremonyContent {
-  gap: 10px;
-  margin-bottom: 12px;
-  min-width: 0;
-}
-.page[data-design='gyeol'] .classicDate {
-  gap: 6px;
-}
-.page[data-design='gyeol'] .classicDate strong {
-  font-size: clamp(26px, 7.5vw, 32px);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.page[data-design='gyeol'] .classicDate .classicDateTime {
-  gap: 4px 10px;
-  font-size: 14px;
-  line-height: 1.7;
-}
-.page[data-design='gyeol'] .ceremonyContent .venueName {
-  margin-top: 10px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-.page[data-design='gyeol'] .calendarDisclosure > summary {
-  min-height: 48px;
-}
-.page[data-design='gyeol'] .returnLinks {
-  gap: 8px 18px;
-  margin-top: 44px;
-}
-@media (max-width: 359px) {
-  .page[data-design='gyeol'] .quickLinks {
-    padding-inline: 12px;
-    gap: 6px;
-  }
-  .page[data-design='gyeol'] .quickLinks a {
-    font-size: 12px;
-  }
-  .page[data-design='gyeol'] .invitationSection {
-    padding-inline: 16px;
-  }
-  .page[data-design='gyeol'] .ceremonySection {
-    width: calc(100% - 24px);
-    padding: 24px 14px 20px;
-  }
-}
-
-
-/* UI-R06: natural-theme section rhythm, navigation and information cards. */
-.page[data-design='emotional'] .quickLinks {
-  display: flex;
-  flex-wrap: nowrap;
-  width: calc(100% - 40px);
-  max-width: 432px;
-  gap: 8px;
-  margin: 16px auto 0;
-  padding: 0;
-}
-.page[data-design='emotional'] .quickLinks a {
-  flex: 1 1 0;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 64px;
-  padding: 10px 4px;
-  background: var(--paper-soft);
-  border: 1px solid var(--line);
-  color: var(--accent);
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: center;
-  text-decoration: none;
-  white-space: normal;
-}
-.page[data-design='emotional'] .invitationSection {
-  margin-top: 48px;
-}
-.page[data-design='emotional'] .invitationCopy {
-  max-width: 34ch;
-  margin-inline: auto;
-  font-size: 16px;
-  line-height: 2;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.page[data-design='emotional'] .ceremonySection {
-  margin-top: 48px;
-  padding: 28px clamp(16px, 5.5vw, 24px);
-  background: var(--paper-soft);
-}
-.page[data-design='emotional'] .ceremonyContent {
-  gap: 14px;
-  min-width: 0;
-}
-.page[data-design='emotional'] .gardenDate {
-  gap: 6px;
-}
-.page[data-design='emotional'] .gardenDate strong {
-  font-size: clamp(27px, 7.6vw, 34px);
-  line-height: 1.35;
-  color: var(--accent);
-}
-.page[data-design='emotional'] .gardenDetails {
-  min-width: 0;
-  gap: 10px;
-}
-.page[data-design='emotional'] .gardenDateTime {
-  gap: 4px;
-  line-height: 1.7;
-}
-.page[data-design='emotional'] .ceremonyContent .venueName {
-  font-size: clamp(17px, 5vw, 19px);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.page[data-design='emotional'] :is(.scheduleContent, .travelNote, .accountCard) {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.page[data-design='emotional'] .scheduleContent {
-  gap: 8px;
-}
-.page[data-design='emotional'] .accountCard {
-  gap: 12px;
-  padding-block: 16px;
-}
-.page[data-design='emotional'] :is(.accountSummary, .contactSection .disclosureSummary, .calendarDisclosure > summary) {
-  min-height: 48px;
-}
-.page[data-design='emotional'] .returnLinks {
-  gap: 8px 18px;
-  margin-top: 44px;
-}
-@media (max-width: 359px) {
-  .page[data-design='emotional'] .quickLinks {
-    width: calc(100% - 32px);
-    gap: 6px;
-  }
-  .page[data-design='emotional'] .quickLinks a {
-    font-size: 12px;
-    padding-inline: 3px;
-  }
-  .page[data-design='emotional'] .ceremonySection {
-    padding-inline: 16px;
-  }
-}
-
-
-/* UI-R08 regression fixes: preserve QA contrast and minimum calendar tap targets. */
 .page[data-design='simple'] .contactSection .summaryDescription {
   color: #595650;
 }
-.page[data-design='classic-r'] .ceremonySection > button,
-.page[data-design='classic-r'] .ceremonySection .calendarDisclosure > summary {
-  min-height: 72px;
-}
-
-
-/* UI-R08-VISUAL-03: give photo and letterpress themes the same functional icon menu. */
-.page:is([data-design='romantic'], [data-design='gyeol']) .quickLinks {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: center;
-  width: calc(100% - 40px);
-  max-width: 432px;
-  gap: 8px;
-  margin: 16px auto 0;
-  padding: 0;
-  background: transparent;
-}
-.page:is([data-design='romantic'], [data-design='gyeol']) .quickLinks a {
-  display: inline-flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 64px;
-  padding: 10px 4px;
-  border: 1px solid var(--line);
-  background: var(--paper-soft);
-  color: var(--accent);
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: center;
-  text-decoration: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.page:is([data-design='romantic'], [data-design='gyeol']) .quickLinks a svg {
-  flex-shrink: 0;
-}
-@media (max-width: 359px) {
-  .page:is([data-design='romantic'], [data-design='gyeol']) .quickLinks {
-    width: calc(100% - 32px);
-    gap: 6px;
-    padding: 0;
-  }
-  .page:is([data-design='romantic'], [data-design='gyeol']) .quickLinks a {
-    font-size: 12px;
-  }
-}
-
-.page:is([data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks a[href='#wedding-location'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--paper);
-  font-weight: 500;
-}
 
 @media (max-width: 599px) {
-  .page:is([data-design='simple'], [data-design='classic-r'], [data-design='romantic'], [data-design='gyeol'], [data-design='emotional']) .quickLinks {
+  .page[data-design='simple'] .quickLinks {
     margin-top: 12px;
   }
 }
-
-/* The base invitation uses one paper, content width and section rhythm. */
 .page[data-design='simple'] {
   --ink: #292520;
   --muted: #6a5b4c;
@@ -2494,4 +1256,512 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 
 .page[data-design='simple'] .returnLinks a {
   font-size: 12px;
+}
+
+/* Shared measures and accessible controls for the five additional designs. */
+.page:not([data-design='simple']) {
+  --gutter: clamp(16px, 5.15vw, 22px);
+  --radius: 0px;
+  --base-radius: var(--radius);
+  --focus: var(--ink);
+  --heading: 'Wedding Myeongjo', serif;
+  width: min(100%, 430px);
+  font-size: 1rem;
+  letter-spacing: -.01em;
+  word-break: keep-all;
+  counter-reset: part;
+  display: flow-root;
+}
+.page:not([data-design='simple']) :is(.invitationSection, .contactSection, .scheduleSection, .ceremonySection, .transportSection, .container) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 26px var(--gutter);
+  text-align: center;
+}
+.page:not([data-design='simple']) .opening { position: relative; padding-bottom: 24px; }
+.page:not([data-design='simple']) :is(.heading, .title) {
+  display: block;
+  margin: 0 0 16px;
+  color: var(--ink);
+  font: 700 1.375rem/1.5 var(--heading);
+  text-align: inherit;
+  letter-spacing: -.025em;
+}
+.page:not([data-design='simple']) .sectionLabel {
+  margin: 0 0 4px;
+  font: 500 .8125rem/1.6 var(--font-sans);
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.page:not([data-design='simple']) .invitationCopy { max-width: none; font-size: clamp(.9rem,3.95vw,1.03rem); line-height: 1.65; }
+.page:not([data-design='simple']) .invitationCopy .invitationAuthor { margin-top: 14px; }
+.page:not([data-design='simple']) :is(.message,.subtitle) { font-size: .9rem; line-height: 1.65; margin: 8px auto 14px; }
+.page:not([data-design='simple']) .classicFamilies { margin-top: 18px; font-size: .975rem; white-space: normal; }
+.page:not([data-design='simple']) .classicFamilies :is(span, strong) { display: inline; }
+.page:not([data-design='simple']) .classicFamilies strong { font-weight: 700; }
+.page:not([data-design='simple']) .quickLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: auto;
+  max-width: none;
+  margin: 14px var(--gutter) 0;
+  padding: 0;
+}
+.page:not([data-design='simple']) .quickLinks a {
+  display: flex;
+  flex: 1 1 5.7rem;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 5px;
+  border: 1px solid var(--accent);
+  border-radius: 40px;
+  color: var(--accent);
+  background: transparent;
+  font-size: .875rem;
+  line-height: 1.5;
+  font-weight: 600;
+  text-decoration: none;
+}
+.quickLinks a > span { display: inline-flex; align-items: center; gap: 4px; font: 500 1.1rem/1 var(--font-sans); }
+.quickLinks a > span svg { width: 17px; height: 17px; }
+.page:not([data-design='simple']) .contactSection { padding-block: 0 22px; }
+.page:not([data-design='simple']) .contactSection[data-family-summary] {
+  margin: 18px auto 0; padding: 0; color: inherit;
+}
+.page:not([data-design='simple']) .contactSection[data-family-summary] .disclosureSummary {
+  position: relative; justify-content: center; padding: 0 18px; border: 0; background: none;
+  color: inherit; font-weight: inherit; text-align: inherit; line-height: inherit;
+}
+.page:not([data-design='simple']) .contactSection[data-family-summary] .classicFamilies { display: block; margin: 0; }
+.page:not([data-design='simple']) .contactSection[data-family-summary] .classicFamilies > span { display: block; }
+.page:not([data-design='simple']) .contactSection[data-family-summary] .summaryText { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.page:not([data-design='simple']) .contactSection[data-family-summary] .disclosureSummary::after {
+  position: absolute; right: 4px; width: 7px; height: 7px; border-width: 0 1.5px 1.5px 0; color: var(--muted);
+}
+.page[data-design='swiss'] .contactSection[data-family-summary] .disclosureSummary { justify-content: start; padding-left: 0; }
+.page:not([data-design='simple']) :is(.formSummary, .disclosureSummary, .accountSummary, .commentItem, .formContainer, .input, .textarea, .copyButton, .submitButton, .contactActions a, .ceremonySection > button) { border-radius: var(--radius); }
+.page:not([data-design='simple']) :is(.contactSection .disclosureSummary,.accountSummary) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--control-line);
+  padding: 13px 16px;
+  min-height: 48px;
+  gap: 8px;
+  color: var(--ink);
+  background: var(--paper-soft);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+}
+.page:not([data-design='simple']) :is(.accountSection, .formDisclosure) { border: none; }
+.page:not([data-design='simple']) :is(.contactSection .disclosureSummary,.accountSummary)::after { flex-shrink: 0; }
+.page:not([data-design='simple']) :is(.commentItem,.contactList,.accountRow) { text-align: left; }
+.page:not([data-design='simple']) [data-wedding-section='guestbook'] .formDisclosure { margin-top: 0; }
+.page:not([data-design='simple']) [data-wedding-section='guestbook'] .formSummary {
+  min-height: 48px; justify-content: center; text-align: center; font-size: 1rem; font-weight: 700;
+}
+.page:not([data-design='simple']) .formDisclosure:not([open]) .formSummary::after { display: none; }
+.page:not([data-design='simple']) [data-wedding-section='guestbook'] .formDisclosure[open] .subtitle:first-of-type { margin-top: 18px; }
+.page:not([data-design='simple']) .disclosureSummary::after, .page:not([data-design='simple']) .accountSummary::after { width: 10px; height: 10px; border-width: 0 2px 2px 0; }
+.page:not([data-design='simple']) :is(.submitButton,.formSummary) { color: var(--on-accent, white); }
+.page:not([data-design='simple']) .accountsContainer { border: 0; padding: 0; display: grid; gap: 12px; margin: 16px auto 0; }
+.page:not([data-design='simple']) .simpleCeremonyInfo { margin: 0; }
+.page:not([data-design='simple']) .simpleInfoRow { display: grid; grid-template-columns: 4em minmax(0,1fr); text-align: left; }
+.page:not([data-design='simple']) .simpleInfoRow dd { margin: 0; }
+.page:not([data-design='simple']) .baseCalendar {
+  background: var(--input-surface);
+  border: 1px solid var(--line);
+  padding: 20px 12px;
+  border-radius: var(--radius);
+}
+.page:not([data-design='simple']) .travelNote { margin-top: 16px; white-space: pre-line; text-align: left; }
+.page:not([data-design='simple']) .scheduleSection:has(+ .transportSection) { padding-bottom: 12px; }
+.page:not([data-design='simple']) .transportSection { padding-top: 0; }
+.page:not([data-design='simple']) .storedSection [data-venue-guides] { border: 0; padding-top: 0; }
+.page:not([data-design='simple']) .storedSection [data-venue-guides] h3 { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+.page:not([data-design='simple']) .storedSection ul { gap: 6px; }
+.page:not([data-design='simple']) .storedSection li { display: block; font-size: clamp(.8rem,3.45vw,.93rem); line-height: 1.55; }
+.page:not([data-design='simple']) .storedSection li strong { display: inline; margin: 0; }
+.page:not([data-design='simple']) .storedSection strong + span::before { content: ': '; }
+.page:not([data-design='swiss'],[data-design='simple']) .storedSection li { padding-left: 12px; }
+.page:not([data-design='swiss'],[data-design='simple']) .storedSection li::before { content: '•'; display: inline-block; width: 12px; margin-left: -12px; color: var(--muted); }
+.page:not([data-design='simple']) [data-wedding-section='ceremony'] > button {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 72px; padding: 6px 10px; gap: 7px; border: 0; margin: 0 0 -21px;
+}
+.page:not([data-design='simple']) [data-wedding-section='ceremony'] > button > span:last-child {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.page:not([data-design='simple']) [data-wedding-section='ceremony'] > button > span:first-child { font-weight: 600; }
+.page:not([data-design='simple']) [data-wedding-section='ceremony'] > button::before {
+  content: '+'; display: inline-grid; place-content: center; border: 1.5px solid; border-radius: 3px; box-shadow: inset 0 3px currentColor;
+  width: 16px; height: 16px; padding-top: 3px; font: 600 13px/1 var(--font-sans);
+}
+.page:not([data-design='simple']) .transportSection .heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.page:not([data-design='simple']) .storedSection { margin: 0; padding: 0; text-align: left; }
+.page:not([data-design='simple']) .returnLinks { margin: 0; padding: 16px var(--gutter); width: 100%; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.page:not([data-design='simple']):not(:has(.formDisclosure[open])) .returnLinks:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+.page:not([data-design='simple']) .returnLinks a { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
+.page:not([data-design='simple']) .imageGrid { position: relative; gap: 10px; align-items: stretch; }
+.page:not([data-design='simple']) .imageWrapper { aspect-ratio: 1; border-radius: var(--radius); }
+.page .imageContainer { position: relative; }
+.page .imageItem { object-fit: cover !important; }
+.page .photoUnavailable { display: block; padding: 6px; font-size: .75rem; color: #343434; }
+.page .overviewCard {
+  position: absolute; z-index: 1; right: 0; bottom: 0; display: flex;
+  justify-content: center; align-items: center; min-width: 44px; min-height: 44px;
+  padding: 6px; color: var(--ink); background: transparent; border: 0; cursor: pointer;
+}
+.page .overviewCard > span:first-child { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.overviewCount { font: 600 .75rem/1.3 var(--font-sans); color: var(--muted); background: var(--paper); padding: 6px 8px; border-radius: 4px; }
+.page .overviewCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page .imageGrid[data-photo-count='1'] .imageWrapper { grid-column: 1 / -1; aspect-ratio: 5/4; }
+.page .imageGrid[data-photo-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Korean paper, ink seal and gilt frames. */
+.page[data-design='hanji'] {
+  --paper: #f6f0e4; --paper-soft: #fffbf2; --ink: #15120e; --accent: #4f2728;
+  --muted: #6d5540; --line: #c5ac85; --control-line: #947649; --input-surface: #fffdf6;
+  --radius: 6px;
+  background: linear-gradient(#f9f7e9aa, #f9f7e9aa), url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
+}
+.page[data-design='hanji'] .opening { margin-top: 11px; padding-bottom: 31px; }
+.corner {
+  position: absolute;
+  inset: 5px 15px;
+  color: #a78a5b;
+  pointer-events: none;
+}
+.corner::before, .corner::after {
+  position: absolute;
+  top: -1px;
+  width: 13px;
+  height: 13px;
+  border: 1px solid currentColor;
+  box-shadow: 6px 6px 0 -1px var(--paper), 6px 6px 0 currentColor;
+  background: linear-gradient(currentColor,currentColor) 5px 0 / 1px 100% no-repeat, linear-gradient(currentColor,currentColor) 0 5px / 100% 1px no-repeat;
+  content: '';
+}
+.corner::before { left: -1px; }
+.corner::after { right: -1px; transform: scaleX(-1); }
+.corner:nth-child(2) { transform: scaleY(-1); }
+.page[data-design='hanji'] .opening::before {
+  position: absolute;
+  inset: 4px 14px;
+  content: '';
+  border: 4px double #a99065;
+  pointer-events: none;
+}
+.page[data-design='hanji'] .opening::after {
+  position: absolute; top: calc(100% - 4px); left: calc(50% - 45px);
+  width: 90px; height: 90px; content: '';
+  background: url('/images/wedding-concepts/hanji-knot.webp') center / contain no-repeat;
+  filter: saturate(.45);
+}
+.page[data-design='hanji'] .quickLinks { margin-inline: 25px; }
+.page[data-design='hanji'] .quickLinks a {
+  flex-basis: 9.3rem; min-height: 48px; border: 2px solid #a28659; border-radius: 8px;
+  box-shadow: 0 4px 6px #4e311722; font-weight: 700; font-size: .97rem;
+}
+.page[data-design='hanji'] .opening + * { margin-top: 84px; }
+.page[data-design='hanji'] .opening + [data-wedding-section='contact'] { margin-top: 110px; }
+.page[data-design='hanji'] .invitationCopy, .page[data-design='hanji'] .baseCalendar {
+  padding: 22px 10px;
+  background: #fffcf3;
+  border: 4px double #bca47b;
+  box-shadow: 0 6px 12px 4px #58391731;
+  outline: 5px solid #fffdf7;
+  border-radius: 0;
+}
+.page[data-design='hanji'] .invitationCopy { margin-inline: 5px; background: #fffefa; border-color: #daccb5; font-weight: 550; }
+.page[data-design='hanji'] .invitationSection { padding-bottom: 24px; }
+.page[data-design='hanji'] .ceremonySection { padding-top: 18px; }
+.page[data-design='hanji'] .classicFamilies { font-weight: 700; margin-top: 20px; }
+.page[data-design='hanji'] [data-wedding-section='gift'] .container { padding-block: 18px; }
+.page[data-design='hanji'] .transportSection { padding-bottom: 12px; }
+.page[data-design='hanji'] .scheduleSection { padding-top: 12px; }
+.page[data-design='hanji'] :is(.invitationCopy,.baseCalendar) {
+  --corner-ink: #b1996f;
+  background-image: linear-gradient(var(--corner-ink),var(--corner-ink)),linear-gradient(var(--corner-ink),var(--corner-ink)),
+    linear-gradient(var(--corner-ink),var(--corner-ink)),linear-gradient(var(--corner-ink),var(--corner-ink));
+  background-size: 1px 100%,1px 100%,100% 1px,100% 1px;
+  background-position: 5px 0,calc(100% - 5px) 0,0 5px,0 calc(100% - 5px);
+  background-repeat: no-repeat;
+}
+.page[data-design='hanji'] .invitationCopy { --corner-ink: #e2d5bf; }
+.page[data-design='hanji'] .classicFamilies { color: #1b1612; }
+.page[data-design='hanji'] :is(.title,.heading) { font-size: 1.5rem; color: #100e0b; }
+.page[data-design='hanji'] :is(.title,.heading)::after {
+  display: block; content: ''; width: 140px; height: 20px;
+  background: url('/images/wedding-concepts/knot-divider.webp') center / 102px 51px no-repeat,
+    linear-gradient(to right, #bca47b 16%, transparent 16% 84%, #bca47b 84%) center / 100% 1px no-repeat;
+  margin: 6px auto 0;
+}
+.page[data-design='hanji'] .invitationSection .heading::after { display: none; }
+.page[data-design='hanji'] .imageGrid { gap: 12px; margin-inline: 4px; }
+.page[data-design='hanji'] .imageWrapper { aspect-ratio: .955; border: 2px solid #997b4c; border-radius: 0; }
+.page[data-design='hanji'] .imageWrapper::after { content: ''; position: absolute; inset: 4px; border: 1px solid #bca47b; pointer-events: none; }
+.page[data-design='hanji'] [data-wedding-section='gift'] .accountSummary { border: 2px solid var(--accent); font-weight: 700; background: transparent; }
+.page[data-design='hanji'] .accountSummary::after { color: #947649; }
+.page[data-design='hanji'] .storedSection ul { gap: 0; border-block: 2px solid #a68a5c; }
+.page[data-design='hanji'] .storedSection li { padding-block: 6px; }
+.page[data-design='hanji'] .storedSection li + li { border-top: 1px solid #cbbda3; }
+.page[data-design='hanji'] .storedSection strong { font-weight: 700; }
+.page[data-design='hanji'] :is(.accountSummary, .formSummary, .disclosureSummary, .contactActions a, .copyButton, .returnLinks a, .submitButton, .scheduleSection a, .scheduleSection button) { min-height: 48px; font-size: 1rem; }
+.page[data-design='hanji'] :is(.classicFamilies,.storedSection) { font-size: 1rem; }
+.page[data-design='hanji'] .baseCalendar [aria-label$='달력'] span { font-size: 1rem; }
+.page[data-design='hanji'] .baseCalendar time { font-weight: 700; font-size: 1rem; }
+
+/* Swiss grid and asymmetric gallery. */
+.page[data-design='swiss'] {
+  --paper: #ffffff; --ink: #0f172a; --accent: #0f172a; --muted: #435166;
+  --control-line: #778294; --line: #d7dee8; --paper-soft: #f3f6fa;
+  --gutter: clamp(18px,6.12vw,26px); --radius: 6px; --heading: var(--font-sans);
+}
+.page[data-design='swiss'] .opening { background: linear-gradient(#fff 50%,#f4f7fb 50%); padding-bottom: 32px; }
+.overview {
+  position: relative;
+  z-index: 1;
+  margin: -32px var(--gutter) 0;
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--ink);
+  border-radius: 0 0 5px 5px;
+}
+[data-cover-has-photo='false'] + .overview { margin-top: 0; }
+.overview h2 { margin: 0 0 15px; font: 700 1.125rem/1.5 var(--font-sans); }
+.overview dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; font-size: .875rem; line-height: 1.42; }
+.overview dl div { padding: 13px 8px 7px 0; border-top: 1px solid var(--line); }
+.overview dl div:nth-child(even) { border-left: 1px solid var(--line); padding-inline: 14px 0; }
+.overview dl div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.overview dt { font-weight: 700; }
+.overview dd { margin: 4px 0; color: var(--muted); }
+.overview a { display: inline-block; min-height: 44px; color: inherit; text-underline-offset: 4px; }
+.page[data-design='swiss'] :is(.invitationSection,.scheduleSection,.ceremonySection,.container) { text-align: left; }
+.page[data-design='swiss'] .invitationCopy { margin: 0; font-weight: 500; }
+.page[data-design='swiss'] .storedSection li:has(strong + span) { display: grid; grid-template-columns: minmax(3.5em,auto) 1fr; gap: 10px; }
+.page[data-design='swiss'] .storedSection strong { font-weight: 700; max-width: 7em; }
+.page[data-design='swiss'] .storedSection strong + span::before { content: none; }
+.page[data-design='swiss'] [data-wedding-section='gift'] .accountSummary { border-color: var(--line); font-weight: 700; }
+.page[data-design='swiss'] .classicFamilies { font-size: .945rem; }
+.page[data-design='swiss'] :is(.heading,.title) { font-family: var(--font-sans); font-size: 1.5rem; text-align: left; }
+.page[data-design='swiss'] :is([data-wedding-section='gallery'],[data-wedding-section='schedule'],[data-wedding-section='transport'],[data-wedding-section='guestbook']) { background: #f5f7fb; }
+.page[data-design='swiss'] .imageGrid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; }
+.page[data-design='swiss'] .imageGrid:not([data-photo-count='2']) .imageWrapper:nth-child(2) { aspect-ratio: 1.06; }
+.page[data-design='swiss'] .imageGrid .imageWrapper:nth-child(3) { aspect-ratio: 1.83; }
+.page[data-design='swiss'] .imageWrapper { grid-column: span 2; border-radius: 0; }
+.page[data-design='swiss'] .imageWrapper:nth-child(-n+3) { grid-column: span 3; aspect-ratio: 1.55; }
+.page[data-design='swiss'] .imageGrid:not([data-photo-count='1'],[data-photo-count='2']) .imageWrapper:first-child { grid-row: span 2; aspect-ratio: auto; }
+.page[data-design='swiss'] .imageGrid[data-photo-count='1'] .imageWrapper { grid-column: span 6; aspect-ratio: 1.5; }
+.page[data-design='swiss'] .imageGrid[data-photo-count='4'] .imageWrapper:nth-child(4) { grid-column: span 6; aspect-ratio: 2.5; }
+.page[data-design='swiss'] .imageGrid[data-photo-count='5'] .imageWrapper:nth-child(n+4) { grid-column: span 3; }
+.page[data-design='swiss'] .ceremonySection > button { border: 1.5px solid transparent; width: calc(100% - 32px); margin: -78px auto 6px; position: relative; }
+.page[data-design='swiss'] .ceremonySection > button::after { content: ''; position: absolute; inset: 14px 0; border: 1.5px solid var(--ink); border-radius: 6px; }
+.page[data-design='swiss'] .baseCalendar { padding-bottom: 86px; }
+.page[data-design='swiss'] .baseCalendar [aria-current='date'] { border-radius: 5px; }
+.page[data-design='swiss'] .ceremonySection:not(:has(.baseCalendar)) > button { margin: 10px auto 0; }
+.page[data-design='swiss'] .scheduleSection [role='img'] { filter: grayscale(1); }
+
+/* Editorial. The counter lives on visible headings so optional sections leave no gaps. */
+.page[data-design='magazine'] {
+  --paper: #111111; --paper-soft: #1d1d1d; --ink: #fff; --muted: #c6c6c6;
+  --accent: white; --line: #464646; --control-line: #a5a5a5; --input-surface: #171717; --on-accent: #111;
+}
+.page[data-design='magazine'] .opening { padding-bottom: 0; }
+.page[data-design='magazine'] .quickLinks { margin: 0; gap: 0; border-block: 1px solid #aaa; }
+.page[data-design='magazine'] .quickLinks a {
+  flex-direction: column; min-height: 68px; border: 0; border-radius: 0; background: #111;
+  color: #ccc; font-size: .78rem; font-weight: 500;
+}
+.page[data-design='magazine'] .quickLinks a + a { border-left: 1px solid #aaa; }
+.page[data-design='magazine'] .quickLinks a > span { color: #fff; font: 700 .905rem/1.3 var(--font-sans); }
+.page[data-design='magazine'] :is(.container,.scheduleSection) { border-top: 1px solid var(--line); }
+.page:is([data-design='swiss'], [data-design='magazine']) .sectionLabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+  counter-increment: part;
+  font-family: var(--font-sans);
+  letter-spacing: .025em;
+}
+.page:is([data-design='swiss'], [data-design='magazine']) .sectionLabel::before { content: counter(part,decimal-leading-zero); }
+.page:is([data-design='swiss'], [data-design='magazine']) .sectionLabel::after { flex: 1; height: 1px; background: var(--line); content: ''; margin-left: 8px; }
+.page:is([data-design='swiss'], [data-design='magazine']) .transportSection .sectionLabel { display: none; }
+.page[data-design='magazine'] :is(.heading,.title) { text-align: left; font-size: 0; }
+.page[data-design='magazine'] .heading, .page[data-design='magazine'] .title { margin-bottom: 20px; }
+.page[data-design='magazine'] .invitationSection { padding-block: 29px 31px; }
+.page[data-design='magazine'] .invitationSection .heading { margin-bottom: 33px; }
+.page[data-design='magazine'] .classicFamilies { color: #ddd; font-size: .87rem; }
+.issueNumber, .editorialCaption { text-align: center; font: 500 .76rem/1.5 var(--font-sans); color: #aaa; margin: 22px 0 0; }
+.issueNumber::before { content: '─◇─'; display: block; margin-bottom: 7px; letter-spacing: -.03em; }
+.editorialCaption { text-transform: uppercase; padding: 0 12px 26px; margin: 0; }
+.page[data-design='magazine'] [data-wedding-section='gallery'] .container { padding-bottom: 12px; }
+.page[data-design='magazine'] [data-wedding-section='gift'] .accountSummary { background: transparent; border-color: #aaa; }
+.page[data-design='magazine'] .scheduleSection, .page[data-design='magazine'] .transportSection { background: #1b1b1b; }
+.page[data-design='magazine'] .storedSection li { color: #ddd; }
+.page[data-design='magazine'] .storedSection [data-venue-guides] li::before { color: #ddd; }
+.page[data-design='magazine'] [data-wedding-section='guestbook'] .formSummary { border-radius: 4px; }
+.page[data-design='magazine'] .sectionLabel {
+  font-size: .94rem; font-weight: 700; letter-spacing: 0; color: var(--ink); margin: 0;
+}
+.page[data-design='magazine'] .sectionLabel::before { content: counter(part,decimal-leading-zero) ' /'; }
+.page[data-design='magazine'] .sectionLabel::after { background: #888; }
+.page[data-design='magazine'] .invitationCopy > p { font-size: clamp(.95rem,4.25vw,1.12rem); font-weight: 700; letter-spacing: -.04em; line-height: 1.8; }
+.page[data-design='magazine'] .imageItem { filter: grayscale(1); }
+.page[data-design='magazine'] .imageGrid:not([data-photo-count='2']) .imageWrapper:first-child { grid-column: 1 / -1; aspect-ratio: 1.45; }
+.page[data-design='magazine'] .ceremonySection {
+  --paper: white; --paper-soft: #ededed; --ink: #101010; --muted: #414141;
+  --accent: #111; --line: #ddd; --input-surface: #fff; background: white; color: #111;
+}
+.issueDate { margin: 0; font: 700 clamp(3.8rem,18vw,5.1rem)/1.12 var(--font-sans); letter-spacing: -.04em; text-align: left; }
+.page[data-design='magazine'] .baseCalendar { padding: 0; border: 0; }
+.page[data-design='magazine'] .issueDate { -webkit-text-stroke: .032em; }
+.page[data-design='magazine'] .issueNumber { margin-top: 12px; }
+.page[data-design='magazine'] .scheduleSection { padding-top: 21px; }
+.page[data-design='magazine'] .editorialCaption { padding-bottom: 19px; }
+.page[data-design='magazine'] .scheduleSection [role='img'] { filter: invert(.9) hue-rotate(180deg) saturate(.3); }
+.page[data-design='magazine'] :is(.commentItem, .accountRow, .formContainer, .input, .textarea, .contactActions a) { background: var(--paper-soft); color: white; }
+.page[data-design='magazine'] :is(.input,.textarea)::placeholder { color: #c5c5c5; }
+.page[data-design='magazine'] .submitButton { background: #fff; color: #111; }
+
+/* Watercolour foliage with a contrasting calendar. */
+.page[data-design='garden'] {
+  --gutter: clamp(18px,6.15vw,26px); --paper: #f3f5f0; --ink: #24392e; --accent: #3d5240; --muted: #506659;
+  --control-line: #6c836f; --line: #c4d0c2; --paper-soft: #e8eee4; --radius: 12px;
+}
+.page[data-design='garden'] .opening::after {
+  content: ''; display: block; background: url('/images/wedding-concepts/garden-sprig.webp') center / contain no-repeat;
+  margin: 22px auto 0; width: 78px; height: 40px; transform: rotate(18deg);
+}
+.page[data-design='garden'] .opening + .invitationSection { padding-top: 5px; padding-bottom: 31px; }
+.page[data-design='garden'] :is(.invitationSection,.ceremonySection) .heading { position: relative; }
+.page[data-design='garden'] :is(.invitationSection,.ceremonySection) .heading::before,
+.page[data-design='garden'] :is(.invitationSection,.ceremonySection) .heading::after {
+  position: absolute; bottom: 2px; content: ''; width: 38px; height: 29px;
+  background: url('/images/wedding-concepts/garden-sprig.webp') center / contain no-repeat;
+}
+.page[data-design='garden'] :is(.invitationSection,.ceremonySection) .heading::before { right: calc(50% + 2.7em); transform: scaleX(-1); }
+.page[data-design='garden'] :is(.invitationSection,.ceremonySection) .heading::after { left: calc(50% + 2.7em); }
+.page[data-design='garden'] .ceremonySection .heading::before, .page[data-design='garden'] .ceremonySection .heading::after { filter: brightness(1.6) grayscale(.8); }
+.page[data-design='garden'] .invitationCopy { color: #111; line-height: 1.56; }
+.page[data-design='garden'] [data-wedding-section='gift'] .accountSummary { border-color: #b1c0ab; color: #18231c; font-weight: 700; }
+.page[data-design='garden'] .storedSection li { color: #171d17; }
+.page[data-design='garden'] .opening { padding-bottom: 14px; }
+.page[data-design='garden'] .ceremonySection { padding-block: 21px 20px; }
+.page[data-design='garden'] [data-wedding-section='guestbook'] .container { padding-bottom: 12px; }
+.page[data-design='garden'] [data-wedding-section='gallery'] { background: #e9ede4; }
+.page[data-design='garden'] .ceremonySection {
+  --ink: white; --muted: #e1ecdf; --line: #abc1af; --accent: #fff2cd; --input-surface: #3f5749;
+  --control-line: #c1d4c6; --paper-soft: #2c4135;
+  background: #354d3e;
+  color: white;
+}
+.page[data-design='garden'] .baseCalendar { border-radius: 16px; border-color: #d8ddce; background: #ffffff14; }
+.page[data-design='garden'] [data-wedding-section='ceremony'] > button { color: #f7f7eb; }
+.page[data-design='garden'] .ceremonySection { --focus: #fff; }
+.page[data-design='garden'] .baseCalendar strong { background: #f7f6ec; color: #24392e; }
+.page[data-design='garden'] [data-wedding-section='gift'] { background: white; }
+.page:is([data-design='garden'],[data-design='postcard']) .imageGrid[data-photo-count='4'] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.page:is([data-design='garden'],[data-design='postcard']) .imageGrid:not([data-photo-count='2']) .imageWrapper:first-child { grid-column: 1 / -1; aspect-ratio: 1.13; }
+.page[data-design='garden'] .imageGrid:not([data-photo-count='2']) .imageWrapper:first-child { border-radius: 50% 50% 10px 10px / 44% 44% 10px 10px; }
+
+/* Printed stationery. */
+.page[data-design='postcard'] {
+  --paper: #f8efe9; --ink: #211813; --accent: #995355; --muted: #74524b;
+  --line: #d7bfa9; --control-line: #a07768; --paper-soft: #fff8ed; --radius: 5px;
+  --input-surface: #fffaf1;
+  background: linear-gradient(#f5e2dbce,#f8efe9df),url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
+}
+.page[data-design='postcard'] :is(.title, .heading) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  font: 700 1.26rem/1.5 var(--font-sans);
+}
+.page[data-design='postcard'] .quickLinks { margin-inline: 9.4%; }
+.page[data-design='postcard'] .opening { padding-bottom: 18px; }
+.page[data-design='postcard'] .quickLinks a { color: #783f3d; min-height: 44px; border: 1.5px solid; }
+.page[data-design='postcard'] :is(.heading,.title) { color: #16120f; letter-spacing: -.03em; -webkit-text-stroke: .018em; }
+.page[data-design='postcard'] :is(.heading,.title)::after { flex: none; }
+.page[data-design='postcard'] .sectionLabel { color: inherit; font: inherit; letter-spacing: -.025em; margin: 0; }
+.page[data-design='postcard'] :is(.invitationSection,.scheduleSection) .heading::before,
+.page[data-design='postcard'] :is(.invitationSection,.scheduleSection) .heading::after,
+.page[data-design='postcard'] :is([data-wedding-section='gallery'],[data-wedding-section='gift']) .title::before,
+.page[data-design='postcard'] :is([data-wedding-section='gallery'],[data-wedding-section='gift']) .title::after {
+  content: ''; display: block; width: 1.6em; height: 1.2em; align-self: center;
+  background: url('/images/wedding-concepts/knot-divider.webp') right center / 4em 2.8em no-repeat;
+  transform: rotate(-29deg); filter: sepia(.4) brightness(.78);
+}
+.page[data-design='postcard'] :is(.invitationSection,.scheduleSection) .heading::before,
+.page[data-design='postcard'] :is([data-wedding-section='gallery'],[data-wedding-section='gift']) .title::before { transform: scaleX(-1) rotate(-29deg); }
+.page[data-design='postcard'] [data-wedding-section='gift'] .accountSummary {
+  background: #fff9ef; border: 1px solid #c8ad96; border-radius: 0; outline: 1px solid #dbc5b1; outline-offset: -6px;
+  padding-block: 9px; min-height: 48px;
+}
+.page[data-design='postcard'] [data-wedding-section='guestbook'] .formSummary::before { content: '✉︎'; margin-right: 4px; font-size: 1.2rem; line-height: 1; color: #ffe4c5; }
+.page[data-design='postcard'] .sectionLabel::after { content: ' · '; }
+.page[data-design='postcard'] .invitationSection {
+  position: relative;
+  margin: 55px 4.35% 26px;
+  width: auto;
+  padding: 68px 14px 38px;
+  border: 1px solid #e4d9ca;
+  background: #fff9ef;
+  box-shadow: 0 3px 7px #68422f2e;
+  outline: 3px double #cbb8a1;
+  outline-offset: -10px;
+}
+.page[data-design='postcard'] .invitationSection::before {
+  position: absolute; top: -39px; left: calc(50% - 44px); width: 88px; height: 88px; content: '';
+  background: url('/images/wedding-concepts/rose-seal.webp') center / contain no-repeat;
+  filter: drop-shadow(0 2px 1px #75473852);
+}
+.page[data-design='postcard'] .invitationSection .sectionLabel { display: none; }
+.page[data-design='postcard'] .invitationCopy { font-size: clamp(.86rem,3.8vw,1rem); line-height: 1.6; font-weight: 500; }
+.page[data-design='postcard'] .imageGrid { gap: 20px 11px; margin-inline: -2px; padding-block: 10px; }
+.page[data-design='postcard'] .imageWrapper {
+  padding: 6px 6px 18px; box-shadow: 0 3px 7px #75473845; border-radius: 1px; background: #fffef8;
+  aspect-ratio: .8; transform: rotate(-3deg);
+}
+.page[data-design='postcard'] .imageWrapper:nth-child(even) { transform: rotate(3deg); }
+.page[data-design='postcard'] .imageGrid:not([data-photo-count='2']) .imageWrapper:first-child { width: 80%; justify-self: center; padding: 10px 10px 24px; margin-bottom: 6px; aspect-ratio: 1.26; }
+.page[data-design='postcard'] .baseCalendar { padding: 0; background: transparent; border: none; }
+.page[data-design='postcard'] [data-month-grid] {
+  mask: radial-gradient(6px at 0 50%,transparent 85%,black 100%) 0 0 / 100% 16px round,
+        radial-gradient(6px at 100% 50%,transparent 85%,black 100%) 0 0 / 100% 16px round,
+        radial-gradient(16px at 0 50%,transparent 94%,black 100%),
+        radial-gradient(16px at 100% 50%,transparent 94%,black 100%);
+  mask-composite: intersect;
+}
+.page[data-design='postcard'] .ceremonySection { padding-block: 15px 17px; }
+.page[data-design='postcard'] .scheduleSection { padding-top: 14px; }
+.page[data-design='postcard'] [data-wedding-section='guestbook'] .container { padding: 17px var(--gutter) 4px; }
+.page[data-design='postcard'] [data-wedding-section='gift'] .container { padding-block: 19px; }
+.page[data-design='postcard'] .transportSection { padding-bottom: 18px; }
+.page[data-design='postcard'] [data-wedding-section='gallery'] .container { padding-block: 22px; }
+@media (max-width: 359px) {
+  .page[data-design='postcard'] [data-wedding-section='gift'] .title::before,
+  .page[data-design='postcard'] [data-wedding-section='gift'] .title::after { display: none; }
+}
+@media (max-width: 369px) {
+  .page[data-design='postcard'] :is(.title,.heading) { font-size: 1.1rem; }
+  .page[data-design='postcard'] .quickLinks { margin-inline: 5%; }
+}
+@media (max-width: 359px) {
+  .page:not([data-design='simple']) .quickLinks { gap: 5px; }
+  .page:not([data-design='simple']) .quickLinks a { flex-basis: 5rem; font-size: .8rem; }
+  .page[data-design='magazine'] .quickLinks a > span { font-size: .77rem; }
+  .page[data-design='hanji'] .quickLinks a { flex-basis: 8.7rem; font-size: .94rem; }
+  .overview dl { grid-template-columns: minmax(0,1fr); }
+  .overview dl div:nth-child(even) { border-left: none; padding-left: 0; }
 }

@@ -21,6 +21,7 @@ export const GENERAL_EVENT_DEFAULT_DESCRIPTION = '소중한 자리에 초대합�
 export const OPENING_DEFAULT_DESCRIPTION = '새로운 공간의 시작에 초대합니다.';
 
 import {
+  applyFieldChanges,
   cloneConfig,
   normalizeFormConfig,
   normalizePerson,
@@ -1132,7 +1133,19 @@ export function createInitialWizardConfig(eventType: EventTypeKey = DEFAULT_EVEN
   return nextConfig;
 }
 
-export function prepareWizardConfigForSave(config: InvitationPageSeed, slug: string) {
+export function prepareWizardConfigForSave(config: InvitationPageSeed, slug: string, stored?: InvitationPageSeed | null) {
+  const prepared = serializeWizardConfig(config, slug);
+  if ((config.eventType ?? 'wedding') === 'wedding' && stored?.slug === slug &&
+      stored.pageData?.themeOverrides?.simple && prepared.pageData) {
+    // The server compares these fields to the original, not to the editor's
+    // formatted defaults. A generated time or empty list must not replace simple.
+    const before = serializeWizardConfig(stored, slug);
+    if (before.pageData) prepared.pageData = applyFieldChanges(stored.pageData, before.pageData, prepared.pageData);
+  }
+  return prepared;
+}
+
+function serializeWizardConfig(config: InvitationPageSeed, slug: string) {
   const withDefaults = applyDerivedWizardDefaults(config);
   const prepared = prepareConfigForSave(
     {

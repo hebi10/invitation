@@ -134,7 +134,7 @@ export default function GiftInfoThemed({
     <>
       <h2 className={styles.title}>{title}</h2>
       {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
-      <p className={styles.message}>{formatMessage(message)}</p>
+      {message && <p className={styles.message}>{formatMessage(message)}</p>}
 
       <div className={styles.accountsContainer}>
         {renderAccountSection('groom', groomSectionTitle, groomAccounts)}

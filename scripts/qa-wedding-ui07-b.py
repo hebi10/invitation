@@ -6,19 +6,22 @@ import hashlib
 import json
 import os
 from datetime import datetime, timezone
+from itertools import product
 from pathlib import Path
+from urllib.parse import urlencode
 
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("INVITATION_UI07B_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUTPUT = Path("artifacts/ui-07-b-intro")
 OUTPUT.mkdir(parents=True, exist_ok=True)
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 STYLES = ("light", "cinema", "envelope")
 VIEWPORTS = ((320, 740, 2), (390, 844, 2), (1440, 900, 1))
 REPORT = {
     "task": "UI-07-B",
     "created_utc": datetime.now(timezone.utc).isoformat(),
-    "source": "local /mobile-intro-preview with fictional seed, not Firebase production",
+    "source": "local /sample-invitation using the fictional intro and matching wedding cover",
     "real_customer_data": False,
     "physical_device": False,
     "cases": [],
@@ -32,8 +35,8 @@ def snapshot(page, stem):
 with sync_playwright() as engine:
     browser = engine.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
     try:
-        for style in STYLES:
-            for width, height, scale in VIEWPORTS:
+        for theme in THEMES:
+            for style, (width, height, scale) in product(STYLES, VIEWPORTS):
                 for reduced in ((False, True) if width == 390 else (False,)):
                     context = browser.new_context(
                         viewport={"width": width, "height": height},
@@ -45,20 +48,24 @@ with sync_playwright() as engine:
                     page = context.new_page()
                     page_errors = []
                     page.on("pageerror", lambda error: page_errors.append(str(error)[:300]))
-                    label = f"{style}-{width}" + ("-reduced" if reduced else "")
-                    case = {"style": style, "width": width, "reduced": reduced, "passed": False, "screens": []}
+                    label = f"{theme}-{style}-{width}" + ("-reduced" if reduced else "")
+                    case = {"theme": theme, "style": style, "width": width, "reduced": reduced, "passed": False, "screens": []}
                     try:
+                        query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Intro": style, "embed": "1"})
                         response = page.goto(
-                            f"{BASE}/mobile-intro-preview/?style={style}",
+                            f"{BASE}/sample-invitation/?{query}",
                             wait_until="domcontentloaded", timeout=90000,
                         )
                         assert response is not None and response.status == 200, "preview must return 200"
+                        cover = page.locator(f'main[data-design="{theme}"] [data-wedding-cover-photo]')
+                        cover.wait_for(state="attached", timeout=20000)
                         intro = page.locator(f'[data-wedding-intro="{style}"]')
                         if reduced and style != "envelope":
                             page.locator('[data-wedding-intro-pending]').wait_for(state="detached", timeout=12000)
                             intro.wait_for(state="detached", timeout=4500)
                             page.wait_for_timeout(250)
                             assert not intro.count(), "reduced-motion should reach the main content immediately"
+                            assert cover.is_visible(), "selected wedding cover unavailable"
                             assert not page.evaluate("document.body.style.overflow === 'hidden'")
                             assert not page_errors, page_errors
                             case["passed"] = True
@@ -113,6 +120,7 @@ with sync_playwright() as engine:
                             assert float(date.evaluate("(el) => getComputedStyle(el).opacity")) > 0.4
                             case["screens"].append(snapshot(page, label + "-reading"))
                             intro.wait_for(state="detached", timeout=4800)
+                        assert cover.is_visible(), "intro handoff did not show selected wedding cover"
                         assert not page.locator('[data-wedding-intro-pending]').count()
                         assert not page.evaluate("document.body.style.overflow === 'hidden'")
                         assert not page_errors, page_errors
@@ -134,7 +142,7 @@ with sync_playwright() as engine:
 REPORT["summary"] = {
     "total": len(REPORT["cases"]),
     "passed": sum(row["passed"] for row in REPORT["cases"]),
-    "failed": [{"style": row["style"], "width": row["width"], "error": row.get("error")} for row in REPORT["cases"] if not row["passed"]],
+    "failed": [{"theme": row["theme"], "style": row["style"], "width": row["width"], "error": row.get("error")} for row in REPORT["cases"] if not row["passed"]],
     "screenshots": sum(len(row["screens"]) for row in REPORT["cases"]),
 }
 (OUTPUT / "manifest.json").write_text(json.dumps(REPORT, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (file: string) => readFileSync('src/app/_components/public-invitations/wedding/' + file, 'utf8');
+const base = read('WeddingBase.tsx');
+const styles = read('WeddingBase.module.css');
+const cover = read('WeddingCover.tsx');
+assert.match(cover, /className=\{styles.seal\} aria-hidden="true">혼인/);
+assert.match(cover, /theme === 'hanji' \? page.date/);
+assert.match(base, /hanji \? null : \(/, 'Hanji headings are in Korean');
+assert.match(base, /hasParentNumber \? '혼주에게 전화하기' : '전화하기'/);
+assert.match(base, /hanji \? contactCandidates/);
+assert.match(base, /contactRef.current.open = true/);
+assert.match(base, /'예식장 길찾기'/);
+assert.match(base, /isBase \? \(\s*<details className=\{styles.guideDisclosure\}/);
+assert.match(styles, /data-design='hanji'\] \.quickLinks a \{[^}]*min-height: 48px/);
+assert.match(styles, /hanji-knot\.webp/);
+assert.match(styles, /data-design='hanji'\] \.baseCalendar time \{[^}]*font-size: 1rem/);
+assert.match(styles, /\.imageGrid \{ display: grid; grid-template-columns: repeat\(2/);
+console.log('Hanji type, phone priorities, travel info and large controls passed');

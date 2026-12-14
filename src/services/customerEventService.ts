@@ -11,7 +11,9 @@ import {
 } from '@/lib/invitationProducts';
 import {
   DEFAULT_INVITATION_THEME,
+  isWeddingDesignAccess,
   normalizeInvitationThemeKey,
+  WEDDING_INVITATION_THEME_KEYS,
   type InvitationThemeKey,
 } from '@/lib/invitationThemes';
 import type {
@@ -162,7 +164,7 @@ function normalizeOwnedEvent(input: unknown): CustomerOwnedEventSummary | null {
     eventId,
     slug,
     eventType: normalizeEventTypeKey(record.eventType, DEFAULT_EVENT_TYPE),
-    ...(record.weddingDesignAccess === 'base-only' ? { weddingDesignAccess: 'base-only' as const } : {}),
+    ...(isWeddingDesignAccess(record.weddingDesignAccess) ? { weddingDesignAccess: record.weddingDesignAccess } : {}),
     title: typeof record.title === 'string' && record.title.trim() ? record.title.trim() : null,
     displayName:
       typeof record.displayName === 'string' && record.displayName.trim()
@@ -170,7 +172,9 @@ function normalizeOwnedEvent(input: unknown): CustomerOwnedEventSummary | null {
         : null,
     published: record.published === true,
     defaultTheme,
-    availableThemes: normalizeThemeList(record.availableThemes, defaultTheme),
+    availableThemes: normalizeEventTypeKey(record.eventType) === 'wedding'
+      ? [...WEDDING_INVITATION_THEME_KEYS]
+      : normalizeThemeList(record.availableThemes, defaultTheme),
     updatedAt: readDate(record.updatedAt),
     coverImageUrl: normalizeCustomerEventCoverImageUrl(record.coverImageUrl),
     eventDateLabel:

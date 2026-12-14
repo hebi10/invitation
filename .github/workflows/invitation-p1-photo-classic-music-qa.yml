@@ -11,7 +11,7 @@ on:
       - src/app/_components/EventInvitationPage.tsx
       - src/app/sample-invitation/**
       - scripts/qa-invitation-p1-photo-classic-music.py
-      - scripts/test-wedding-p1-photo-classic-music.mts
+      - scripts/test-wedding-frames-music.mts
       - .github/workflows/invitation-p1-photo-classic-music-qa.yml
   workflow_dispatch:
 
@@ -38,7 +38,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Validate public wedding layout contracts
         run: |
-          npx --yes tsx scripts/test-wedding-p1-photo-classic-music.mts
+          npx --yes tsx scripts/test-wedding-frames-music.mts
           npx --yes tsx scripts/test-wedding-simple-p1-and-sample-p0.mts
       - name: Start isolated fictional local sample without Firebase credentials
         env:
@@ -48,7 +48,7 @@ jobs:
           nohup npm run dev > "$RUNNER_TEMP/invitation-p1-next.log" 2>&1 &
           python - <<'PY'
           import time, urllib.request
-          url = "http://127.0.0.1:3000/sample-invitation/?qaTheme=romantic&qaMusic=1"
+          url = "http://127.0.0.1:3000/sample-invitation/?theme=postcard&qaMusic=1"
           for _ in range(100):
               try:
                   with urllib.request.urlopen(url, timeout=10) as response:

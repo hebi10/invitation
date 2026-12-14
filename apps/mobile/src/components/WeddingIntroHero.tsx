@@ -16,18 +16,18 @@ export function WeddingIntroHero() {
           style={[styles.preview, { backgroundColor: palette.surfaceMuted }]}
           contentFit="cover"
           contentPosition="center"
-          alt="신민제·김현지 기본형 청첩장 공개 샘플 이미지"
+          alt="기본형 청첩장 샘플 이미지"
         />
       </View>
       <View style={styles.copy}>
         <AppText variant="caption" color={palette.textMuted} style={styles.eyebrow}>
-          신민제·김현지 공개 샘플
+          기본형 청첩장 샘플
         </AppText>
         <AppText variant="display" style={styles.title}>
           우리의 이야기를 담은 청첩장
         </AppText>
         <AppText variant="muted">
-          실제 공개 화면에서 기본형 청첩장을 둘러보세요.
+          아래에서 디자인을 누르면 예시 청첩장이 열립니다.
         </AppText>
       </View>
     </View>

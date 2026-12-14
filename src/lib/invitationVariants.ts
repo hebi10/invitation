@@ -3,6 +3,7 @@ import {
   DEFAULT_INVITATION_THEME,
   getInvitationThemeDefinition,
   INVITATION_THEME_KEYS,
+  isInvitationThemeKey,
   type InvitationThemeKey,
 } from '@/lib/invitationThemes';
 import type { InvitationPageVariants } from '@/types/invitationPage';
@@ -33,7 +34,7 @@ export function resolveAvailableInvitationVariant(
   variants: InvitationPageVariants | null | undefined,
   preferred: InvitationVariantKey = DEFAULT_INVITATION_THEME
 ): InvitationVariantKey | null {
-  if (variants?.[preferred]?.available) {
+  if (isInvitationThemeKey(preferred) && variants?.[preferred]?.available) {
     return preferred;
   }
 

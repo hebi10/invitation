@@ -19,7 +19,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_pla
 BASE = os.environ.get("INVITATION_UI07D_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-d")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 SIZES = ((320, 740), (390, 844), (430, 932), (768, 1024), (1440, 900))
 
 FAKE_KAKAO_SDK = r"""
@@ -79,7 +79,7 @@ FAKE_KAKAO_SDK = r"""
 
 report = {
     "task": "UI-07-D",
-    "source": "development-only qaUI07Map on synthetic five-theme wedding sample",
+    "source": "development-only qaUI07Map on synthetic six-theme wedding sample",
     "map_sdk": "deterministic in-browser Kakao SDK test double; not a real external Kakao Map",
     "created_utc": datetime.now(timezone.utc).isoformat(),
     "customer_data_reads_or_writes": 0,
@@ -167,9 +167,9 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
           });
         }""")
 
-    if theme == "simple" and mode == "failure":
+    if mode == "failure":
         page.wait_for_function("""() => {
-          const frame = document.querySelector('main[data-design="simple"] [data-map-status="failed"] [class*="viewport"]');
+          const frame = document.querySelector('main[data-design] [data-map-status="failed"] [class*="viewport"]');
           const height = frame?.getBoundingClientRect().height;
           return height >= 67 && height <= 120;
         }""", timeout=10000)
@@ -177,12 +177,12 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     record["metrics"] = data
     assert data["map_status"] == expected_status
     assert not data["horizontal_overflow"], ("horizontal overflow", mode, theme, width)
-    if theme == "simple" and mode == "failure":
+    if mode == "failure":
         assert 67 <= data["frame_height"] <= 120, ("compact failure message", data["frame_height"])
     else:
         assert 207 <= data["frame_height"] <= 294, ("usable map viewport", data["frame_height"])
     if width >= 768:
-        main_width = 430 if theme == "simple" else 480
+        main_width = 430
         assert abs(data["main_width"] - main_width) <= 2, data
         assert abs(data["main_left"] - (width - main_width) / 2) <= 2, data
 
@@ -194,10 +194,7 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     assert copy_bounds["height"] >= 47.5 and copy_bounds["width"] >= 47.5
     for link, bounds in zip(links.all(), data["provider_rects"], strict=True):
         assert bounds["height"] >= 47.5 and bounds["width"] >= 47.5
-        if theme == "simple":
-            assert bounds["top"] >= data["frame_bottom"] - 1, ("directions below the map", bounds, data)
-        else:
-            assert bounds["bottom"] <= frame_top, ("external links precede the map", bounds, frame_top)
+        assert bounds["top"] >= data["frame_bottom"] - 1, ("directions below the map", bounds, data)
         assert link.get_attribute("target") == "_blank"
         assert link.get_attribute("rel") == "noopener noreferrer"
         assert link.get_attribute("href").startswith((
@@ -208,7 +205,7 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     if mode == "failure":
         assert map_surface.get_by_role("button", name="지도 확대·이동").count() == 0
         assert map_surface.get_by_text("지도를 불러오지 못했습니다.", exact=True).is_visible()
-        if theme == "simple" and width == 390 and provider_case == "default" and not font_x2:
+        if width == 390 and provider_case == "default" and not font_x2:
             copy.click()
             map_surface.get_by_text("주소를 복사했습니다.", exact=True).wait_for(state="visible")
             assert page.evaluate("navigator.clipboard.readText()") == section.locator("address").inner_text()
@@ -287,8 +284,8 @@ with sync_playwright() as engine:
                  for theme, width, height, mode, font_x2 in cases]
         cases += [(theme, 390, 844, 'coordinates', False, variant)
                   for theme in THEMES for variant in ('none', 'naver', 'naver-kakao')]
-        cases += [('simple', 390, 844, 'failure', False, variant)
-                  for variant in ('none', 'naver', 'naver-kakao')]
+        cases += [(theme, 390, 844, 'failure', False, variant)
+                  for theme in THEMES for variant in ('none', 'naver', 'naver-kakao')]
         limit = int(os.environ.get("INVITATION_UI07D_LIMIT", "0"))
         if limit > 0:
             cases = cases[:limit]
@@ -317,7 +314,7 @@ with sync_playwright() as engine:
                 retry_loading = False
                 try:
                     query = urlencode({
-                        "qaTheme": theme, "qaUI07": "1",
+                        "theme": theme, "qaUI07": "1",
                         "qaUI07Case": "full",
                         "qaUI07Map": "geocode" if mode == "geocode" else "coordinates",
                         "embed": "1",

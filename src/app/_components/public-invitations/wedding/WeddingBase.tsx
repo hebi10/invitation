@@ -8,7 +8,6 @@ import type { Comment } from '@/services/commentService';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import { toKoreanWeddingInstant } from '@/lib/weddingCalendar';
 import { formatWeddingTimeLabel } from '@/contracts/weddingDateTime';
-import { getRomanticPhotoSequence } from '@/lib/romanticPhotoSequence';
 
 import type { WeddingThemeRendererProps } from '../../weddingPageRenderers';
 import {
@@ -26,36 +25,46 @@ import { WeddingStoredContent } from '../shared/WeddingStoredContent';
 import { buildWeddingStoredContent } from '../shared/weddingStoredContentModel';
 import { useImmediateWeddingPageReveal } from './useImmediateWeddingPageReveal';
 import { useWeddingMotion } from './useWeddingMotion';
-import LocationMap from './gyeol/LocationMap';
+import LocationMap from './LocationMap';
 import styles from './WeddingBase.module.css';
-import vowStyles from './vow/Vow.module.css';
 import './WeddingFonts.css';
 
-export default function WeddingBase({ state, theme, demoComments, showMap = true }: WeddingThemeRendererProps & { theme: InvitationThemeKey; demoComments?: Comment[]; showMap?: boolean }) {
+const guestbookAction: Partial<Record<InvitationThemeKey, string>> = {
+  hanji: '축하 글 남기기',
+  swiss: '축하 메시지 작성',
+  magazine: '축하 메시지 남기기',
+  garden: '축하 마음 남기기',
+  postcard: '축하 편지 남기기',
+};
+
+export default function WeddingBase({ state, theme, demoComments, showMap = true, sampleMap = false }: WeddingThemeRendererProps & { theme: InvitationThemeKey; demoComments?: Comment[]; showMap?: boolean; sampleMap?: boolean }) {
   useImmediateWeddingPageReveal(state);
   const pageRef = useRef<HTMLElement>(null);
   useWeddingMotion(pageRef, theme);
 
   const page = state.pageConfig;
   const isBase = theme === 'simple';
-  const sectionLabel = (label: string) => isBase ? <span className={styles.sectionLabel} lang="en" aria-hidden="true">{label}</span> : null;
+  const hanji = theme === 'hanji';
+  const swiss = theme === 'swiss';
+  const magazine = theme === 'magazine';
+  const contactRef = useRef<HTMLDetailsElement>(null);
+  const sectionLabel = (label: string) => hanji ? null : (
+    <span className={styles.sectionLabel} lang="en" aria-hidden="true">{magazine && label === 'Account' ? 'Account / 마음 전하실 곳' : label}</span>
+  );
   const isFeaturedSample = page.slug === FEATURED_WEDDING_SAMPLE_SLUG;
   const pageData = getThemePageData(page, theme);
   const ceremony = getCeremonySchedule(page, pageData);
   const ceremonyAddress = getCeremonyAddress(page, pageData).trim();
+  const weddingMonth = String(page.weddingDateTime.month + 1).padStart(2, '0');
+  const issueLabel = state.weddingDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const storedContent = buildWeddingStoredContent(page, pageData);
   const heroImageUrl = state.mainImageUrl.trim();
-  const romanticPhotos = theme === 'romantic'
-    ? getRomanticPhotoSequence(state.galleryImageUrls, heroImageUrl, state.galleryPreviewImageUrls)
-    : undefined;
   const invitationMessage = storedContent.greetingMessage;
   const invitationAuthor = storedContent.greetingAuthor;
-  const invitationFamilies = isBase || theme === 'gyeol'
-    ? [page.couple.groom, page.couple.bride].flatMap((person, index) => {
-        const parents = [person.father?.name, person.mother?.name].filter(Boolean).join(' · ');
-        return parents ? [{ parents, order: person.order || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
-      })
-    : [];
+  const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap((person, index) => {
+    const parents = [person.father?.name, person.mother?.name].filter(Boolean).join(' · ');
+    return parents ? [{ parents, order: person.order || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
+  });
   const features = resolveInvitationFeatures(page.productTier, page.features);
   const venuePhone = storedContent.ceremonyContact.replace(/[^\d+]/g, '');
   const hasAdditionalGuide = Boolean(
@@ -104,7 +113,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
       phone: page.couple.bride.phone,
     },
   ];
-  const orderedContactCandidates = [contactCandidates[2], contactCandidates[0], contactCandidates[1], contactCandidates[5], contactCandidates[3], contactCandidates[4]];
+  const orderedContactCandidates = hanji ? contactCandidates : [contactCandidates[2], contactCandidates[0], contactCandidates[1], contactCandidates[5], contactCandidates[3], contactCandidates[4]];
   const contacts = orderedContactCandidates.flatMap((contact) => {
     const phone = contact.phone?.trim();
 
@@ -120,82 +129,31 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
   });
   const contactSummary = [...new Set(contacts.map((contact) => contact.side))].join('·') + ' 연락처 확인';
 
-  const gallery = (state.galleryImageUrls.length > 0 ? (
-        <div id="wedding-gallery" data-wedding-section="gallery">
-          <WeddingGallery
-            theme={theme}
-            images={state.galleryImageUrls}
-            previewImages={state.galleryPreviewImageUrls}
-            overviewIndices={romanticPhotos?.previewIndices}
-            imageAltPrefix={`${page.groomName} · ${page.brideName} 웨딩 갤러리`}
-            styles={styles}
-            title={isBase ? <>{sectionLabel('Gallery')}갤러리</> : undefined}
-          />
-        </div>
-      ) : null);
-  const calendarInstant = toKoreanWeddingInstant(page.weddingDateTime);
-  const showCalendar = features.showCountdown && Number.isFinite(calendarInstant.getTime()) && Number.isFinite(state.weddingDate.getTime());
-  const calendar = (<PublicInvitationDateFeature
-        className={isBase ? styles.baseCalendar : styles.dateSection}
-        eventDate={state.weddingDate}
-        eventInstant={calendarInstant}
-        eventTimeLabel={isBase ? ceremony?.time || formatWeddingTimeLabel(page.weddingDateTime) : formatWeddingTimeLabel(page.weddingDateTime)}
-        mode="calendar-countdown"
-        page={page}
-        title={isBase ? '예식 달력' : '저희, 결혼합니다'}
-        titleClassName={styles.heading}
-        presentation={isBase ? 'card' : undefined}
-        countdownTimeZone={isBase ? 'Asia/Seoul' : undefined}
-      />);
-
-  const showNavigationIcons = theme === 'simple' || theme === 'classic-r' || theme === 'romantic' || theme === 'gyeol' || theme === 'emotional';
-
-  return (
-    <main
-      ref={pageRef}
-      className={[styles.page, theme === 'vow' ? vowStyles.page : ''].filter(Boolean).join(' ')}
-      data-design={theme}
-      aria-label={`${page.groomName} · ${page.brideName} 결혼식 초대장`}
-    >
-      {isFeaturedSample ? <p className={styles.sampleNotice}>디자인 확인용 예시 청첩장입니다.</p> : null}
-      <WeddingCover theme={theme} page={page} imageUrl={heroImageUrl} time={ceremony?.time} settings={pageData?.weddingCover} />
-      <nav className={styles.quickLinks} aria-label="청첩장 바로가기">
-        <a href="#wedding-info">{showNavigationIcons ? <WeddingActionIcon kind="calendar" /> : null}예식 안내</a>
-        <a href="#wedding-location">{showNavigationIcons ? <WeddingActionIcon kind="pin" /> : null}오시는 길</a>
-        {state.galleryImageUrls.length > 0 ? <a href="#wedding-gallery">{showNavigationIcons ? <WeddingActionIcon kind="photo" /> : null}사진 보기</a> : null}
-      </nav>
-
-      {invitationMessage || (isBase && invitationFamilies.length > 0) ? (
-        <section
-          className={styles.invitationSection}
-          data-wedding-section="invitation"
-          aria-labelledby="wedding-invitation-title"
-        >
-          <h2 id="wedding-invitation-title" className={styles.heading}>
-            {sectionLabel('Invitation')}초대의 글
-          </h2>
-          {isBase ? <div className={styles.invitationRule} aria-hidden="true"><span /></div> : null}
-          <div className={styles.invitationCopy} data-wedding-motion="passage">
-            {invitationMessage ? <p>{invitationMessage}</p> : null}
-            {invitationAuthor ? <p className={styles.invitationAuthor}>{invitationAuthor}</p> : null}
-            {invitationFamilies.length > 0 ? <div className={styles.classicFamilies}>
-              {invitationFamilies.map((family, index) => (
-                <p key={index}>
-                  <span>{family.parents}의 {family.order}</span>{' '}
-                  <strong>{family.name}</strong>
-                </p>
-              ))}
-            </div> : null}
-          </div>
-        </section>
-      ) : null}
-
+  const showFamilySummary = !isBase && invitationFamilies.length > 0 && contacts.length > 0;
+  const FamilyGroup = showFamilySummary ? 'span' : 'div';
+  const FamilyRow = showFamilySummary ? 'span' : 'p';
+  const familyNames = invitationFamilies.length ? (
+    <FamilyGroup className={styles.classicFamilies}>
+      {invitationFamilies.map((family, index) => (
+        <FamilyRow key={index}>
+          <span>{family.parents}의 {family.order}</span>{' '}
+          <strong>{family.name}</strong>
+        </FamilyRow>
+      ))}
+    </FamilyGroup>
+  ) : null;
+  const contactPanel = (
+    <>
       {contacts.length > 0 ? (
         <details
+          id="wedding-contact"
+          ref={contactRef}
           className={styles.contactSection}
+          data-family-summary={showFamilySummary || undefined}
           data-wedding-section="contact"
         >
           <summary className={styles.disclosureSummary}>
+            {showFamilySummary ? familyNames : null}
             <span className={styles.summaryText}>
               <span className={styles.summaryTitle}>가족에게 연락하기</span>
               <span className={styles.summaryDescription}>{contactSummary}</span>
@@ -226,13 +184,136 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
           </ul>
         </details>
       ) : null}
+    </>
+  );
+
+  const gallery = (state.galleryImageUrls.length > 0 ? (
+        <div id="wedding-gallery" data-wedding-section="gallery">
+          <WeddingGallery
+            theme={theme}
+            images={state.galleryImageUrls}
+            coverUrl={heroImageUrl}
+            previewImages={state.galleryPreviewImageUrls}
+            imageAltPrefix={`${page.groomName} · ${page.brideName} 웨딩 갤러리`}
+            styles={styles}
+            title={<>{sectionLabel(magazine ? 'Editorial gallery' : 'Gallery')}{hanji ? '웨딩 사진' : theme === 'postcard' ? '우리의 기록' : '갤러리'}</>}
+          />
+          {magazine ? <p className={styles.editorialCaption} lang="en">EDITORIAL CAPTURE / {issueLabel}</p> : null}
+        </div>
+      ) : null);
+  const calendarInstant = toKoreanWeddingInstant(page.weddingDateTime);
+  const showCalendar = features.showCountdown && Number.isFinite(calendarInstant.getTime()) && Number.isFinite(state.weddingDate.getTime());
+  const calendar = (<PublicInvitationDateFeature
+        className={styles.baseCalendar}
+        eventDate={state.weddingDate}
+        eventInstant={calendarInstant}
+        eventTimeLabel={ceremony?.time || formatWeddingTimeLabel(page.weddingDateTime)}
+        mode="calendar-countdown"
+        page={page}
+        title="예식 달력"
+        titleClassName={styles.heading}
+        presentation="card"
+        countdownTimeZone="Asia/Seoul"
+        wedding={isBase ? undefined : { theme, venue: page.venue, groom: page.groomName, bride: page.brideName }}
+      />);
+
+  const hasParentNumber = contacts.some(contact => !['신랑', '신부'].includes(contact.role));
+  const contactLabel = hanji && hasParentNumber ? '혼주에게 전화하기' : '전화하기';
+  const quickLinks = isBase ? (
+    <nav className={styles.quickLinks} aria-label="청첩장 바로가기">
+      <a href="#wedding-info"><WeddingActionIcon kind="calendar" />예식 안내</a>
+      <a href="#wedding-location"><WeddingActionIcon kind="pin" />오시는 길</a>
+      {state.galleryImageUrls.length > 0 ? <a href="#wedding-gallery"><WeddingActionIcon kind="photo" />사진 보기</a> : null}
+    </nav>
+  ) : !swiss ? (
+    <nav className={styles.quickLinks} aria-label="청첩장 바로가기">
+      {contacts.length ? (
+        <a href="#wedding-contact" onClick={() => {
+          if (!contactRef.current) return;
+          contactRef.current.open = true;
+          contactRef.current.querySelector('summary')?.focus();
+        }}>
+          <span aria-hidden="true">☏{magazine ? ' CALL' : null}</span>{contactLabel}
+        </a>
+      ) : null}
+      <a href="#wedding-location">
+        <span aria-hidden="true"><WeddingActionIcon kind="pin" />{magazine ? ' MAP' : null}</span>
+        {hanji ? '예식장 길찾기' : '지도보기'}
+      </a>
+      {!hanji && features.showGuestbook ? (
+        <a href="#wedding-guestbook" onClick={() => {
+          const book = pageRef.current?.querySelector('#wedding-guestbook details');
+          if (book instanceof HTMLDetailsElement) book.open = true;
+        }}><span aria-hidden="true">♡{magazine ? ' CONGRATS' : null}</span>축하하기</a>
+      ) : null}
+    </nav>
+  ) : null;
+  const summaryItems = swiss ? [
+    { title: '일시', content: [page.date, ceremony?.time].filter(Boolean).join(' ') },
+    { title: '장소', content: page.venue },
+    { title: '주차', content: storedContent.venueGuide.find(item => /주차/.test(item.title))?.content },
+    { title: '교통', content: storedContent.venueGuide.find(item => /교통|지하철|버스|오시는/.test(item.title) && !/주차/.test(item.title))?.content },
+  ].filter(item => item.content) : [];
+  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
+
+  return (
+    <main
+      ref={pageRef}
+      className={styles.page}
+      data-design={theme}
+      aria-label={`${page.groomName} · ${page.brideName} 결혼식 초대장`}
+    >
+      {isFeaturedSample ? <p className={styles.sampleNotice}>디자인 확인용 예시 청첩장입니다.</p> : null}
+      <div className={styles.opening}>
+        {hanji ? <>
+          <span className={styles.corner} aria-hidden="true" />
+          <span className={styles.corner} aria-hidden="true" />
+        </> : null}
+        <WeddingCover theme={theme} page={page} imageUrl={heroImageUrl} time={ceremony?.time} settings={pageData?.weddingCover} />
+        {quickLinks}
+        {swiss ? (
+          <section className={styles.overview} aria-label="예식 요약">
+            <h2>예식 요약</h2>
+            <dl>
+              {summaryItems.map(item => <div key={item.title}>
+                <dt>{item.title}</dt>
+                <dd>{item.title === '장소' ? <a href="#wedding-location">{item.content}</a> : item.content}</dd>
+              </div>)}
+            </dl>
+          </section>
+        ) : null}
+      </div>
+
+      {invitationMessage || invitationAuthor || invitationFamilies.length > 0 ? (
+        <section
+          className={styles.invitationSection}
+          data-wedding-section="invitation"
+          aria-labelledby="wedding-invitation-title"
+        >
+          <h2 id="wedding-invitation-title" className={styles.heading}>
+            {sectionLabel('Invitation')}{swiss ? '초대합니다' : '초대의 글'}
+          </h2>
+          {isBase ? <div className={styles.invitationRule} aria-hidden="true"><span /></div> : null}
+          <div className={styles.invitationCopy} data-wedding-motion="passage">
+            {invitationMessage ? <p>{invitationMessage}</p> : null}
+            {invitationAuthor ? <p className={styles.invitationAuthor}>{invitationAuthor}</p> : null}
+            {showFamilySummary ? contactPanel : familyNames}
+          </div>
+          {magazine ? <p className={styles.issueNumber} lang="en" aria-hidden="true">ISSUE {weddingMonth}</p> : null}
+        </section>
+      ) : null}
+
+      {!showFamilySummary ? contactPanel : null}
 
       {gallery}
 
         <section id="wedding-info" className={styles.ceremonySection} data-wedding-section="ceremony" aria-labelledby="wedding-ceremony-title">
-          <h2 id="wedding-ceremony-title" className={styles.heading}>{sectionLabel('Calendar')}예식 안내</h2>
-          {isBase && showCalendar ? calendar : <div className={styles.ceremonyContent}>
-            {isBase ? <dl className={styles.simpleCeremonyInfo}>
+          <h2 id="wedding-ceremony-title" className={styles.heading}>{sectionLabel(magazine ? 'Save the date' : swiss ? 'Schedule' : 'Calendar')}{hanji ? '예식 일시' : swiss ? '예식 일정' : '예식 안내'}</h2>
+          {magazine ? <p className={styles.issueDate} aria-hidden="true">
+            {weddingMonth}.{String(page.weddingDateTime.day).padStart(2, '0')}
+          </p> : null}
+          {showCalendar ? calendar : <div className={styles.ceremonyContent}>
+            <dl className={styles.simpleCeremonyInfo}>
               <div className={styles.simpleInfoRow}>
                 <dt>날짜</dt>
                 <dd>{page.date}</dd>
@@ -245,45 +326,9 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
                 <dt>장소</dt>
                 <dd className={styles.venueName}>{page.venue}</dd>
               </div>
-            </dl> : theme === 'emotional' ? <>
-              <div className={styles.gardenDate} role="group" aria-label={page.date}>
-                <span>{page.weddingDateTime.year}년</span>
-                <strong>{String(page.weddingDateTime.month + 1).padStart(2, '0')}.{String(page.weddingDateTime.day).padStart(2, '0')}</strong>
-              </div>
-              <div className={styles.gardenDetails}>
-                <p className={styles.gardenDateTime}>
-                  <span>{new Date(Date.UTC(page.weddingDateTime.year, page.weddingDateTime.month, page.weddingDateTime.day)).toLocaleDateString('ko-KR', { weekday: 'long', timeZone: 'UTC' })}</span>
-                  {ceremony?.time ? <span>{ceremony.time}</span> : null}
-                </p>
-                <p className={styles.venueName}>{page.venue}</p>
-              </div>
-            </> : <>
-            {theme === 'gyeol' ? <div className={styles.classicDate} role="group" aria-label={page.date}>
-              <span>{page.weddingDateTime.year}년</span>
-              <strong>{page.weddingDateTime.month + 1}월 {page.weddingDateTime.day}일</strong>
-              <span className={styles.classicDateTime}>
-                <span>{new Date(Date.UTC(page.weddingDateTime.year, page.weddingDateTime.month, page.weddingDateTime.day)).toLocaleDateString('ko-KR', { weekday: 'long', timeZone: 'UTC' })}</span>
-                {ceremony?.time ? <span>{ceremony.time}</span> : null}
-              </span>
-            </div> : theme === 'romantic' || theme === 'classic-r' ? <div className={styles.photoDate} role="group" aria-label={page.date}>
-              <span>{page.weddingDateTime.year}</span>
-              <strong>{String(page.weddingDateTime.month + 1).padStart(2, '0')}.{String(page.weddingDateTime.day).padStart(2, '0')}</strong>
-              <span>{new Date(Date.UTC(page.weddingDateTime.year, page.weddingDateTime.month, page.weddingDateTime.day)).toLocaleDateString('ko-KR', { weekday: 'long', timeZone: 'UTC' })}</span>
-            </div> : <p>{page.date}</p>}
-            {theme !== 'gyeol' && ceremony?.time ? <p>{ceremony.time}</p> : null}
-            <p className={styles.venueName}>{page.venue}</p>
-            </>}
+            </dl>
           </div>}
           <WeddingCalendarDownload eventDate={calendarInstant} title={`${page.groomName} · ${page.brideName} 결혼식`} location={[...new Set([page.venue, ceremonyAddress].filter(Boolean))].join(' · ')} />
-          {!isBase && showCalendar ? <details className={styles.calendarDisclosure}>
-            <summary className={styles.disclosureSummary}>
-              <span className={styles.summaryText}>
-                <span className={styles.summaryTitle}>예식 달력 보기</span>
-                <span className={styles.summaryDescription}>이 페이지에서 달력 확인</span>
-              </span>
-            </summary>
-            {calendar}
-          </details> : null}
         </section>
       <section
         id="wedding-location"
@@ -292,45 +337,32 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
         aria-labelledby="wedding-schedule-title"
       >
         <h2 id="wedding-schedule-title" className={styles.heading}>{sectionLabel('Location')}오시는 길</h2>
-        {isBase ? <LocationMap
+        <LocationMap
           appearance="simple"
+          design={theme}
           address={ceremonyAddress}
           copyAddress={ceremonyAddress !== page.venue.trim() ? ceremonyAddress : ''}
           venueName={page.venue}
           venueContact={venuePhone ? { href: `tel:${venuePhone}`, label: storedContent.ceremonyContact } : undefined}
           showMap={showMap}
+          sampleMap={sampleMap}
           kakaoMapConfig={pageData?.kakaoMap}
           mapHref={storedContent.mapHref}
           mapProviders={pageData?.mapProviders}
-        /> : <>
-        <div className={styles.scheduleContent}>
-          <p className={styles.venueName}>{page.venue}</p>
-          {ceremonyAddress && ceremonyAddress !== page.venue.trim() ? <address className={styles.address}>{ceremonyAddress}</address> : null}
-          {venuePhone ? <a className={styles.venuePhone} href={`tel:${venuePhone}`} aria-label="예식장에 전화하기">{storedContent.ceremonyContact}</a> : null}
-        </div>
-        {showMap && storedContent.mapHref ? (
-          <LocationMap
-            appearance={theme === 'emotional' ? 'natural' : theme === 'gyeol' ? 'classic' : theme === 'romantic' || theme === 'classic-r' ? 'photo' : 'basic'}
-            address={ceremonyAddress}
-            copyAddress={ceremonyAddress !== page.venue.trim() ? ceremonyAddress : ''}
-            venueName={page.venue}
-            kakaoMapConfig={pageData?.kakaoMap}
-            mapHref={storedContent.mapHref}
-            mapProviders={pageData?.mapProviders}
-          />
-        ) : null}
-        </>}
+        />
         {storedContent.mapDescription ? <p className={styles.travelNote}>{storedContent.mapDescription}</p> : null}
       </section>
 
       {hasAdditionalGuide ? (
         <section className={styles.transportSection} data-wedding-section="transport" aria-labelledby="wedding-transport-title">
           <h2 id="wedding-transport-title" className={styles.heading}>{sectionLabel('Directions')}교통 · 방문 안내</h2>
-          {guideSummary ? <p className={styles.guideSummary}>{guideSummary}</p> : null}
-          <details className={styles.guideDisclosure}>
-            <summary className={styles.disclosureSummary}>교통·방문 상세 내용 보기</summary>
-            <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />
-          </details>
+          {isBase && guideSummary ? <p className={styles.guideSummary}>{guideSummary}</p> : null}
+          {isBase ? (
+            <details className={styles.guideDisclosure}>
+              <summary className={styles.disclosureSummary}>교통·방문 상세 내용 보기</summary>
+              {guide}
+            </details>
+          ) : guide}
         </section>
       ) : null}
 
@@ -339,12 +371,11 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
           <GiftInfoThemed
             groomAccounts={state.giftInfo?.groomAccounts ?? []}
             brideAccounts={state.giftInfo?.brideAccounts ?? []}
-            message={state.giftInfo?.message}
+            message={isBase ? state.giftInfo?.message : state.giftInfo?.message ?? ''}
             styles={styles}
             title={<>{sectionLabel('Account')}마음 전하실 곳</>}
-            groomSectionTitle={theme === 'emotional' ? '신랑측' : isBase ? '신랑측 마음 전하실 곳' : '신랑측 계좌'}
-            brideSectionTitle={theme === 'emotional' ? '신부측' : isBase ? '신부측 마음 전하실 곳' : '신부측 계좌'}
-            accountActionLabel={theme === 'emotional' ? '계좌 보기' : undefined}
+            groomSectionTitle="신랑측 마음 전하실 곳"
+            brideSectionTitle="신부측 마음 전하실 곳"
             copyLabel="계좌번호 복사"
             collapsibleAccounts
           />
@@ -352,14 +383,15 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
       ) : null}
 
       {features.showGuestbook ? (
-        <div data-wedding-section="guestbook">
+        <div id="wedding-guestbook" data-wedding-section="guestbook">
           <GuestbookThemed
             pageSlug={page.slug}
             demoComments={isFeaturedSample ? [] : demoComments}
             styles={styles}
-            title={isBase ? <>{sectionLabel('Guestbook')}방명록</> : '축하의 마음'}
+            title={<>{sectionLabel('Guestbook')}{hanji ? '축하의 말씀' : '방명록'}</>}
             subtitle="두 사람에게 따뜻한 한마디를 남겨 주세요."
-            statusColors={{ success: '#355b45', error: '#9b3f36' }}
+            statusColors={magazine ? { success: '#bcf3cb', error: '#ffbeba' } : { success: '#355b45', error: '#9b3f36' }}
+            bookAction={guestbookAction[theme]}
             collapsibleForm
           />
         </div>

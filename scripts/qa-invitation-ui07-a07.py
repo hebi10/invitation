@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("INVITATION_LOCAL_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-a07")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = {"320": (320, 740), "390": (390, 844), "430": (430, 932), "768": (768, 1024), "1440": (1440, 900)}
 CASES = ("full", "groom", "bride", "empty", "long")
 FULL_SECTIONS = ("invitation", "contact", "gallery", "ceremony", "schedule", "transport", "gift", "guestbook")
@@ -23,7 +23,6 @@ REDUCED_SECTIONS = ("invitation", "ceremony", "schedule")
 CALENDAR_SELECTOR = '[data-public-invitation-feature="calendar-countdown"]'
 SUMMARY_SELECTORS = (
     '[data-wedding-section="contact"] > summary',
-    '[data-wedding-section="ceremony"] details > summary',
     '[data-wedding-section="transport"] details > summary',
     '[data-wedding-section="gift"] details > summary',
     '[data-wedding-section="guestbook"] details > summary',
@@ -43,18 +42,19 @@ LAYOUT_SCRIPT = r"""() => {
   const selectors = [
     '[data-wedding-section] h2',
     '[data-wedding-section="contact"] > summary',
-    '[data-wedding-section="ceremony"] details > summary',
     '[data-wedding-section="transport"] details > summary',
     '[data-wedding-section="gift"] details > summary',
     '[data-wedding-section="guestbook"] details > summary',
-    '[data-wedding-section="schedule"] .venueName',
-    '[data-wedding-section="gift"] .accountNumber',
-    '[data-wedding-section="gift"] .message'
+    '[data-wedding-section="schedule"] [class*="venueName"]',
+    '[data-wedding-section="gift"] [class*="accountNumber"]',
+    '[data-wedding-section="gift"] [class*="message"]'
   ];
   const candidates = [...main.querySelectorAll(selectors.join(','))];
   const clipped = candidates.filter(el => {
     if (!el.getClientRects().length) return false;
     const css = getComputedStyle(el);
+    // Some sections have a screen-reader-only heading alongside their visible labels.
+    if (css.clipPath === 'inset(50%)' && el.clientWidth <= 1 && el.clientHeight <= 1) return false;
     if (css.overflowX === 'visible' || css.whiteSpace === 'nowrap') return false;
     return el.scrollWidth > el.clientWidth + 3;
   }).map(el => ({node: el.tagName, className: String(el.className).slice(0, 90),
@@ -217,21 +217,25 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
         assert main.locator(CALENDAR_SELECTOR).count() == 0
     elif scenario in ("groom", "bride"):
         assert metrics["gift_details"] == 1, (scenario, metrics)
-        assert metrics["contact_links"] == 2, (scenario, metrics)
+        assert metrics["contact_links"] == (4 if scenario == "groom" else 2), (scenario, metrics)
         contact_summary = page.locator('[data-wedding-section="contact"] > summary').inner_text()
         assert ("신랑측" if scenario == "groom" else "신부측") in contact_summary
         assert ("신부측" if scenario == "groom" else "신랑측") not in contact_summary
     else:
         assert metrics["gift_details"] == 2, (scenario, metrics)
-        assert metrics["contact_links"] == 4, (scenario, metrics)
+        assert metrics["contact_links"] == 6, (scenario, metrics)
     if width >= 768 and not zoom:
-        main_width = 430 if theme == "simple" else 480
+        main_width = 430
         assert abs(metrics["main_width"] - main_width) <= 2
         assert abs(metrics["main_left"] - (width - main_width) / 2) <= 2
     if zoom:
         assert metrics["zoom"] == "2", metrics["zoom"]
     if scenario != "empty":
-        assert main.locator(CALENDAR_SELECTOR).is_visible() == (theme == "simple")
+        assert main.locator(CALENDAR_SELECTOR).is_visible()
+        assert main.locator(CALENDAR_SELECTOR + ' [aria-current="date"]').count() == 1
+        assert metrics["calendar_details"] == 0
+        guide = main.locator('[data-wedding-section="transport"] [class*="storedSection"]')
+        assert guide.count() == 1 and guide.is_visible() == (theme != "simple")
         contact = page.locator('[data-wedding-section="contact"]')
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "Collapsed contact exposed phone link"
         gift = page.locator('[data-wedding-section="gift"]')
@@ -239,7 +243,7 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
         assert page.locator('[data-wedding-section="guestbook"] form').count() == 1
         assert not page.locator('[data-wedding-section="guestbook"] form').is_visible(), "Collapsed guestbook form exposed"
     if scenario == "long":
-        assert len(page.locator('[data-wedding-section="transport"] [class*="guideSummary"]').inner_text()) > 10
+        assert len(guide.text_content().strip()) > 100
         assert len(page.locator('[data-wedding-section="gift"] [class*="message"]').inner_text()) > 100
 
     for selector in CONTRAST_SELECTORS:
@@ -252,28 +256,30 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
     if scenario == "full" and not zoom and not text_zoom and width == 390:
         keyboard_checks = 0
         for selector in SUMMARY_SELECTORS:
-            if theme == "simple" and selector == SUMMARY_SELECTORS[1]:
+            if theme != "simple" and selector == SUMMARY_SELECTORS[1]:
                 continue
             focus_keyboard(page, selector)
             keyboard_checks += 1
-        focus_keyboard(page, SUMMARY_SELECTORS[3], index=1)
+        focus_keyboard(page, SUMMARY_SELECTORS[2], index=1)
         keyboard_checks += 1
         record["keyboard_checks"] = keyboard_checks
-        gallery_button = page.locator('[data-wedding-section="gallery"] button[aria-label*="크게 보기"]').first
-        if gallery_button.count():
-            gallery_button.scroll_into_view_if_needed()
-            gallery_button.click(timeout=15000)
-            dialog = page.get_by_role("dialog", name=re.compile("크게 보기"))
-            dialog.wait_for(state="visible", timeout=15000)
-            assert dialog.get_attribute("aria-modal") == "true"
-            page.keyboard.press("Escape")
-            dialog.wait_for(state="hidden", timeout=15000)
-            assert gallery_button.evaluate("(el) => document.activeElement === el"), "Gallery focus restoration"
-            record["gallery_checked"] = True
+        gallery = main.locator('[data-wedding-section="gallery"]')
+        gallery.scroll_into_view_if_needed()
+        gallery_button = gallery.locator('button[aria-label*="크게 보기"]').first
+        gallery_button.wait_for(state="visible", timeout=15000)
+        gallery_button.scroll_into_view_if_needed()
+        gallery_button.click(timeout=15000)
+        dialog = page.get_by_role("dialog", name=re.compile("크게 보기"))
+        dialog.wait_for(state="visible", timeout=15000)
+        assert dialog.get_attribute("aria-modal") == "true"
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="hidden", timeout=15000)
+        assert gallery_button.evaluate("(el) => document.activeElement === el"), "Gallery focus restoration"
+        record["gallery_checked"] = True
 
     stem = theme + "-" + ("text2-" if text_zoom else "zoom2-" if zoom else "") + str(width) + "-" + scenario
     if scenario == "full" and not zoom and not text_zoom:
-        page.evaluate("document.activeElement?.blur()")
+        page.evaluate("() => { document.activeElement?.blur(); window.scrollTo(0, 0); }")
         record["screenshots"].append(shot(page, stem + "-top"))
         if width == 390:
             record["screenshots"].append(shot(page, stem + "-full", full=True))
@@ -320,7 +326,7 @@ with sync_playwright() as playwright:
             row = {"theme": theme, "width": width, "case": scenario, "zoom_200": zoom, "text_zoom_200": text_zoom,
                    "success": False, "screenshots": [], "keyboard_checks": 0, "gallery_checked": False}
             try:
-                query = urlencode({"qaTheme": theme, "qaUI07": "1", "qaUI07Case": scenario, "embed": "1"})
+                query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Case": scenario, "embed": "1"})
                 response = page.goto(BASE + "/sample-invitation/?" + query,
                                      wait_until="domcontentloaded", timeout=90000)
                 assert response is not None and response.status == 200, "Fictional fixture HTTP 200"

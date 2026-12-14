@@ -2,15 +2,103 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { buildStepValidation, createInitialWizardConfig } from '../src/app/page-wizard/pageWizardData.ts';
+import { applyWizardTimeInputToConfig, buildStepValidation, createInitialWizardConfig, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
+import * as editor from '../src/app/page-wizard/pageWizardEditorUtils.ts';
+import { preserveWeddingThemeOverrides } from '../src/lib/invitationThemePageData.ts';
 
 Object.assign(globalThis, { React });
 register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
 
 const { default: FinalStep } = await import('../src/app/page-wizard/steps/FinalStep.tsx');
 const { default: ImagesStep } = await import('../src/app/page-wizard/steps/ImagesStep.tsx');
+const { default: WeddingWizardPreview } = await import('../src/app/page-wizard/WeddingWizardPreview.tsx');
+const { buildPreview } = await import('../src/app/wizard-preview/WizardPreviewClient.tsx');
+const { default: ExperiencePreview } = await import('../src/app/experience/preview/[slug]/[[...theme]]/page.tsx');
+const experience = (theme?: string[]) => ExperiencePreview({ params: Promise.resolve({ slug: 'today', theme }) });
+assert.equal((await experience()).props.theme, 'simple');
+for (const theme of [['vow'], ['birthday-minimal'], ['swiss', 'postcard']]) {
+  await assert.rejects(experience(theme), /NEXT_HTTP_ERROR_FALLBACK;404/, '체험용 청첩장은 활성 웨딩 디자인 주소만 허용합니다.');
+}
 const noop = () => {};
 const config = createInitialWizardConfig('wedding');
+config.weddingDesignAccess = 'base-only';
+const sharedDraft = createInitialWizardConfig('wedding');
+sharedDraft.slug = 'wedding-test';
+sharedDraft.weddingDateTime = { year: 2027, month: 3, day: 17, hour: 14, minute: 0 };
+sharedDraft.venue = '원본 장소';
+sharedDraft.pageData = {
+  ...sharedDraft.pageData,
+  venueName: '원본 장소',
+  greetingAuthor: '기존 작성자',
+  galleryImages: ['/event/original.jpg'],
+  giftInfo: { message: '원본 안내', groomAccounts: [] },
+  themeOverrides: {
+    simple: {
+      greetingAuthor: '공통 작성자', galleryImages: ['/event/photo.jpg'], venueName: '공통 예식장',
+      ceremonyTime: '오후 3:30', giftInfo: { message: '표시할 안내' },
+    },
+    hanji: { greetingAuthor: '이전 디자인별 작성자' },
+    emotional: { greetingAuthor: '이전 주소의 작성자', galleryImages: ['/event/legacy.jpg'] },
+  },
+};
+const savedSnapshot = structuredClone(sharedDraft);
+const initialView = editor.getWizardEditorConfig(sharedDraft);
+assert.equal(initialView.pageData?.greetingAuthor, '공통 작성자');
+assert.equal(initialView.venue, '공통 예식장');
+assert.equal(initialView.weddingDateTime.hour, 15);
+assert.deepEqual(initialView.pageData?.galleryImages, ['/event/photo.jpg']);
+assert.equal(initialView.pageData?.themeOverrides, undefined, '다른 주소의 개별 내용은 편집용 미리보기에 보내지 않습니다.');
+const changedTime = editor.updateWizardEditorConfig(sharedDraft, draft => { applyWizardTimeInputToConfig(draft, '13:30'); });
+assert.equal(changedTime.weddingDateTime.minute, 30);
+const changedAuthor = editor.updateWizardEditorConfig(sharedDraft, draft => {
+  draft.pageData!.greetingAuthor = '기존 작성자';
+  draft.pageData!.giftInfo!.groomAccounts = [{ bank: '테스트', accountNumber: '000', accountHolder: '예시' }];
+});
+const persisted = prepareWizardConfigForSave(changedAuthor, 'wedding-test', savedSnapshot);
+assert.equal(persisted.pageData?.themeOverrides?.simple?.greetingAuthor, '기존 작성자', '입력란에서 공통 원본과 같은 값으로 수정해도 반영해야 합니다.');
+assert.equal(persisted.weddingDateTime.hour, 14);
+assert.equal(persisted.venue, '원본 장소');
+assert.equal(persisted.pageData?.giftInfo?.message, '원본 안내');
+assert.equal(persisted.pageData?.themeOverrides?.simple?.giftInfo?.message, '표시할 안내');
+assert.equal(persisted.pageData?.giftInfo?.groomAccounts?.length, 1);
+assert.deepEqual(persisted.pageData?.galleryImages, ['/event/original.jpg']);
+assert.deepEqual(persisted.pageData?.themeOverrides?.emotional, savedSnapshot.pageData?.themeOverrides?.emotional);
+assert.deepEqual(persisted.pageData?.themeOverrides?.hanji, savedSnapshot.pageData?.themeOverrides?.hanji);
+assert.equal(editor.getWizardEditorConfig(persisted).weddingDateTime.hour, 15);
+const afterServer = preserveWeddingThemeOverrides(persisted, savedSnapshot.pageData);
+assert.equal(editor.getWizardEditorConfig(afterServer).weddingDateTime.hour, 15,
+  '다른 항목 저장 시 예식 시간이 자동으로 변환되어도 기존 개별 시간이 유지되어야 합니다.');
+assert.deepEqual(sharedDraft, savedSnapshot);
+const birthdayDraft = { ...sharedDraft, eventType: 'birthday' as const };
+assert.equal(editor.getWizardEditorConfig(birthdayDraft), birthdayDraft);
+for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'] as const) {
+  assert.equal((await experience([theme])).props.theme, theme);
+  const preview = buildPreview(sharedDraft, theme, false);
+  assert.equal(preview.pageConfig.pageData?.greetingAuthor, '공통 작성자', `${theme}도 같은 작성자를 표시해야 합니다.`);
+  assert.deepEqual(preview.galleryImageUrls, ['/event/photo.jpg']);
+  assert.equal(preview.pageConfig.venue, '공통 예식장');
+  assert.equal(preview.pageConfig.weddingDateTime.hour, 15);
+  assert.equal(preview.weddingDate.getHours(), 15);
+  assert.equal(preview.weddingDate.getMinutes(), 30);
+  assert.equal(buildPreview(changedTime, theme, false).weddingDate.getHours(), 13, '새로 입력한 예식 시간이 이전 개별 시간에 가려지면 안 됩니다.');
+  const noPhotos = buildPreview(config, theme, false);
+  assert.equal(noPhotos.mainImageUrl, '');
+  assert.deepEqual(noPhotos.galleryImageUrls, [], '저장본 미리보기에는 샘플 갤러리 사진을 섞지 않아야 합니다.');
+  assert.deepEqual(noPhotos.galleryPreviewImageUrls, []);
+  assert.ok(buildPreview(config, theme, true).galleryImageUrls.length > 0, '디자인 샘플에는 예시 사진이 필요합니다.');
+}
+const draftBeforePreview = JSON.stringify(config);
+const wizardPreview = (theme?: 'hanji' | 'vow') => renderToStaticMarkup(React.createElement(WeddingWizardPreview, {
+  formState: config, theme, onThemeChange: noop,
+}));
+const firstPreview = wizardPreview();
+assert.deepEqual([...firstPreview.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]),
+  ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'],
+  '기존 청첩장도 저장과 무관하게 여섯 디자인을 미리볼 수 있어야 합니다.');
+assert.match(firstPreview, /title="기본형 청첩장 미리보기"/);
+assert.match(wizardPreview('vow'), /title="기본형 청첩장 미리보기"/, '폐기된 편집기 선택을 그대로 전송하지 않습니다.');
+assert.match(wizardPreview('hanji'), /title="전통 한지 청첩장 미리보기"/);
+assert.equal(JSON.stringify(config), draftBeforePreview);
 config.metadata.title = '직접 작성한 제목';
 config.metadata.description = '직접 작성한 설명';
 config.metadata.openGraph.title = '저장된 링크 제목';

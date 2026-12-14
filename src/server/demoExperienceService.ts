@@ -6,10 +6,10 @@ import {
   DEMO_EXPERIENCE_IMAGE_OPTIONS,
 } from '@/config/demoExperienceSeeds';
 import { getKstDateKey } from '@/lib/demoExperienceTime';
+import { BASE_WEDDING_THEME, WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
 import {
   buildInvitationVariants,
   createInvitationVariantAvailability,
-  getAvailableInvitationVariantKeys,
 } from '@/lib/invitationVariants';
 import { mergeInvitationPageSeed } from '@/lib/invitationPagePersistence';
 import {
@@ -260,7 +260,7 @@ function buildCustomerAccounts(
 
 function buildDailyDraft(seed: DemoExperienceStoredEvent): DemoExperienceStoredEvent {
   const config = structuredClone(seed.config) as InvitationPageSeed;
-  const availableThemes = getAvailableInvitationVariantKeys(config.variants);
+  config.weddingDesignAccess = 'six-designs';
   config.slug = DEMO_EXPERIENCE_DAILY_SLUG;
   config.displayName = '금일 체험 청첩장';
   config.description = '오늘 모든 체험자가 함께 수정하는 체험용 모바일 청첩장입니다.';
@@ -307,12 +307,13 @@ function buildDailyDraft(seed: DemoExperienceStoredEvent): DemoExperienceStoredE
     ),
   };
   config.variants = buildInvitationVariants(config.slug, config.displayName, {
-    availability: createInvitationVariantAvailability(availableThemes),
+    availability: createInvitationVariantAvailability(WEDDING_INVITATION_THEME_KEYS),
   });
 
   return {
     ...seed,
     eventId: 'daily-workspace',
+    defaultTheme: BASE_WEDDING_THEME,
     slug: DEMO_EXPERIENCE_DAILY_SLUG,
     kind: 'daily-workspace',
     ownerUid: 'demo-daily-customer',

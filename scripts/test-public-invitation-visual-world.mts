@@ -41,7 +41,7 @@ if (!Array.isArray(weddingClosingDefinitions)) {
 
 assert.deepEqual(
   weddingClosingDefinitions.map((definition) => definition.key),
-  ['emotional', 'romantic', 'simple', 'classic-r', 'gyeol', 'vow'],
+  ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'],
   'every actual public wedding theme should have one registry closing policy'
 );
 
@@ -123,46 +123,12 @@ assert.doesNotMatch(
   'theme metadata must not retain visual language from replaced public renderers'
 );
 
-const weddingNarrativeThemes = [
-  {
-    key: 'emotional',
-    exportName: 'PortraitLetterPage',
-    folder: 'portrait-letter',
-    markers: ['portrait', 'letter', 'contact', 'gallery', 'schedule', 'gift', 'guestbook'],
-  },
-  {
-    key: 'romantic',
-    exportName: 'GardenNotePage',
-    folder: 'garden-note',
-    markers: ['portrait', 'letter', 'family', 'gallery', 'ceremony', 'gift', 'guestbook'],
-  },
-  {
-    key: 'simple',
-    exportName: 'QuietCeremonyPage',
-    folder: 'quiet-ceremony',
-    markers: ['hero', 'invitation', 'contact', 'gallery', 'schedule', 'gift', 'guestbook'],
-  },
-] as const;
-
-for (const theme of weddingNarrativeThemes) {
-  const pagePath = `src/app/_components/public-invitations/wedding/${theme.folder}/Page.tsx`;
-  const cssPath = 'src/app/_components/public-invitations/wedding/WeddingBase.module.css';
-
-  assert.equal(existsSync(pagePath), true, `${theme.exportName} should have a dedicated page`);
-  assert.equal(existsSync(cssPath), true, `${theme.exportName} should own dedicated styles`);
-  assert.match(
-    weddingIndex,
-    new RegExp(`default as ${theme.exportName}.*${theme.folder}/Page`),
-    `${theme.exportName} should be exported from its dedicated page`
-  );
-  assert.match(
-    weddingRegistry,
-    new RegExp(`key: ['"]${theme.key}['"][\\s\\S]*?component: ${theme.exportName}`),
-    `${theme.key} should remain bound to ${theme.exportName}`
-  );
-
-  const wrapper = read(pagePath);
-  assert.ok(wrapper.includes('theme="' + theme.key + '"'));
+assert.match(weddingIndex, /default as WeddingBase/);
+assert.match(weddingIndex, /default as QuietCeremonyPage/);
+assert.match(weddingRegistry, /WEDDING_INVITATION_THEME_KEYS\.map/);
+for (const { key } of weddingClosingDefinitions) {
+  const css = read('src/app/_components/public-invitations/wedding/WeddingBase.module.css');
+  assert.ok(css.includes("data-design='" + key + "'"), key + ' has a public design');
   const page = read('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
   assert.match(page, /getThemePageData/);
   assert.match(page, /getCeremonySchedule/);

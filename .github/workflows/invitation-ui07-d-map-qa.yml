@@ -3,8 +3,8 @@ name: Invitation UI-07-D map controls and directions QA
 on:
   pull_request:
     paths:
-      - src/app/_components/public-invitations/wedding/gyeol/LocationMap.tsx
-      - src/app/_components/public-invitations/wedding/gyeol/LocationMap.module.css
+      - src/app/_components/public-invitations/wedding/LocationMap.tsx
+      - src/app/_components/public-invitations/wedding/LocationMap.module.css
       - src/app/_components/public-invitations/wedding/WeddingActionIcon.tsx
       - src/app/sample-invitation/**
       - scripts/test-wedding-ui07-d.mts
@@ -61,7 +61,7 @@ jobs:
           INVITATION_UI07D_BASE: http://127.0.0.1:3000
           INVITATION_UI07D_LIMIT: '1'
         run: python scripts/qa-invitation-ui07-d.py
-      - name: Verify 5 themes, viewport ratios, map state, route actions and 200 percent font
+      - name: Verify 6 themes, viewport ratios, map state, route actions and 200 percent font
         env:
           INVITATION_UI07D_BASE: http://127.0.0.1:3000
         run: python scripts/qa-invitation-ui07-d.py

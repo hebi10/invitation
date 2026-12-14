@@ -5,8 +5,9 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey } from '@/lib/eventTypes';
 import { assertInvitationReadyForPublication } from '@/lib/invitationPublication';
 import { normalizeInvitationPageSlugInput, stripUndefinedDeep } from '@/lib/invitationPagePersistence';
-import { BASE_WEDDING_THEME, DEFAULT_INVITATION_THEME, type InvitationThemeKey } from '@/lib/invitationThemes';
-import { preserveWeddingDesignAccess } from '@/lib/weddingThemePolicy';
+import { DEFAULT_INVITATION_THEME, WEDDING_INVITATION_THEME_KEYS, type InvitationThemeKey } from '@/lib/invitationThemes';
+import { preserveWeddingDesignAccess, resolveContentDefaultTheme } from '@/lib/weddingThemePolicy';
+import { preserveWeddingThemeOverrides } from '@/lib/invitationThemePageData';
 import type {
   InvitationPageSeed,
 } from '@/types/invitationPage';
@@ -212,13 +213,12 @@ function buildEventSummaryFromRepositoryState(options: {
     return null;
   }
 
+  const eventType = normalizeEventTypeKey(content?.config.eventType, existing?.eventType ?? DEFAULT_EVENT_TYPE);
+  const variantKeys = Object.keys(content?.config.variants ?? {}).filter((entry) => entry.trim().length > 0);
   return {
     eventId: options.eventId,
     slug: pageSlug,
-    eventType: normalizeEventTypeKey(
-      content?.config.eventType,
-      existing?.eventType ?? DEFAULT_EVENT_TYPE
-    ),
+    eventType,
     status: existing?.status ?? 'active',
     ownerUid: existing?.ownerUid ?? null,
     ownerEmail: existing?.ownerEmail ?? null,
@@ -226,12 +226,9 @@ function buildEventSummaryFromRepositoryState(options: {
     title: content?.config.displayName ?? existing?.title ?? null,
     displayName: content?.config.displayName ?? existing?.displayName ?? null,
     summary: content?.config.description ?? existing?.summary ?? null,
-    supportedVariants: content?.config.weddingDesignAccess === 'base-only'
-      ? [BASE_WEDDING_THEME]
-      : Object.keys(content?.config.variants ?? {}).filter((entry) => entry.trim().length > 0)
-        .length > 0
-        ? Object.keys(content?.config.variants ?? {}).filter((entry) => entry.trim().length > 0)
-        : existing?.supportedVariants ?? [],
+    supportedVariants: eventType === 'wedding'
+      ? [...WEDDING_INVITATION_THEME_KEYS]
+      : variantKeys.length ? variantKeys : existing?.supportedVariants ?? [],
     published: registry?.published ?? existing?.published ?? true,
     defaultTheme:
       registry?.defaultTheme ??
@@ -1146,9 +1143,12 @@ export const firestoreEventRepository: EventRepository = {
       const trustedConfig = currentContent
         ? buildServerTrustedMobileInvitationPageConfigForSave(input.config, currentContent.config)
         : input.config;
-      const contentConfig = current
-        ? preserveWeddingDesignAccess({ ...trustedConfig, eventType: current.eventType }, readEventContentFields(stored).weddingDesignAccess)
-        : trustedConfig;
+      const storedFields = readEventContentFields(stored);
+      const eventConfig = current ? { ...trustedConfig, eventType: current.eventType } : trustedConfig;
+      const contentConfig = preserveWeddingDesignAccess(
+        preserveWeddingThemeOverrides(eventConfig, storedFields.pageData as InvitationPageSeed['pageData']),
+        contentSnapshot.exists ? storedFields.weddingDesignAccess : 'six-designs'
+      );
       const nextContent: StoredInvitationPageConfigRecord = {
         slug: normalizedPageSlug,
         config: contentConfig,
@@ -1181,9 +1181,9 @@ export const firestoreEventRepository: EventRepository = {
         registry: {
           docId: normalizedPageSlug, pageSlug: normalizedPageSlug,
           published,
-          defaultTheme: contentConfig.weddingDesignAccess === 'base-only'
-            ? BASE_WEDDING_THEME
-            : (isCustomerSave ? current?.defaultTheme : input.defaultTheme) ?? current?.defaultTheme ?? DEFAULT_INVITATION_THEME,
+          defaultTheme: resolveContentDefaultTheme(
+            contentConfig, isCustomerSave ? undefined : input.defaultTheme, current?.defaultTheme
+          ),
           hasCustomConfig: true, createdAt: current?.createdAt ?? now, updatedAt: now,
         },
       });

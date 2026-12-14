@@ -11,9 +11,9 @@ assert.match(carousel, /<Swiper\s+role="region"/, 'Swiper needs an explicit labe
 assert.match(carousel, /className=\{styles\.companions\} role="group" aria-label=\{showThumbnails \? '갤러리 사진 선택' : '다른 사진 선택'\}/);
 assert.match(carousel, /aria-current=\{showThumbnails && imageIndex === activeIndex \? 'true' : undefined\}/);
 assert.match(carousel, /<span role="status" aria-live="polite" aria-atomic="true" aria-label=/);
-for (const className of ['photoDate', 'classicDate', 'gardenDate']) {
-  assert.match(wedding, new RegExp('className=\\{styles\\.' + className + '\\} role="group" aria-label=\\{page\\.date\\}'));
-}
+assert.match(wedding, /aria-labelledby="wedding-ceremony-title"/);
+assert.match(wedding, /title="예식 달력"/);
+assert.match(wedding, /href="#wedding-contact"/);
 assert.match(carousel, /onOpen\(imageIndex, event\.currentTarget\)/);
 assert.match(gallery, /role="dialog"\s+aria-modal="true"/);
 assert.match(gallery, /aria-label="갤러리 크게 보기 닫기"/);

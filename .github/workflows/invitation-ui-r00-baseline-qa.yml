@@ -51,11 +51,11 @@ jobs:
           else:
               raise SystemExit("UI-R00 fictional fixture unavailable")
           PY
-      - name: Capture five designs and 320-1440px accessible states
+      - name: Capture six designs and 320-1440px accessible states
         env:
           INVITATION_LOCAL_BASE: http://127.0.0.1:3000
         run: python scripts/qa-invitation-ui07-a07.py
-      - name: Require current-commit five fullpage screenshots
+      - name: Require current-commit six fullpage screenshots
         run: |
           python - <<'PY'
           import json
@@ -64,12 +64,12 @@ jobs:
           data=json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
           assert data.get('commit') == '${{ github.sha }}', 'Capture commit mismatch'
           assert data.get('production_data_writes') == 0, 'Unexpected production writes'
-          for theme in ('simple','classic-r','romantic','gyeol','emotional'):
+          for theme in ('simple','hanji','swiss','magazine','garden','postcard'):
               name=theme+'-390-full-full.png'
               assert (source/name).is_file() and (source/name).stat().st_size > 10000, name
               matching=[c for c in data.get('cases',[]) if c.get('theme')==theme and c.get('width')==390 and c.get('case')=='full' and not c.get('zoom_200') and not c.get('text_zoom_200')]
               assert len(matching)==1 and matching[0].get('success'), name
-          print('UI-R00: all five current-commit fullpage screenshots verified')
+          print('UI-R00: all six current-commit fullpage screenshots verified')
           PY
       - name: Upload visual evidence and checksums
         if: always()

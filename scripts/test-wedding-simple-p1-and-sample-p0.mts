@@ -12,16 +12,16 @@ const legacySeed = readFileSync('src/config/pages/shin-minje-kim-hyunji.ts', 'ut
 assert.match(coverCss, /\.basic\s*\{\s*background:\s*var\(--paper,\s*#faf9f6\)/);
 assert.match(coverCss, /\.basic \.names\s*\{\s*font-family:\s*'Wedding Myeongjo',\s*serif;\s*font-size:\s*26px;\s*font-weight:\s*400/);
 assert.match(coverCss, /\.basic \.photoFrame\s*\{\s*width:\s*100%;\s*margin-inline:\s*auto;\s*aspect-ratio:\s*4\s*\/\s*5/);
-assert.match(coverCss, /\.editorial \.photoFrame\s*\{\s*aspect-ratio:\s*4\s*\/\s*5/);
+assert.match(coverCss, /\.swiss \.photoFrame\s*\{\s*aspect-ratio:\s*4\s*\/\s*3/);
 assert.match(coverCss, /\.basic \.names\s*\{\s*gap:\s*10px;\s*font-size:\s*clamp\(24px,\s*6\.667vw,\s*26px\)/);
 assert.match(baseCss, /\.page\[data-design='simple'\]\s*\{[\s\S]*?--paper:\s*#faf9f6/);
 assert.match(design, /표지 사진은 전체 폭의 4:5 비율/);
 assert.match(design, /표지 이름은 24~32px/);
 
-for (const selector of ['.photographic', '.editorial', '.traditional', '.letter']) {
+for (const selector of ['.magazine', '.swiss', '.hanji', '.garden', '.postcard']) {
   assert.ok(coverCss.includes(selector), 'Theme must remain: ' + selector);
 }
-assert.match(coverCss, /\.photographic \.photoFrame\s*\{\s*aspect-ratio:\s*2\s*\/\s*3/);
+assert.match(coverCss, /\.magazine \.photoFrame\s*\{\s*aspect-ratio:\s*5\s*\/\s*8/);
 assert.match(publicRoute, /getCachedServerPublicInvitationPageBySlug/);
 assert.doesNotMatch(publicRoute, /shinMinjeKimHyunjiConfig|getRequiredWeddingPageBySlug/);
 
@@ -42,4 +42,4 @@ for (const file of assets) {
 assert.match(legacySeed, /slug:\s*'kim-shinlang-na-sinbu'/);
 assert.doesNotMatch(legacySeed, /slug:\s*'shin-minje-kim-hyunji'/);
 
-console.log('P0/P1 wedding: simple cover matches design; safe local sample and 4 other themes remain separate from Firestore public sample.');
+console.log('P0/P1 wedding: simple cover matches design; safe local sample and 5 other themes remain separate from Firestore public sample.');

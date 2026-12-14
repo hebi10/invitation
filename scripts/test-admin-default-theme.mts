@@ -81,8 +81,8 @@ beforeTransaction = () => records.set(eventPath, {
   displayPeriod: { isActive: true, startDate: null, endDate: new Date('2026-11-30') }, ownerUid: 'customer-after', ownerEmail: 'after@example.test',
 });
 const contentBefore = structuredClone(records.get(`${eventPath}/content/current`));
-await service.setAdminInvitationPageDefaultTheme('design-test', 'romantic');
-assert.equal(records.get(eventPath)?.defaultTheme, 'romantic');
+await service.setAdminInvitationPageDefaultTheme('design-test', 'hanji');
+assert.equal(records.get(eventPath)?.defaultTheme, 'hanji');
 assert.equal(records.get(eventPath)?.published, true, '동시 공개 상태 변경을 보존해야 합니다.');
 assert.equal((records.get(eventPath)?.visibility as Data).published, true);
 assert.equal((records.get(eventPath)?.displayPeriod as Data).endDate instanceof Date, true);
@@ -94,27 +94,31 @@ assert.deepEqual(records.get(`${eventPath}/content/current`), contentBefore);
 assert.deepEqual(Object.keys(writes[0]).sort(), ['defaultTheme', 'updatedAt'], '기본 디자인과 수정 시각만 저장해야 합니다.');
 
 seed(); admin = false;
-await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'romantic'), /관리자/);
+await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'hanji'), /관리자/);
 assert.equal(writes.length, 0);
 seed();
 await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'birthday-minimal'), /디자인/);
 assert.equal(writes.length, 0);
 seed(); records.get(`${eventPath}/content/current`)!.content = { weddingDesignAccess: 'base-only' };
+await service.setAdminInvitationPageDefaultTheme('design-test', 'garden');
+assert.equal(records.get(eventPath)?.defaultTheme, 'garden');
+assert.deepEqual(Object.keys(writes[0]).sort(), ['defaultTheme', 'updatedAt']);
+seed();
 await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'romantic'), /디자인/);
 assert.equal(writes.length, 0);
 seed(); records.get(eventPath)!.eventType = 'birthday';
-await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'romantic'), /청첩장/);
+await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'hanji'), /청첩장/);
 assert.equal(writes.length, 0);
 seed(); beforeTransaction = () => { records.delete(eventPath); };
-await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'romantic'), /찾을 수/);
+await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'hanji'), /찾을 수/);
 assert.equal(records.has(eventPath), false, '삭제된 이벤트를 다시 만들지 않아야 합니다.');
 seed(); failWrite = true;
-await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'romantic'), /network unavailable/);
+await assert.rejects(service.setAdminInvitationPageDefaultTheme('design-test', 'hanji'), /network unavailable/);
 assert.equal(records.get(eventPath)?.defaultTheme, 'simple');
 assert.equal(records.get(eventPath)?.published, false);
 failWrite = false;
-await service.setAdminInvitationPageDefaultTheme('design-test', 'romantic');
-assert.equal(records.get(eventPath)?.defaultTheme, 'romantic');
+await service.setAdminInvitationPageDefaultTheme('design-test', 'hanji');
+assert.equal(records.get(eventPath)?.defaultTheme, 'hanji');
 assert.equal(records.get(eventPath)?.published, false, '실패 후 재시도해도 기존 비공개 상태를 유지해야 합니다.');
 console.log('Admin default theme metadata isolation and authorization checks passed');
 
@@ -130,12 +134,12 @@ async function testDesignSelectionRecovery() {
     useRef(initial: unknown) { const index = cursor++; if (!(index in slots)) slots[index] = { current: initial }; return slots[index]; },
   };
   const props = {
-    page: { slug: 'design-test', displayName: '테스트', defaultTheme: 'simple' },
+    page: { slug: 'design-test', displayName: '테스트', defaultTheme: 'simple', hasLegacyWeddingDefault: false },
     canEdit: true, routes: { preview: (_slug: string, theme: string) => `/design-test/${theme}` },
     onUpdated: async () => {
       refreshCount++;
       if (refreshFails) throw new Error('refresh failed');
-      props.page = { ...props.page, defaultTheme: 'romantic' };
+      props.page = { ...props.page, defaultTheme: props.page.hasLegacyWeddingDefault ? 'simple' : 'hanji', hasLegacyWeddingDefault: false };
     },
   };
   const exports: Record<string, unknown> = {};
@@ -147,7 +151,7 @@ async function testDesignSelectionRecovery() {
     if (id.endsWith('.module.css')) return { default: {} };
     if (id === './AdminWorkGuard') return { useAdminWorkGuard: () => {} };
     if (id === '@/services/invitationPageService') return { setAdminInvitationPageDefaultTheme: async (slug: string, theme: string) => {
-      saveCount++; assert.equal(slug, 'design-test'); assert.equal(theme, 'romantic');
+      saveCount++; assert.equal(slug, 'design-test'); assert.equal(theme, props.page.hasLegacyWeddingDefault ? 'simple' : 'hanji');
       await new Promise<void>((resolve, reject) => { finishSave = resolve; rejectSave = reject; });
     } };
     if (id === '@/app/_components/public-invitations/wedding/WeddingCover') return { default: 'cover' };
@@ -163,12 +167,21 @@ async function testDesignSelectionRecovery() {
     return [element, ...Object.values(element.props).flatMap(nodes)];
   }
   const find = (predicate: (node: Element) => boolean) => nodes(tree).find(predicate);
-  const button = () => find((node) => node.type === 'button' && node.props['aria-label'] === '포토형 기본 주소에 사용')!;
+  const button = () => find((node) => node.type === 'button' && node.props['aria-label'] === '전통 한지 기본 주소에 사용')!;
   render();
+  const expectedLinks = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'].map(theme => `/design-test/${theme}`);
+  const customerLinks = () => nodes(tree).filter(node => node.type === 'a').map(node => node.props.href);
+  assert.deepEqual(customerLinks(), expectedLinks);
+  const covers = nodes(tree).filter(node => node.type === 'cover');
+  assert.deepEqual(covers.map(node => node.props.theme), ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']);
+  assert.ok(covers.every(node => node.props.time), '관리자용 표지에도 샘플 예식 시간을 표시해야 합니다.');
+  const simpleButton = () => find(node => node.type === 'button' && node.props['aria-label'] === '기본형 기본 주소에 사용')!;
+  assert.equal(simpleButton().props.disabled, true);
+  assert.equal(saveCount, 0, '미리보기 목록을 여는 것만으로는 기본 주소를 저장하지 않아야 합니다.');
   const click = button().props.onClick as () => Promise<void>;
   const first = click(); const duplicate = click();
   assert.equal(saveCount, 1, '화면이 다시 그려지기 전 연속 클릭도 한 번만 저장해야 합니다.');
-  const otherDesign = find((node) => node.type === 'button' && node.props['aria-label'] === '내추럴형 기본 주소에 사용');
+  const otherDesign = find((node) => node.type === 'button' && node.props['aria-label'] === '가든 보태니컬 기본 주소에 사용');
   assert.ok(otherDesign);
   await (otherDesign.props.onClick as () => Promise<void>)();
   assert.equal(saveCount, 1, '다른 디자인의 빠른 연속 클릭도 진행 중인 저장을 중복 실행하지 않아야 합니다.');
@@ -187,11 +200,20 @@ async function testDesignSelectionRecovery() {
   refreshFails = false;
   await (refresh.props.onClick as () => Promise<void>)(); render();
   assert.equal(saveCount, 2, '확인 재시도는 기본 디자인을 중복 저장하지 않아야 합니다.');
-  assert.equal(props.page.defaultTheme, 'romantic');
+  assert.equal(props.page.defaultTheme, 'hanji');
   assert.equal(find((node) => node.props.role === 'alert'), undefined);
   assert.ok(find((node) => node.props.role === 'status' && typeof node.props.children === 'string' && node.props.children.includes('적용했습니다')));
   props.canEdit = false; render();
   assert.equal(find((node) => node.type === 'button'), undefined, '조회 전용 화면에는 디자인 저장을 제공하지 않아야 합니다.');
+  assert.deepEqual(customerLinks(), expectedLinks, '조회 전용 관리자도 여섯 디자인을 확인할 수 있어야 합니다.');
+  props.canEdit = true;
+  props.page = { ...props.page, defaultTheme: 'simple', hasLegacyWeddingDefault: true };
+  render();
+  assert.equal(simpleButton().props.disabled, false, '이전 주소의 개별 내용이 남은 경우 관리자가 명시적으로 기본형을 선택할 수 있어야 합니다.');
+  const changeLegacyDefault = (simpleButton().props.onClick as () => Promise<void>)();
+  finishSave!(); await changeLegacyDefault; render();
+  assert.equal(saveCount, 3);
+  assert.equal(simpleButton().props.disabled, true);
 }
 await testDesignSelectionRecovery();
 console.log('Admin default design duplicate click, save failure and refresh recovery checks passed');

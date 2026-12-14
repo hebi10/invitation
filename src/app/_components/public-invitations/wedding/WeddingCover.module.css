@@ -4,63 +4,18 @@
 .photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .details { padding: 32px 24px 24px; }
 .names { display: grid; grid-template-columns: minmax(0, auto) auto minmax(0, auto); justify-content: center; align-items: baseline; gap: 14px; font-family: 'Wedding Myeongjo', serif; font-size: 28px; font-weight: 400; line-height: 1.65; }
-.names > span, .editorialNames > span { min-width: 0; }
+.names > span { min-width: 0; }
 .join { font-size: 16px; font-weight: 400; }
 .date, .venue { font-family: var(--font-sans); font-size: 16px; line-height: 1.9; }
 .date { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 10px; }
 .date > span { max-width: 100%; }
 .cover .date { margin-top: 24px; }
-.conceptIntroduction { font-size: 16px; font-weight: 400; line-height: 2; }
-
-/* Only the title overlays the image; schedule and venue stay on the paper. */
-.photographic { background: #fbf8f3; color: #4d4135; text-align: center; }
-.photographic .photoFrame { aspect-ratio: 2 / 3; }
 .photoCopy { position: relative; z-index: 1; width: 100%; min-width: 0; box-sizing: border-box; padding: 80px 24px 28px; background: linear-gradient(180deg, transparent, rgba(24,22,20,.72) 80px, rgba(24,22,20,.78)); color: #fff; text-align: center; }
-.photoCopy .names, .photoCopy .editorialNames { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); justify-content: center; justify-items: center; align-items: center; gap: 12px; font-size: 30px; line-height: 1.5; word-break: keep-all; }
-.photoCopy .names > span, .photoCopy .editorialNames > span { max-width: 100%; line-height: inherit; }
+.photoCopy .names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); justify-content: center; justify-items: center; align-items: center; gap: 12px; font-size: 30px; line-height: 1.5; word-break: keep-all; }
+.photoCopy .names > span { max-width: 100%; line-height: inherit; }
 .photoCopy .join { font-size: 15px; font-weight: 400; line-height: 1.4; }
 .cover[data-cover-position='top'] .photoFrame { align-items: start; }
 .cover[data-cover-position='top'] .photoCopy { padding: 28px 24px 80px; background: linear-gradient(180deg, rgba(252,251,247,.96), rgba(252,251,247,.92) calc(100% - 80px), transparent); color: #24211e; }
-.photoMeta { min-width: 0; }
-.photoMeta .date { margin-top: 20px; font-size: 15px; line-height: 1.8; font-variant-numeric: tabular-nums; }
-.photoMeta .venue { margin-top: 4px; color: #4d4135; font-size: 15px; line-height: 1.8; word-break: keep-all; }
-.cover:not([data-cover-position='below']) .photoMeta .date { margin-top: 0; }
-
-/* A garden photograph opens the letter; the greeting and sprig follow on the paper. */
-.letter { background: var(--paper, #faf9f5); color: var(--ink, #2f342d); font-family: 'Gyeol Dodum', var(--font-sans); text-align: left; }
-.letter .conceptIntroduction { color: var(--muted, #626b5e); font-size: 20px; font-weight: 400; line-height: 1.8; letter-spacing: -.02em; word-break: keep-all; }
-.letterHeading { display: grid; grid-template-columns: minmax(0, 1fr) 142px; align-items: center; gap: 16px; min-width: 0; margin-top: 24px; }
-.letter .names { grid-template-columns: minmax(0, 1fr); justify-content: start; justify-items: start; gap: 4px; font-family: inherit; font-size: 30px; font-weight: 400; line-height: 1.4; word-break: keep-all; }
-.letter .names > span { max-width: 100%; line-height: inherit; }
-.letterSprig { width: 100%; height: 120px; background: url('/images/wedding-concepts/garden-sprig.webp') center / contain no-repeat; }
-.letter:not([data-cover-position='below']) .letterHeading { grid-template-columns: 100px; justify-content: end; margin-top: 12px; }
-.letter .photoCopy .names { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); justify-items: center; gap: 12px; }
-.letterMeta { min-width: 0; margin-top: 24px; }
-.letter .date { margin-top: 0; justify-content: flex-start; color: var(--ink, #2f342d); font-size: 15px; line-height: 1.8; font-variant-numeric: tabular-nums; }
-.letter .venue { margin-top: 4px; color: var(--muted, #626b5e); font-size: 15px; line-height: 1.8; word-break: keep-all; }
-
-/* The cover photograph leads into names and the schedule on a shared reading edge. */
-.editorial { background: #fff; color: #171717; font-family: var(--font-sans); text-align: left; }
-.editorial .editorialHeading { margin-bottom: 20px; font-size: 13px; font-weight: 500; line-height: 1.8; letter-spacing: .14em; color: #666; }
-.editorialNames { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 2px; font-family: var(--font-sans); font-size: 34px; font-weight: 500; line-height: 1.35; letter-spacing: -.03em; }
-.editorialNames > span { max-width: 100%; word-break: keep-all; }
-.editorialMeta { margin-top: 20px; text-align: left; }
-.editorialMeta .date { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 6px; margin-top: 0; font-size: 15px; line-height: 1.8; font-weight: 500; font-variant-numeric: tabular-nums; }
-.editorialMeta .venue { margin-top: 4px; color: #555; font-size: 15px; line-height: 1.8; word-break: keep-all; }
-
-/* The full-width portrait precedes the traditional invitation frame. */
-.traditional { font-family: 'Wedding Myeongjo', serif; text-align: center; background: #f6f0e5; color: #302b26; }
-.traditional .details { padding: 24px 16px; }
-.traditionalFrame { padding: 30px 18px 28px; border: 1px solid #d8c8b4; outline: 1px solid #ad9478; outline-offset: -7px; background: #fbf8f2; }
-.traditional .traditionalEyebrow { font-family: var(--font-sans); font-size: 11px; font-weight: 500; line-height: 1.8; letter-spacing: .2em; color: #70665c; }
-.traditionalTitle { min-width: 0; margin-top: 24px; }
-.traditionalTitle .names { font-size: 32px; font-weight: 400; gap: 10px; line-height: 1.55; word-break: keep-all; }
-.traditionalTitle .names > span { max-width: 100%; }
-.traditional .conceptIntroduction { max-width: 220px; margin: 16px auto 0; color: #70665c; font-size: 15px; line-height: 1.9; word-break: keep-all; }
-.traditional .date { margin-top: 24px; font-family: inherit; font-size: 15px; line-height: 1.9; color: #57493c; }
-.traditional .venue { margin-top: 4px; font-family: inherit; font-size: 15px; line-height: 1.9; color: #70665c; word-break: keep-all; }
-
-/* A clear, centered invitation follows the photograph with names and the date. */
 .basic { background: var(--paper, #faf9f6); color: var(--ink, #282725); font-family: var(--font-sans), sans-serif; text-align: center; }
 .basic .names { font-family: 'Wedding Myeongjo', serif; font-size: 26px; font-weight: 400; gap: 12px; line-height: 1.55; word-break: keep-all; }
 .basic .names > span { max-width: 100%; }
@@ -68,135 +23,21 @@
 .basic .basicSchedule { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; margin-top: 4px; font-size: 15px; line-height: 1.8; color: var(--muted, #716e69); }
 .basicSchedule > span { max-width: 100%; }
 .basic .venue { margin-top: 12px; color: var(--ink, #282725); font-size: 16px; line-height: 1.8; word-break: keep-all; }
-.vow { background: #fcfbf7; font-family: 'Wedding Myeongjo', serif; }
-.vow .photoCopy .join { font-size: 12px; }
 
 @media (max-width: 359px) {
   .names { font-size: 24px; gap: 10px; }
   .photoCopy, .cover[data-cover-position='top'] .photoCopy { padding-inline: 20px; }
   .photoCopy .names { font-size: 28px; }
   .details { padding-inline: 20px; }
-  .editorialNames { font-size: 32px; }
-  .traditional .details { padding-inline: 12px; }
-  .traditionalFrame { padding-inline: 14px; }
-  .traditionalTitle .names { font-size: 30px; gap: 7px; }
-  .letter .conceptIntroduction { font-size: 18px; }
-  .letterHeading { grid-template-columns: minmax(0, 1fr) 112px; gap: 12px; }
-  .letter .names { font-size: 28px; }
   .basic .names { font-size: 24px; gap: 10px; }
 }
-
-/* Stage 3: simple/modern covers place wedding facts sooner after the photograph. */
-/* Simple wedding uses the planned 92% wide 3:4 editorial photo; modern stays full-width 4:5. */
 .basic .photoFrame { width: 100%; margin-inline: auto; aspect-ratio: 4 / 5; }
-.editorial .photoFrame { aspect-ratio: 4 / 5; }
 .basic .details { padding: 26px 24px 22px; }
 .basic .names { gap: 10px; font-size: clamp(24px, 6.667vw, 26px); line-height: 1.55; }
 .basic .venue { margin-top: 8px; }
-.editorial .details { padding: 26px 24px 22px; }
-.editorial .editorialHeading {
-  margin-bottom: 14px;
-  font-size: 13px;
-  line-height: 1.6;
-  letter-spacing: .12em;
-}
-.editorial .editorialNames { gap: 0; font-size: clamp(30px, 8vw, 34px); line-height: 1.3; }
-.editorial .editorialMeta { margin-top: 18px; }
-.editorial .editorialMeta .date { line-height: 1.7; }
-.editorial .editorialMeta .venue { margin-top: 4px; color: #4a4a4a; }
 @media (max-width: 359px) {
-  .basic .details,
-  .editorial .details { padding-inline: 20px; }
+  .basic .details { padding-inline: 20px; }
 }
-
-/* Stage 4: theme-scoped cover density and typography. */
-.photographic .details {
-  padding: 24px 24px 22px;
-}
-.photographic .photoCopy {
-  padding-bottom: 24px;
-}
-.photographic .photoCopy .names {
-  gap: 8px;
-  font-size: clamp(26px, 7.6vw, 30px);
-}
-.photographic .photoMeta .date {
-  margin-top: 14px;
-  line-height: 1.7;
-}
-.photographic .photoMeta .venue {
-  margin-top: 4px;
-}
-
-.traditional .details {
-  padding: 18px 16px 20px;
-}
-.traditional .traditionalFrame {
-  padding: 24px 18px 22px;
-}
-.traditional .traditionalEyebrow {
-  font-size: 12px;
-  color: #63584a;
-}
-.traditional .traditionalTitle {
-  margin-top: 16px;
-}
-.traditional .traditionalTitle .names {
-  font-size: clamp(28px, 7.8vw, 31px);
-  line-height: 1.5;
-}
-.traditional .conceptIntroduction {
-  margin-top: 12px;
-}
-.traditional .date {
-  margin-top: 16px;
-  line-height: 1.8;
-}
-
-.letter .details {
-  padding: 24px 24px 20px;
-}
-.letter .conceptIntroduction {
-  font-size: 18px;
-  line-height: 1.8;
-}
-.letter .letterHeading {
-  margin-top: 18px;
-  gap: 12px;
-}
-.letter .letterMeta {
-  margin-top: 18px;
-}
-.letter .date {
-  line-height: 1.7;
-}
-@media (max-width: 359px) {
-  .traditional .details {
-    padding-inline: 12px;
-  }
-  .traditional .traditionalFrame {
-    padding-inline: 14px;
-  }
-  .letter .details {
-    padding-inline: 20px;
-  }
-}
-
-/* P1: retain the double frame while bringing the classic ceremony facts closer. */
-.traditional .photoFrame { aspect-ratio: 3 / 4; }
-.traditional .details { padding: 14px 16px 16px; }
-.traditional .traditionalFrame { padding: 18px 18px 16px; }
-.traditional .traditionalTitle { margin-top: 12px; }
-.traditional .traditionalTitle .names { line-height: 1.4; }
-.traditional .conceptIntroduction { margin-top: 8px; }
-.traditional .date { margin-top: 12px; }
-@media (max-width: 359px) {
-  .traditional .details { padding-inline: 12px; }
-  .traditional .traditionalFrame { padding-inline: 14px; }
-}
-
-
-/* Simple cover uses the full invitation width and keeps the stored photo position. */
 .basic .details {
   display: grid;
   justify-items: center;
@@ -230,323 +71,154 @@
   }
 }
 
-
-/* UI-R03: editorial cover rhythm; stored photo focus and text position stay authoritative. */
-.editorial .details {
-  padding: 24px clamp(16px, 5.5vw, 24px) 24px;
-}
-.editorial .editorialHeading {
-  margin: 0 0 12px;
-  color: #555;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: .12em;
-  line-height: 1.6;
-}
-.editorial .details .editorialNames {
-  margin: 0;
-  gap: 2px;
-  font-size: clamp(29px, 8vw, 38px);
-  font-weight: 500;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-.editorial .details .editorialMeta {
-  margin-top: 16px;
-}
-.editorial .details .editorialMeta .date {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  margin: 0;
-  color: #252523;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.65;
-}
-.editorial .details .editorialMeta .venue {
-  margin: 7px 0 0;
-  color: #555;
-  font-size: 14px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 359px) {
-  .editorial .details {
-    padding-inline: 16px;
-  }
-  .editorial .details .editorialNames {
-    font-size: 29px;
-  }
-}
-
-
-/* UI-R04: photo-led cover rhythm; user-selected focus and text placement remain unchanged. */
-.photographic .details {
-  padding: 22px clamp(16px, 5.5vw, 24px) 24px;
-}
-.photographic .details .names {
-  gap: 8px;
-  font-size: clamp(25px, 7.4vw, 30px);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.photographic .photoCopy {
-  padding-inline: clamp(16px, 5.5vw, 24px);
-}
-.photographic .photoCopy .names {
-  gap: clamp(5px, 2.2vw, 10px);
-  font-size: clamp(24px, 7.2vw, 30px);
-  line-height: 1.4;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, .65);
-}
-.photographic .photoMeta .date {
-  gap: 2px 9px;
-  margin-top: 12px;
-  color: var(--ink, #2c2925);
-  font-size: 15px;
-  line-height: 1.7;
-  font-variant-numeric: tabular-nums;
-}
-.photographic .photoMeta .venue {
-  margin-top: 6px;
-  color: var(--muted, #70695f);
-  font-size: 15px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 359px) {
-  .photographic .photoCopy {
-    padding-inline: 14px;
-  }
-  .photographic .photoCopy .names {
-    gap: 5px;
-  }
-}
-
-
-/* UI-R05: classic invitation frame and typography, restricted to gyeol. */
-.traditional .details {
-  padding: 12px clamp(12px, 4vw, 20px) 20px;
-}
-.traditional .traditionalFrame {
-  padding: 24px clamp(16px, 5vw, 24px) 22px;
-  border: 1px solid #d8c8b4;
-  outline: 1px solid #ad9478;
-  outline-offset: -7px;
-  background: #fbf8f2;
-}
-.traditional .traditionalEyebrow {
-  font-size: 11px;
-  letter-spacing: .12em;
-  line-height: 1.7;
-}
-.traditional .traditionalTitle {
-  margin-top: 14px;
-}
-.traditional .traditionalTitle .names {
-  gap: clamp(6px, 2vw, 10px);
-  font-size: clamp(25px, 7.5vw, 32px);
-  line-height: 1.48;
-  overflow-wrap: anywhere;
-}
-.traditional .conceptIntroduction {
-  margin-top: 12px;
-  line-height: 1.9;
-  overflow-wrap: anywhere;
-}
-.traditional .date {
-  margin-top: 16px;
-  gap: 2px 8px;
-  color: #57493c;
-  font-size: 15px;
-  line-height: 1.7;
-  font-variant-numeric: tabular-nums;
-}
-.traditional .venue {
-  margin-top: 6px;
-  color: #70665c;
-  font-size: 15px;
-  line-height: 1.75;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 359px) {
-  .traditional .details {
-    padding-inline: 12px;
-  }
-  .traditional .traditionalFrame {
-    padding-inline: 14px;
-  }
-  .traditional .traditionalTitle .names {
-    gap: 5px;
-  }
-}
-
-
-/* UI-R06: natural cover reading order, retaining customer-selected photo settings. */
-.letter .details {
-  padding: 24px clamp(16px, 5.5vw, 24px) 24px;
-}
-.letter .conceptIntroduction {
-  max-width: 28ch;
-  color: var(--muted, #626b5e);
-  font-size: clamp(17px, 4.8vw, 20px);
-  line-height: 1.75;
-}
-.letter .letterHeading {
-  grid-template-columns: minmax(0, 1fr) clamp(82px, 26vw, 120px);
-  align-items: center;
-  gap: clamp(8px, 3vw, 16px);
-  margin-top: 18px;
-}
-.letter .letterHeading .names {
-  min-width: 0;
-  gap: 5px;
-  font-size: clamp(26px, 7vw, 30px);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-.letter .letterSprig {
-  max-width: 120px;
-  height: 108px;
-  background-size: contain;
-}
-.letter .letterMeta {
-  margin-top: 18px;
-}
-.letter .letterMeta .date {
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: 15px;
-  line-height: 1.7;
-}
-.letter .letterMeta .venue {
-  margin-top: 5px;
-  color: var(--muted, #626b5e);
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 359px) {
-  .letter .details {
-    padding-inline: 16px;
-  }
-  .letter .letterHeading {
-    grid-template-columns: minmax(0, 1fr) 82px;
-    gap: 8px;
-  }
-  .letter .letterSprig {
-    height: 94px;
-  }
-}
-
-
-/* UI-R08: restore modern cover label readability required by responsive QA. */
-.editorial .details .editorialHeading {
-  font-size: 14px;
-}
-
-
-/* UI-R08-VISUAL-02: modern photo-first hierarchy with saved top/bottom/below positions. */
-.editorial .editorialPhotoCopy {
+/* The photograph remains the original file. All framing happens here. */
+.cover { position: relative; text-align: center; word-break: keep-all; }
+.cover:not(.basic) .details { padding: 20px var(--gutter) 6px; }
+.schedule { display: flex; flex-direction: column; gap: 2px; }
+.cover .schedule .date, .cover .schedule .venue { margin: 0; font-size: 1rem; line-height: 1.6; }
+.details .names { margin-bottom: 6px; }
+.seal {
   display: grid;
-  justify-items: start;
-  gap: 10px;
-  padding: 88px clamp(16px, 5.5vw, 28px) 24px;
-  color: #fff;
-  text-align: left;
+  place-content: center;
+  width: 50px;
+  aspect-ratio: 1;
+  margin: 0 auto 28px;
+  border: 2px solid #fff2d9;
+  outline: 2px solid #a03930;
+  border-radius: 4px 7px 5px 4px;
+  background: #a03930;
+  color: #fff8ea;
+  font: 700 1.14rem/1.1 'Wedding Myeongjo', serif;
+  letter-spacing: .055em;
+  transform: rotate(-1deg);
 }
-.editorial .editorialPhotoCopy .editorialHeading {
-  margin: 0;
-  color: #fff;
-  font-size: 13px;
-  line-height: 1.6;
+.seal::before { content: '婚姻'; }
+.hanji { padding-top: 42px; color: #130e0b; }
+.hanji .photoFrame { aspect-ratio: 1.5; }
+.hanji .details .names { font-size: clamp(1.75rem,9vw,2.375rem); font-weight: 700; line-height: 1.4; gap: .3em; }
+.hanji .details .names { margin-bottom: 3px; -webkit-text-stroke: .021em; }
+.hanji .join { font-weight: bold; font-size: .82em; }
+.hanji .schedule { font-weight: 600; gap: 0; }
+.hanji .schedule :is(.date,.venue) { font-size: clamp(.94rem,4.35vw,1.125rem); line-height: 1.42; }
+.hanji .date { column-gap: 5px; }
+.swiss { text-align: left; }
+.swiss .details { margin: 32px var(--gutter) 25px; border-top: 3px solid #d8dee7; }
+.cover.swiss .details { padding: 19px 0 4px; }
+.swiss .names, .magazine .names {
+  font: 700 clamp(1.8rem,9vw,2.375rem)/1.25 var(--font-sans);
+  letter-spacing: -.045em;
+  gap: 9px;
 }
-.editorial .editorialPhotoCopy .editorialNames {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 0;
-  font-size: clamp(29px, 8vw, 38px);
-  line-height: 1.23;
-  overflow-wrap: anywhere;
+.swiss .details .names { margin-bottom: 3px; -webkit-text-stroke: .026em; }
+.swiss .details .names, .swiss .date { justify-content: flex-start; }
+.swiss .names .join { font-size: inherit; font-weight: 700; }
+.swiss .schedule { flex-direction: row; align-items: baseline; gap: 4px 9px; flex-wrap: wrap; color: var(--muted); }
+.swiss .schedule .venue { padding-left: 10px; border-left: 1px solid var(--line); }
+.swiss .date { column-gap: 5px; }
+.swiss .details .schedule :is(.date,.venue) { font-size: clamp(.825rem,3.78vw,1.02rem); line-height: 1.3; }
+.swiss .photoFrame { aspect-ratio: 4 / 3; }
+.magazine { background: #111; color: white; }
+.magazine .photoFrame { aspect-ratio: 5 / 8; background: #111; grid-template-columns: minmax(0, 1fr); }
+.magazine .photo { filter: grayscale(1) contrast(1.22) brightness(.79); }
+.masthead { position: relative; padding: 32px 12px 25px; text-align: center; }
+.masthead strong {
+  display: block;
+  font: 700 clamp(2.15rem,13.1vw,3.52rem)/1.04 'Times New Roman',serif;
+  letter-spacing: -.055em;
+  word-spacing: -.02em;
 }
-.editorial .editorialPhotoCopy .editorialNames .join {
-  display: none;
+.masthead span { display: block; margin-top: 8px; opacity: .86; font-size: .78rem; letter-spacing: .035em; text-transform: uppercase; }
+.photoFrame .masthead { align-self: start; padding-bottom: 132px; background: linear-gradient(#030303 0%, #060606ef 32%, #05050583 67%, transparent); }
+.magazine[data-cover-position='bottom'] .photoCopy { padding: 110px 18px 24px; background: linear-gradient(transparent,#050505b0 50%,#0b0b0bfa); }
+.magazine .photoCopy .names { display: flex; justify-content: center; margin: 0 0 6px; gap: 6px; font-size: clamp(1.46rem,7.25vw,1.95rem); line-height: 1.3; }
+.magazine .photoCopy .join { font: inherit; }
+.magazine .schedule { opacity: .94; }
+.magazine .photoCopy .names { -webkit-text-stroke: .023em; }
+.magazine .schedule .date, .magazine .schedule .venue { font-size: .925rem; line-height: 1.45; }
+.magazine .details { margin-bottom: 24px; }
+.magazine .photoFrame::after {
+  position: absolute;
+  z-index: 2;
+  inset: 14px;
+  border: 1px solid #ffffffab;
+  clip-path: polygon(0 0, 19px 0, 19px 19px, calc(100% - 19px) 19px, calc(100% - 19px) 0, 100% 0, 100% 19px, calc(100% - 19px) 19px, calc(100% - 19px) calc(100% - 19px), 100% calc(100% - 19px), 100% 100%, calc(100% - 19px) 100%, calc(100% - 19px) calc(100% - 19px), 19px calc(100% - 19px), 19px 100%, 0 100%, 0 calc(100% - 19px), 19px calc(100% - 19px), 19px 19px, 0 19px);
+  pointer-events: none;
+  content: '';
 }
-.editorial .editorialPhotoMeta {
-  width: 100%;
-  min-width: 0;
-}
-.editorial .editorialPhotoMeta .date {
-  margin: 4px 0 0;
-  justify-content: flex-start;
-  gap: 2px 8px;
-  color: #fff;
-  font-size: 14px;
-  line-height: 1.65;
-  font-variant-numeric: tabular-nums;
-}
-.editorial[data-cover-position='top'] .editorialPhotoCopy {
-  padding-top: 24px;
-  padding-bottom: 88px;
-  color: #24211e;
-}
-.editorial[data-cover-position='top'] .editorialPhotoCopy .editorialHeading,
-.editorial[data-cover-position='top'] .editorialPhotoCopy .date {
-  color: #24211e;
-}
-.editorial:not([data-cover-position='below']) .details {
-  padding-top: 18px;
-}
-.editorial:not([data-cover-position='below']) .details .editorialMeta {
-  margin-top: 0;
-}
-.editorial:not([data-cover-position='below']) .details .venue {
-  margin-top: 0;
-}
-
-/* Connect the letterpress frame to the photo without overlapping stored photo text. */
-.traditional[data-cover-has-photo='true'][data-cover-position='below'] .details {
-  position: relative;
+.garden { padding-top: 15.4%; }
+.garden::before {
+  position: absolute;
   z-index: 1;
-  margin-top: calc(0px - clamp(28px, 8vw, 44px));
+  inset: 0 0 auto;
+  aspect-ratio: 1.5;
+  background: url('/images/wedding-concepts/garden-eucalyptus.webp') center top / 100% auto no-repeat;
+  filter: saturate(.78);
+  pointer-events: none;
+  content: '';
 }
-
-@media (max-width: 599px) {
-  .photographic .photoFrame {
-    aspect-ratio: 4 / 5;
-  }
-
-  .traditional .photoFrame,
-  .letter .photoFrame {
-    aspect-ratio: 1;
-  }
-
-  .photographic .details,
-  .letter .details {
-    padding-block: 16px 12px;
-  }
-
-  .traditional .details {
-    padding-bottom: 12px;
-  }
-
-  .traditional .traditionalFrame {
-    padding-block: 18px 16px;
-  }
-
-  .traditional .traditionalTitle,
-  .traditional .date,
-  .letter .letterHeading,
-  .letter .letterMeta {
-    margin-top: 10px;
-  }
-
-  .letter .conceptIntroduction {
-    line-height: 1.6;
-  }
-
-  .letter .letterSprig {
-    height: 72px;
-  }
+.garden .photoFrame { width: 80%; margin-inline: auto; aspect-ratio: .81; border-radius: 50% 50% 0 0 / 40% 40% 0 0; overflow: hidden; }
+.garden[data-cover-position='top'] .photoFrame { border-radius: 0 0 50% 50% / 0 0 40% 40%; }
+.garden[data-cover-position='top'] .photoCopy { padding-top: 65px; }
+.garden[data-cover-has-photo='false'] { padding-top: 36%; }
+.garden .names { font-size: clamp(1.5rem,7.6vw,2rem); font-weight: 700; gap: 9px; color: #33493c; }
+.garden .details .names { margin-bottom: 4px; }
+.garden .schedule { gap: 0; }
+.garden .join { font: 400 .76em 'Wedding Myeongjo',serif; opacity: .8; }
+.postcard { padding-top: 12%; overflow: clip; }
+.postcard .postmark { font-variant-numeric: tabular-nums; }
+.postcard .details .names { margin-bottom: 2px; }
+.script {
+  color: #874548;
+  font: 400 clamp(2.5rem, 15.6vw, 4.2rem)/.9 'Gyeol Brush', cursive;
+  transform: scale(.87,1.13) skewX(8deg);
+  -webkit-text-stroke: .018em;
+}
+.stamp { position: relative; width: 80%; margin: 6% auto 0; filter: drop-shadow(1px 4px 4px #73513d40); }
+.stamp .photoFrame {
+  aspect-ratio: 1.02;
+  background: #fffaf0;
+  border: clamp(13px,4.3vw,18px) solid transparent;
+  mask: radial-gradient(6px at 50% 0, transparent 83%, black 100%) 0 0 / 20px 100% round,
+        radial-gradient(6px at 50% 100%, transparent 83%, black 100%) 0 0 / 20px 100% round,
+        radial-gradient(6px at 0 50%, transparent 83%, black 100%) 0 0 / 100% 20px round,
+        radial-gradient(6px at 100% 50%, transparent 83%, black 100%) 0 0 / 100% 20px round;
+  mask-composite: intersect;
+}
+.postmark {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  width: clamp(65px,21vw,90px);
+  aspect-ratio: 1;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  color: #5d4235;
+  opacity: .85;
+  font: 600 clamp(8px,2.5vw,11px)/1.2 var(--font-sans);
+  letter-spacing: .1em;
+  pointer-events: none;
+}
+.postmark[data-postmark='top'] { top: -7%; right: -5%; transform: rotate(14deg); }
+.postmark[data-postmark='bottom'] { bottom: -7%; left: -6%; transform: rotate(-15deg); }
+.postmark::after {
+  position: absolute;
+  top: 45%;
+  left: 79%;
+  height: 36px;
+  width: 70px;
+  background:
+    radial-gradient(18px 5px at 18px 0,transparent 72%,currentColor 81% 95%, transparent 102%) 0 4px / 72px 9px,
+    radial-gradient(18px 5px at 54px 100%,transparent 72%,currentColor 81% 95%, transparent 102%) 0 -5px / 72px 9px;
+  content: '';
+  transform: rotate(-14deg);
+}
+.postmark[data-postmark='bottom']::after { left: auto; right: 77%; top: 4%; transform: rotate(15deg); }
+.postmark b { padding-block: 3px; background: #fcf3e955; font-size: 1.18em; border-block: 1px solid; letter-spacing: 0; }
+.postcard .names { font-size: 1.8rem; font-weight: 700; gap: 9px; }
+.postcard .schedule { color: #261916; font-weight: 550; gap: 0; }
+.postcard .schedule .date { column-gap: 4px; }
+@media (max-width: 359px) {
+  .masthead strong { font-size: 11vw; }
+  .cover .schedule .date { column-gap: 4px; }
 }

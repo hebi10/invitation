@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, browser-emulated QA for five public wedding themes.
+"""Read-only, browser-emulated QA for six public wedding themes.
 
 This is not a physical Android/iOS device test. It never submits a guestbook form,
 invokes Kakao sharing, changes Firebase data, or purchases anything.
@@ -7,7 +7,7 @@ invokes Kakao sharing, changes Firebase data, or purchases anything.
 from __future__ import annotations
 
 import json
-import re
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,16 +17,10 @@ from playwright.sync_api import sync_playwright
 OUTPUT = Path("artifacts/public-wedding-stage5")
 OUTPUT.mkdir(parents=True, exist_ok=True)
 AXE = Path("artifacts/axe-core-4.10.3.min.js")
-THEMES = (
-    ("simple", "01-basic"),
-    ("classic-r", "02-modern"),
-    ("romantic", "03-photo"),
-    ("gyeol", "04-classic"),
-    ("emotional", "05-natural"),
-)
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 WIDTHS = (320, 360, 390, 430, 600, 840, 1280, 1440)
 SCREENSHOT_WIDTHS = {320, 390, 600, 840, 1440}
-BASE = "https://invite.msgnote.kr/shin-minje-kim-hyunji"
+BASE = os.environ.get("INVITATION_STAGE5_BASE", "https://invite.msgnote.kr").rstrip("/")
 VIOLATIONS = []
 RESULTS = []
 MOBILE_TOUCH = []
@@ -35,20 +29,13 @@ AXE_RESULTS = []
 
 
 def open_invitation(page, theme: str):
-    url = f"{BASE}/{theme}/"
+    url = f"{BASE}/sample-invitation/?theme={theme}&qaMusic=1&embed=1"
     resp = page.goto(url, wait_until="domcontentloaded", timeout=60000)
     if not resp or resp.status != 200:
         raise AssertionError(f"{theme}: public URL returned {resp.status if resp else 'none'}")
-    page.get_by_text("김현지", exact=False).first.wait_for(timeout=25000)
-    introduction = page.get_by_role("dialog", name="결혼식 초대장 인트로")
-    # Some themes mount the intro after the Firebase page text has appeared.
-    try:
-        introduction.first.wait_for(state="visible", timeout=7500)
-    except PlaywrightTimeout:
-        pass
-    if introduction.count() and introduction.first.is_visible():
-        page.get_by_role("button", name="건너뛰기").first.click(timeout=12000)
-        introduction.first.wait_for(state="hidden", timeout=15000)
+    main = page.locator(f'main[data-design="{theme}"]')
+    main.wait_for(state="visible", timeout=25000)
+    main.locator("[data-wedding-cover-photo]").wait_for(state="visible", timeout=15000)
     page.evaluate("document.fonts.ready")
     page.locator('button[aria-label^="음악 "]').first.wait_for(state="visible", timeout=22000)
     page.wait_for_timeout(300)
@@ -88,8 +75,8 @@ def inspect_viewport(page):
             location: Boolean(document.getElementById('wedding-location')),
             closing: Boolean(document.querySelector('[data-wedding-closing]')),
             guestbook: Boolean(document.querySelector('[data-wedding-section="guestbook"]')),
-            kakaoButton: [...document.querySelectorAll('button')].some(b =>
-                (b.textContent || '').includes('카카오톡 공유')),
+            summary: Boolean(root?.querySelector('section[aria-label="예식 요약"] a[href="#wedding-location"]')),
+            contact: Boolean(root?.querySelector('#wedding-contact')),
         };
     }""")
 
@@ -126,6 +113,7 @@ def audit_accessibility(page, theme: str, width: int):
 
 def inspect_gallery_interactions(page, theme: str):
     gallery = page.locator('[data-wedding-section="gallery"]')
+    gallery.scroll_into_view_if_needed()
     trigger = gallery.locator('button[aria-label*="번째 사진 크게 보기"]').first
     trigger.wait_for(timeout=14000)
     trigger.scroll_into_view_if_needed(timeout=10000)
@@ -183,6 +171,7 @@ def inspect_touch_simulation(browser, theme: str):
     try:
         open_invitation(page, theme)
         gallery = page.locator('[data-wedding-section="gallery"]')
+        gallery.scroll_into_view_if_needed()
         button = gallery.locator('button[aria-label*="번째 사진 크게 보기"]').first
         button.wait_for(timeout=15000)
         button.scroll_into_view_if_needed(timeout=10000)
@@ -206,7 +195,8 @@ with sync_playwright() as playwright:
     try:
         if not AXE.is_file():
             raise FileNotFoundError("Pinned axe-core fixture was not downloaded")
-        for theme, stem in THEMES:
+        for index, theme in enumerate(THEMES, 1):
+            stem = f"{index:02d}-{theme}"
             context = browser.new_context(
                 viewport={"width": 390, "height": 844}, device_scale_factor=1,
                 locale="ko-KR", color_scheme="light", reduced_motion="reduce",
@@ -226,17 +216,29 @@ with sync_playwright() as playwright:
                     sizes.append(result)
                     if result["documentWidth"] > width + 1 or result["bodyWidth"] > width + 1:
                         VIOLATIONS.append(f"{theme}/{width}: horizontal page overflow")
-                    if width > 480 and not result["mainCentered"]:
-                        VIOLATIONS.append(f"{theme}/{width}: 480px invitation not centered")
+                    if width > 430 and (not result["mainCentered"] or abs(result["mainWidth"] - 430) > 2):
+                        VIOLATIONS.append(f"{theme}/{width}: 430px invitation alignment or width changed")
                     if result["smallControls"]:
                         VIOLATIONS.append(f"{theme}/{width}: touch targets below 44px: "
                                           f"{result['smallControls'][:3]}")
-                    needed = ("music", "gallery", "ceremony", "location", "closing", "guestbook", "kakaoButton")
+                    needed = ("music", "gallery", "ceremony", "location", "closing", "guestbook")
                     missing = [key for key in needed if not result[key]]
                     if missing:
                         VIOLATIONS.append(f"{theme}/{width}: missing UI {missing}")
-                    if result["quickLinks"][:2] != ["#wedding-info", "#wedding-location"]:
-                        VIOLATIONS.append(f"{theme}/{width}: quick navigation order changed")
+                    if theme == "swiss":
+                        if not result["summary"] or result["quickLinks"]:
+                            VIOLATIONS.append(f"{theme}/{width}: ceremony summary navigation missing")
+                    else:
+                        expected = ["#wedding-location"]
+                        if theme == "simple":
+                            expected = ["#wedding-info", "#wedding-location", "#wedding-gallery"]
+                        else:
+                            if result["contact"]:
+                                expected.insert(0, "#wedding-contact")
+                            if theme != "hanji":
+                                expected.append("#wedding-guestbook")
+                        if result["quickLinks"] != expected:
+                            VIOLATIONS.append(f"{theme}/{width}: quick navigation order changed")
                     if width in SCREENSHOT_WIDTHS:
                         page.screenshot(
                             path=str(OUTPUT / f"{stem}-{width}.jpg"), type="jpeg",
@@ -265,7 +267,7 @@ with sync_playwright() as playwright:
 
 manifest = {
     "capturedAt": datetime.now(timezone.utc).isoformat(),
-    "source": "Live public Firebase-hosted wedding invitation (read-only)",
+    "source": "Read-only fictional sample, six wedding designs",
     "browser": "GitHub Actions Ubuntu Chromium via Playwright",
     "notPerformed": [
         "Physical Android or iOS device operation",
@@ -283,11 +285,11 @@ manifest = {
 )
 (OUTPUT / "SUMMARY.md").write_text(
     "# Invitation public wedding — Stage 5 QA\n\n"
-    f"Rendered themes: {len(RESULTS)}/5\n"
-    f"Viewport checks: {sum(len(entry['viewportTests']) for entry in RESULTS)}/40\n"
-    f"WCAG axe scans: {len(AXE_RESULTS)}/10\n"
-    f"Gallery keyboard tests: {len(DESKTOP_KEYS)}/5\n"
-    f"Browser touch emulations: {len(MOBILE_TOUCH)}/5\n"
+    f"Rendered themes: {len(RESULTS)}/{len(THEMES)}\n"
+    f"Viewport checks: {sum(len(entry['viewportTests']) for entry in RESULTS)}/{len(THEMES) * len(WIDTHS)}\n"
+    f"WCAG axe scans: {len(AXE_RESULTS)}/{len(THEMES) * 2}\n"
+    f"Gallery keyboard tests: {len(DESKTOP_KEYS)}/{len(THEMES)}\n"
+    f"Browser touch emulations: {len(MOBILE_TOUCH)}/{len(THEMES)}\n"
     f"Issues: {len(VIOLATIONS)}\n\n"
     + ("\n".join(f"- {issue}" for issue in VIOLATIONS) if VIOLATIONS else "No blocking issues.")
     + "\n\n**Not a physical-device test.** See qa-manifest.json for incomplete/manual axe checks.\n",

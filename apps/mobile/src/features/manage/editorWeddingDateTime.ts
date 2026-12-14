@@ -1,16 +1,18 @@
 import {
   formatWeddingTimeLabel,
   isValidWeddingDateTime,
+  parseLegacyWeddingTime,
 } from '../../../../../src/contracts/weddingDateTime';
 import { KOREA_UTC_OFFSET_HOURS } from '../../lib/invitationProductPolicy';
 import type { MobileDisplayPeriodSummary, MobileInvitationSeed } from '../../types/mobileInvitation';
+import { getSimpleWeddingFields } from './weddingPageData';
 
 export type WeddingDateTimeInputs = {
   weddingDateInput: string;
   weddingTimeInput: string;
 };
 
-type StoredWeddingSchedule = Pick<MobileInvitationSeed, 'date' | 'weddingDateTime' | 'pageData'>;
+type StoredWeddingSchedule = Pick<MobileInvitationSeed, 'date' | 'weddingDateTime' | 'pageData' | 'eventType'>;
 
 const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 const twoDigits = (value: number) => String(value).padStart(2, '0');
@@ -28,19 +30,6 @@ function parseInput({ weddingDateInput, weddingTimeInput }: WeddingDateTimeInput
   return isValidWeddingDateTime(dateTime) ? dateTime : null;
 }
 
-function parseLegacyTime(value: string) {
-  const time = value.trim().match(/^(?:(오전|오후)\s*)?(\d{1,2})(?::(\d{2})|\s*시(?:\s*(\d{1,2})\s*분)?)$/);
-  if (!time) return null;
-  const [, period, hourText, colonMinute, koreanMinute] = time;
-  const clockHour = Number(hourText);
-  const minute = Number(colonMinute ?? koreanMinute ?? '0');
-  if (minute > 59 || (period ? clockHour < 1 || clockHour > 12 : clockHour > 23)) return null;
-  return {
-    hour: period ? clockHour % 12 + (period === '오후' ? 12 : 0) : clockHour,
-    minute,
-  };
-}
-
 function readLegacySchedule(config: StoredWeddingSchedule) {
   const dateText = config.date?.trim() ?? '';
   const scheduleTime = config.pageData?.ceremony?.time?.trim() || config.pageData?.ceremonyTime?.trim() || '';
@@ -49,8 +38,8 @@ function readLegacySchedule(config: StoredWeddingSchedule) {
   const parts = date ? { year: Number(date[1]), month: Number(date[2]) - 1, day: Number(date[3]) } : null;
   const dateParts = parts && isValidWeddingDateTime({ ...parts, hour: 0, minute: 0 }) ? parts : null;
   const inlineText = date ? dateText.slice(date[0].length).trim().replace(/^[·,]\s*/, '') : '';
-  const inlineTime = parseLegacyTime(inlineText);
-  const separateTime = parseLegacyTime(scheduleTime);
+  const inlineTime = parseLegacyWeddingTime(inlineText);
+  const separateTime = parseLegacyWeddingTime(scheduleTime);
   const time = inlineText ? inlineTime : separateTime;
   const conflictingTimes = inlineTime && separateTime &&
     (inlineTime.hour !== separateTime.hour || inlineTime.minute !== separateTime.minute);
@@ -65,7 +54,9 @@ function readLegacySchedule(config: StoredWeddingSchedule) {
 
 export function readWeddingDateTimeInputs(config: StoredWeddingSchedule) {
   const legacy = readLegacySchedule(config);
-  let dateTime = legacy.dateTime;
+  const simple = getSimpleWeddingFields(config);
+  const simpleTime = parseLegacyWeddingTime(simple?.ceremony?.time ?? simple?.ceremonyTime ?? '');
+  let dateTime = simpleTime && legacy.dateParts ? { ...legacy.dateParts, ...simpleTime } : legacy.dateTime;
   let legacyLabel = '';
   if (isValidWeddingDateTime(config.weddingDateTime)) {
     const stored = config.weddingDateTime;
@@ -75,7 +66,9 @@ export function readWeddingDateTimeInputs(config: StoredWeddingSchedule) {
     const differentTime = [legacy.inlineTime, legacy.separateTime].some(
       (time) => time && (time.hour !== hour || time.minute !== minute)
     );
-    if (differentDate || differentTime) {
+    if (simpleTime && !differentDate) {
+      dateTime = { ...stored, ...simpleTime };
+    } else if (differentDate || differentTime) {
       dateTime = null;
       legacyLabel = `표지 ${legacy.label} / 달력 ${year}년 ${month + 1}월 ${day}일 ${formatWeddingTimeLabel(stored)}`;
     } else {
@@ -120,7 +113,7 @@ export function getWeddingSchedulePreview(inputs: WeddingDateTimeInputs, period?
 export function resolveWeddingDateTimeForSave(config: StoredWeddingSchedule, inputs: WeddingDateTimeInputs) {
   const saved = readWeddingDateTimeInputs(config);
   const unchanged = inputs.weddingDateInput === saved.weddingDateInput && inputs.weddingTimeInput === saved.weddingTimeInput;
-  if (unchanged && isValidWeddingDateTime(config.weddingDateTime)) return null;
+  if (unchanged && (isValidWeddingDateTime(config.weddingDateTime) || getSimpleWeddingFields(config))) return null;
 
   const dateTime = parseInput(inputs);
   if (!dateTime) return null;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { renderWeddingSample, themes } from './wedding-ui-test-helpers.mts';
 
 const source = (file: string) => readFileSync(file, 'utf8');
 const music = source('src/components/media/BackgroundMusic.tsx');
@@ -10,6 +11,14 @@ const introCss = source('src/components/sections/WeddingIntro/WeddingIntro.modul
 const pageCss = source('src/app/_components/public-invitations/wedding/WeddingBase.module.css');
 const qa = source('scripts/qa-invitation-ui07-e.py');
 const workflow = source('.github/workflows/invitation-ui07-e-music-qa.yml');
+
+for (const theme of themes) {
+  const html = await renderWeddingSample(theme, { qaMusic: '1', qaR08GalleryCount: '0' });
+  assert.equal((html.match(/data-wedding-music-state="paused"/g) ?? []).length, 1, theme);
+  assert.match(html, /aria-label="음악 켜기"[^>]*aria-pressed="false"/);
+  const silent = await renderWeddingSample(theme, { qaMusic: '0', qaR08GalleryCount: '0' });
+  assert.doesNotMatch(silent, /data-wedding-music-state/);
+}
 
 for (const token of [
   "type WeddingMusicState = 'playing' | 'paused' | 'error'",

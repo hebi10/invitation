@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { WEDDING_INVITATION_THEME_KEYS } from '../src/lib/invitationThemes.ts';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const route = read('src/app/sample-invitation/page.tsx');
 const sample = read('src/app/sample-invitation/SampleInvitation.tsx');
 const base = read('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
 const music = read('src/components/media/BackgroundMusic.tsx');
-const map = read('src/app/_components/public-invitations/wedding/gyeol/LocationMap.tsx');
+const map = read('src/app/_components/public-invitations/wedding/LocationMap.tsx');
 const intro = read('src/components/sections/WeddingIntro/WeddingIntro.tsx');
 const gallery = read('src/components/sections/Gallery/GalleryGridShared.tsx');
 const guestbook = read('src/components/sections/Guestbook/GuestbookThemed.tsx');
@@ -55,7 +56,7 @@ includesAll(gallery, ['role="dialog"', 'aria-modal="true"',
 includesAll(guestbook, ['isDemo = demoComments !== undefined',
   'onSubmit={handleSubmit}', '<details className={styles.formDisclosure}>'], 'guestbook');
 includesAll(browser, [
-  'THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")',
+  ...WEDDING_INVITATION_THEME_KEYS.map(theme => '"' + theme + '"'),
   'FAKE_KAKAO_SDK', 'FAKE_AUDIO',
   'BEGIN:VCALENDAR', 'guestbook_submissions',
   '("light", "cinema", "envelope")',
@@ -68,7 +69,7 @@ includesAll(android, [
   'UI07F_ANDROID_SUMMARY',
 ], 'Android emulator QA');
 includesAll(workflow, [
-  'integrated-five-theme-chromium',
+  'theme-chromium',
   'android-api35-chrome',
   'ReactiveCircus/android-emulator-runner@',
   'api-level: 35',

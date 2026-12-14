@@ -17,7 +17,8 @@ import {
   type LinkedInvitationCard,
 } from '../lib/linkedInvitationCards';
 import { normalizeLoginRedirectPath } from '../lib/appDeepLink';
-import { getMobilePublicLinkTarget } from '../lib/invitationSharing';
+import { validateMobileClientEditorSession } from '../lib/apiAuth';
+import { getVerifiedMobileShareTarget } from '../lib/invitationSharing';
 import { copyTextWithFallback } from '../lib/textTransfer';
 
 function resolveNextPath(value: string | string[] | undefined): Href {
@@ -136,7 +137,9 @@ export default function LoginScreen() {
   ]);
 
   const handleCopyLinkedInvitationLink = useCallback(async (card: LinkedInvitationCard) => {
-    const { url: address, notice } = getMobilePublicLinkTarget(apiBaseUrl, card);
+    const { url: address, notice } = await getVerifiedMobileShareTarget(
+      apiBaseUrl, card, { kind: 'base' }, validateMobileClientEditorSession
+    );
     if (!address) {
       setNotice(notice);
       return;

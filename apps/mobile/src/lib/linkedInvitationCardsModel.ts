@@ -11,7 +11,10 @@ import type {
 import {
   DEFAULT_INVITATION_THEME,
   INVITATION_THEME_KEYS,
+  WEDDING_INVITATION_THEME_KEYS,
   isInvitationThemeKey,
+  isLegacyWeddingThemeKey,
+  isWeddingInvitationThemeKey,
 } from './invitationThemes';
 
 export type LinkedInvitationTheme = {
@@ -38,13 +41,35 @@ export type LinkedInvitationCard = {
 
 type LinkedInvitationTokenMap = Record<string, string>;
 
+export type InvitationThemeSelection = {
+  slug: string;
+  theme: MobileInvitationThemeKey;
+};
+
+function isWeddingDesign(key: MobileInvitationThemeKey) {
+  return isWeddingInvitationThemeKey(key) || isLegacyWeddingThemeKey(key);
+}
+
 export const LINKED_INVITATION_CARDS_STORAGE_KEY =
   'mobile-invitation:linked-invitation-cards';
 export const MAX_LINKED_INVITATION_CARD_COUNT = 8;
 const LINKED_INVITATION_SESSION_EXPIRY_BUFFER_MS = 30 * 1000;
 
-function normalizePreviewUrl(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
+function normalizeLinkedUrl(value: unknown, slug?: string) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const address = value.trim();
+    const url = new URL(address);
+    const path = url.pathname.replace(/\/$/, '');
+    const validPath = slug === undefined
+      ? /^\/[a-z0-9][a-z0-9_-]{0,119}\/[a-z0-9-]+$/i.test(path)
+      : /^[a-z0-9][a-z0-9_-]{0,119}$/i.test(slug) && path === `/${slug}`;
+    // Persist public routes only. Never keep an owner preview fragment or query in ordinary storage.
+    return validPath && /^https?:$/.test(url.protocol) && address === url.origin + url.pathname
+      ? address : null;
+  } catch {
+    return null;
+  }
 }
 
 function coerceFeatureFlag(features: unknown, key: keyof MobileInvitationFeatureFlags) {
@@ -65,7 +90,7 @@ function buildPreviewUrlMap(
 
   return INVITATION_THEME_KEYS.reduce<Partial<Record<MobileInvitationThemeKey, string>>>(
     (accumulator, key) => {
-      const value = normalizePreviewUrl((input as Record<string, unknown>)[key]);
+      const value = normalizeLinkedUrl((input as Record<string, unknown>)[key]);
       if (value) {
         accumulator[key] = value;
       }
@@ -90,6 +115,11 @@ function orderLinkedThemes(
     },
     new Map()
   );
+
+  // Historic defaults still identify the representative URL, never the first choice in the app.
+  if (isWeddingDesign(defaultTheme)) {
+    return WEDDING_INVITATION_THEME_KEYS.map((key) => themeMap.get(key) ?? { key, previewUrl: null });
+  }
 
   if (options.ensureDefaultTheme) {
     themeMap.set(defaultTheme, themeMap.get(defaultTheme) ?? {
@@ -116,7 +146,7 @@ function normalizeStoredLinkedTheme(input: unknown): LinkedInvitationTheme | nul
 
   return {
     key: record.key,
-    previewUrl: normalizePreviewUrl(record.previewUrl),
+    previewUrl: normalizeLinkedUrl(record.previewUrl),
   };
 }
 
@@ -181,6 +211,9 @@ function resolveLinkedThemeKeys(
   seed: MobileInvitationSeed | undefined,
   fallbackTheme: MobileInvitationThemeKey
 ) {
+  if (isWeddingDesign(fallbackTheme)) {
+    return { linkedThemeKeys: [...WEDDING_INVITATION_THEME_KEYS], hasResolvedLinkedThemes: true };
+  }
   if (!seed) {
     return {
       linkedThemeKeys: [] as MobileInvitationThemeKey[],
@@ -202,13 +235,13 @@ function buildLinkedThemesFromLinks(
   defaultTheme: MobileInvitationThemeKey,
   links: MobileInvitationLinks | undefined
 ) {
-  const defaultPreviewUrl = normalizePreviewUrl(links?.previewUrls.default);
+  const defaultPreviewUrl = normalizeLinkedUrl(links?.previewUrls.default);
 
   return orderLinkedThemes(
     linkedThemeKeys.map((key) => ({
       key,
       previewUrl:
-        normalizePreviewUrl(links?.previewUrls[key]) ??
+        normalizeLinkedUrl(links?.previewUrls[key]) ??
         (key === defaultTheme ? defaultPreviewUrl : null),
     })),
     defaultTheme,
@@ -310,7 +343,7 @@ function normalizeStoredLinkedInvitationCard(
     published: record.published === true,
     showMusic: coerceFeatureFlag(record, 'showMusic'),
     showGuestbook: coerceFeatureFlag(record, 'showGuestbook'),
-    publicUrl: typeof record.publicUrl === 'string' ? record.publicUrl : null,
+    publicUrl: normalizeLinkedUrl(record.publicUrl, slug),
     linkedThemes,
     displayPeriod:
       record.displayPeriod && typeof record.displayPeriod === 'object'
@@ -341,9 +374,17 @@ function normalizeStoredLinkedInvitationCard(
 }
 
 export function getLinkedInvitationThemeKeys(card: LinkedInvitationCard) {
+  if (isWeddingDesign(card.defaultTheme)) return [...WEDDING_INVITATION_THEME_KEYS];
   return card.linkedThemes.length > 0
     ? card.linkedThemes.map((theme) => theme.key)
     : [card.defaultTheme];
+}
+
+export function getSelectedInvitationTheme(card: LinkedInvitationCard, selection: InvitationThemeSelection | null) {
+  const themes: MobileInvitationThemeKey[] = getLinkedInvitationThemeKeys(card);
+  return selection?.slug === card.slug && themes.includes(selection.theme)
+    ? selection.theme
+    : themes[0] ?? card.defaultTheme;
 }
 
 export function getLinkedInvitationThemePreviewUrl(
@@ -394,7 +435,7 @@ export function buildLinkedInvitationCardFromPageSummary(
     published: pageSummary.published,
     showMusic: pageSummary.features.showMusic,
     showGuestbook: pageSummary.features.showGuestbook,
-    publicUrl: options?.publicUrl ?? null,
+    publicUrl: normalizeLinkedUrl(options?.publicUrl, pageSummary.slug),
     linkedThemes: buildLinkedThemesFromLinks(
       linkedThemeKeys,
       pageSummary.defaultTheme,

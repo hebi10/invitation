@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as customerWorkspace from '../src/lib/customerInvitationWorkspace.ts';
+import * as previewLinks from '../src/lib/eventPreviewLinks.ts';
+import * as invitationThemes from '../src/lib/invitationThemes.ts';
+import * as invitationShareLinks from '../src/lib/invitationShareLinks.ts';
 import { appQueryKeys } from '../src/lib/appQuery.ts';
 import { getInvitationPublicAccessState } from '../src/lib/invitationPublicAccess.ts';
 
@@ -45,6 +48,13 @@ function button(tree: unknown, label: string): { disabled?: boolean; onClick?: (
   if (node.props?.children === label) return node.props;
   for (const child of [node.props?.children].flat(Infinity)) { const found = button(child, label); if (found) return found; }
   return undefined;
+}
+type Element = { type: unknown; props: Record<string, unknown> };
+function elements(tree: unknown): Element[] {
+  if (Array.isArray(tree)) return tree.flatMap(elements);
+  if (!tree || typeof tree !== 'object' || !('props' in tree)) return [];
+  const element = tree as Element;
+  return [element, ...elements(element.props.children)];
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
@@ -112,7 +122,8 @@ for (const surface of ['list', 'result']) {
   let copyMode: 'success' | 'failed' | 'throw' = 'failed';
   const schedule = { published: true, displayPeriodEnabled: true,
     displayPeriodStart: new Date('2027-05-06T00:00:00Z'), displayPeriodEnd: new Date('2027-05-07T00:00:00Z') };
-  const event = { slug: 'our event', eventType: 'wedding', published: true,
+  const event = { eventId: 'event-1', slug: 'our event', eventType: 'wedding', published: true,
+    defaultTheme: 'garden', weddingDesignAccess: 'base-only', availableThemes: ['simple', 'romantic'],
     publicAccess: getInvitationPublicAccessState(schedule, new Date('2027-05-05T00:00:00Z')) };
   const copiedAddresses: string[] = [];
   const modules = {
@@ -124,7 +135,10 @@ for (const surface of ['list', 'result']) {
     '@/lib/eventTypes': { getEventTypeDisplayLabel: () => '결혼식' },
     '@/hooks/useDialogLayer': { useDialogLayer() {} },
     '@/lib/appQuery': { appQueryKeys },
-    '@/lib/eventPreviewLinks': { getEventPreviewLinks: () => [{ theme: 'simple' }], getEventTypeDefaultPreviewTheme: () => 'simple', buildEventPreviewPath: () => '/our%20event/simple' },
+    '@/lib/eventPreviewLinks': previewLinks,
+    '@/lib/invitationThemes': invitationThemes,
+    '@/lib/invitationShareLinks': invitationShareLinks,
+    '@/config/homeWeddingSample': { SAMPLE_INVITATION_PATH: '/sample-invitation/' },
     '@/app/page-wizard/pageWizardEditorUtils': { normalizeFormConfig: (value: unknown) => value },
     '@/lib/invitationProducts': { resolveInvitationFeatures: () => ({}) },
     './pageWizardData': { getWizardSteps: () => [], applyDerivedWizardDefaults: (value: unknown) => value, buildReviewSummary: () => [] },
@@ -137,7 +151,11 @@ for (const surface of ['list', 'result']) {
     }) },
   };
   const screen = mount(surface === 'list' ? 'src/app/my-invitations/MyInvitationsClient.tsx' : 'src/app/page-wizard/PageWizardResultClient.tsx', modules, {}, surface === 'list' ? 'OwnedEventCard' : 'default');
-  const props = surface === 'list' ? { authUid: 'owner', gateway: {}, routes: { wizardEdit: () => '/page-wizard/our%20event' }, experience: false,
+  const gateway = {
+    getOwnership: async () => ({ status: 'owner', summary: event }),
+  };
+  const baseActionLabel = surface === 'list' ? '기본 주소 복사' : '하객용 링크 복사';
+  const props = surface === 'list' ? { authUid: 'owner', gateway, routes: { wizardEdit: () => '/page-wizard/our%20event' }, experience: false,
     event } : { slug: 'our event' };
   for (const access of [
     event.publicAccess,
@@ -147,7 +165,7 @@ for (const surface of ['list', 'result']) {
     event.published = access.reason !== 'private';
     event.publicAccess = access;
     const tree = screen.render(props);
-    const action = button(tree, '하객용 링크 복사');
+    const action = button(tree, baseActionLabel);
     assert.equal(action?.disabled, true, `${surface}: ${access.reason} links are not ready to share`);
     action?.onClick?.(); await settle();
     assert.deepEqual(copiedAddresses, []);
@@ -158,7 +176,7 @@ for (const surface of ['list', 'result']) {
   event.publicAccess = getInvitationPublicAccessState(schedule, new Date('2027-05-06T12:00:00Z'));
   for (const mode of ['failed', 'throw', 'success'] as const) {
     copyMode = mode;
-    const action = button(screen.render(props), '하객용 링크 복사');
+    const action = button(screen.render(props), baseActionLabel);
     assert.ok(action?.onClick, `${surface}: a guest copy action is available`);
     assert.equal(action.disabled, false);
     action.onClick(); await settle();
@@ -168,5 +186,115 @@ for (const surface of ['list', 'result']) {
     assert.match(tree, /하객이 지금 링크를 열 수 있습니다/);
   }
   assert.deepEqual(copiedAddresses, Array(3).fill('https://invite.example/our%20event'), `${surface}: guest sharing never copies an authenticated preview route`);
+  if (surface !== 'list') continue;
+  event.slug = 'our-event';
+  copiedAddresses.length = 0;
+  const render = () => screen.render(props);
+  const openDesigns = () => {
+    const open = button(render(), '디자인 미리보기');
+    assert.ok(open?.onClick);
+    open.onClick();
+  };
+  const options = () => elements(render()).filter(node => node.props.type === 'radio');
+  const select = (theme: string) => {
+    const choice = options().find(node => node.props.value === theme);
+    assert.ok(choice);
+    (choice.props.onChange as () => void)();
+  };
+  const share = async (label = '이 디자인 링크 복사') => {
+    const copy = button(render(), label);
+    assert.ok(copy?.onClick);
+    copy.onClick();
+    await settle();
+  };
+  openDesigns();
+  assert.deepEqual(options().map(node => node.props.value), ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']);
+  assert.equal(options().find(node => node.props.checked)?.props.value, 'simple', '기본 주소와 무관하게 기본형부터 미리봅니다.');
+  await share();
+  select('hanji');
+  assert.ok(elements(render()).some(node => node.props.href === '/my-invitations/preview/our-event/hanji'));
+  await share();
+  assert.deepEqual(copiedAddresses, ['https://invite.example/our-event/simple', 'https://invite.example/our-event/hanji']);
+  button(render(), '닫기')!.onClick!();
+  openDesigns();
+  assert.equal(options().find(node => node.props.checked)?.props.value, 'hanji');
+  select('postcard');
+  copyMode = 'failed';
+  await share();
+  assert.ok(elements(render()).some(node => node.props.href === 'https://invite.example/our-event/postcard'),
+    '클립보드 거부 시 선택된 디자인의 공개 주소를 직접 복사할 수 있어야 합니다.');
+  copyMode = 'success';
+  copiedAddresses.length = 0;
+  const expired = getInvitationPublicAccessState(schedule, new Date('2027-05-08T00:00:00Z'));
+  for (const getOwnership of [
+    async () => ({ status: 'owner', summary: { ...event, publicAccess: expired } }),
+    async () => ({ status: 'owner', summary: { ...event, published: false } }),
+    async () => ({ status: 'different-owner', summary: event }),
+    async () => ({ status: 'owner', summary: { ...event, eventId: 'other' } }),
+    async () => { throw new Error('offline'); },
+  ]) {
+    gateway.getOwnership = getOwnership;
+    await share();
+    assert.deepEqual(copiedAddresses, [], '캐시가 공개여도 최신 소유권과 공개 상태를 확인해야 합니다.');
+    assert.ok(!elements(render()).some(node => String(node.props.href).startsWith('https://invite.example/')),
+      '확인 실패 시 이전 주소를 재노출하지 않아야 합니다.');
+  }
+  button(render(), '닫기')!.onClick!();
+  await share(baseActionLabel);
+  assert.deepEqual(copiedAddresses, [], '기본 주소도 재확인에 실패하면 복사하지 않습니다.');
+  let finish!: () => void;
+  gateway.getOwnership = () => new Promise(resolve => { finish = () => resolve({ status: 'owner', summary: event }); });
+  openDesigns();
+  const copy = button(render(), '이 디자인 링크 복사')!.onClick!;
+  copy();
+  button(render(), '닫기')!.onClick!();
+  finish();
+  await settle();
+  assert.deepEqual(copiedAddresses, [], '선택창을 닫은 뒤 끝난 상태 확인은 클립보드를 덮어쓰지 않습니다.');
+  assert.equal(event.defaultTheme, 'garden', '디자인 미리보기와 복사는 기본 주소 설정을 변경하지 않습니다.');
+}
+
+{
+  const slug = 'mobile-preview-test';
+  const page = { slug, eventType: 'wedding', weddingDesignAccess: 'base-only' };
+  let cleanedPath = '';
+  let request: { path: string; options: RequestInit } | undefined;
+  const location = { hash: '#token=test-preview', pathname: `/mobile-preview/${slug}/hanji` };
+  const preview = mount('src/app/mobile-preview/[slug]/[theme]/MobileInvitationPreviewClient.tsx', {
+    '@/contexts': { AnonymousAdminProvider: 'anonymous' },
+    '@/hooks/useProtectedInvitationPreviewMedia': {
+      useProtectedInvitationPreviewMedia: (source: unknown) => ({ page: source, protectedMedia: true, error: '' }),
+    },
+    '@/lib/invitationThemes': invitationThemes,
+    '@/lib/eventPreviewLinks': previewLinks,
+  }, {
+    URLSearchParams,
+    window: { location, history: { replaceState(_data: unknown, _unused: string, path: string) { cleanedPath = path; } } },
+    fetch: async (path: string, options: RequestInit) => {
+      request = { path, options };
+      return { ok: true, json: async () => ({ page }) };
+    },
+  });
+  const view = (theme: string) => elements(preview.render({ slug, theme })).find(node => node.props.initialPageConfig);
+  assert.equal(view('hanji'), undefined);
+  assert.equal(cleanedPath, location.pathname);
+  assert.equal(view('hanji'), undefined);
+  await settle();
+  assert.equal(request?.path, `/api/mobile/client-editor/pages/${slug}/preview`);
+  assert.equal(request?.options.cache, 'no-store');
+  assert.equal(request?.options.referrerPolicy, 'no-referrer');
+  const anonymous = elements(preview.render({ slug, theme: 'hanji' })).find(node => node.type === 'anonymous');
+  assert.ok(anonymous && elements(anonymous).some(node => node.props.initialPageConfig === page),
+    '앱 미리보기는 브라우저에 로그인한 계정과 분리된 익명 화면에서만 저장본을 표시해야 합니다.');
+  for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']) {
+    const shown = view(theme);
+    assert.equal(shown?.props.theme, theme, '앱에서 요청한 디자인으로 저장본을 보여 줍니다.');
+    assert.equal(shown?.props.initialPageConfig, page);
+    assert.equal(shown?.props.externalShareEnabled, false);
+    assert.equal(shown?.props.showGuestbook, false);
+    assert.equal(shown?.props.allowStorageImages, false);
+  }
+  assert.equal(view('birthday-minimal'), undefined);
+  assert.equal(view('vow'), undefined);
 }
 console.log('Customer and mobile link recovery checks passed');

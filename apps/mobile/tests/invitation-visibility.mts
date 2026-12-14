@@ -55,3 +55,60 @@ for (const publicUrl of [null, '', 'wedding', origin + '/other', 'https://other.
   assert.equal(sharing.getMobilePublicLinkTarget(origin, { ...card, publicUrl }, now).url, null);
 }
 console.log('공유 및 주소 복사 경계와 공개 URL 검증 통과');
+
+assert.equal(typeof sharing.getVerifiedMobileShareTarget, 'function',
+  '복사와 카카오톡 공유 모두 실행 시점의 서버 공개 상태를 검사해야 합니다.');
+const session = { pageSlug: 'wedding', token: 'test-only', expiresAt: now + 60_000 };
+const linked = { ...card, session, publicUrl: origin + '/mobile-preview/wedding/simple#private' };
+const latest = {
+  authenticated: true, pageSlug: 'wedding',
+  page: {
+    ...card, publicAccess: { isPublic: true, adminLabel: '공개 중' }, defaultTheme: 'simple' as const,
+    displayName: '청첩장', productTier: 'premium' as const, ticketCount: 0,
+    features: { shareMode: 'card' as const, maxGalleryImages: 18, showMusic: true, showGuestbook: true, showCountdown: true },
+  },
+  links: { publicUrl: card.publicUrl, previewUrls: { default: linked.publicUrl } },
+};
+const request = async (target: Parameters<typeof sharing.getVerifiedMobileShareTarget>[2], response = latest) =>
+  sharing.getVerifiedMobileShareTarget(origin, linked, target, async () => response, now);
+assert.equal((await request({ kind: 'base' })).url, origin + '/wedding');
+assert.equal((await request({ kind: 'base' }, { ...latest, links: { ...latest.links, publicUrl: linked.publicUrl } })).url, null);
+for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']) {
+  assert.equal((await request({ kind: 'copy', theme })).url, origin + '/wedding/' + theme);
+  assert.equal((await request({ kind: 'kakao', theme })).url, origin + '/mobile-share/wedding/' + theme);
+}
+for (const theme of ['romantic', 'birthday-minimal', '../simple', '']) {
+  assert.equal((await request({ kind: 'copy', theme })).url, null);
+  assert.equal((await request({ kind: 'kakao', theme })).url, null);
+}
+for (const kind of ['copy', 'kakao'] as const) {
+  const otherEvent = { ...latest, page: { ...latest.page, defaultTheme: 'birthday-minimal' as const } };
+  const target = await sharing.getVerifiedMobileShareTarget(
+    origin, linked, { kind, theme: 'simple' }, async () => otherEvent, now
+  );
+  assert.equal(target.url, null, '저장된 웨딩 키를 다른 종류의 행사에 사용하면 안 됩니다.');
+}
+for (const target of [{ kind: 'base' }, { kind: 'copy', theme: 'simple' }, { kind: 'kakao', theme: 'simple' }] as const) {
+  for (const response of [
+    { ...latest, authenticated: false },
+    { ...latest, pageSlug: 'other' },
+    { ...latest, page: { ...latest.page, slug: 'other' } },
+    { ...latest, page: { ...latest.page, published: false } },
+    { ...latest, page: { ...latest.page, publicAccess: { isPublic: false, adminLabel: '보류' } } },
+    { ...latest, page: { ...latest.page, publicAccess: undefined } },
+    { ...latest, page: { ...latest.page, displayPeriod: { ...period, endDate: '2000-01-01' } } },
+    { ...latest, page: { ...latest.page, displayPeriod: { ...period, startDate: '2999-01-01' } } },
+  ]) {
+    const result = await sharing.getVerifiedMobileShareTarget(origin, linked, target, async () => response, now);
+    assert.equal(result.url, null, '캐시가 공개 상태여도 서버에서 이용을 확인하지 못하면 전송할 수 없습니다.');
+    assert.ok(result.notice);
+  }
+  const offline = await sharing.getVerifiedMobileShareTarget(origin, linked, target, async () => {
+    throw new Error('offline');
+  }, now);
+  assert.equal(offline.url, null);
+  assert.ok(offline.notice);
+  const other = { ...linked, session: { ...session, pageSlug: 'other' } };
+  assert.equal((await sharing.getVerifiedMobileShareTarget(origin, other, target, async () => latest, now)).url, null);
+}
+console.log('최신 공개 상태 검증과 디자인별 주소 분리 확인 통과');

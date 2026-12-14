@@ -546,7 +546,7 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 1200;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -620,6 +620,63 @@
 .previewChoiceList {
   display: grid;
 
+}
+
+.designChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+
+.designChoice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--operation-color-border);
+  cursor: pointer;
+}
+
+.designChoice input {
+  flex: 0 0 auto;
+  margin: 4px 0 0;
+  accent-color: var(--operation-color-action);
+}
+
+.designChoice:has(:checked) {
+  border-color: var(--operation-color-action);
+  background: var(--operation-color-surface-muted);
+}
+
+.designChoice:has(:focus-visible) {
+  outline: 2px solid var(--operation-color-focus);
+  outline-offset: 2px;
+}
+
+.designActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 10px;
+}
+
+@media (min-height: 640px) {
+  .modalBody:has(.designChoices) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .designChoices {
+    overflow-y: auto;
+    min-height: 112px;
+    margin: -4px;
+    padding: 4px;
+  }
+
+  .designActions {
+    flex: 0 0 auto;
+  }
 }
 
 .previewChoiceLink {
@@ -908,7 +965,7 @@
   }
 
   .modalHeader {
-    flex-direction: column;
+    gap: 10px;
     padding: 18px;
   }
 
@@ -917,7 +974,7 @@
   }
 
   .modalCloseButton {
-    width: 100%;
+    min-height: 44px;
   }
 
   .guestbookPagination,

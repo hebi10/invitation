@@ -8,7 +8,7 @@ import styles from './WeddingMotion.module.css';
 export function useWeddingMotion(root: RefObject<HTMLElement | null>, theme: InvitationThemeKey) {
   useEffect(() => {
     const element = root.current;
-    if (!element || !['romantic', 'emotional'].includes(theme)) return;
+    if (!element || !['postcard', 'garden'].includes(theme)) return;
     element.classList.add(styles.motion);
     return () => { element.classList.remove(styles.motion); };
   }, [root, theme]);

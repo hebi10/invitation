@@ -2,6 +2,7 @@ import 'server-only';
 
 import { stripUndefinedDeep } from '@/lib/invitationPagePersistence';
 import { toDate } from '@/lib/invitationPageNormalization';
+import { normalizeInvitationThemeKey } from '@/lib/invitationThemes';
 import type {
   DemoExperienceComment,
   DemoExperienceSaveInput,
@@ -123,10 +124,7 @@ function normalizeEventDocument(
     kind,
     ownerUid: typeof data.ownerUid === 'string' ? data.ownerUid : null,
     published: data.published === true,
-    defaultTheme:
-      typeof data.defaultTheme === 'string'
-        ? (data.defaultTheme as InvitationThemeKey)
-        : 'emotional',
+    defaultTheme: normalizeInvitationThemeKey(data.defaultTheme),
     version:
       typeof data.version === 'number' && Number.isInteger(data.version)
         ? data.version

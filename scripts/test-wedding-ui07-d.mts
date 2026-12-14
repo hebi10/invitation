@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { renderWeddingSample, themes } from './wedding-ui-test-helpers.mts';
 
 const source = (path: string) => readFileSync(path, 'utf8');
-const map = source('src/app/_components/public-invitations/wedding/gyeol/LocationMap.tsx');
-const css = source('src/app/_components/public-invitations/wedding/gyeol/LocationMap.module.css');
+const map = source('src/app/_components/public-invitations/wedding/LocationMap.tsx');
+const css = source('src/app/_components/public-invitations/wedding/LocationMap.module.css');
 const icons = source('src/app/_components/public-invitations/wedding/WeddingActionIcon.tsx');
 const wedding = source('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
 const fixture = source('src/app/sample-invitation/SampleInvitation.tsx');
@@ -38,8 +39,7 @@ for (const value of [
   'grid-template-columns: repeat(3, minmax(0, 1fr))',
   'grid-template-columns: repeat(2, minmax(0, 1fr))',
   "aria-pressed='true'", 'min-height: 48px', ':focus-visible',
-  "data-appearance='natural'", "data-appearance='classic'",
-  "data-appearance='photo'", '@media (max-width: 359px)',
+  "data-appearance='simple'", "data-map-status='failed'", '@media (max-width: 359px)',
 ]) {
   assert.ok(css.includes(value), 'UI-07-D layout contract missing: ' + value);
 }
@@ -48,7 +48,15 @@ assert.match(css, /\.venueCard\s*\{[^}]*border-radius:\s*var\(--base-radius, 0\)
 assert.match(map, /className=\{styles\.venueCard\}[\s\S]*?<address[\s\S]*?\{copyButton\}[\s\S]*?\{mapViewport\}\s*\{mapActions\}/,
   'The base venue card groups the address and copy action, followed by the map and its directions');
 
-assert.match(wedding, /showMap && storedContent\.mapHref/);
+for (const theme of themes) {
+  const full = await renderWeddingSample(theme, { qaUI07Map: 'coordinates' });
+  assert.match(full, /data-map-status="loading"/);
+  for (const label of ['주소 복사', '네이버 지도', '카카오맵', '구글 지도']) assert.ok(full.includes(label), theme + ' ' + label);
+  const empty = await renderWeddingSample(theme, { qaUI07Map: 'geocode', qaMapProviders: 'none' });
+  assert.doesNotMatch(empty, /aria-label="지도 바로가기"/);
+  assert.ok(empty.includes('주소 복사'));
+}
+assert.match(wedding, /mapHref=\{storedContent\.mapHref\}/);
 assert.match(wedding, /<LocationMap/);
 assert.match(wedding, /data-wedding-section="schedule"/);
 assert.match(route, /process\.env\.NODE_ENV !== 'production' && query\.qaUI07 === '1'/);

@@ -302,7 +302,7 @@ function buildDraftConfigFromSeed(
   });
 
   return withWeddingThemeAvailability(overrides.eventType === 'wedding'
-    ? { ...nextSeed, weddingDesignAccess: 'base-only' }
+    ? { ...nextSeed, weddingDesignAccess: 'six-designs' }
     : nextSeed);
 }
 
@@ -643,7 +643,7 @@ export async function saveServerInvitationPageConfig(
     updatedAt: now,
     expectedVersion: requireInvitationContentVersion(options.expectedVersion),
     published: options.published,
-    defaultTheme: options.defaultTheme ?? DEFAULT_INVITATION_THEME,
+    defaultTheme: options.defaultTheme,
     customerOwnerUid: options.customerOwnerUid,
     requestPublicationReview: options.requestPublicationReview,
     requireSeparatePublicationReview: options.requireSeparatePublicationReview,
@@ -930,13 +930,13 @@ export async function getServerInvitationPageDefaultThemeBySlug(
   const sampleDefaultTheme = samplePage
     ? getAvailableInvitationVariantKeys(samplePage.variants)[0]
     : null;
-  if (sampleDefaultTheme) {
+  if (sampleDefaultTheme && !firestoreEventRepository.isAvailable()) {
     return sampleDefaultTheme;
   }
 
   try {
     const registryRecord = await getRegistryByPageSlug(normalizedPageSlug);
-    return registryRecord?.defaultTheme ?? DEFAULT_INVITATION_THEME;
+    return registryRecord?.defaultTheme ?? sampleDefaultTheme ?? DEFAULT_INVITATION_THEME;
   } catch (error) {
     console.error(
       '[invitationPageServerService] failed to load invitation default theme',

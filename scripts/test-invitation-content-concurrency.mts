@@ -201,7 +201,7 @@ const repository = (load('src/server/repositories/eventRepository.ts') as typeof
 // Legacy content begins at 0, independently of summary version/ticket updates.
 const initial = await service.getServerEditableInvitationPageConfig(config.slug);
 const saves = await Promise.allSettled([
-  service.saveServerInvitationPageConfig({ ...initial.config, displayName: 'First edit' }, { expectedVersion: 0, published: true, defaultTheme: 'classic-r' }),
+  service.saveServerInvitationPageConfig({ ...initial.config, displayName: 'First edit' }, { expectedVersion: 0, published: true, defaultTheme: 'swiss' }),
   service.saveServerInvitationPageConfig({ ...initial.config, displayName: 'Stale edit' }, { expectedVersion: 0, published: false, defaultTheme: 'simple' }),
 ]);
 assert.equal(saves.filter((entry) => entry.status === 'fulfilled').length, 1, 'Only one save from the same version may commit.');
@@ -213,7 +213,7 @@ assert.equal(conflict.reason.currentVersion, 1);
 assert.equal(records.get(contentPath)?.version, 1);
 assert.equal((records.get(contentPath)?.content as Data)?.displayName, 'First edit');
 assert.equal(records.get(eventPath)?.published, true, 'Rejected snapshot must not change publication metadata.');
-assert.equal(records.get(eventPath)?.defaultTheme, 'classic-r');
+assert.equal(records.get(eventPath)?.defaultTheme, 'swiss');
 assert.equal((records.get(eventPath)?.stats as Data)?.ticketBalance, 5);
 assert.equal(records.get(eventPath)?.ownerUid, 'owner');
 const saved = await service.getServerEditableInvitationPageConfig(config.slug);
@@ -338,7 +338,9 @@ const entitlementSave = await customerService.saveCustomerEditableInvitationPage
 });
 assert.equal(entitlementSave.config?.productTier, 'premium', 'Customer save must retain the current product rights.');
 assert.equal(entitlementSave.config?.features.maxGalleryImages, 18);
-assert.equal(entitlementSave.config?.config.variants['classic-r']?.available, true);
+const activeDesigns = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'];
+assert.deepEqual(Object.keys(entitlementSave.config?.config.variants ?? {}), activeDesigns);
+assert.equal(records.get(eventPath)?.defaultTheme, 'classic-r', 'Historical root URLs survive a normal save.');
 
 unfilteredEventReads = 0;
 const owned = await customerService.getCustomerEventOwnershipSnapshot('owner', config.slug);
@@ -347,6 +349,8 @@ assert.equal(unfilteredEventReads, 0, 'Single ownership lookup must not scan eve
 records.set('events/evt_other', { ...records.get(eventPath), eventId: 'evt_other', slug: 'other', ownerUid: 'other-owner' });
 const ownedList = await customerService.listCustomerOwnedEventSummaries('owner');
 assert.equal(ownedList.length, 1);
+assert.deepEqual(Array.from(ownedList[0].availableThemes), activeDesigns);
+assert.equal(ownedList[0].defaultTheme, 'simple');
 assert.equal(unfilteredEventReads, 0, 'Customer event listing must query only its owner.');
 for (const [metadata, reason, isPublic] of [
   [{ published: false }, 'private', false],
@@ -386,4 +390,35 @@ assert.equal(records.get(`${commentPath}/recoverable-comment`)?.scheduledDeleteA
 await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('other-owner', config.slug, 'hidden-comment', 'restore'));
 await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'expired-comment', 'restore'));
 assert.equal(records.get(`${commentPath}/expired-comment`)?.status, 'pending_delete');
+// Both save transactions must use the stored URL eligibility, even when old editors omit it.
+for (const save of [repository.saveContentBySlug, clientRepository.saveClientEventContentBySlug]) {
+  for (const access of ['base-only', 'six-designs', undefined] as const) {
+    const initialTheme = access ? 'garden' : 'romantic';
+    records.set(eventPath, { ...records.get(eventPath), defaultTheme: initialTheme, supportedVariants: ['romantic'] });
+    const original = { ...config, weddingDesignAccess: access, pageData: {
+      ceremonyTime: '오전 10:00', ceremonyAddress: '공통 주소',
+      themeOverrides: {
+        simple: { ceremonyTime: '오후 1:00', ceremonyAddress: '기본 주소' },
+        romantic: { ceremonyTime: '오후 3:00', ceremonyAddress: '예전 주소' },
+      },
+    } };
+    records.set(contentPath, { version: 11, content: original });
+    await save({ slug: config.slug, expectedVersion: 11, config: {
+      ...config, eventType: 'wedding', pageData: { ceremonyTime: '오후 2:00', ceremonyAddress: '' },
+    } });
+    const saved = (await repository.findContentBySlug(config.slug))!.config;
+    assert.equal(saved.weddingDesignAccess, access);
+    assert.equal(saved.pageData?.themeOverrides?.romantic?.ceremonyTime, '오후 3:00');
+    assert.equal(saved.pageData?.themeOverrides?.simple?.ceremonyTime, '오후 2:00');
+    assert.equal(saved.pageData?.themeOverrides?.simple?.ceremonyAddress, '');
+    assert.equal(records.get(eventPath)?.defaultTheme, initialTheme);
+    assert.deepEqual(records.get(eventPath)?.supportedVariants, activeDesigns);
+    assert.equal(records.get(eventPath)?.ownerUid, 'owner');
+    await save({ slug: config.slug, expectedVersion: 12, defaultTheme: 'gyeol', config: {
+      ...saved, weddingDesignAccess: access ? undefined : 'six-designs',
+    } });
+    assert.equal(records.get(eventPath)?.defaultTheme, initialTheme, 'A retired design cannot become a new default.');
+    assert.equal((await repository.findContentBySlug(config.slug))?.config.weddingDesignAccess, access);
+  }
+}
 console.log('invitation content concurrency checks passed');

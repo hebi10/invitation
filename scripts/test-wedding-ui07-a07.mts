@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { renderWeddingSample, themes } from './wedding-ui-test-helpers.mts';
 
 const source = (path: string) => readFileSync(path, 'utf8');
 const route = source('src/app/sample-invitation/page.tsx');
@@ -16,6 +17,21 @@ assert.match(route, /qaUI07Case=\{qaUI07Case\}/);
 for (const variant of ['full', 'groom', 'bride', 'empty', 'long']) {
   assert.ok(sample.includes("'" + variant + "'"), 'Missing A-07 synthetic variant ' + variant);
   assert.ok(qa.includes('"' + variant + '"'), 'QA variant not exercised: ' + variant);
+}
+for (const theme of themes) {
+  const empty = await renderWeddingSample(theme, { qaUI07Case: 'empty' });
+  assert.doesNotMatch(empty, /data-wedding-section="(contact|gallery|transport|gift|guestbook)"/);
+  assert.doesNotMatch(empty, /href="#wedding-(contact|gallery|accounts|guestbook)"/);
+  assert.doesNotMatch(empty, /data-public-invitation-feature="calendar-countdown"/);
+  assert.ok(empty.includes('aria-label="캘린더에 저장"'));
+  const long = await renderWeddingSample(theme, { qaUI07Case: 'long' });
+  assert.ok(long.includes('가상의 긴 예식장 이름과 복합문화공간 안내 구역'));
+  for (const side of ['groom', 'bride']) {
+    const single = await renderWeddingSample(theme, { qaUI07Case: side });
+    assert.equal(single.includes('샘플 신랑 계좌번호 복사'), side === 'groom');
+    assert.equal(single.includes('샘플 신부 계좌번호 복사'), side === 'bride');
+    assert.equal((single.match(/data-contact-group-start="true"/g) ?? []).length, 1);
+  }
 }
 assert.match(sample, /function withoutPhone\(/);
 assert.match(sample, /function makeQAUI07State\(/);

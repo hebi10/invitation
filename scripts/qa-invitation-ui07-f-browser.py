@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI-07-F integrated browser acceptance: fictional five-theme wedding only.
+"""UI-07-F integrated browser acceptance: fictional six-theme wedding only.
 
 Checks real React/Next.js DOM and interaction across B-E.
 Map and audio methods are deterministic in-browser test doubles;
@@ -21,7 +21,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("INVITATION_UI07F_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-f/browser")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 SIZES = ((320, 740), (390, 844), (768, 1024), (1440, 900))
 FULL_ORDER = ("invitation", "contact", "gallery", "ceremony", "schedule",
               "transport", "gift", "guestbook")
@@ -88,6 +88,60 @@ def press_summary(page, summary, expected):
         assert summary.locator("xpath=..").get_attribute("open") is not None
 
 
+def check_opening(page, main, theme, scenario):
+    assert main.locator('[data-wedding-cover-photo]').is_visible()
+    closing = page.locator(f'[data-wedding-closing][data-theme="{theme}"]')
+    assert closing.count() == 1, ("missing matching closing", theme)
+    links = main.locator('nav[aria-label="청첩장 바로가기"] a')
+    if theme == "swiss":
+        assert links.count() == 0
+        summary = main.locator('section[aria-label="예식 요약"]')
+        fields = summary.locator("dt").all_text_contents()
+        assert fields[:2] == ["일시", "장소"], fields
+        if scenario == "full":
+            assert fields == ["일시", "장소", "주차", "교통"], fields
+        assert summary.locator('a[href="#wedding-location"]').is_visible()
+        return
+    if theme == "simple":
+        expected = ["#wedding-info", "#wedding-location", "#wedding-gallery"]
+    elif theme == "hanji":
+        expected = ["#wedding-contact", "#wedding-location"]
+        if scenario == "full":
+            assert "혼주에게 전화하기" in links.first.inner_text()
+    else:
+        expected = ["#wedding-contact", "#wedding-location", "#wedding-guestbook"]
+    assert links.evaluate_all("(nodes) => nodes.map(a => a.getAttribute('href'))") == expected
+    for href in expected:
+        assert main.locator(href).count() == 1, (theme, href)
+    if theme == "magazine":
+        assert main.get_by_text("THE WEDDING", exact=True).count() == 1
+    if theme == "postcard":
+        assert "Always Together" in closing.text_content()
+
+
+def check_gallery_layout(gallery, theme):
+    if theme == "simple":
+        assert gallery.locator('[data-gallery-variant="simple"] [data-gallery-navigation]').is_visible()
+        return
+    # The fictional fixture has five distinct photos, including five of six Swiss slots.
+    tiles = gallery.locator('[data-photo-position]').evaluate_all("""nodes => nodes.map(el => {
+      const box = el.getBoundingClientRect();
+      return {x: box.x, y: box.y, w: box.width, h: box.height};
+    })""")
+    expected = {"hanji": 4, "swiss": 5, "magazine": 3, "garden": 4, "postcard": 4}
+    assert len(tiles) == expected[theme] and all(t["w"] > 0 and t["h"] > 0 for t in tiles), (theme, tiles)
+    first, second, third = tiles[:3]
+    if theme == "hanji":
+        assert all(abs(t["w"] - t["h"]) <= 2 for t in tiles), tiles
+        assert abs(first["y"] - second["y"]) <= 2 and third["y"] > first["y"], tiles
+    elif theme == "swiss":
+        assert first["h"] > second["h"] and third["y"] > second["y"], tiles
+        assert abs(second["x"] - third["x"]) <= 2 and tiles[3]["y"] > third["y"], tiles
+    else:
+        assert first["w"] > second["w"] and second["y"] > first["y"], tiles
+        assert all(abs(t["y"] - second["y"]) <= 2 for t in tiles[1:]), tiles
+
+
 def full_case(page, theme, width, scenario, row):
     main = page.locator(f'main[data-design="{theme}"]')
     main.wait_for(state="visible", timeout=40000)
@@ -99,10 +153,8 @@ def full_case(page, theme, width, scenario, row):
           const nodes = document.querySelectorAll(
             'main[data-design] :is(h1,h2,h3,p,a,button,summary,li,span,strong,input,textarea,dt,dd)'
           );
-          nodes.forEach(node => {
-            const size = parseFloat(getComputedStyle(node).fontSize);
-            if (Number.isFinite(size)) node.style.fontSize = size * 2 + 'px';
-          });
+          const sizes = Array.from(nodes, node => parseFloat(getComputedStyle(node).fontSize));
+          nodes.forEach((node, i) => { node.style.fontSize = sizes[i] * 2 + 'px'; });
         }""")
 
     items = main.locator("[data-wedding-section]").evaluate_all(
@@ -113,7 +165,7 @@ def full_case(page, theme, width, scenario, row):
 
     if width >= 768:
         box = main.bounding_box()
-        main_width = 430 if theme == "simple" else 480
+        main_width = 430
         assert box and abs(box["width"] - main_width) < 2, box
         assert abs(box["x"] - (width - main_width) / 2) < 2, box
     if scenario == "empty":
@@ -123,16 +175,14 @@ def full_case(page, theme, width, scenario, row):
         assert main.locator('[data-wedding-section="gallery"]').count() == 0
         return
 
-    for href in ("#wedding-info", "#wedding-location", "#wedding-gallery"):
-        assert main.locator('nav[aria-label="청첩장 바로가기"] a[href="' + href + '"]').count() == 1
-        assert main.locator(href).count() == 1
+    check_opening(page, main, theme, scenario)
 
     # Inspect the actual computed layout, not only CSS source declarations.
     layout = page.evaluate("""() => {
       const root = document.querySelector('main[data-design]');
       const section = name => root.querySelector('[data-wedding-section="' + name + '"]');
       const schedule = section('schedule')?.querySelector('[class*="scheduleContent"], [class*="venueCard"]');
-      const transport = section('transport')?.querySelector('[class*="guideDisclosure"]');
+      const transport = section('transport')?.querySelector('[class*="guideDisclosure"], [class*="storedSection"]');
       const gift = section('gift');
       const guest = section('guestbook');
       const card = guest?.querySelector('[class*="commentItem"]');
@@ -155,6 +205,7 @@ def full_case(page, theme, width, scenario, row):
         venueBorder: scheduleCSS ? parseFloat(scheduleCSS.borderLeftWidth) : 0,
         scheduleBox: measure(schedule),
         transportSurface: transportCSS?.backgroundColor,
+        transportToggle: transport?.tagName === 'DETAILS',
         transportBox: measure(transport),
         accountGroups: gift?.querySelectorAll('details').length,
         accountInitiallyClosed: !!gift && [...gift.querySelectorAll('details')].every(node => !node.open),
@@ -177,7 +228,8 @@ def full_case(page, theme, width, scenario, row):
     assert layout["scheduleBox"] and layout["scheduleBox"]["width"] > 0, (
         "venue card geometry", theme, layout)
     assert layout["transportBox"] and layout["transportBox"]["width"] > 0, (
-        "transport disclosure should remain available", theme, layout)
+        "transport guide should remain available", theme, layout)
+    assert layout["transportToggle"] == (theme == "simple"), ("unexpected directions disclosure", theme)
     assert layout["accountInitiallyClosed"] and layout["accountInitiallyHidden"], (
         "personal account details may not open automatically", theme, layout)
     assert layout["accountGroups"] in (1, 2), ("account groups", theme, layout)
@@ -193,12 +245,9 @@ def full_case(page, theme, width, scenario, row):
     contact_summary = contact.locator("summary").first
     press_summary(page, contact_summary, True)
     contacts = contact.locator('a[href^="tel:"],a[href^="sms:"]')
-    assert contacts.count() >= 2
-    if scenario == "groom" or scenario == "bride":
-        assert contacts.count() == 2
-        assert (("신랑측" if scenario == "groom" else "신부측") in contact_summary.inner_text())
-    else:
-        assert contacts.count() >= 4
+    assert contacts.count() == {"groom": 4, "bride": 2}.get(scenario, 6)
+    if scenario in ("groom", "bride"):
+        assert ("신랑측" if scenario == "groom" else "신부측") in contact_summary.inner_text()
     for link in contacts.all():
         h = link.get_attribute("href")
         a = link.get_attribute("aria-label")
@@ -210,11 +259,7 @@ def full_case(page, theme, width, scenario, row):
     save = ceremony.get_by_role("button", name="캘린더에 저장")
     assert save.count() == 1
     calendar = ceremony.locator('[data-public-invitation-feature="calendar-countdown"]')
-    calendar_disclosure = ceremony.locator("details")
-    if theme != "simple":
-        assert not calendar.is_visible()
-        press_summary(page, calendar_disclosure.locator("summary").first, True)
-    assert calendar.is_visible()
+    assert calendar.is_visible() and calendar.locator('[aria-current="date"]').count() == 1
     if width == 390 and scenario == "full":
         with page.expect_download(timeout=15000) as event:
             save.click()
@@ -224,12 +269,12 @@ def full_case(page, theme, width, scenario, row):
         assert "BEGIN:VCALENDAR" in body and "BEGIN:VEVENT" in body
         assert "DTSTART" in body and "SUMMARY" in body
         row["ics_verified"] = True
-    if theme != "simple":
-        calendar_disclosure.locator("summary").first.click()
 
     gallery = main.locator('[data-wedding-section="gallery"]')
+    gallery.scroll_into_view_if_needed()
     trigger = gallery.locator('button[aria-label*="번째 사진 크게 보기"]').first
     trigger.wait_for(state="visible", timeout=15000)
+    check_gallery_layout(gallery, theme)
     trigger.scroll_into_view_if_needed()
     trigger.click()
     dialog = page.locator('[role="dialog"][aria-modal="true"]').last
@@ -242,7 +287,6 @@ def full_case(page, theme, width, scenario, row):
     section = main.locator('[data-wedding-section="schedule"]')
     map_box = section.locator("[data-map-status]")
     map_box.scroll_into_view_if_needed()
-    map_box.locator('[data-map-status="ready"]').count() if False else None
     page.locator('[data-map-status="ready"]').wait_for(state="visible", timeout=18000)
     assert map_box.locator('button[aria-pressed]').count() == 1
     assert map_box.locator('nav[aria-label="지도 바로가기"] a').count() == 3
@@ -314,6 +358,7 @@ def full_case(page, theme, width, scenario, row):
     elif scenario == "text200":
         row["screens"].append(shot(page, f"{theme}-{width}-font200"))
     elif width == 1440 and scenario == "full":
+        page.evaluate("window.scrollTo(0, 0)")
         row["screens"].append(shot(page, f"{theme}-{width}-cover"))
 
 
@@ -352,7 +397,7 @@ def intro_case(page, theme, style, row):
     assert not page.locator("[data-wedding-intro-pending]").count()
     assert not page.evaluate("document.body.style.overflow === 'hidden'")
     assert main.is_visible()
-    assert main.locator('nav[aria-label="청첩장 바로가기"]').is_visible()
+    check_opening(page, main, theme, "full")
     assert_no_overflow(page)
     row["screens"].append(shot(page, f"{theme}-390-intro-{style}-cover"))
 
@@ -393,7 +438,7 @@ with sync_playwright() as pw:
             page.on("pageerror", lambda e: errors.append(str(e)[:350]))
             try:
                 query = {
-                    "qaTheme": theme, "qaUI07": "1", "qaUI07Case": "full" if scenario in ("text200", "intro") else scenario,
+                    "theme": theme, "qaUI07": "1", "qaUI07Case": "full" if scenario in ("text200", "intro") else scenario,
                     "qaUI07Map": "coordinates", "qaMusic": "1", "embed": "1",
                 }
                 if intro_style != "none":

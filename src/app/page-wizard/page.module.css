@@ -1180,34 +1180,10 @@
   background: var(--theme-preview-accent);
 }
 
-.themePreview[data-theme-preview='emotional'] {
-  --theme-preview-background: #f4eee8;
-  --theme-preview-ink: #3d2c28;
-  --theme-preview-accent: #9d665a;
-}
-
-.themePreview[data-theme-preview='romantic'] {
-  --theme-preview-background: #fdf8f5;
-  --theme-preview-ink: #2a1f1f;
-  --theme-preview-accent: #9a4f68;
-}
-
-.themePreview[data-theme-preview='gyeol'] {
-  --theme-preview-background: #f2f0eb;
-  --theme-preview-ink: #171717;
-  --theme-preview-accent: #5a6259;
-}
-
 .themePreview[data-theme-preview='simple'] {
   --theme-preview-background: #ffffff;
   --theme-preview-ink: #202020;
   --theme-preview-accent: #6b6b6b;
-}
-
-.themePreview[data-theme-preview='classic-r'] {
-  --theme-preview-background: #f6f0e5;
-  --theme-preview-ink: #382b1e;
-  --theme-preview-accent: #ad7a42;
 }
 
 .themePreview[data-theme-preview='first-birthday-pink'] {

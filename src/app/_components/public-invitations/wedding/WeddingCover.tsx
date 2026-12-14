@@ -1,12 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { InvitationPage } from '@/types/invitationPage';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
 import { normalizeWeddingCoverSettings, resolveWeddingCoverTextPosition, type WeddingCoverSettings } from '@/lib/weddingCover';
 import styles from './WeddingCover.module.css';
 import './WeddingFonts.css';
-import VowCover from './vow/VowCover';
 
 interface Props {
   theme: InvitationThemeKey;
@@ -26,112 +25,93 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
   const cover = normalizeWeddingCoverSettings(settings ?? page.pageData?.weddingCover);
   const position = hasPhoto ? resolveWeddingCoverTextPosition(theme, cover.textPosition) : 'below';
   const overlay = position !== 'below';
-  const names = <><span>{page.groomName}</span><span aria-hidden="true" className={styles.join}>·</span><span>{page.brideName}</span></>;
-  const date = <p className={styles.date} data-wedding-motion="copy"><span>{page.date}</span>{time ? <span>{time}</span> : null}</p>;
-  const editorialDate = <p className={styles.date} data-wedding-motion="copy">
-    <span>{page.weddingDateTime.year}.{String(page.weddingDateTime.month + 1).padStart(2, '0')}.{String(page.weddingDateTime.day).padStart(2, '0')} {new Date(Date.UTC(page.weddingDateTime.year, page.weddingDateTime.month, page.weddingDateTime.day)).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()}</span>
-    {time ? <span>· {time}</span> : null}
-  </p>;
-  const heading = (className = styles.names, children: ReactNode = names) => (
-    <h1 data-wedding-motion="copy" id={titleId} className={className}>{children}</h1>
+  const { year, month, day } = page.weddingDateTime;
+  const monthLabel = String(month + 1).padStart(2, '0');
+  const dayLabel = String(day).padStart(2, '0');
+  const weddingDay = new Date(Date.UTC(year, month, day));
+  const weekday = weddingDay.toLocaleDateString('ko-KR', { weekday: 'long', timeZone: 'UTC' });
+  const date = [year, monthLabel, dayLabel].join('.');
+  const magazine = theme === 'magazine';
+  const swiss = theme === 'swiss';
+  const join = magazine ? '&' : swiss ? '/' : theme === 'garden' ? '그리고' : '·';
+  const heading = (
+    <h1 data-wedding-motion="copy" id={titleId} className={styles.names}>
+      <span>{page.groomName}</span><span aria-hidden="true" className={styles.join}>{join}</span><span>{page.brideName}</span>
+    </h1>
+  );
+  const schedule = (
+    <div className={styles.schedule} data-wedding-motion="copy">
+      <p className={styles.date}>
+        <span>{theme === 'hanji' ? page.date : date + ' ' + (swiss
+          ? weddingDay.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase()
+          : magazine || theme === 'postcard' ? '(' + weekday[0] + ')' : weekday)}</span>
+        {time ? <span>{time}</span> : null}
+      </p>
+      <p className={styles.venue}>{page.venue}</p>
+    </div>
+  );
+  const masthead = magazine ? (
+    <div className={styles.masthead} aria-hidden="true" lang="en">
+      <strong>THE WEDDING</strong>
+      <span>ISSUE NO. {monthLabel} · {weddingDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</span>
+    </div>
+  ) : null;
+  const postmark = (position: 'top' | 'bottom') => (
+    <span className={styles.postmark} data-postmark={position} aria-hidden="true">
+      <span>WEDDING</span><b>{date}</b><span>WITH LOVE</span>
+    </span>
   );
   const photo = hasPhoto ? (
     <div className={styles.photoFrame} data-wedding-cover-frame>
-      <img src={imageUrl} alt={`${page.displayName} 대표 사진`} className={styles.photo}
-        style={{ objectPosition: `${cover.focusX}% ${cover.focusY}%` }}
+      <img src={imageUrl} alt={page.displayName + ' 대표 사진'} className={styles.photo}
+        style={{ objectPosition: cover.focusX + '% ' + cover.focusY + '%' }}
         data-wedding-cover-photo loading="eager" decoding="async"
         onError={() => setImageState({ url: imageUrl, failed: true })} />
-      {overlay ? <div className={theme === 'classic-r' ? `${styles.photoCopy} ${styles.editorialPhotoCopy}` : styles.photoCopy}>
-        {theme === 'classic-r' ? <p className={styles.editorialHeading} data-wedding-motion="copy">WEDDING INVITATION</p> : null}
-        {heading(theme === 'classic-r' ? styles.editorialNames : styles.names,
-          <><span>{page.groomName}</span><span aria-hidden="true" className={styles.join}>{theme === 'romantic' ? '&' : theme === 'vow' ? '그리고' : '·'}</span><span>{page.brideName}</span></>)}
-        {theme === 'classic-r' ? <div className={styles.editorialPhotoMeta} data-wedding-editorial-photo-meta>{editorialDate}</div> : null}
+      {magazine && position !== 'top' ? masthead : null}
+      {overlay ? <div className={styles.photoCopy}>
+        {heading}
+        {magazine ? schedule : null}
       </div> : null}
     </div>
   ) : null;
 
-  if (theme === 'vow') return (
-    <section className={`${styles.cover} ${styles.vow}`} data-cover-position={position} aria-labelledby={titleId}>
-      {photo}
-      <div data-wedding-cover-details><VowCover page={page} time={time} titleId={titleId} showNames={!overlay} /></div>
-    </section>
-  );
-  if (theme === 'romantic') return (
-    <section className={`${styles.cover} ${styles.photographic}`} data-cover-position={position} aria-labelledby={titleId}>
+  if (theme === 'simple') return (
+    <section className={styles.cover + ' ' + styles.basic} data-cover-position={position} aria-labelledby={titleId}>
       {photo}
       <div className={styles.details} data-wedding-cover-details>
-        {!overlay ? heading(styles.names, <>
-          <span>{page.groomName}</span><span aria-hidden="true" className={styles.join}>&amp;</span><span>{page.brideName}</span>
-        </>) : null}
-        <div className={styles.photoMeta}>{date}<p className={styles.venue} data-wedding-motion="copy">{page.venue}</p></div>
-      </div>
-    </section>
-  );
-
-  if (theme === 'emotional') return (
-    <section className={`${styles.cover} ${styles.letter}`} data-cover-position={position} aria-labelledby={titleId}>
-      {photo}
-      <div className={styles.details} data-wedding-cover-details>
-        <p className={styles.conceptIntroduction} data-wedding-motion="copy">평생을 함께하고 싶은<br />사람을 만났습니다.</p>
-        <div className={styles.letterHeading}>
-          {!overlay ? heading(styles.names, <>
-            <span>{page.groomName}</span><span>{page.brideName}</span>
-          </>) : null}
-          <div className={styles.letterSprig} aria-hidden="true" />
-        </div>
-        <div className={styles.letterMeta}>
-          {date}<p className={styles.venue} data-wedding-motion="copy">{page.venue}</p>
-        </div>
-      </div>
-    </section>
-  );
-
-  if (theme === 'classic-r') return (
-    <section className={`${styles.cover} ${styles.editorial}`} data-cover-position={position} aria-labelledby={titleId}>
-      {photo}
-      <div className={styles.details} data-wedding-cover-details>
-        {!overlay ? <>
-          <p className={styles.editorialHeading}>WEDDING INVITATION</p>
-          {heading(styles.editorialNames, <>
-            <span>{page.groomName}</span><span>{page.brideName}</span>
-          </>)}
-        </> : null}
-        <div className={styles.editorialMeta}>
-          {!overlay ? editorialDate : null}
-          <p className={styles.venue} data-wedding-motion="copy">{page.venue}</p>
-        </div>
-      </div>
-    </section>
-  );
-
-  if (theme === 'gyeol') return (
-    <section className={`${styles.cover} ${styles.traditional}`} data-cover-position={position} data-cover-has-photo={hasPhoto} aria-labelledby={titleId}>
-      {photo}
-      <div className={styles.details} data-wedding-cover-details>
-        <div className={styles.traditionalFrame} data-wedding-traditional-frame>
-          <p className={styles.traditionalEyebrow}>WEDDING INVITATION</p>
-          <div className={styles.traditionalTitle}>
-            {!overlay ? heading() : null}
-            <p className={styles.conceptIntroduction}>소중한 날에 귀한 걸음으로 함께해 주세요.</p>
-          </div>
-          {date}<p className={styles.venue} data-wedding-motion="copy">{page.venue}</p>
-        </div>
-      </div>
-    </section>
-  );
-
-  return (
-    <section className={`${styles.cover} ${styles.basic}`} data-cover-position={position} aria-labelledby={titleId}>
-      {photo}
-      <div className={styles.details} data-wedding-cover-details>
-        {!overlay ? heading() : null}
+        {!overlay ? heading : null}
         <p className={styles.basicSchedule} data-wedding-motion="copy">
-          <span className={styles.basicDate}>{page.weddingDateTime.year}.{String(page.weddingDateTime.month + 1).padStart(2, '0')}.{String(page.weddingDateTime.day).padStart(2, '0')}</span>
-          <span>{new Date(Date.UTC(page.weddingDateTime.year, page.weddingDateTime.month, page.weddingDateTime.day)).toLocaleDateString('ko-KR', { weekday: 'long', timeZone: 'UTC' })}</span>
+          <span className={styles.basicDate}>{date}</span>
+          <span>{weekday}</span>
           {time ? <span>{time}</span> : null}
         </p>
         <p className={styles.venue} data-wedding-motion="copy">{page.venue}</p>
       </div>
+    </section>
+  );
+
+  const details = (
+    <div className={styles.details} data-wedding-cover-details>
+      {!overlay ? heading : null}
+      {schedule}
+    </div>
+  );
+
+  return (
+    <section className={styles.cover + ' ' + styles[theme]} data-cover-position={position}
+      data-cover-has-photo={hasPhoto} aria-labelledby={titleId}>
+      {theme === 'hanji' ? <span className={styles.seal} aria-hidden="true">혼인</span> : null}
+      {theme === 'postcard' ? <p className={styles.script} lang="en">We’re Getting<br />Married</p> : null}
+      {magazine && (!photo || position === 'top') ? masthead : null}
+      {swiss && !overlay ? details : null}
+      {theme === 'postcard' && photo ? (
+        <div className={styles.stamp}>
+          {photo}
+          {postmark('top')}
+          {postmark('bottom')}
+        </div>
+      ) : photo}
+      {(!swiss || overlay) && (!magazine || !overlay) ? details : null}
     </section>
   );
 }

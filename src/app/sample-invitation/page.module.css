@@ -7,3 +7,8 @@
 .serviceLinks a:last-child { border-color: #292b27; background: #292b27; color: #fff; }
 .serviceLinks span { font-size: 11px; }
 .serviceLinks a:focus-visible { outline: 2px solid #596257; outline-offset: 4px; }
+
+.sample:not([data-sample-design='simple']) { max-width: 430px; }
+.themeList { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); padding: 14px; gap: 6px; }
+.themeList a { display: grid; align-items: center; min-height: 44px; border-radius: 7px; background: #f7f7f5; color: #343433; text-decoration: none; text-align: center; font: 500 .88rem/1.4 system-ui,sans-serif; word-break: keep-all; }
+.themeList a[aria-current] { background: #36473c; color: white; }

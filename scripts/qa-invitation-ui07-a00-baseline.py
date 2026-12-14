@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI-07-A-00: read-only five-theme public invitation section baseline.
+"""UI-07-A-00: read-only six-theme public invitation section baseline.
 
 Capture before any UI-07-A design changes. Never submit forms, use phone links,
 write to Firestore or record contact/bank/guestbook contents in JSON.
@@ -19,11 +19,11 @@ from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeo
 
 SOURCE = os.environ.get("UI07A00_SOURCE", "live")
 assert SOURCE in ("live", "local"), "Only live public or isolated local sample allowed"
-LIVE_BASE = "https://invite.msgnote.kr/shin-minje-kim-hyunji"
+LIVE_BASE = "https://invite.msgnote.kr"
 LOCAL_BASE = os.environ.get("UI07A00_LOCAL_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-a00-" + SOURCE)
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = {
     "mobile320": (320, 740, 2),
     "mobile390": (390, 844, 2),
@@ -33,7 +33,6 @@ VIEWPORTS = {
 }
 DETAILS = {
     "contact": '[data-wedding-section="contact"]',
-    "calendar": '[data-wedding-section="ceremony"] details',
     "transport": '[data-wedding-section="transport"] details',
     "gift": '[data-wedding-section="gift"] details',
     "guestbook": '[data-wedding-section="guestbook"] details',
@@ -133,17 +132,17 @@ js_metrics = r"""() => {
     section_order: sections.map(s=>s.key),
     closing_present: !!document.querySelector('[data-wedding-closing]'),
     contact_present: !!main?.querySelector('[data-wedding-section="contact"]'),
-    calendar_present: !!main?.querySelector('[data-wedding-section="ceremony"] details'),
-    guide_present: !!main?.querySelector('[data-wedding-section="transport"] details'),
+    calendar_present: !!main?.querySelector('[data-wedding-base-calendar]'),
+    guide_present: !!main?.querySelector('[data-wedding-section="transport"] [class*="storedSection"]'),
     gift_present: !!main?.querySelector('[data-wedding-section="gift"]'),
     guestbook_present: !!main?.querySelector('[data-wedding-section="guestbook"]')
   };
 }"""
 
 def url_for(theme: str) -> str:
-    if SOURCE == "live":
-        return LIVE_BASE + "/" + theme + "/"
-    return LOCAL_BASE + "/sample-invitation/?qaTheme=" + quote(theme) + "&embed=1"
+    base = LIVE_BASE if SOURCE == "live" else LOCAL_BASE
+    query = "?theme=" + quote(theme) + "&embed=1"
+    return base + "/sample-invitation/" + query + ("&qaUI07=1" if SOURCE == "local" else "")
 
 def save_screenshot(page, filename: str, *, full=False, locator=None):
     target = OUT / filename

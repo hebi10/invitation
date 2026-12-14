@@ -3,8 +3,6 @@
 .card[data-selected='true'] { border-color: #262626; outline: 1px solid #262626; }
 .coverWindow { width: 180px; height: 348px; overflow: hidden; margin: 12px auto 0; background: #fff; color: #282824; }
 .coverCanvas { width: 360px; transform: scale(.5); transform-origin: top left; pointer-events: none; }
-.coverCanvas[data-theme='emotional'] { background: #fcfaf6; }
-.coverCanvas[data-theme='gyeol'] { background: #faf8f3; }
 .details { display: flex; flex: 1; flex-direction: column; gap: 12px; padding: 18px; }
 .title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 0; color: #262626; font-size: 15px; font-weight: 500; }
 .title span { color: #525252; font-size: 12px; }

@@ -8,8 +8,9 @@ import {
 } from '@/lib/invitationThemePageData';
 import type { InvitationPage, InvitationScheduleDetail } from '@/types/invitationPage';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
-import { getRomanticPhotoSequence } from '@/lib/romanticPhotoSequence';
+import { WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
 
+import { getPostcardPhotoSequence } from '@/lib/postcardPhotoSequence';
 import { WeddingClosing } from './WeddingClosing';
 import type { WeddingPageReadyState } from './weddingPageState';
 import type { WeddingInvitationRouteOptions } from './weddingThemes';
@@ -23,17 +24,9 @@ export type WeddingThemeSectionSlot = (
   props: WeddingThemeRendererProps
 ) => ReactNode;
 
-export const WEDDING_THEME_CLOSING_DEFINITIONS = [
-  { key: 'emotional', renderClosing: true },
-  { key: 'romantic', renderClosing: true },
-  { key: 'simple', renderClosing: true },
-  { key: 'classic-r', renderClosing: true },
-  { key: 'gyeol', renderClosing: true },
-  { key: 'vow', renderClosing: true },
-] as const satisfies readonly {
-  key: InvitationThemeKey;
-  renderClosing: boolean;
-}[];
+export const WEDDING_THEME_CLOSING_DEFINITIONS = WEDDING_INVITATION_THEME_KEYS.map(
+  key => ({ key, renderClosing: true })
+);
 
 export function getWeddingThemeClosingDefinition(theme: InvitationThemeKey) {
   const definition = WEDDING_THEME_CLOSING_DEFINITIONS.find(
@@ -61,10 +54,9 @@ export interface WeddingClosingRendererOptions {
   canvasClassName?: string;
 }
 
-function getClosingImage(state: WeddingPageReadyState, theme: InvitationThemeKey) {
-  return theme === 'romantic'
-    ? getRomanticPhotoSequence(state.galleryImageUrls, state.mainImageUrl, state.galleryPreviewImageUrls).closingImageUrl
-    : state.galleryImageUrls.at(-1);
+export function getClosingImage(state: WeddingPageReadyState, theme: InvitationThemeKey) {
+  if (theme !== 'postcard') return undefined;
+  return getPostcardPhotoSequence(state.galleryImageUrls, state.mainImageUrl, state.galleryPreviewImageUrls).closingImageUrl;
 }
 
 export function withWeddingClosing(

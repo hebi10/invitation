@@ -1,13 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { DEFAULT_PUBLIC_SITE_URL } from '../../../../src/lib/invitationMetadata';
 import { useAuth } from '../contexts/AuthContext';
-import { useAppFeedback } from '../contexts/AppFeedbackContext';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { getOwnedInvitationStatus } from '../features/manage/ownedInvitationPresentation';
-import { buildInvitationThemeRoutePath, getInvitationThemeLabel } from '../lib/invitationThemes';
+import { WEDDING_INVITATION_THEME_KEYS } from '../lib/invitationThemes';
 import { listMobileCustomerInvitations } from '../lib/apiAccount';
 import { createOwnedInvitationListRequestGate } from '../lib/ownedInvitationListRequestGate';
 import type { MobileCustomerOwnedEvent } from '../types/mobileInvitation';
@@ -100,17 +98,18 @@ export function AccountInvitationsSection({
     }
   };
 
-  const openInvitation = async (slug: string) => {
+  const openInvitation = async (slug: string, action: 'edit' | 'design' = 'edit') => {
     if (openingSlug || isAuthenticating) return;
+    const params = action === 'design' ? { designSlug: slug } : { editSlug: slug };
     if (session?.pageSlug === slug) {
-      router.setParams({ editSlug: slug });
+      router.setParams(params);
       return;
     }
     setOpeningSlug(slug);
     setError('');
     try {
       const opened = await activateOwnedInvitation(slug);
-      if (opened) router.replace({ pathname: '/guide', params: { editSlug: slug } });
+      if (opened) router.replace({ pathname: '/guide', params });
       else setError('청첩장을 열지 못했습니다. 계정 소유권과 로그인 상태를 확인해 주세요.');
     } catch {
       setError('청첩장을 열지 못했습니다. 네트워크 연결 상태를 확인한 뒤 다시 시도해 주세요.');
@@ -257,7 +256,7 @@ export function AccountInvitationsSection({
         currentSlug={session?.pageSlug}
         openingSlug={openingSlug}
         busy={isAuthenticating || loading}
-        onOpen={(slug) => void openInvitation(slug)}
+        onOpen={(slug, action) => void openInvitation(slug, action)}
       />
       <ActionButton
         variant="secondary"
@@ -268,65 +267,6 @@ export function AccountInvitationsSection({
         고객 계정 로그아웃
       </ActionButton>
     </SectionCard>
-  );
-}
-
-function OwnedInvitationThemeShares({
-  item,
-  managementAction,
-}: {
-  item: MobileCustomerOwnedEvent;
-  managementAction: ReactNode;
-}) {
-  const { palette } = usePreferences();
-  const { showToast } = useAppFeedback();
-  const [expanded, setExpanded] = useState(false);
-  const themes = [...new Set(item.availableThemes)];
-  const canShare = Boolean(item.publicAccess?.isPublic && themes.length > 0);
-
-  const shareTheme = async (theme: typeof themes[number]) => {
-    const url = `${DEFAULT_PUBLIC_SITE_URL}${buildInvitationThemeRoutePath(item.slug, theme)}`;
-    try {
-      await Share.share({ message: url });
-    } catch {
-      showToast('공유 창을 열지 못했습니다. 다시 시도해 주세요.', { tone: 'error' });
-    }
-  };
-
-  return (
-    <View style={styles.shareList}>
-      <View style={styles.cardActions}>
-        {managementAction}
-        <ActionButton
-          variant="secondary"
-          style={styles.cardAction}
-          disabled={!canShare}
-          onPress={() => setExpanded((value) => !value)}
-          accessibilityState={{ expanded }}
-        >
-          {expanded ? '공유 설정 접기' : '공유 설정'}
-        </ActionButton>
-      </View>
-      {expanded && canShare ? (
-        <View style={styles.shareOptions}>
-          {themes.map((theme) => (
-            <ActionButton
-              key={theme}
-              variant="secondary"
-              onPress={() => void shareTheme(theme)}
-              fullWidth
-            >
-              {getInvitationThemeLabel(theme)} 공유
-            </ActionButton>
-          ))}
-        </View>
-      ) : null}
-      {!canShare ? (
-        <AppText variant="caption" color={palette.textMuted}>
-          공개 설정과 이용기간을 확인한 뒤 디자인별 공유를 이용할 수 있습니다.
-        </AppText>
-      ) : null}
-    </View>
   );
 }
 
@@ -341,7 +281,7 @@ export function AccountOwnedWeddingCards({
   currentSlug?: string | null;
   openingSlug?: string | null;
   busy?: boolean;
-  onOpen: (slug: string) => void;
+  onOpen: (slug: string, action?: 'edit' | 'design') => void;
 }) {
   const { palette } = usePreferences();
 
@@ -365,24 +305,29 @@ export function AccountOwnedWeddingCards({
             compact
           >
             <AppText variant="caption" color={palette.textMuted}>
-              사용 가능한 디자인 · {item.availableThemes.length}종
+              사용 가능한 디자인 · {WEDDING_INVITATION_THEME_KEYS.length}종
             </AppText>
             <AppText variant="caption" color={palette.textMuted} selectable>
               청첩장 주소 · /{item.slug}
             </AppText>
-            <OwnedInvitationThemeShares
-              item={item}
-              managementAction={(
-                <ActionButton
-                  style={styles.cardAction}
-                  loading={openingSlug === item.slug}
-                  disabled={Boolean(openingSlug) || busy}
-                  onPress={() => onOpen(item.slug)}
-                >
-                  {isSelected ? '내용 수정' : '관리·수정'}
-                </ActionButton>
-              )}
-            />
+            <View style={styles.cardActions}>
+              <ActionButton
+                style={styles.cardAction}
+                loading={openingSlug === item.slug}
+                disabled={Boolean(openingSlug) || busy}
+                onPress={() => onOpen(item.slug)}
+              >
+                {isSelected ? '내용 수정' : '관리·수정'}
+              </ActionButton>
+              <ActionButton
+                variant="secondary"
+                style={styles.cardAction}
+                disabled={Boolean(openingSlug) || busy}
+                onPress={() => onOpen(item.slug, 'design')}
+              >
+                디자인·공유
+              </ActionButton>
+            </View>
           </InvitationSummaryCard>
         );
       })}
@@ -392,10 +337,8 @@ export function AccountOwnedWeddingCards({
 
 const styles = StyleSheet.create({
   list: { gap: 12 },
-  shareList: { gap: 8 },
   cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cardAction: { flexGrow: 1, flexBasis: 118, minWidth: 108 },
-  shareOptions: { gap: 8 },
   accountRow: { gap: 12 },
   accountHeading: { gap: 4 },
   accountActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

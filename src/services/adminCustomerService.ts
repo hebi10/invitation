@@ -1,4 +1,5 @@
 import { normalizeInvitationPageSlugInput } from '@/lib/invitationPagePersistence';
+import { normalizeInvitationThemeKey } from '@/lib/invitationThemes';
 import {
   DEFAULT_EVENT_TYPE,
   normalizeEventTypeKey,
@@ -80,10 +81,9 @@ function normalizeLinkedEvent(input: unknown): AdminCustomerLinkedEventSummary |
     eventType: normalizeEventTypeKey(record.eventType, DEFAULT_EVENT_TYPE),
     displayName,
     published: record.published === true,
-    defaultTheme:
-      typeof record.defaultTheme === 'string' && record.defaultTheme.trim()
-        ? record.defaultTheme.trim()
-        : 'emotional',
+    defaultTheme: normalizeInvitationThemeKey(
+      typeof record.defaultTheme === 'string' ? record.defaultTheme.trim() : record.defaultTheme
+    ),
     updatedAt: toDateString(record.updatedAt),
   };
 }

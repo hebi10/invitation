@@ -7,7 +7,7 @@ on:
       - src/app/_components/public-invitations/wedding/WeddingGallery.module.css
       - src/app/_components/public-invitations/wedding/WeddingCover.module.css
       - src/app/sample-invitation/**
-      - scripts/test-wedding-p2-editorial-natural.mts
+      - scripts/test-wedding-editorial-botanical.mts
       - scripts/qa-invitation-p2-editorial-natural.py
       - scripts/qa-invitation-p2-android-emulator.py
       - scripts/run-test-suite.mjs
@@ -37,7 +37,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Validate scoped P2 design contracts
         run: |
-          npx --yes tsx scripts/test-wedding-p2-editorial-natural.mts
+          npx --yes tsx scripts/test-wedding-editorial-botanical.mts
           npx --yes tsx scripts/test-wedding-public-stage3.mts
           npx --yes tsx scripts/test-wedding-public-stage4.mts
       - name: Start isolated fictional sample without Firebase credentials
@@ -48,7 +48,7 @@ jobs:
           nohup npm run dev > "$RUNNER_TEMP/invitation-p2-next.log" 2>&1 &
           python - <<'PY'
           import time, urllib.request
-          url = "http://127.0.0.1:3000/sample-invitation/?qaTheme=emotional&embed=1"
+          url = "http://127.0.0.1:3000/sample-invitation/?theme=garden&embed=1"
           for _ in range(110):
               try:
                   with urllib.request.urlopen(url, timeout=10) as response:
@@ -100,7 +100,7 @@ jobs:
           nohup npm run dev > "$RUNNER_TEMP/invitation-p2-android.log" 2>&1 &
           python3 - <<'PY'
           import time, urllib.request
-          url = "http://127.0.0.1:3000/sample-invitation/?qaTheme=classic-r&embed=1"
+          url = "http://127.0.0.1:3000/sample-invitation/?theme=swiss&embed=1"
           for _ in range(110):
               try:
                   with urllib.request.urlopen(url,timeout=10) as response:

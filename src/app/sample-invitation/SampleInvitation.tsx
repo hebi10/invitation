@@ -6,7 +6,8 @@ import WeddingBase from '../_components/public-invitations/wedding/WeddingBase';
 import BackgroundMusic from '@/components/media/BackgroundMusic';
 import WeddingIntro from '@/components/sections/WeddingIntro/WeddingIntro';
 import { WeddingClosing } from '../_components/WeddingClosing';
-import { getRomanticPhotoSequence } from '@/lib/romanticPhotoSequence';
+import { getClosingImage } from '../_components/weddingPageRenderers';
+import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
 import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
 import { getHomeLinkRenderProps } from '../_components/homeInteractionPolicy';
@@ -25,8 +26,17 @@ const qaState: WeddingPageReadyState = {
   ...sampleState,
   pageConfig: {
     ...sampleWeddingPage,
+    pageData: {
+      ...sampleWeddingPage.pageData,
+      ceremonyAddress: '가상시 가든구 봄길 17 · 2층',
+      mapDescription: '',
+      venueGuide: [
+        { title: '지하철', content: '정원역 4번 출구에서 도보 3분' },
+        { title: '주차 안내', content: '건물 내 지하 주차장 2시간 무료' },
+      ],
+    },
     couple: {
-      groom: { ...sampleWeddingPage.couple.groom, phone: '000-0000-0000' },
+      groom: { ...sampleWeddingPage.couple.groom, phone: '000-0000-0000', father: { name: '이정호', relation: '아버지', phone: '000-0000-0000' } },
       bride: { ...sampleWeddingPage.couple.bride, phone: '000-0000-0000' },
     },
   },
@@ -38,7 +48,7 @@ const qaState: WeddingPageReadyState = {
   },
 };
 
-type QAUI07Case = 'full' | 'groom' | 'bride' | 'empty' | 'long';
+type QAUI07Case = 'reference' | 'full' | 'groom' | 'bride' | 'empty' | 'long';
 
 function withoutPhone(person: typeof sampleWeddingPage.couple.groom) {
   return {
@@ -51,6 +61,25 @@ function withoutPhone(person: typeof sampleWeddingPage.couple.groom) {
 
 function makeQAUI07State(variant: QAUI07Case): WeddingPageReadyState {
   if (variant === 'full') return qaState;
+
+  // Short invitation copy for checking the layout alongside the five design boards.
+  if (variant === 'reference') {
+    const photos = [...SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER];
+    return {
+      ...qaState,
+      pageConfig: {
+        ...qaState.pageConfig,
+        pageData: {
+          ...qaState.pageConfig.pageData,
+          greetingAuthor: '',
+          greetingMessage: '서로가 마주 보며 걸어온 길을\n이제 같은 곳을 바라보며 함께 걸어가려 합니다.\n저희의 첫걸음을 축복해 주시면 감사하겠습니다.',
+        },
+      },
+      galleryImageUrls: photos,
+      galleryPreviewImageUrls: photos,
+      giftInfo: { ...qaState.giftInfo, message: '' },
+    };
+  }
 
   if (variant === 'groom' || variant === 'bride') {
     const groomOnly = variant === 'groom';
@@ -125,15 +154,18 @@ const QA_MAP_PROVIDER_VARIANTS: Record<QAUI07MapProviders, Array<'naver' | 'kaka
   'naver-kakao': ['naver', 'kakao'],
 };
 
-export default function SampleInvitation({ embedded = false, intro, theme = 'simple', qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off', qaMapProviders = 'default', qaUI07Intro = 'none', qaR08GalleryCount = null, qaR08NoCover = false }: { embedded?: boolean; intro?: IntroVariant; theme?: 'simple' | 'romantic' | 'gyeol' | 'classic-r' | 'emotional'; qaMusic?: boolean; qaUI07?: boolean; qaUI07Case?: QAUI07Case; qaUI07Map?: QAUI07Map; qaMapProviders?: QAUI07MapProviders; qaUI07Intro?: QAUI07Intro; qaR08GalleryCount?: number | null; qaR08NoCover?: boolean }) {
+export default function SampleInvitation({ embedded = false, intro, theme = 'simple', qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off', qaMapProviders = 'default', qaUI07Intro = 'none', qaR08GalleryCount = null, qaR08NoCover = false }: { embedded?: boolean; intro?: IntroVariant; theme?: WeddingThemeKey; qaMusic?: boolean; qaUI07?: boolean; qaUI07Case?: QAUI07Case; qaUI07Map?: QAUI07Map; qaMapProviders?: QAUI07MapProviders; qaUI07Intro?: QAUI07Intro; qaR08GalleryCount?: number | null; qaR08NoCover?: boolean }) {
   const weddingState = qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
+  const galleryFixture = (images: string[]) => qaR08GalleryCount === null || !images.length
+    ? images
+    : Array.from({ length: qaR08GalleryCount }, (_, index) => images[index % images.length]);
   const visualState: WeddingPageReadyState = qaUI07 && (qaR08GalleryCount !== null || qaR08NoCover)
     ? {
         ...weddingState,
         mainImageUrl: qaR08NoCover ? '' : weddingState.mainImageUrl,
         heroImageUrl: qaR08NoCover ? '' : weddingState.heroImageUrl,
-        galleryImageUrls: qaR08GalleryCount === null ? weddingState.galleryImageUrls : weddingState.galleryImageUrls.slice(0, qaR08GalleryCount),
-        galleryPreviewImageUrls: qaR08GalleryCount === null ? weddingState.galleryPreviewImageUrls : weddingState.galleryPreviewImageUrls.slice(0, qaR08GalleryCount),
+        galleryImageUrls: galleryFixture(weddingState.galleryImageUrls),
+        galleryPreviewImageUrls: galleryFixture(weddingState.galleryPreviewImageUrls),
       }
     : weddingState;
   const baseMapState: WeddingPageReadyState = qaUI07 && qaUI07Map !== 'off'
@@ -166,12 +198,17 @@ export default function SampleInvitation({ embedded = false, intro, theme = 'sim
         },
       }
     : baseMapState;
-  const closingImageUrl = theme === 'romantic'
-    ? getRomanticPhotoSequence(mapState.galleryImageUrls, mapState.mainImageUrl, mapState.galleryPreviewImageUrls).closingImageUrl
-    : mapState.galleryImageUrls.at(-1);
-  const sampleThemeName = { simple: '기본형', 'classic-r': '모던형', romantic: '포토형', gyeol: '클래식형', emotional: '내추럴형' }[theme];
-  const invitation = <WeddingBase state={mapState} options={{ slug: sampleWeddingPage.slug, theme }} theme={theme} demoComments={sampleWeddingComments} showMap={qaUI07 && qaUI07Map !== 'off'} />;
-  return <AppQueryProvider><div className={styles.sample}>
+  const closingImageUrl = getClosingImage(mapState, theme);
+  const sampleThemeName = getInvitationThemeLabel(theme);
+  const invitation = <WeddingBase state={mapState} options={{ slug: sampleWeddingPage.slug, theme }} theme={theme} demoComments={sampleWeddingComments} showMap={qaUI07 && qaUI07Map !== 'off'} sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference')} />;
+  return <AppQueryProvider><div className={styles.sample} data-sample-design={theme} id="theme-preview">
+    {!embedded ? <nav className={styles.themeList} aria-label="청첩장 디자인 선택">
+      {WEDDING_INVITATION_THEME_KEYS.map(key => (
+        <Link key={key} href={'/sample-invitation/?theme=' + key} aria-current={key === theme ? 'page' : undefined} prefetch={false}>
+          {getInvitationThemeLabel(key)}
+        </Link>
+      ))}
+    </nav> : null}
     <p className={styles.notice}>{sampleThemeName} 샘플 · AI 생성 사진과 예시 메시지</p>
     {intro && !embedded && qaUI07Intro === 'none' ? (
       <AutomaticIntro

@@ -105,46 +105,57 @@
   --qi-focus: #514C44;
 }
 
-.quietInvitation[data-theme='classic-r'] {
+.quietInvitation[data-theme='hanji'] {
+  --qi-paper: #F6F0E4;
+  --qi-paper-soft: #FFFBF2;
+  --qi-paper-card: #F6F0E4;
+  --qi-ink: #291E18;
+  --qi-ink-muted: #6D5540;
+  --qi-ink-accent: #4A2525;
+  --qi-line: #C5AC85;
+  --qi-focus: #4A2525;
+}
+
+.quietInvitation[data-theme='swiss'] {
   --qi-paper: #FFFFFF;
-  --qi-paper-soft: #F5F4EF;
+  --qi-paper-soft: #F3F6FA;
   --qi-paper-card: #FFFFFF;
-  --qi-ink: #252523;
-  --qi-ink-muted: #6F6F69;
-  --qi-ink-accent: #191917;
-  --qi-line: #D9D9D4;
-  --qi-focus: #191917;
+  --qi-ink: #0F172A;
+  --qi-ink-muted: #435166;
+  --qi-ink-accent: #0F172A;
+  --qi-line: #D7DEE8;
+  --qi-focus: #0F172A;
 }
 
-.quietInvitation[data-theme='romantic'] {
-  --qi-paper: #FAF8F4;
-  --qi-paper-soft: #F1EAE0;
-  --qi-paper-card: #FAF8F4;
-  --qi-ink: #2C2925;
-  --qi-ink-muted: #70695F;
-  --qi-ink-accent: #292723;
-  --qi-line: #DDD7CE;
-  --qi-focus: #514A42;
+.quietInvitation[data-theme='magazine'] {
+  --qi-paper: #111111;
+  --qi-paper-soft: #222222;
+  --qi-paper-card: #111111;
+  --qi-ink: #FFFFFF;
+  --qi-ink-muted: #CCCCCC;
+  --qi-ink-accent: #FFFFFF;
+  --qi-line: #666666;
+  --qi-focus: #FFFFFF;
 }
 
-.quietInvitation[data-theme='gyeol'] {
-  --qi-paper: #F6F0E5;
-  --qi-paper-soft: #FBF8F2;
-  --qi-paper-card: #F6F0E5;
-  --qi-ink: #302B26;
-  --qi-ink-muted: #70665C;
-  --qi-ink-accent: #57493C;
-  --qi-line: #D8C8B4;
-  --qi-focus: #57493C;
+.quietInvitation[data-theme='garden'] {
+  --qi-paper: #F3F5F0;
+  --qi-paper-soft: #E8EEE4;
+  --qi-paper-card: #F3F5F0;
+  --qi-ink: #24392E;
+  --qi-ink-muted: #506659;
+  --qi-ink-accent: #3D5240;
+  --qi-line: #C4D0C2;
+  --qi-focus: #3D5240;
 }
 
-.quietInvitation[data-theme='emotional'] {
-  --qi-paper: #FAF9F5;
-  --qi-paper-soft: #EEF1E8;
-  --qi-paper-card: #FAF9F5;
-  --qi-ink: #2F342D;
-  --qi-ink-muted: #626B5E;
-  --qi-ink-accent: #536649;
-  --qi-line: #CFD5C8;
-  --qi-focus: #4F6149;
+.quietInvitation[data-theme='postcard'] {
+  --qi-paper: #F8EFE9;
+  --qi-paper-soft: #FFF8ED;
+  --qi-paper-card: #F8EFE9;
+  --qi-ink: #392721;
+  --qi-ink-muted: #74524B;
+  --qi-ink-accent: #8A4F4F;
+  --qi-line: #D7BFA9;
+  --qi-focus: #8A4F4F;
 }

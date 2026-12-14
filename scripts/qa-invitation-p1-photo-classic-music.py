@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P1 photo/classic desktop music visual QA on the fictional 2027 sample only."""
+"""P1 wedding cover, gallery and desktop music visual QA on the fictional 2027 sample only."""
 from __future__ import annotations
 
 import hashlib
@@ -19,9 +19,9 @@ SIZES = {
     "mobile430": (430, 932, 2),
     "desktop1440": (1440, 900, 1),
 }
-THEMES = ("romantic", "gyeol")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 data = {
-    "source": "Isolated local Next.js fictional /sample-invitation?qaTheme=romantic|gyeol",
+    "source": "Isolated local Next.js fictional /sample-invitation with all six wedding designs",
     "production_firebase_writes": 0,
     "rendered_at_utc": datetime.now(timezone.utc).isoformat(),
     "cases": [],
@@ -54,7 +54,7 @@ with sync_playwright() as playwright:
                 row = {"theme": theme, "viewport": name, "size_css": [width, height], "passed": False}
                 try:
                     response = page.goto(
-                        f"{BASE}/sample-invitation/?qaTheme={theme}&qaMusic=1&embed=1",
+                        f"{BASE}/sample-invitation/?theme={theme}&qaMusic=1&embed=1",
                         wait_until="domcontentloaded", timeout=90000,
                     )
                     assert response and response.status == 200
@@ -67,18 +67,15 @@ with sync_playwright() as playwright:
                     page.evaluate("document.fonts.ready")
                     page.add_style_tag(content="nextjs-portal { display: none !important; }")
                     page.locator('[data-wedding-section="gallery"]').scroll_into_view_if_needed()
-                    gallery_photo = (
-                        f'[data-wedding-section="gallery"] [data-gallery-variant="{theme}"] '
-                        '.swiper-slide-active button[aria-label*="크게 보기"]'
-                    )
+                    gallery_photo = '[data-wedding-section="gallery"] button[aria-label*="크게 보기"]'
                     page.locator(gallery_photo).first.wait_for(state="visible", timeout=20000)
                     page.get_by_role("button", name="음악 켜기").wait_for(state="visible", timeout=12000)
                     row["metrics"] = page.evaluate("""(theme) => {
                       const main = document.querySelector(`main[data-design="${theme}"]`);
                       const frame = main?.querySelector('[data-wedding-cover-frame]');
-                      const details = main?.querySelector('[data-wedding-cover-details]');
+                      const details = main?.querySelector('[data-wedding-cover-details], section[data-cover-position] [class*="photoCopy"]');
                       const gallery = main?.querySelector('[data-wedding-section="gallery"]');
-                      const primary = gallery?.querySelector('.swiper-slide-active button[aria-label*="크게 보기"]');
+                      const primary = gallery?.querySelector(':is(.swiper-slide-active, [data-photo-position]) button[aria-label*="크게 보기"]');
                       const music = document.querySelector('button[aria-label="음악 켜기"]');
                       const mr = main?.getBoundingClientRect();
                       const fr = frame?.getBoundingClientRect();
@@ -94,12 +91,11 @@ with sync_playwright() as playwright:
                         galleryHeight: gr?.height,
                         firstGalleryRatio: pr ? pr.width / pr.height : null,
                         galleryVariant: gallery?.querySelector('[data-gallery-variant]')?.getAttribute('data-gallery-variant') ?? 'grid',
-                        galleryPhotoCount: gallery?.querySelectorAll('.swiper-slide button[aria-label*="크게 보기"]').length ?? 0,
+                        galleryPhotoCount: gallery?.querySelectorAll(':is(.swiper-slide, [data-photo-position]) button[aria-label*="크게 보기"]').length ?? 0,
                         musicLeft: br?.left, musicRight: br?.right,
                         musicControlHeight: br?.height,
                         musicPosition: music ? getComputedStyle(music.parentElement).position : null,
                         detailsVisible: !!dr && dr.height > 0,
-                        doubleFrame: theme !== 'gyeol' || (!!details?.querySelector('div') && getComputedStyle(details.querySelector('div')).outlineStyle === 'solid'),
                         datesIntact: !!main?.innerText?.includes('2027'),
                         horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
                       };
@@ -111,14 +107,13 @@ with sync_playwright() as playwright:
                     assert m["galleryPhotoCount"] > 0, m
                     assert m["musicPosition"] == "fixed", m
                     assert m["musicControlHeight"] >= 44, m
-                    if theme == "romantic":
-                        assert m["galleryVariant"] == "romantic", m
-                        assert abs(m["firstGalleryRatio"] - .75) < .03, m
-                    else:
-                        assert m["galleryVariant"] == "gyeol", m
-                        expected_cover_ratio = 1 if width <= 599 else 3 / 4
-                        assert abs(m["coverRatio"] - expected_cover_ratio) < .02, (expected_cover_ratio, m)
-                        assert m["doubleFrame"], m
+                    expected_ratio = {"simple": 4/5, "hanji": 3/2, "swiss": 4/3,
+                                      "magazine": 5/8, "garden": 4/5, "postcard": 1}[theme]
+                    assert abs(m["coverRatio"] - expected_ratio) < .03, (expected_ratio, m)
+                    assert m["galleryVariant"] == ("simple" if theme == "simple" else "grid"), m
+                    assert m["firstGalleryRatio"] > 0 and m["galleryHeight"] > 0, m
+                    if theme == "hanji":
+                        assert abs(m["firstGalleryRatio"] - 1) < .03, m
                     if width >= 769:
                         assert m["musicLeft"] >= m["mainLeft"] - 1, m
                         assert m["musicRight"] <= m["mainRight"] + 1, m

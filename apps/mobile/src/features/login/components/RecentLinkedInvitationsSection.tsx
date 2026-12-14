@@ -104,11 +104,11 @@ export function RecentLinkedInvitationsSection({
               <ActionButton
                 variant="secondary"
                 onPress={() => onCopyLink(card)}
-                disabled={Boolean(activatingSlug) || !hasPublicUrl}
+                disabled={Boolean(activatingSlug) || !hasPublicUrl || !canContinue}
                 accessibilityHint={hasPublicUrl ? '하객용 공개 주소를 복사합니다' : '하객용 주소를 확인한 후 사용할 수 있습니다'}
                 style={styles.actionButton}
               >
-                주소 복사
+                기본 주소 복사
               </ActionButton>
             </View>
           </View>
