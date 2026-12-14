@@ -1,6 +1,7 @@
 import type { InvitationPageSeed } from '@/types/invitationPage';
 import { sanitizeHeartIconPlaceholdersDeep } from '@/utils/textSanitizers';
 import { isRecord } from '@/lib/invitationPageNormalization';
+import { preserveWeddingThemeOverrides } from '@/lib/invitationThemePageData';
 
 export function buildServerTrustedMobileInvitationPageConfigForSave(
   requestedConfig: InvitationPageSeed,
@@ -23,8 +24,9 @@ export function buildServerTrustedMobileInvitationPageConfigForSave(
     }];
   })) : undefined;
 
-  return sanitizeHeartIconPlaceholdersDeep({
+  const trusted: InvitationPageSeed = {
     ...requestedConfig,
+    weddingDesignAccess: currentConfig.weddingDesignAccess,
     slug: currentConfig.slug,
     eventType: currentConfig.eventType,
     // Preserve a PC-saved preset when an older Android client omits this field.
@@ -43,5 +45,6 @@ export function buildServerTrustedMobileInvitationPageConfigForSave(
     productTier: currentConfig.productTier,
     features: currentConfig.features,
     variants: currentConfig.variants,
-  });
+  };
+  return sanitizeHeartIconPlaceholdersDeep(preserveWeddingThemeOverrides(trusted, currentConfig.pageData));
 }

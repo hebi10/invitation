@@ -2,6 +2,7 @@ import { AppScreen } from '../components/AppScreen';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 import { LinkedInvitationsSection } from '../features/manage/components/LinkedInvitationsSection';
 import type { LinkedInvitationCard } from '../lib/linkedInvitationCards';
+import { WEDDING_INVITATION_THEME_KEYS } from '../lib/invitationThemes';
 
 const noop = () => {};
 
@@ -14,10 +15,7 @@ const activeCard: LinkedInvitationCard = {
   showMusic: true,
   showGuestbook: true,
   publicUrl: 'https://msgnote.kr/sample-wedding',
-  linkedThemes: [
-    { key: 'simple', previewUrl: null },
-    { key: 'romantic', previewUrl: null },
-  ],
+  linkedThemes: WEDDING_INVITATION_THEME_KEYS.map((key) => ({ key, previewUrl: null })),
   displayPeriod: {
     enabled: true,
     startDate: '2026-01-01T00:00:00+09:00',
@@ -33,7 +31,7 @@ const otherCard: LinkedInvitationCard = {
   ...activeCard,
   slug: 'second-wedding',
   displayName: '다른 청첩장 · 연동됨',
-  defaultTheme: 'gyeol',
+  defaultTheme: 'hanji',
   published: false,
   displayPeriod: { enabled: false, startDate: null, endDate: null },
   ticketCount: 0,
@@ -59,11 +57,11 @@ export default function LinkedListDesignCheck() {
         needsRefreshRetry={false}
         activatingLinkedInvitationSlug={null}
         onOpenEditor={noop}
-        onOpenUrl={noop}
+        onOpenDesign={noop}
         onTogglePublished={noop}
-        onOpenPeriodExtension={noop}
+        pendingExtensionSlug={null}
+        onRecoverPendingPurchase={noop}
         onCopyPublicUrl={noop}
-        onKakaoShare={noop}
         onOpenInApp={noop}
         onOpenGuestbook={noop}
         onRefresh={noop}

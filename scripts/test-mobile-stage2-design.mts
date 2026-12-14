@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { designThemes, findGuideSamplePageUrl, guideSamplePages } from '../apps/mobile/src/constants/content.ts';
@@ -16,7 +17,6 @@ const summary = source('apps/mobile/src/components/InvitationSummaryCard.tsx');
 const create = source('apps/mobile/src/app/(tabs)/create.tsx');
 const mypage = source('apps/mobile/src/app/(tabs)/guide.tsx');
 const tabs = source('apps/mobile/src/app/(tabs)/_layout.tsx');
-const mobileContent = source('apps/mobile/src/constants/content.ts');
 const settings = source('apps/mobile/src/features/screens/settings.tsx');
 const completed = source('apps/mobile/src/features/create/components/CreationCompletedView.tsx');
 
@@ -25,8 +25,9 @@ assert.match(home,
   '홈은 새 청첩장 만들기, 디자인 미리보기, 기존 청첩장 연결, 내 청첩장 관리, 기존 초안 순서여야 합니다.');
 assert.doesNotMatch(home, /<WeddingIntroHero\b/);
 assert.deepEqual(designThemes.map(theme => theme.key), ['simple']);
-assert.deepEqual(guideSamplePages.map(page => page.themeKey), ['simple']);
-assert.doesNotMatch(mobileContent, /모든 웨딩 디자인/);
+const weddingKeys = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'] as const;
+assert.deepEqual(guideSamplePages.map(page => page.themeKey), weddingKeys);
+assert.equal(findGuideSamplePageUrl('romantic', 'premium'), null);
 assert.match(create, /웨딩 디자인 미리보기/);
 for (const screen of [create, settings, completed]) {
   assert.match(screen, /기본형 청첩장/);
@@ -40,7 +41,6 @@ assert.doesNotMatch(hero, /themePreviewImages\.romantic|5가지 디자인/);
 
 const previewImages = source('apps/mobile/src/constants/themePreviewImages.ts');
 assert.match(previewImages, /theme-previews\/simple\.jpg/);
-assert.match(previewImages, /theme-previews\/romantic\.jpg/);
 const androidCapture = source('scripts/capture-mobile-android.py');
 assert.match(androidCapture, /'my-invitations', '', \['홈', '새 청첩장 만들기'\]/);
 assert.doesNotMatch(androidCapture, /MODERN WEDDING EDITORIAL/);
@@ -49,7 +49,7 @@ assert.match(home, /생성일부터\s*\{INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS
 assert.match(home, /title="Invitation"/);
 assert.match(gallery, /themePreviewImages\[theme\.key\]/);
 assert.match(gallery, /findGuideSamplePageUrl/);
-assert.match(gallery, /getDesignPreview\(BASE_WEDDING_THEME\)[\s\S]*?<Pressable\b/);
+assert.match(gallery, /guideSamplePages\.map\([\s\S]*?<Pressable\b/);
 const sampleCard = gallery.match(/<Pressable\b[\s\S]*?<\/Pressable>/)?.[0] ?? '';
 assert.match(sampleCard, /accessibilityRole="button"/);
 assert.match(sampleCard, /accessibilityLabel=\{[^\n]*theme\.label/);
@@ -57,9 +57,9 @@ assert.match(sampleCard, /onPress=\{[^\n]*openPreview\(/,
   '홈 디자인 카드 자체를 누르면 해당 공개 샘플이 열려야 합니다.');
 assert.match(gallery, /WebBrowser\.openBrowserAsync\(url,/);
 const sampleCapture = source('scripts/capture-clean-wedding-previews.mjs');
-assert.match(sampleCapture, /sampleSlug = 'shin-minje-kim-hyunji'/);
-assert.match(sampleCapture, /text\.includes\('신민제'\) && text\.includes\('김현지'\)/);
-assert.doesNotMatch(sampleCapture, /an-doyoung-yoon-jisoo/);
+assert.match(sampleCapture, /\/sample-invitation\/\?/);
+assert.match(sampleCapture, /\/images\/home-wedding\/portrait\.webp/);
+assert.doesNotMatch(sampleCapture, /firebasestorage\.googleapis\.com/);
 
 assert.match(login, /RecentLinkedInvitationsSection/);
 assert.match(login, /최근 연동한 청첩장을 확인하고 있습니다/);
@@ -88,25 +88,22 @@ assert.match(drafts, /새 방식으로 제작/);
 assert.doesNotMatch(create, /ticketPurchase|티켓 구매/);
 assert.match(mypage, /<AccountInvitationsSection/);
 assert.match(mypage, /<ManageScreenContent/);
-assert.match(account, /OwnedInvitationThemeShares/);
-assert.match(account, /Share\.share/);
+assert.match(account, /onOpen\(item\.slug, 'design'\)/);
 assert.match(tabs, /title: '마이페이지'/);
-for (const { key: theme } of designThemes) {
+const samples = new Set<string>();
+for (const theme of weddingKeys) {
   const url = new URL(findGuideSamplePageUrl(theme, 'premium')!);
-  assert.equal(url.pathname, `/shin-minje-kim-hyunji/${theme}/`);
+  assert.equal(url.pathname.replace(/\/$/, ''), '/sample-invitation');
+  assert.equal(url.searchParams.get('theme'), theme);
   assert.equal(url.hash, '#theme-preview', '앱에서 예시를 열면 인트로를 건너뛰고 표지를 바로 볼 수 있어야 합니다.');
+  assert.ok(previewImages.includes('theme-previews/' + theme + '.jpg'));
+  const image = readFileSync('apps/mobile/assets/theme-previews/' + theme + '.jpg');
+  assert.equal(image.readUInt16BE(0), 0xffd8);
+  samples.add(createHash('sha256').update(image).digest('hex'));
 }
+assert.equal(samples.size, weddingKeys.length, '각 디자인 카드에는 서로 다른 샘플을 사용해야 합니다.');
 console.log('mobile stage 2 design contract tests passed');
 
 const themeActions = source('apps/mobile/src/features/manage/components/InvitationThemeActionList.tsx');
-assert.match(previewImages, /vow: vowPreview/);
-assert.match(previewImages, /theme-previews\/vow\.jpg/);
 assert.doesNotMatch(themeActions, /\?\? themePreviewImages\.romantic/);
-assert.doesNotMatch(gallery, /전체 .*종 보기|웨딩 디자인을 비교/);
-for (const key of ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional', 'vow'] as const) {
-  const url = new URL(findGuideSamplePageUrl(key, 'premium')!);
-  assert.equal(url.pathname, `/shin-minje-kim-hyunji/${key}/`);
-  assert.equal(url.hash, '#theme-preview');
-}
-assert.equal(readFileSync('apps/mobile/assets/theme-previews/vow.jpg').readUInt16BE(0), 0xffd8);
-console.log('여섯 번째 웨딩 디자인의 표지 및 여섯 디자인의 샘플 경로 확인 통과');
+console.log('웨딩 디자인 여섯 종의 표지 및 샘플 경로 확인 통과');

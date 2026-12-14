@@ -347,7 +347,7 @@ export default function AdminPagesTab({
                     const canIssueOwnershipInvite = page.ownershipKind !== 'customer';
                     const isIssuingOwnershipInvite =
                       issuingOwnershipInviteSlug === page.slug;
-                    const selectedVariantKey = selectedVariantByPage[page.slug] ?? '';
+                    const selectedVariantKey = selectedVariantByPage[page.slug] ?? links[0]?.key ?? '';
                     const selectedVariant = links.find(
                       (link) => link.key === selectedVariantKey
                     );
@@ -528,7 +528,7 @@ export default function AdminPagesTab({
               const canIssueOwnershipInvite = page.ownershipKind !== 'customer';
               const isIssuingOwnershipInvite =
                 issuingOwnershipInviteSlug === page.slug;
-              const selectedVariantKey = selectedVariantByPage[page.slug] ?? '';
+              const selectedVariantKey = selectedVariantByPage[page.slug] ?? links[0]?.key ?? '';
               const selectedVariant = links.find((link) => link.key === selectedVariantKey);
 
               return (

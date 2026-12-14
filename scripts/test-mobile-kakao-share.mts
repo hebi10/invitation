@@ -12,6 +12,7 @@ assert.equal(typeof links.buildInvitationSharePaths, 'function');
 
 const { getWeddingPreviewThemeKeys } = await import('../src/lib/eventPreviewLinks.ts');
 const themes = getWeddingPreviewThemeKeys();
+assert.deepEqual(themes, ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']);
 const destinations = new Set<string>();
 for (const theme of themes) {
   const urls = links.buildInvitationShareLinks('https://msgnote.kr/api?token=private#token=secret', 'couple-a', theme);
@@ -54,6 +55,34 @@ const page = {
   pageData: { galleryImages: ['/gallery.jpg'] },
 };
 const now = new Date('2026-11-04T00:00:00Z');
+for (const oldTheme of ['classic-r', 'romantic', 'gyeol', 'emotional', 'vow']) {
+  assert.equal(buildMobileInvitationShareModel(page, oldTheme, now), null);
+  assert.equal(links.buildInvitationSharePaths(page.slug, oldTheme), null);
+}
+for (const access of ['base-only', 'six-designs'] as const) {
+  for (const theme of themes) {
+    assert.equal(buildMobileInvitationShareModel({ ...page, weddingDesignAccess: access }, theme, now)?.publicPath,
+      `/couple-a/${theme}`);
+  }
+}
+const mobileApi = await import('../src/server/clientEditorMobileApi.ts');
+const { buildMobileInvitationLinks } = mobileApi;
+const editorLinks = buildMobileInvitationLinks('https://msgnote.kr', 'couple-a', 'vow');
+assert.equal(editorLinks.previewUrls.default, 'https://msgnote.kr/couple-a/simple');
+assert.deepEqual(Object.keys(editorLinks.previewUrls), ['default', ...themes]);
+const visibleSummary = { published: true, visibility: { published: true } };
+assert.equal(mobileApi.getMobileInvitationPublicAccess(visibleSummary, now).isPublic, true);
+for (const summary of [
+  null,
+  { ...visibleSummary, billingAccessHeld: true },
+  { ...visibleSummary, deletion: { status: 'running' } },
+  { published: false, publicationReview: { requestedContentVersion: 1 } },
+  { ...visibleSummary, displayPeriod: { isActive: true, startDate: new Date('2025-01-01'), endDate: new Date('2026-01-01') } },
+]) {
+  const access = mobileApi.getMobileInvitationPublicAccess(summary, now);
+  assert.equal(access.isPublic, false);
+  assert.ok(access.adminLabel);
+}
 for (const theme of themes) {
   const result = buildMobileInvitationShareModel(page, theme, now);
   assert.ok(result);
@@ -62,6 +91,18 @@ for (const theme of themes) {
   assert.equal(result.imageUrl, '/card.jpg');
   assert.equal(result.fallbackImageUrl, '/social.jpg');
   assert.equal(result.publicPath, `/couple-a/${theme}`);
+  const fallback = buildMobileInvitationShareModel({
+    ...page, description: '', metadata: { ...page.metadata, description: '', images: {} },
+    pageData: {
+      galleryImages: ['/original.jpg'],
+      themeOverrides: {
+        simple: { venueName: '기본 예식장', galleryImages: ['/selected.jpg'] },
+        romantic: { venueName: '구형 예식장', galleryImages: ['/legacy.jpg'] },
+      },
+    },
+  }, theme, now);
+  assert.ok(fallback?.description.includes('기본 예식장'));
+  assert.equal(fallback?.imageUrl, '/selected.jpg');
 }
 for (const blocked of [
   { ...page, published: false },
@@ -70,6 +111,7 @@ for (const blocked of [
   { ...page, displayPeriodEnd: null },
   { ...page, deletion: { status: 'running' } },
   { ...page, eventType: 'birthday' },
+  { ...page, features: { shareMode: 'none' as const } },
 ]) {
   assert.equal(buildMobileInvitationShareModel(blocked, themes[0], now), null);
 }

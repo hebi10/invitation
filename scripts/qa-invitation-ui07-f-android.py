@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageStat
 
 OUT = Path("artifacts/ui-07-f/android-api35")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 BASE = "http://127.0.0.1:3000/sample-invitation/"
 
 report = {
@@ -115,10 +115,10 @@ def dismiss_onboarding(tree):
 
 def visit(theme, scale, intro=False):
     if intro:
-        query = {"qaTheme": theme, "qaUI07": "1", "qaUI07Case": "full",
+        query = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
                  "qaUI07Intro": "envelope", "embed": "1"}
     else:
-        query = {"qaTheme": theme, "qaUI07": "1", "qaUI07Case": "full",
+        query = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
                  "qaMusic": "1", "embed": "1"}
     url = BASE + "?" + urlencode(query)
     record = {"theme": theme, "font_scale_setting": scale,
@@ -244,7 +244,8 @@ try:
     for value in (1.0, 1.6):
         for name in THEMES:
             visit(name, value)
-    visit("simple", 1.0, intro=True)
+    for name in THEMES:
+        visit(name, 1.0, intro=True)
 finally:
     adb("shell", "settings", "put", "system", "font_scale", "1.0", check=False)
 

@@ -8,11 +8,13 @@ import type {
   MobileInvitationSeed,
 } from '../../types/mobileInvitation';
 import { resolveWeddingDateTimeForSave } from './editorWeddingDateTime';
+import { applyWeddingPageEdits, getEditorPageData, getSimpleWeddingFields } from './weddingPageData';
 
 import {
   DEFAULT_MUSIC_VOLUME,
   buildKakaoMapPinUrl,
   buildKakaoMapSearchUrl,
+  buildManageFormFromDashboard,
   clampNumber,
   hasValidCoordinates,
   isTemporaryImagePreviewUrl,
@@ -33,6 +35,16 @@ export function buildConfigFromForm({
   dashboard,
   form,
 }: BuildConfigFromFormInput): MobileInvitationSeed {
+  const next = serializeForm({ dashboard, form });
+  const stored = dashboard.page.config.pageData;
+  if (stored && next.pageData && getSimpleWeddingFields(dashboard.page.config)) {
+    const baseline = serializeForm({ dashboard, form: buildManageFormFromDashboard(dashboard) });
+    next.pageData = applyWeddingPageEdits(stored, baseline.pageData ?? {}, next.pageData);
+  }
+  return next;
+}
+
+function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInvitationSeed {
   const groomName = form.groom.name.trim();
   const brideName = form.bride.name.trim();
   const maxGalleryImages = dashboard.page.features.maxGalleryImages;
@@ -48,9 +60,7 @@ export function buildConfigFromForm({
   const nextVenueGuide = parseGuidesText(form.venueGuideText, 3);
   const nextWreathGuide = parseGuidesText(form.wreathGuideText, 3);
 
-  const existingPageData = readRecord<MobileInvitationPageData>(
-    dashboard.page.config.pageData
-  );
+  const existingPageData = getEditorPageData(dashboard.page.config);
   const existingCeremony = readRecord<NonNullable<MobileInvitationPageData['ceremony']>>(
     existingPageData.ceremony
   );
@@ -110,7 +120,6 @@ export function buildConfigFromForm({
   );
 
   const schedule = resolveWeddingDateTimeForSave(dashboard.page.config, form);
-  const themeOverrides = existingPageData.themeOverrides;
   const resolvedMarkerTitle =
     form.kakaoMarkerTitle.trim() || form.venue.trim() || form.ceremonyAddress.trim();
   const resolvedMapUrl = hasValidCoordinates(nextLatitude, nextLongitude)
@@ -193,16 +202,6 @@ export function buildConfigFromForm({
         ...(schedule ? { time: schedule.time } : {}),
         location: form.ceremonyLocation.trim(),
       },
-      ...(schedule && themeOverrides ? {
-        themeOverrides: Object.fromEntries(Object.entries(themeOverrides).map(([theme, override]) => [
-          theme,
-          {
-            ...override,
-            ...(override.ceremonyTime !== undefined ? { ceremonyTime: schedule.time } : {}),
-            ...(override.ceremony?.time !== undefined ? { ceremony: { ...override.ceremony, time: schedule.time } } : {}),
-          },
-        ])),
-      } : {}),
       reception: {
         ...existingReception,
         time: form.receptionTime.trim(),

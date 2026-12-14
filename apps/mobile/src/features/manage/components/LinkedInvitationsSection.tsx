@@ -40,12 +40,11 @@ type LinkedInvitationsSectionProps = {
   needsRefreshRetry: boolean;
   activatingLinkedInvitationSlug: string | null;
   onOpenEditor: () => void;
-  onOpenUrl: () => void;
+  onOpenDesign: (card: LinkedInvitationCard) => void;
   onTogglePublished: () => void;
   pendingExtensionSlug: string | null;
   onRecoverPendingPurchase: () => void;
   onCopyPublicUrl: (card: LinkedInvitationCard) => void;
-  onKakaoShare: (card: LinkedInvitationCard) => void;
   onOpenInApp: () => void;
   onOpenGuestbook: () => void;
   onRefresh: () => void;
@@ -95,7 +94,7 @@ function LinkedInvitationCardPanel({
           <View style={styles.group}>
             <AppText variant="caption" color={palette.textMuted}>서비스 정보</AppText>
             <AppText>프리미엄 · 모든 기능 포함</AppText>
-            <AppText variant="muted">기본 디자인 · {getInvitationThemeLabel(card.defaultTheme)}</AppText>
+            <AppText variant="muted">기본 주소 디자인 · {getInvitationThemeLabel(card.defaultTheme)}</AppText>
             <AppText variant="muted">
               사용 가능한 디자인 · {formatThemeList(getLinkedInvitationThemeKeys(card))}
             </AppText>
@@ -124,12 +123,11 @@ export function LinkedInvitationsSection({
   needsRefreshRetry,
   activatingLinkedInvitationSlug,
   onOpenEditor,
-  onOpenUrl,
+  onOpenDesign,
   onTogglePublished,
   pendingExtensionSlug,
   onRecoverPendingPurchase,
   onCopyPublicUrl,
-  onKakaoShare,
   onOpenInApp,
   onOpenGuestbook,
   onRefresh,
@@ -201,24 +199,19 @@ export function LinkedInvitationsSection({
               </ActionButton>
               <ActionButton
                 variant="secondary"
-                onPress={() => onKakaoShare(activeLinkedInvitationCard)}
+                onPress={() => onOpenDesign(activeLinkedInvitationCard)}
                 style={styles.action}
               >
-                카카오톡 카드 공유
+                디자인·공유
               </ActionButton>
             </View>
-            <View style={styles.actions}>
-              <ActionButton variant="secondary" onPress={onOpenUrl} style={styles.action}>
-                미리보기
-              </ActionButton>
-              <ActionButton
-                variant="secondary"
-                onPress={() => onCopyPublicUrl(activeLinkedInvitationCard)}
-                style={styles.action}
-              >
-                하객용 주소 복사
-              </ActionButton>
-            </View>
+            <ActionButton
+              variant="secondary"
+              onPress={() => onCopyPublicUrl(activeLinkedInvitationCard)}
+              fullWidth
+            >
+              기본 주소 복사
+            </ActionButton>
           </View>
         ) : (
           <View style={styles.group}>
@@ -256,15 +249,15 @@ export function LinkedInvitationsSection({
                 disabled={Boolean(activatingLinkedInvitationSlug)}
                 style={styles.action}
               >
-                하객용 주소 복사
+                기본 주소 복사
               </ActionButton>
               <ActionButton
                 variant="secondary"
-                onPress={() => onKakaoShare(item)}
+                onPress={() => onOpenDesign(item)}
                 disabled={Boolean(activatingLinkedInvitationSlug)}
                 style={styles.action}
               >
-                카카오톡 카드 공유
+                디자인·공유
               </ActionButton>
             </View>
           </View>

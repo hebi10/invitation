@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI-07-E: five-theme wedding music control, state and placement verification.
+"""UI-07-E: six-theme wedding music control, state and placement verification.
 
 Runs the real React component with a deterministic browser audio-method test double.
 No music stream is played and no customer/production Firebase data is requested.
@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("INVITATION_UI07E_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-e")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = ((320, 740), (390, 844), (430, 932), (768, 1024), (1440, 900))
 
 FAKE_AUDIO = r"""() => {
@@ -142,7 +142,7 @@ def verify(page, theme, width, scenario, row):
     assert first["button"]["y"] >= 12, "button collides with top safe-area"
     assert not first["horizontal_overflow"]
     if width >= 768:
-        main_width = 430 if theme == "simple" else 480
+        main_width = 430
         assert abs(first["main"]["width"] - main_width) <= 2
         assert abs(first["main"]["x"] - (width - main_width) / 2) <= 2
     if width in (390, 1440) and scenario == "basic":
@@ -224,7 +224,7 @@ with sync_playwright() as pw:
             row = {"theme": theme, "width": width, "scenario": scenario,
                    "passed": False, "screens": []}
             try:
-                query = urlencode({"qaTheme": theme, "qaMusic": "1", "embed": "1"})
+                query = urlencode({"theme": theme, "qaMusic": "1", "embed": "1"})
                 response = page.goto(BASE + "/sample-invitation/?" + query,
                                      wait_until="domcontentloaded", timeout=90000)
                 assert response and response.status == 200, "local sample HTTP status"

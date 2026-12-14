@@ -12,10 +12,12 @@ import {
   isInvitationThemeKey,
   normalizeInvitationThemeKey,
   type InvitationThemeKey,
+  type LegacyWeddingThemeKey,
 } from '@/lib/invitationThemes';
 import { resolveAvailableInvitationVariant } from '@/lib/invitationVariants';
 import { isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
 import { resolveWeddingRouteTheme } from '@/lib/weddingThemePolicy';
+import { resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import type { InvitationPage } from '@/types/invitationPage';
 
 import {
@@ -79,6 +81,7 @@ import {
 export interface EventPageRouteRenderOptions extends Pick<EventInvitationRouteOptions, 'pageLoader' | 'queryScope' | 'allowStorageImages' | 'externalShareEnabled'> {
   slug: string;
   theme: string;
+  legacyWeddingTheme?: LegacyWeddingThemeKey;
   initialPageConfig?: InvitationPage | null;
   initialBlockMessage?: string | null;
   loadingDelay?: number;
@@ -112,9 +115,14 @@ function createWeddingBackedRenderer(
   return {
     eventType,
     renderPage(options) {
+      // Resolve stored overrides before Next serializes the public page props.
+      const initialPageConfig = options.initialPageConfig
+        ? resolveWeddingPageForRoute(options.initialPageConfig, options.legacyWeddingTheme)
+        : options.initialPageConfig;
       return (
         <EventInvitationRoutePage
           {...(options as EventInvitationRouteOptions)}
+          initialPageConfig={initialPageConfig}
           theme={normalizeInvitationThemeKey(options.theme)}
         />
       );

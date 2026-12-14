@@ -1,120 +1,119 @@
 #!/usr/bin/env node
+// Run against a local Next dev server. Only the bundled fictional sample may be captured.
+// node scripts/capture-clean-wedding-previews.mjs http://127.0.0.1:3000 [--mobile] [--full] [--reference]
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 
-const baseUrl = 'https://invite.msgnote.kr';
-const sampleSlug = 'shin-minje-kim-hyunji';
-const photoOrigin = 'https://firebasestorage.googleapis.com';
-const photoFolder = `/wedding-images/${sampleSlug}/`;
-const themes = ['simple', 'classic-r', 'romantic', 'gyeol', 'emotional'];
-const viewport = { width: 390, height: 720 };
-const deviceScaleFactor = 2;
-const outputDirectory = path.resolve('artifacts/theme-previews');
-await fs.mkdir(outputDirectory, { recursive: true });
+const origin = new URL(process.argv[2] ?? 'http://127.0.0.1:3000').origin;
+if (!['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)) throw new Error('Local server required');
+const reference = process.argv.includes('--reference');
+const themes = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']
+  .filter(theme => !reference || theme !== 'simple');
+const output = path.resolve(process.env.CAPTURE_DIR || 'artifacts/theme-previews');
+const fullPage = process.argv.includes('--full');
+const mobile = process.argv.includes('--mobile');
+const widths = fullPage ? [375, 390, 430] : [390];
+const height = fullPage ? 844 : 720;
+const deviceScaleFactor = fullPage ? 1 : 2;
+const report = [];
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH });
 
-function isApprovedPhoto(url) {
-  return url.origin === photoOrigin && decodeURIComponent(url.pathname).includes(photoFolder);
-}
-
-const browser = await chromium.launch({ headless: true });
-const report = {
-  source: 'Approved public wedding sample',
-  slug: sampleSlug,
-  viewport: { ...viewport, deviceScaleFactor },
-  screenshots: [],
-};
-
-try {
-  const context = await browser.newContext({
-    viewport,
-    deviceScaleFactor,
-    isMobile: true,
-    hasTouch: true,
-    locale: 'ko-KR',
-    timezoneId: 'Asia/Seoul',
-    colorScheme: 'light',
-    reducedMotion: 'reduce',
+async function capture(theme, width) {
+  const page = await browser.newPage({
+    viewport: { width, height }, deviceScaleFactor, isMobile: true, hasTouch: true,
+    locale: 'ko-KR', timezoneId: 'Asia/Seoul', colorScheme: 'light', reducedMotion: 'reduce',
   });
-  await context.route('**/*', (route) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.abort();
-    if (url.origin === baseUrl) {
-      const proxied = url.pathname === '/_next/image' ? url.searchParams.get('url') : null;
-      if (proxied && new URL(proxied, baseUrl).origin !== baseUrl && !isApprovedPhoto(new URL(proxied, baseUrl))) {
-        return route.abort();
-      }
-      return route.continue();
-    }
-    return request.resourceType() === 'image' && isApprovedPhoto(url) ? route.continue() : route.abort();
+    const proxied = url.pathname === '/_next/image' && url.searchParams.get('url');
+    if (!['GET', 'HEAD'].includes(request.method()) || url.origin !== origin ||
+        (proxied && new URL(proxied, origin).origin !== origin)) return route.abort();
+    return route.continue();
   });
-
-  for (const theme of themes) {
-    const page = await context.newPage();
-    try {
-      await page.clock.setFixedTime(new Date('2026-11-18T03:00:00Z'));
-      const url = new URL(`/${sampleSlug}/${theme}/#theme-preview`, baseUrl);
-      const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
-      if (!response?.ok() || page.url() !== url.href) {
-        throw new Error(`${theme}: the approved sample route did not load`);
-      }
-
-      await page.waitForFunction(({ theme, photoOrigin, photoFolder }) => {
-        const invitation = document.querySelector(`[data-design="${theme}"]`);
-        const text = invitation?.querySelector('#wedding-cover-title')?.textContent ?? '';
-        const photo = invitation?.querySelector('[data-wedding-cover-photo]');
-        if (!(text.includes('신민제') && text.includes('김현지')) ||
-            !(photo instanceof HTMLImageElement) || photo.naturalWidth === 0) {
-          return false;
+  try {
+    const url = new URL('/sample-invitation/?embed=1&qaUI07=1&theme=' + theme, origin);
+    if (reference) url.searchParams.set('qaUI07Case', 'reference');
+    const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    if (!response?.ok()) throw new Error('Could not load ' + theme);
+    const main = page.locator('main[data-design="' + theme + '"]');
+    await main.waitFor();
+    await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+    const photo = main.locator('[data-wedding-cover-photo]');
+    if (await photo.getAttribute('src') !== '/images/home-wedding/portrait.webp') {
+      throw new Error('Only the fictional sample cover can be captured.');
+    }
+    if (!fullPage) await page.setViewportSize({ width, height: height + 100 });
+    if (fullPage) {
+      await main.locator('#wedding-gallery').scrollIntoViewIfNeeded();
+      await main.locator('#wedding-accounts').waitFor({ state: 'attached' });
+      await page.evaluate(() => document.querySelectorAll('img').forEach(img => { img.loading = 'eager'; }));
+    }
+    await page.evaluate(async full => {
+      await document.fonts.ready;
+      const images = full ? [...document.images] : [document.querySelector('[data-wedding-cover-photo]')];
+      for (const img of images) img.loading = "eager";
+      window.scrollTo(0, 0);
+    }, fullPage);
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(async full => {
+      const images = full ? [...document.images].filter(img => img.currentSrc || img.getAttribute('src')) : [document.querySelector('[data-wedding-cover-photo]')];
+      await Promise.all(images.map(async img => {
+        try { await img.decode(); }
+        catch {
+          // Chromium may reject decode while switching a responsive image candidate.
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await img.decode().catch(() => { throw new Error('Sample image failed to load: ' + (img.currentSrc || img.src)); });
         }
-        const photoUrl = new URL(photo.currentSrc);
-        return photoUrl.origin === photoOrigin && decodeURIComponent(photoUrl.pathname).includes(photoFolder);
-      }, { theme, photoOrigin, photoFolder }, { timeout: 30000 });
-      await page.locator('[data-wedding-intro]').first().waitFor({ state: 'hidden', timeout: 6000 });
-      await page.evaluate(() => document.fonts.ready);
-      await page.addStyleTag({
-        content: [
-          'nextjs-portal { display: none !important; }',
-          'html, body { scrollbar-width: none !important; }',
-          '::-webkit-scrollbar { display: none !important; }',
-        ].join('\n'),
-      });
-      await page.evaluate(() => window.scrollTo(0, 0));
+      }));
+    }, fullPage);
+    const bounds = await main.boundingBox();
+    if (!bounds || bounds.width !== width || await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
+      throw new Error(theme + ': invitation overflows ' + width);
+    }
+    if (errors.length) throw new Error(theme + ': ' + errors.join(', '));
+    const filename = fullPage ? theme + '-' + width + '.png' : theme + '.jpg';
+    // The design comparison starts at the invitation, below the dev sample notice.
+    const closing = fullPage && reference ? await page.locator('footer[data-wedding-closing]').boundingBox() : null;
+    if (fullPage && reference && !closing) throw new Error(theme + ': missing closing');
+    const clip = closing ? {
+      x: 0, y: Math.round(bounds.y), width, height: Math.floor(closing.y + closing.height - bounds.y),
+    } : undefined;
+    const data = await page.screenshot({
+      ...(fullPage ? { fullPage: true, type: 'png', clip } : {
+        clip: { x: 0, y: Math.round(bounds.y), width, height }, type: 'jpeg', quality: 88,
+      }),
+      animations: 'disabled', caret: 'hide',
+    });
+    const metadata = await sharp(data).metadata();
+    if (metadata.width !== width * deviceScaleFactor || metadata.height < height * deviceScaleFactor || data.length < 10000) {
+      throw new Error(theme + ': incomplete screenshot ' + metadata.width + 'x' + metadata.height);
+    }
+    await fs.writeFile(path.join(output, filename), data);
+    if (mobile && !fullPage) await fs.writeFile(path.resolve('apps/mobile/assets/theme-previews', filename), data);
+    report.push({ theme, width, height: metadata.height, file: filename, sha256: crypto.createHash('sha256').update(data).digest('hex') });
+    console.log(filename, metadata.width, metadata.height);
+  } finally {
+    await page.close();
+  }
+}
 
-      const filename = `${theme}.jpg`;
-      const screenshot = await page.screenshot({
-        path: path.join(outputDirectory, filename),
-        type: 'jpeg',
-        quality: 90,
-        animations: 'disabled',
-        caret: 'hide',
-        timeout: 30000,
-      });
-      const { width, height } = await sharp(screenshot).metadata();
-      if (screenshot.length < 10000 || width !== viewport.width * deviceScaleFactor || height !== viewport.height * deviceScaleFactor) {
-        throw new Error(`${theme}: unexpected screenshot size`);
-      }
-      report.screenshots.push({
-        theme,
-        file: filename,
-        sourcePath: url.pathname,
-        bytes: screenshot.length,
-        sha256: crypto.createHash('sha256').update(screenshot).digest('hex'),
-      });
-      console.log(`Captured the approved ${theme} sample (${screenshot.length} bytes)`);
-    } finally {
-      await page.close();
+try {
+  await fs.mkdir(output, { recursive: true });
+  for (const width of widths) {
+    for (let index = 0; index < themes.length; index += 2) {
+      await Promise.all(themes.slice(index, index + 2).map(theme => capture(theme, width)));
     }
   }
-
-  if (new Set(report.screenshots.map(({ sha256 }) => sha256)).size !== themes.length) {
-    throw new Error('Each wedding theme must produce a distinct preview.');
+  if (new Set(report.map(({ sha256 }) => sha256)).size !== themes.length * widths.length) {
+    throw new Error('Duplicate captures');
   }
-  await fs.writeFile(path.join(outputDirectory, 'capture-report.json'), JSON.stringify(report, null, 2) + '\n');
+  await fs.writeFile(path.join(output, fullPage ? 'full-report.json' : 'capture-report.json'), JSON.stringify(report, null, 2) + '\n');
 } finally {
   await browser.close();
 }

@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 
 import { resolveEventPageRenderer } from '@/app/_components/eventPageRendererRegistry';
 import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
+import { BASE_WEDDING_THEME, isLegacyWeddingThemeKey } from '@/lib/invitationThemes';
+import { resolveLegacyWeddingTheme } from '@/lib/weddingThemePolicy';
 
 import {
   getCachedServerInvitationPageBySlug,
@@ -21,7 +23,8 @@ export default async function EventInvitationThemeRoutePage({
   const eventType = await getServerInvitationPageEventTypeBySlug(slug);
   const { renderer, resolvedEventType } = resolveEventPageRenderer(eventType);
 
-  if (!renderer.isThemeSupported(normalizedTheme)) {
+  const requestedLegacyTheme = resolvedEventType === 'wedding' && isLegacyWeddingThemeKey(normalizedTheme);
+  if (!requestedLegacyTheme && !renderer.isThemeSupported(normalizedTheme)) {
     notFound();
   }
 
@@ -32,13 +35,18 @@ export default async function EventInvitationThemeRoutePage({
   const routePreviewPage = page ?? previewPage;
   const resolvedTheme = renderer.resolveRouteTheme(routePreviewPage, normalizedTheme);
 
-  if (!routePreviewPage || !resolvedTheme || resolvedTheme !== normalizedTheme) {
+  const legacyWeddingTheme = requestedLegacyTheme
+    ? resolveLegacyWeddingTheme(routePreviewPage, normalizedTheme)
+    : undefined;
+  const expectedTheme = legacyWeddingTheme ? BASE_WEDDING_THEME : normalizedTheme;
+  if (!routePreviewPage || !resolvedTheme || resolvedTheme !== expectedTheme) {
     notFound();
   }
 
   return renderer.renderPage({
     slug,
     theme: resolvedTheme,
+    legacyWeddingTheme,
     initialPageConfig: page ?? undefined,
     initialBlockMessage:
       !page && previewPage

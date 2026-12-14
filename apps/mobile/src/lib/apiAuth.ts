@@ -121,6 +121,7 @@ export async function validateMobileClientEditorSession(
     await fetchWithRetry(
       buildApiUrl(baseUrl, `/api/mobile/client-editor/session?${params.toString()}`),
       {
+        cache: 'no-store',
         headers: createHeaders(token),
       }
     )

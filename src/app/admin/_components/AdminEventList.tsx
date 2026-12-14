@@ -1,10 +1,9 @@
-import { getAdminEventReviewLabel, getAdminEventVisibility } from './adminEventWorkspaceModel';
+import { getAdminEventDefaultPreviewHref, getAdminEventReviewLabel, getAdminEventVisibility } from './adminEventWorkspaceModel';
 import { getEventTypeDisplayLabel } from '@/lib/eventTypes';
 import type { InvitationPageSummary } from '@/services/invitationPageService';
 import type { AppRoutes } from '@/lib/demoExperienceRoutes';
 
 import { getInvitationThemeAdminLabel } from '@/lib/invitationThemes';
-import { buildEventPreviewPath } from '@/lib/eventPreviewLinks';
 
 import styles from './AdminEventList.module.css';
 
@@ -84,7 +83,7 @@ export default function AdminEventList({
             const isReadOnlySeed = experience && page.slug.startsWith('demo-seed-');
             const visibility = getAdminEventVisibility(page, now);
             const reviewLabel = getAdminEventReviewLabel(page);
-            const previewHref = experience ? routes.preview(page.slug, page.defaultTheme) : buildEventPreviewPath(page.slug, page.eventType, page.defaultTheme);
+            const previewHref = getAdminEventDefaultPreviewHref(page, routes, experience);
             return (
               <tr key={page.slug} data-selected={isSelected || undefined}>
                 <td>

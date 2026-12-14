@@ -3,6 +3,7 @@ import 'server-only';
 import type { UserRecord } from 'firebase-admin/auth';
 
 import type { EventTypeKey } from '@/lib/eventTypes';
+import { normalizeInvitationThemeKey } from '@/lib/invitationThemes';
 import type { CustomerWalletSummary } from '@/types/customerWallet';
 import {
   EMPTY_CUSTOMER_PAGE_CREATION_CREDITS,
@@ -80,7 +81,7 @@ function toLinkedEventSummary(input: {
     eventType: input.eventType,
     displayName: input.displayName?.trim() || input.title?.trim() || input.slug,
     published: input.published,
-    defaultTheme: input.defaultTheme,
+    defaultTheme: normalizeInvitationThemeKey(input.defaultTheme),
     updatedAt: input.updatedAt,
   } satisfies AdminCustomerLinkedEventSummary;
 }

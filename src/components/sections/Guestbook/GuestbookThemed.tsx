@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
@@ -26,6 +26,8 @@ interface GuestbookThemedProps {
   };
   emptyIcon?: ReactNode;
   collapsibleForm?: boolean;
+  /** Open the writer and message list together from a single invitation button. */
+  bookAction?: string;
   demoComments?: Comment[];
 }
 
@@ -63,6 +65,7 @@ export default function GuestbookThemed({
   statusColors,
   emptyIcon,
   collapsibleForm = false,
+  bookAction,
   demoComments,
 }: GuestbookThemedProps) {
   const queryClient = useQueryClient();
@@ -90,7 +93,6 @@ export default function GuestbookThemed({
     refetchOnWindowFocus: false,
   });
   const comments = isDemo ? [...localComments, ...(demoComments ?? [])] : commentsQuery.data?.comments ?? [];
-  const isRefreshingComments = !isDemo && commentsQuery.isRefetching;
 
   const commentsPerPage = 5;
   const totalPages = Math.max(1, Math.ceil(comments.length / commentsPerPage));
@@ -261,6 +263,13 @@ export default function GuestbookThemed({
     );
   };
 
+  const description = (
+    <>
+      {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+      {isDemo ? <p className={styles.subtitle}>샘플 방명록 · 작성한 글은 저장되지 않습니다</p> : null}
+    </>
+  );
+
   const renderHeader = () => {
     const titleContent = <h2 className={styles.title}>{title}</h2>;
 
@@ -272,8 +281,7 @@ export default function GuestbookThemed({
         <div className={styles.titleSection}>
           {titleContent}
         </div>
-        <p className={styles.subtitle}>{subtitle}</p>
-        {isDemo ? <p className={styles.subtitle}>샘플 방명록 · 작성한 글은 저장되지 않습니다</p> : null}
+        {!bookAction && description}
       </>
     );
 
@@ -613,6 +621,32 @@ export default function GuestbookThemed({
     </div>
   );
 
+  const messages = (
+    <>
+      {commentsSectionClassName ? (
+        <div className={commentsSectionClassName}>{commentsBlock}</div>
+      ) : (
+        commentsBlock
+      )}
+      {renderPagination()}
+    </>
+  );
+
+  if (bookAction) {
+    return (
+      <section className={styles.container}>
+        {renderHeader()}
+        <details className={styles.formDisclosure}>
+          <summary className={styles.formSummary}>{bookAction}</summary>
+          {description}
+          {renderStatus()}
+          {renderForm()}
+          {messages}
+        </details>
+      </section>
+    );
+  }
+
   return (
     <section className={styles.container}>
       {hasClass(styles, 'spaceBackground') ? (
@@ -649,12 +683,7 @@ export default function GuestbookThemed({
       ) : (
         renderForm()
       )}
-      {commentsSectionClassName ? (
-        <div className={commentsSectionClassName}>{commentsBlock}</div>
-      ) : (
-        commentsBlock
-      )}
-      {renderPagination()}
+      {messages}
 
       {hasClass(styles, 'bottomDecoration') ? (
         <svg

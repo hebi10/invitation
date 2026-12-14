@@ -49,7 +49,8 @@ import {
 
 import { getCurrentFirebaseIdToken, refreshCurrentFirebaseSession } from './adminAuth';
 import { isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
-import { resolveInvitationCreationTheme } from '@/lib/weddingThemePolicy';
+import { isWeddingDesignAccess, normalizeInvitationThemeKey } from '@/lib/invitationThemes';
+import { resolveInvitationCreationTheme, resolveLegacyWeddingTheme } from '@/lib/weddingThemePolicy';
 import {
   buildDraftConfigFromSeed,
   cloneInvitationPageSeed,
@@ -71,6 +72,7 @@ export interface InvitationPageSummary {
   published: boolean;
   billingAccessHeld?: boolean;
   defaultTheme: InvitationThemeKey;
+  hasLegacyWeddingDefault?: boolean;
   productTier: InvitationProductTier;
   features: InvitationFeatureFlags;
   displayPeriodEnabled: boolean;
@@ -189,7 +191,7 @@ function normalizeAdminInvitationPageSummary(
   return {
     slug,
     eventType: normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE),
-    ...(input.weddingDesignAccess === 'base-only' ? { weddingDesignAccess: 'base-only' as const } : {}),
+    ...(isWeddingDesignAccess(input.weddingDesignAccess) ? { weddingDesignAccess: input.weddingDesignAccess } : {}),
     displayName:
       typeof input.displayName === 'string' && input.displayName.trim()
         ? input.displayName.trim()
@@ -201,7 +203,8 @@ function normalizeAdminInvitationPageSummary(
     updatedAt: readServiceDate(input.updatedAt),
     published: input.published === true,
     ...(input.billingAccessHeld === true ? { billingAccessHeld: true } : {}),
-    defaultTheme: normalizeInvitationTheme(input.defaultTheme),
+    defaultTheme: normalizeInvitationThemeKey(input.defaultTheme),
+    ...(input.hasLegacyWeddingDefault === true ? { hasLegacyWeddingDefault: true } : {}),
     productTier,
     features: resolveInvitationFeatures(
       productTier,
@@ -335,7 +338,8 @@ function toInvitationPageSummary(
     createdAt: options.createdAt,
     updatedAt: options.updatedAt,
     published: page.published,
-    defaultTheme: options.defaultTheme,
+    defaultTheme: normalizeInvitationThemeKey(options.defaultTheme),
+    ...(resolveLegacyWeddingTheme(page, options.defaultTheme) ? { hasLegacyWeddingDefault: true } : {}),
     productTier,
     features,
     displayPeriodEnabled: page.displayPeriodEnabled,
@@ -598,7 +602,7 @@ export async function saveInvitationPageConfig(
     updatedAt: now,
     expectedVersion: requireInvitationContentVersion(options.expectedVersion),
     published: options.published,
-    defaultTheme: options.defaultTheme ?? DEFAULT_INVITATION_THEME,
+    defaultTheme: options.defaultTheme,
   });
 
   return { config: normalizedConfig, version };

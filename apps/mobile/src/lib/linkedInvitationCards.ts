@@ -5,6 +5,7 @@ export {
   buildLinkedInvitationCardFromPageSummary,
   canActivateLinkedInvitationCard,
   getLinkedInvitationThemeKeys,
+  getSelectedInvitationTheme,
   getLinkedInvitationThemePreviewUrl,
   LINKED_INVITATION_CARDS_STORAGE_KEY,
   MAX_LINKED_INVITATION_CARD_COUNT,
@@ -12,6 +13,7 @@ export {
   sanitizeLinkedInvitationCards,
   type LinkedInvitationCard,
   type LinkedInvitationTheme,
+  type InvitationThemeSelection,
 } from './linkedInvitationCardsModel';
 import {
   LINKED_INVITATION_CARDS_STORAGE_KEY,

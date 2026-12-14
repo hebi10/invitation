@@ -28,14 +28,34 @@ jobs:
           npm ci
           npm install --no-save --no-package-lock playwright@1.56.0
           npx playwright install --with-deps chromium
-      - name: Capture and verify five approved theme previews
-        run: node scripts/capture-clean-wedding-previews.mjs
-      - name: Check that the app bundles the verified sample previews
-        if: github.event_name == 'pull_request'
+      - name: Capture the six fictional previews on a local server
+        env:
+          NEXT_PUBLIC_USE_FIREBASE: 'false'
         run: |
-          for theme in simple classic-r romantic gyeol emotional; do
-            cmp "artifacts/theme-previews/$theme.jpg" "apps/mobile/assets/theme-previews/$theme.jpg"
-          done
+          npm run dev -- -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/sample.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --fail --retry 15 --retry-connrefused --retry-delay 2 'http://127.0.0.1:3000/sample-invitation/?embed=1' -o /dev/null
+          node scripts/capture-clean-wedding-previews.mjs
+          node scripts/capture-clean-wedding-previews.mjs http://127.0.0.1:3000 --reference
+          node scripts/capture-clean-wedding-previews.mjs http://127.0.0.1:3000 --full
+      - name: Compare bundled cards allowing for platform font rendering
+        run: |
+          node --input-type=module <<'JS'
+          import sharp from 'sharp';
+          import assert from 'node:assert/strict';
+          for (const theme of ['simple','hanji','swiss','magazine','garden','postcard']) {
+            const images = ['artifacts/theme-previews/', 'apps/mobile/assets/theme-previews/'].map(prefix => sharp(prefix + theme + '.jpg'));
+            const [reference, card] = await Promise.all(images.map(async image => {
+              const {width, height} = await image.metadata();
+              assert.equal(width, 780);
+              assert.equal(height, 1440);
+              return image.resize(39, 72).raw().toBuffer();
+            }));
+            const difference = card.reduce((sum, value, i) => sum + Math.abs(reference[i] - value), 0);
+            assert.ok(difference / card.length < 10, theme + ' preview mismatch');
+          }
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:

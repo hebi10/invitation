@@ -22,6 +22,7 @@ import { parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import { normalizeWeddingCoverSettings } from '@/lib/weddingCover';
 import { normalizeWeddingMapProviders } from '@/lib/weddingMapProviders';
 import { withWeddingThemeAvailability } from '@/lib/weddingThemePolicy';
+import { BASE_WEDDING_THEME, isWeddingDesignAccess } from '@/lib/invitationThemes';
 import {
   buildInvitationVariants,
   createInvitationVariantAvailability,
@@ -391,10 +392,10 @@ export function mergeInvitationPageSeed(
   const sourceAvailableVariantKeys = getAvailableInvitationVariantKeys(
     sourceVariants as InvitationPageSeed['variants']
   );
-  const fallbackTheme = normalizeInvitationTheme(
-    options.fallbackTheme,
-    sourceAvailableVariantKeys[0] ?? DEFAULT_INVITATION_THEME
-  );
+  const normalizedEventType = normalizeEventTypeKey(candidate.eventType, base?.eventType ?? DEFAULT_EVENT_TYPE);
+  const fallbackTheme = normalizedEventType === 'wedding'
+    ? BASE_WEDDING_THEME
+    : normalizeInvitationTheme(options.fallbackTheme, sourceAvailableVariantKeys[0] ?? DEFAULT_INVITATION_THEME);
   const hasFullTrueAvailability =
     sourceAvailableVariantKeys.length === INVITATION_VARIANT_KEYS.length &&
     INVITATION_VARIANT_KEYS.every((key) => {
@@ -460,7 +461,6 @@ export function mergeInvitationPageSeed(
     }
   }
 
-  const normalizedEventType = normalizeEventTypeKey(candidate.eventType, base?.eventType ?? DEFAULT_EVENT_TYPE);
   const requestedIntroPresetId = parseInvitationIntroChoice(candidate.introPresetId, normalizedEventType);
   // A client which does not know this field must not erase the existing selection.
   const introPresetId = requestedIntroPresetId ?? base?.introPresetId;
@@ -468,8 +468,8 @@ export function mergeInvitationPageSeed(
   const normalizedSeed: InvitationPageSeed = {
     ...(base ?? {}),
     eventType: normalizedEventType,
-    ...(normalizedEventType === 'wedding' && candidate.weddingDesignAccess === 'base-only'
-      ? { weddingDesignAccess: 'base-only' }
+    ...(normalizedEventType === 'wedding' && isWeddingDesignAccess(candidate.weddingDesignAccess)
+      ? { weddingDesignAccess: candidate.weddingDesignAccess }
       : {}),
     slug,
     displayName,

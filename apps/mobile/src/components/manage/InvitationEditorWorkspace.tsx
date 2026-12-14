@@ -121,7 +121,7 @@ export function InvitationEditorWorkspace({
                 ? `${activeStepIndex + 1} / ${steps.length} · 목차${contentsOpen ? ' 접기' : ''}`
                 : `${activeStepIndex + 1} / ${steps.length} · ${title} ${contentsOpen ? '접기' : '목차'}`}
             </ActionButton>
-            <ActionButton variant="secondary" onPress={onPreview} disabled={busy}>미리보기</ActionButton>
+            <ActionButton variant="secondary" onPress={onPreview} disabled={busy}>저장본 미리보기</ActionButton>
           </View> : null}
           {!keyboardVisible ? (
             <View

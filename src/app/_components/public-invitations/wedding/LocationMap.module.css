@@ -1,3 +1,23 @@
+.sampleMap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2;
+  background: url('/images/wedding-concepts/sample-map.webp') center / cover;
+  border: 1px solid var(--line);
+  border-radius: var(--base-radius, 0);
+}
+.sampleMap span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--input-surface);
+  font: 600 .8rem var(--font-sans);
+}
+.sampleMap svg { width: 16px; height: 16px; }
 .locationMap {
   position: relative;
   width: 100%;
@@ -323,3 +343,38 @@
     font-size: 12px;
   }
 }
+/* Sample and live views share the same frame and provider order. */
+.locationMap[data-map-design]:not([data-map-design='simple']) .venueName { font-weight: 700; }
+.locationMap[data-map-design]:not([data-map-design='simple']) .venueCard { padding: 11px 14px; }
+.locationMap[data-map-design]:not([data-map-design='simple']) .venueCard .copyButton { min-height: 48px; min-width: 48px; padding: 5px 10px; font-weight: 600; }
+.locationMap[data-map-design]:not([data-map-design='simple']) .sampleMap {
+  background-size: 204% auto;
+  background-position: 51% 43%;
+  border-radius: var(--base-radius) var(--base-radius) 0 0;
+}
+.locationMap[data-map-design]:not([data-map-design='simple']) .sampleMap span {
+  padding: 0; border-radius: 0; color: var(--ink); background: transparent;
+  text-shadow: 0 0 2px #fff,0 0 5px #fff,1px 1px 1px #fff;
+  font-weight: 700;
+}
+.locationMap[data-map-design]:not([data-map-design='simple']) .sampleMap svg { width: 25px; height: 30px; stroke-width: 2.8; color: var(--accent); }
+.locationMap[data-map-design]:not([data-map-design='simple']) .actions > :is(a,span) {
+  display: flex; align-items: center; justify-content: center; min-width: 0;
+  min-height: 48px; padding: 6px 3px; font-weight: 600; font-size: .88rem; text-align: center;
+  background: var(--input-surface); flex-direction: row; gap: 4px; overflow-wrap: anywhere;
+}
+.locationMap[data-map-design]:not([data-map-design='simple']) .actions a svg { width: 15px; height: 15px; }
+.locationMap[data-map-design='swiss'] .venueCard:not(:last-child),
+.locationMap[data-map-design='magazine'] .venueCard:not(:last-child) { margin-bottom: 0; border-radius: var(--base-radius) var(--base-radius) 0 0; border-bottom: 0; }
+.locationMap[data-map-design='swiss'] :is(.sampleMap,.viewport) { --base-radius: 0; }
+.locationMap[data-map-design='magazine'] { --line: #999; }
+.locationMap[data-map-design='magazine'] .sampleMap span { --ink: #151515; --accent: #000; }
+.locationMap[data-map-design='hanji'] { --line: #a3885a; }
+.locationMap[data-map-design='hanji'] .venueCard { border-color: #714e45; background: #fcf8ee; }
+.locationMap[data-map-design='garden'] .venueCard { background: #fff; border-color: #fff; color: #17211b; }
+.locationMap[data-map-design='garden'] .copyButton { --paper: #fff; --base-radius: 5px; }
+.locationMap[data-map-design='postcard'] .venueCard {
+  border: 1px solid #c8ad96; border-radius: 0; outline: 1px solid #dbc5b1; outline-offset: -6px;
+  clip-path: polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
+}
+.locationMap[data-map-design='postcard'] .actions { color: #754c3e; }

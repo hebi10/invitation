@@ -113,7 +113,7 @@ export interface MobileInvitationKakaoMapData {
 
 export type MobileInvitationMapProvider = 'naver' | 'kakao' | 'google';
 
-export interface MobileInvitationPageData {
+export interface MobileInvitationPageFields {
   subtitle?: string;
   venueName?: string;
   ceremonyAddress?: string;
@@ -128,7 +128,6 @@ export interface MobileInvitationPageData {
   galleryImageThumbnailUrls?: string[];
   ceremony?: MobileInvitationCeremonyData;
   reception?: MobileInvitationCeremonyData;
-  themeOverrides?: Partial<Record<MobileInvitationThemeKey, Pick<MobileInvitationPageData, 'ceremonyTime' | 'ceremony'>>>;
   groom?: MobileInvitationPerson;
   bride?: MobileInvitationPerson;
   galleryImages?: string[];
@@ -136,6 +135,10 @@ export interface MobileInvitationPageData {
   venueGuide?: MobileInvitationGuideItem[];
   wreathGuide?: MobileInvitationGuideItem[];
   giftInfo?: MobileInvitationGiftInfo;
+}
+
+export interface MobileInvitationPageData extends MobileInvitationPageFields {
+  themeOverrides?: Partial<Record<MobileInvitationThemeKey, MobileInvitationPageFields>>;
 }
 
 export interface MobileInvitationMetadataImages {
@@ -288,6 +291,7 @@ export interface MobilePageSummary {
   slug: string;
   displayName: string;
   published: boolean;
+  publicAccess?: { isPublic: boolean; adminLabel: string };
   productTier: MobileInvitationProductTier;
   defaultTheme: MobileInvitationThemeKey;
   features: MobileInvitationFeatureFlags;

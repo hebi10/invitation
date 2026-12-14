@@ -12,8 +12,12 @@ import {
   buildInvitationThemeRoutePath,
   DEFAULT_INVITATION_THEME,
   INVITATION_THEME_KEYS,
+  isWeddingInvitationThemeKey,
+  normalizeInvitationThemeKey,
+  WEDDING_INVITATION_THEME_KEYS,
   type InvitationThemeKey,
 } from '@/lib/invitationThemes';
+import { getEventSummaryPublicAccessState } from '@/lib/invitationPublicAccess';
 import type {
   MobileClientEditorPermissionKey,
   MobileClientEditorPermissions,
@@ -26,10 +30,7 @@ import {
   createClientEditorSessionValue,
   hashClientEditorSessionValue,
 } from './clientEditorSession';
-import {
-  getServerEditableInvitationPageConfig,
-  getServerInvitationPageDisplayPeriodSummary,
-} from './invitationPageServerService';
+import { getServerEditableInvitationPageConfig } from './invitationPageServerService';
 import { getServerPageTicketCount } from './pageTicketServerService';
 import { firestoreEventCommentRepository } from './repositories/eventCommentRepository';
 import { resolveStoredEventBySlug } from './repositories/eventRepository';
@@ -471,7 +472,9 @@ export function buildMobileInvitationLinks(
 ) {
   const baseOrigin = resolveMobileInvitationPublicOrigin(origin);
   const normalizedPageSlug = pageSlug.trim().replace(/^\/+|\/+$/g, '');
-  const themeUrls = INVITATION_THEME_KEYS.reduce<Record<InvitationThemeKey, string>>(
+  const activeDefault = normalizeInvitationThemeKey(defaultTheme);
+  const keys = isWeddingInvitationThemeKey(activeDefault) ? WEDDING_INVITATION_THEME_KEYS : INVITATION_THEME_KEYS;
+  const themeUrls = keys.reduce<Partial<Record<InvitationThemeKey, string>>>(
     (accumulator, theme) => {
       accumulator[theme] = `${baseOrigin}${buildInvitationThemeRoutePath(
         normalizedPageSlug,
@@ -479,26 +482,38 @@ export function buildMobileInvitationLinks(
       )}`;
       return accumulator;
     },
-    {} as Record<InvitationThemeKey, string>
+    {}
   );
 
   return {
     publicUrl: `${baseOrigin}/${normalizedPageSlug}`,
     previewUrls: {
-      default: themeUrls[defaultTheme],
+      default: themeUrls[activeDefault]!,
       ...themeUrls,
     },
+  };
+}
+
+type MobileAccessSummary = Parameters<typeof getEventSummaryPublicAccessState>[0] & {
+  billingAccessHeld?: boolean;
+  publicationReview?: unknown;
+};
+
+export function getMobileInvitationPublicAccess(summary: MobileAccessSummary | null, now = new Date()) {
+  if (!summary || summary.billingAccessHeld) {
+    return { isPublic: false, adminLabel: '공개 이용 보류' };
+  }
+  const access = getEventSummaryPublicAccessState(summary, now);
+  return {
+    isPublic: access.isPublic,
+    adminLabel: access.reason === 'private' && summary.publicationReview ? '공개 검토 중' : access.adminLabel,
   };
 }
 
 function buildMobileClientEditorPageSummary(
   config: ServerEditableInvitationPageConfig | null,
   ticketCount: number,
-  displayPeriod: {
-    enabled: boolean;
-    startDate: Date | null;
-    endDate: Date | null;
-  }
+  summary: MobileAccessSummary | null
 ) {
   if (!config) {
     return null;
@@ -509,21 +524,22 @@ function buildMobileClientEditorPageSummary(
     displayName: config.config.displayName,
     published: config.published,
     productTier: config.productTier,
-    defaultTheme: config.defaultTheme,
+    defaultTheme: normalizeInvitationThemeKey(config.defaultTheme),
+    publicAccess: getMobileInvitationPublicAccess(summary),
     features: config.features,
     ticketCount,
     displayPeriod: {
-      enabled: displayPeriod.enabled,
-      startDate: displayPeriod.startDate?.toISOString() ?? null,
-      endDate: displayPeriod.endDate?.toISOString() ?? null,
+      enabled: summary?.displayPeriod?.isActive === true,
+      startDate: summary?.displayPeriod?.startDate?.toISOString() ?? null,
+      endDate: summary?.displayPeriod?.endDate?.toISOString() ?? null,
     },
   };
 }
 
 export async function loadMobileClientEditorPageSnapshot(origin: string, pageSlug: string) {
-  const [config, displayPeriod, ticketCount] = await Promise.all([
+  const [config, event, ticketCount] = await Promise.all([
     getServerEditableInvitationPageConfig(pageSlug),
-    getServerInvitationPageDisplayPeriodSummary(pageSlug),
+    resolveStoredEventBySlug(pageSlug),
     getServerPageTicketCount(pageSlug),
   ]);
   const links = buildMobileInvitationLinks(
@@ -537,7 +553,7 @@ export async function loadMobileClientEditorPageSnapshot(origin: string, pageSlu
       scopes: FULL_OWNER_MOBILE_CLIENT_EDITOR_SCOPES,
     }),
     dashboardPage: config,
-    page: buildMobileClientEditorPageSummary(config, ticketCount, displayPeriod),
+    page: buildMobileClientEditorPageSummary(config, ticketCount, event?.summary ?? null),
     links,
   };
 }

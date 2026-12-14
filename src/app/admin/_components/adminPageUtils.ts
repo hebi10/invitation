@@ -5,9 +5,8 @@ import {
   type EventTypeKey,
 } from '@/lib/eventTypes';
 import {
-  BASE_WEDDING_THEME,
   getInvitationThemeAdminLabel,
-  type InvitationThemeKey,
+  type WeddingThemeKey,
   type WeddingDesignAccess,
 } from '@/lib/invitationThemes';
 import {
@@ -42,7 +41,7 @@ export interface AdminTabItem {
   label: string;
 }
 
-export type ShortcutKey = InvitationThemeKey;
+export type ShortcutKey = WeddingThemeKey;
 export type PageStatusFilter = 'all' | 'complete' | 'partial' | 'empty';
 export type PageEventTypeFilter = 'all' | EventTypeKey;
 export type PageSort = 'newest' | 'name' | 'coverage';
@@ -293,9 +292,7 @@ export function formatDateTime(date: Date) {
 
 export function getAvailableShortcuts(page: VariantCarrier) {
   return SHORTCUT_ITEMS.filter(({ key }) =>
-    page.weddingDesignAccess === 'base-only'
-      ? key === BASE_WEDDING_THEME
-      : (!page.eventType || page.eventType === 'wedding') || page.variants?.[key]?.available
+    !page.eventType || page.eventType === 'wedding' || page.variants?.[key]?.available
   ).map(
     ({ key, label }) => ({
       key,

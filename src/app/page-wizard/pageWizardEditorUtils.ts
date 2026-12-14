@@ -1,4 +1,6 @@
 import { normalizeWeddingMapProviders } from '@/lib/weddingMapProviders';
+import { formatWeddingTimeLabel } from '@/contracts/weddingDateTime';
+import { preserveWeddingThemeOverrides, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import type {
   BankAccount,
   FamilyMember,
@@ -27,6 +29,56 @@ export function cloneConfig<T>(value: T): T {
   }
 
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function getWizardEditorConfig(source: InvitationPageSeed): InvitationPageSeed {
+  if ((source.eventType ?? 'wedding') !== 'wedding' || !source.pageData?.themeOverrides?.simple) return source;
+  return normalizeFormConfig(resolveWeddingPageForRoute(source));
+}
+
+// A saved simple value may hide a different original value. Apply only the fields
+// changed in this edit, keeping arrays such as the photo list together.
+export function applyFieldChanges<T extends object>(source: T, before: T, after: T): T {
+  const result = { ...source };
+  for (const key of Object.keys(after) as (keyof T)[]) {
+    const stored = source[key];
+    const previous = before[key];
+    const next = after[key];
+    if (JSON.stringify(previous) === JSON.stringify(next)) continue;
+    result[key] = isRecord(stored) && isRecord(previous) && isRecord(next)
+      ? applyFieldChanges(stored, previous, next)
+      : next;
+  }
+  return result;
+}
+
+export function updateWizardEditorConfig(source: InvitationPageSeed, update: (draft: InvitationPageSeed) => void) {
+  const before = getWizardEditorConfig(source);
+  const draft = cloneConfig(before);
+  update(draft);
+  if (JSON.stringify(draft) === JSON.stringify(before)) return source;
+  if (before === source || !source.pageData || !before.pageData || !draft.pageData) return draft;
+
+  const { hour, minute } = draft.weddingDateTime;
+  if (hour !== before.weddingDateTime.hour || minute !== before.weddingDateTime.minute) {
+    const time = formatWeddingTimeLabel(draft.weddingDateTime);
+    draft.pageData.ceremonyTime = time;
+    draft.pageData.ceremony = { ...draft.pageData.ceremony, time };
+  } else {
+    draft.weddingDateTime.hour = source.weddingDateTime.hour;
+    draft.weddingDateTime.minute = source.weddingDateTime.minute;
+  }
+  if (draft.venue === before.venue) draft.venue = source.venue;
+  const { themeOverrides } = source.pageData;
+  const synced = preserveWeddingThemeOverrides(
+    { ...draft, pageData: { ...draft.pageData, themeOverrides } },
+    { ...before.pageData, themeOverrides }
+  );
+  draft.pageData = {
+    ...applyFieldChanges(source.pageData, before.pageData, draft.pageData),
+    themeOverrides: synced.pageData?.themeOverrides,
+  };
+  return draft;
 }
 
 export function createEmptyGuideItem() {

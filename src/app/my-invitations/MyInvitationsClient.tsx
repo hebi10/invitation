@@ -20,6 +20,9 @@ import {
 } from '@/lib/appQuery';
 import { getEventTypeDisplayLabel } from '@/lib/eventTypes';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/invitationMetadata';
+import { SAMPLE_INVITATION_PATH } from '@/config/homeWeddingSample';
+import { BASE_WEDDING_THEME, getInvitationThemePreviewDescription, type InvitationThemeKey } from '@/lib/invitationThemes';
+import { buildInvitationShareLinks } from '@/lib/invitationShareLinks';
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard';
 import { getEventPreviewLinks } from '@/lib/eventPreviewLinks';
 import { buildAppRoutes, type AppRoutes } from '@/lib/demoExperienceRoutes';
@@ -139,8 +142,10 @@ function OwnedEventCard({
   const queryClient = useQueryClient();
   const [guestbookOpen, setGuestbookOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [shareNotice, setShareNotice] = useState('');
+  const [previewTheme, setPreviewTheme] = useState<InvitationThemeKey>(BASE_WEDDING_THEME);
+  const [shareNotice, setShareNotice] = useState<{ message: string; url?: string } | null>(null);
   const [isCopyingLink, setIsCopyingLink] = useState(false);
+  const copyRequest = useRef<symbol | null>(null);
   const previewDialogRef = useRef<HTMLElement | null>(null);
   const guestbookDialogRef = useRef<HTMLElement | null>(null);
   const [guestbookPage, setGuestbookPage] = useState(1);
@@ -153,12 +158,13 @@ function OwnedEventCard({
     eventType: event.eventType,
     availableThemes: event.availableThemes,
     defaultTheme: event.defaultTheme,
-    weddingDesignAccess: event.weddingDesignAccess,
   }).map((preview) => ({
     ...preview,
     href: experience ? routes.preview(event.slug, preview.theme) : buildCustomerInvitationPreviewPath(event.slug, preview.theme),
   }));
   const singlePreviewLink = previewLinks.length === 1 ? previewLinks[0] : null;
+  const isWedding = event.eventType === 'wedding';
+  const selectedPreview = isWedding ? previewLinks.find(link => link.theme === previewTheme) ?? previewLinks[0] : null;
   const guestbookQueryKey = appQueryKeys.customerEventGuestbookComments(
     event.slug,
     authUid
@@ -218,20 +224,55 @@ function OwnedEventCard({
   );
   const eventTitle = event.displayName || event.title || event.slug;
   const visibility = getCustomerInvitationStatus(event.published, event.publicAccess);
-  const guestUrl = `${PUBLIC_SITE_ORIGIN}/${encodeURIComponent(event.slug)}`;
   const guestLinkStatusId = `customer-guest-link-${encodeURIComponent(event.slug)}`;
-  const copyGuestLink = async () => {
-    if (!visibility.isPublic) return;
+  useEffect(() => () => { copyRequest.current = null; }, [authUid, event.eventId, event.slug]);
+  const copyGuestLink = async (theme?: InvitationThemeKey) => {
+    if (experience || !visibility.isPublic || !authUid || !gateway.getOwnership || copyRequest.current) return;
+    const request = Symbol();
+    copyRequest.current = request;
+    setShareNotice(null);
     setIsCopyingLink(true);
     try {
-      const copied = await copyTextToClipboard(guestUrl);
-      setShareNotice(copied ? '하객용 링크를 복사했습니다.' : '링크를 복사하지 못했습니다. 아래 주소를 길게 누르거나 선택해 복사해 주세요.');
+      // The list can stay cached after ownership, publication or display dates change.
+      const { status, summary } = await gateway.getOwnership(event.slug, authUid);
+      if (copyRequest.current !== request) return;
+      if (status !== 'owner' || summary.eventId !== event.eventId || summary.slug !== event.slug ||
+          summary.eventType !== event.eventType || !summary.published || !summary.publicAccess?.isPublic ||
+          summary.publicAccess.reason !== 'public') {
+        setShareNotice({ message: '현재 공유할 수 없습니다. 목록을 새로고침해 공개 상태와 노출 기간을 확인해 주세요.' });
+        return;
+      }
+      const url = theme
+        ? buildInvitationShareLinks(PUBLIC_SITE_ORIGIN, event.slug, theme)?.publicUrl
+        : `${PUBLIC_SITE_ORIGIN}/${encodeURIComponent(event.slug)}`;
+      if (!url) {
+        setShareNotice({ message: '디자인 주소를 확인할 수 없습니다. 목록을 새로고침해 주세요.' });
+        return;
+      }
+      const copied = await copyTextToClipboard(url).catch(() => false);
+      if (copyRequest.current === request) {
+        setShareNotice({
+          message: copied ? '하객용 링크를 복사했습니다.' : '링크를 복사하지 못했습니다. 아래 주소를 길게 누르거나 선택해 복사해 주세요.',
+          url,
+        });
+      }
     } catch {
-      setShareNotice('링크를 복사하지 못했습니다. 아래 주소를 길게 누르거나 선택해 복사해 주세요.');
+      if (copyRequest.current === request) {
+        setShareNotice({ message: '공개 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+      }
     } finally {
-      setIsCopyingLink(false);
+      if (copyRequest.current === request) {
+        copyRequest.current = null;
+        setIsCopyingLink(false);
+      }
     }
   };
+  const shareFeedback = visibility.isPublic && shareNotice ? (
+    <div className={styles.sharingHelp} role="status">
+      <p className={styles.cardMeta}>{shareNotice.message}</p>
+      {shareNotice.url ? <a className={styles.guestUrl} href={shareNotice.url} target="_blank" rel="noopener noreferrer">{shareNotice.url}</a> : null}
+    </div>
+  ) : null;
   const guestbookErrorMessage =
     commentsQuery.error instanceof Error
       ? commentsQuery.error.message
@@ -255,7 +296,12 @@ function OwnedEventCard({
     deleteMutation.mutate(comment.id);
   };
 
-  const closePreview = () => setPreviewOpen(false);
+  const closePreview = () => {
+    copyRequest.current = null;
+    setIsCopyingLink(false);
+    setShareNotice(null);
+    setPreviewOpen(false);
+  };
   const closeGuestbook = () => { if (!commentBusy) setGuestbookOpen(false); };
   useDialogLayer(previewDialogRef, { open: previewOpen, onClose: closePreview });
   useDialogLayer(guestbookDialogRef, { open: guestbookOpen, onClose: closeGuestbook, blocked: commentBusy });
@@ -321,14 +367,15 @@ function OwnedEventCard({
               <button
                 className={styles.secondaryButton}
                 type="button"
-                onClick={() => setPreviewOpen(true)}
+                disabled={isCopyingLink}
+                onClick={() => { setShareNotice(null); setPreviewOpen(true); }}
               >
-                미리보기
+                {isWedding ? '디자인 미리보기' : '미리보기'}
               </button>
             )}
             {!experience ? <button className={`${styles.secondaryButton} ${styles.shareButton}`} type="button" disabled={!visibility.isPublic || isCopyingLink}
               aria-describedby={guestLinkStatusId}
-              onClick={() => void copyGuestLink()}>{isCopyingLink ? '복사 중' : '하객용 링크 복사'}</button> : null}
+              onClick={() => void copyGuestLink()}>{isCopyingLink ? '복사 중' : isWedding ? '기본 주소 복사' : '하객용 링크 복사'}</button> : null}
             <button
               className={styles.guestbookButton}
               type="button"
@@ -343,9 +390,8 @@ function OwnedEventCard({
             </button>
           </div>
           {!experience ? <div className={styles.sharingHelp}>
-            <p className={styles.cardMeta}>미리보기는 로그인한 소유자만 확인할 수 있습니다. 하객에게는 하객용 링크를 전달해 주세요.</p>
-            {visibility.isPublic && shareNotice ? <p className={styles.cardMeta} role="status">{shareNotice}</p> : null}
-            {visibility.isPublic && shareNotice ? <a className={styles.guestUrl} href={guestUrl} target="_blank" rel="noopener noreferrer">{guestUrl}</a> : null}
+            <p className={styles.cardMeta}>미리보기는 로그인한 소유자만 확인할 수 있습니다. {isWedding ? '기본 주소는 대표 디자인으로 열립니다. 다른 디자인을 보내려면 ‘디자인 미리보기’를 눌러 주세요.' : '하객에게는 하객용 링크를 전달해 주세요.'}</p>
+            {!previewOpen ? shareFeedback : null}
           </div> : null}
         </div>
       </article>
@@ -376,7 +422,7 @@ function OwnedEventCard({
                   미리볼 디자인 선택
                 </h3>
                 <p className={styles.modalDescription}>
-                  {eventTitle}의 저장한 디자인을 확인할 수 있습니다. 소유자 미리보기 주소는 고객에게 공유하지 마세요.
+                  {eventTitle}에 마지막으로 저장한 내용이 표시됩니다. 저장 전 변경사항은 보이지 않습니다.
                 </p>
               </div>
               <button
@@ -390,7 +436,43 @@ function OwnedEventCard({
             </div>
 
             <div className={styles.modalBody}>
-              <div className={styles.previewChoiceList}>
+              {selectedPreview ? <>
+                <div className={styles.designChoices} role="radiogroup" aria-label="청첩장 디자인">
+                  {previewLinks.map(preview => (
+                    <label key={preview.theme} className={styles.designChoice}>
+                      <input
+                        type="radio"
+                        name={`design-${event.eventId}`}
+                        value={preview.theme}
+                        checked={preview.theme === selectedPreview.theme}
+                        disabled={isCopyingLink}
+                        onChange={() => { setPreviewTheme(preview.theme); setShareNotice(null); }}
+                      />
+                      <span className={styles.previewChoiceText}>
+                        <strong>{preview.label}{preview.isDefault ? <span className={styles.previewChoiceBadge}> · 기본 주소</span> : null}</strong>
+                        <span>{getInvitationThemePreviewDescription(preview.theme)}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <div className={styles.designActions}>
+                  <Link className={styles.primaryButton} href={selectedPreview.href} target="_blank" rel="noopener noreferrer">
+                    내 청첩장 미리보기
+                  </Link>
+                  {!experience ? <button className={styles.secondaryButton} type="button"
+                    disabled={!visibility.isPublic || isCopyingLink}
+                    onClick={() => void copyGuestLink(selectedPreview.theme)}>
+                    {isCopyingLink ? '복사 중' : '이 디자인 링크 복사'}
+                  </button> : null}
+                  <Link className={styles.secondaryButton} href={`${SAMPLE_INVITATION_PATH}?theme=${selectedPreview.theme}`} target="_blank" rel="noopener noreferrer">
+                    샘플 보기
+                  </Link>
+                </div>
+                {!experience ? <p className={styles.cardMeta}>{visibility.isPublic
+                  ? '하객에게는 이 디자인 링크를 보내세요. 미리보기 주소는 로그인한 소유자만 열 수 있습니다.'
+                  : getCustomerGuestLinkMessage(event.published, event.publicAccess)}</p> : null}
+                {shareFeedback}
+              </> : <div className={styles.previewChoiceList}>
                 {previewLinks.map((preview) => (
                   <Link
                     className={styles.previewChoiceLink}
@@ -409,7 +491,7 @@ function OwnedEventCard({
                     ) : null}
                   </Link>
                 ))}
-              </div>
+              </div>}
             </div>
           </section>
         </div>
@@ -823,7 +905,7 @@ export default function MyInvitationsClient({
                 <OwnedEventCard
                   authUid={authUser?.uid ?? null}
                   event={event}
-                  key={event.eventId}
+                  key={`${authUser?.uid}-${event.eventId}-${event.slug}`}
                   gateway={gateway}
                   routes={routes}
                   experience={experience}

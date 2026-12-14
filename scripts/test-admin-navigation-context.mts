@@ -39,7 +39,8 @@ for (const [eventType, theme, expected] of [
 ] as const) {
   assert.equal(production.preview('birthday-minseo-picnic', theme, eventType), expected);
 }
-assert.equal(production.preview('sample', 'romantic'), '/sample/romantic');
+assert.equal(production.preview('sample', 'hanji'), '/sample/hanji');
+assert.equal(production.preview('sample', 'romantic'), '/sample/simple', '관리자 미리보기에서 이전 디자인을 새 링크로 생성하지 않아야 합니다.');
 assert.equal(
   experience.preview('daily-experience-wedding', 'simple', 'wedding'),
   '/experience/preview/daily-experience-wedding/simple'
@@ -118,6 +119,16 @@ function renderEventDetail(page: InvitationPageSummary, selectedDetailTab: 'over
   }))));
 }
 const detailMarkup = renderEventDetail(birthdayPage);
+const legacyWedding: InvitationPageSummary = {
+  ...birthdayPage, eventType: 'wedding', slug: 'previous-wedding', defaultTheme: 'simple', hasLegacyWeddingDefault: true,
+};
+const legacyList = renderToStaticMarkup(React.createElement(resolveComponent(AdminEventList), {
+  now: new Date(),
+  pages: [legacyWedding], selectedSlug: legacyWedding.slug, onSelect: noAction, routes: contextualRoutes, experience: false,
+}));
+for (const markup of [legacyList, renderEventDetail(legacyWedding)]) {
+  assert.match(markup, /href="\/previous-wedding"/, '이전 개별 내용이 있는 청첩장의 관리자 대표 미리보기는 기본 주소를 열어야 합니다.');
+}
 const renderedPreviewPaths = [...detailMarkup.matchAll(/<a[^>]+href="([^"]+)"[^>]*>\s*미리보기\s*<\/a>/g)].map((match) => match[1]);
 assert.deepEqual(renderedPreviewPaths, [
   '/birthday-minseo-picnic/birthday-minimal',

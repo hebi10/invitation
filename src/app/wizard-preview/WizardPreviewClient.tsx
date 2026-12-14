@@ -8,9 +8,10 @@ import closingStyles from '../_components/WeddingClosing.module.css';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
 import type { InvitationPage, InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
 import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_COVER, SAMPLE_WEDDING_IMAGES } from '@/config/homeWeddingSample';
-import { resolveInvitationPageDataByTheme } from '@/lib/invitationThemePageData';
+import { resolveInvitationPageDataByTheme, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import { getWeddingPreviewThemeKeys } from '@/lib/eventPreviewLinks';
+import type { WeddingThemeKey } from '@/lib/invitationThemes';
 import { applyDerivedWizardDefaults, buildWeddingDateObject } from '../page-wizard/pageWizardData';
 import styles from '../page-wizard/WeddingWizardPreview.module.css';
 import WeddingIntro from '@/components/sections/WeddingIntro/WeddingIntro';
@@ -29,8 +30,8 @@ export function buildPreview(seed: InvitationPageSeed, theme: InvitationThemeKey
   const derived = applyDerivedWizardDefaults(seed);
   const groom = seed.couple.groom.name.trim() || sampleWeddingPage.groomName;
   const bride = seed.couple.bride.name.trim() || sampleWeddingPage.brideName;
-  const weddingDate = buildWeddingDateObject(seed) ?? new Date(2027, 3, 17, 14, 0);
-  const page: InvitationPage = {
+  const hasDate = Boolean(buildWeddingDateObject(seed));
+  const page: InvitationPage = resolveWeddingPageForRoute({
     ...derived,
     eventType: 'wedding',
     slug: 'wizard-local-preview',
@@ -39,27 +40,30 @@ export function buildPreview(seed: InvitationPageSeed, theme: InvitationThemeKey
     couple: { groom: { ...seed.couple.groom, name: groom }, bride: { ...seed.couple.bride, name: bride } },
     displayName: seed.displayName.trim() || `${groom} · ${bride}`,
     venue: seed.venue.trim() || sampleWeddingPage.venue,
-    date: buildWeddingDateObject(seed) ? derived.date : sampleWeddingPage.date,
-    weddingDateTime: buildWeddingDateObject(seed) ? seed.weddingDateTime : sampleWeddingPage.weddingDateTime,
+    date: hasDate ? derived.date : sampleWeddingPage.date,
+    weddingDateTime: hasDate ? seed.weddingDateTime : sampleWeddingPage.weddingDateTime,
     published: false,
     displayPeriodEnabled: false,
     displayPeriodStart: null,
     displayPeriodEnd: null,
-  };
+  });
+  const weddingDate = buildWeddingDateObject(page) ?? new Date(2027, 3, 17, 14, 0);
   const data = resolveInvitationPageDataByTheme(page, theme);
   const uploadedCover = seed.metadata.images.wedding.trim();
-  const designCover = uploadedCover || (theme === 'vow' ? '' : SAMPLE_WEDDING_COVER);
+  const designCover = uploadedCover || SAMPLE_WEDDING_COVER;
   const cover = showSampleCover ? designCover : uploadedCover;
   const images = data?.galleryImages?.filter((url) => url.trim()) ?? [];
   const features = resolveInvitationFeatures(page.productTier, page.features);
-  const gallery = (images.length || theme === 'vow' ? images : SAMPLE_WEDDING_IMAGES.filter((url) => url !== designCover)).slice(0, features.maxGalleryImages);
+  const gallery = (showSampleCover && !images.length
+    ? SAMPLE_WEDDING_IMAGES.filter((url) => url !== designCover)
+    : images).slice(0, features.maxGalleryImages);
   page.pageData = {
     ...data,
     themeOverrides: undefined,
     groom: page.couple.groom,
     bride: page.couple.bride,
     greetingMessage: data?.greetingMessage?.trim() || sampleWeddingPage.pageData?.greetingMessage,
-    greetingAuthor: seed.pageData?.themeOverrides?.[theme]?.greetingAuthor?.trim() || seed.pageData?.greetingAuthor?.trim() || `${groom} · ${bride}`,
+    greetingAuthor: data?.greetingAuthor?.trim() || `${groom} · ${bride}`,
     venueName: data?.venueName?.trim() || page.venue,
     ceremonyTime: data?.ceremonyTime?.trim() || sampleWeddingPage.pageData?.ceremonyTime,
     galleryImages: gallery,
@@ -74,13 +78,13 @@ export function buildPreview(seed: InvitationPageSeed, theme: InvitationThemeKey
   };
 }
 
-export function WeddingPreviewContent({ state, theme }: { state: WeddingPageReadyState; theme: InvitationThemeKey }) {
+export function WeddingPreviewContent({ state, theme }: { state: WeddingPageReadyState; theme: WeddingThemeKey }) {
   const Renderer = previewRenderers.get(theme);
   return Renderer ? <Renderer state={state} options={{ slug: state.pageConfig.slug, theme }} /> : null;
 }
 
 export default function WizardPreviewClient() {
-  const [draft, setDraft] = useState<{ seed: InvitationPageSeed; theme: InvitationThemeKey; showSampleCover: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ seed: InvitationPageSeed; theme: WeddingThemeKey; showSampleCover: boolean } | null>(null);
   const [introRun, setIntroRun] = useState(0);
   const [focus, setFocus] = useState<{ step: PreviewStep; revision: number } | null>(null);
   const [showIntro, setShowIntro] = useState(false);

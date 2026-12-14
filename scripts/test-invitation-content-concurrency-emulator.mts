@@ -102,7 +102,7 @@ try {
   await indexRef.create({ slug, eventId, eventType: 'wedding', status: 'active', createdAt: now, updatedAt: now });
 
   const attempts = [
-    { config: { ...config, displayName: 'Server edit A' }, published: true, defaultTheme: 'classic-r' as const },
+    { config: { ...config, displayName: 'Server edit A' }, published: true, defaultTheme: 'swiss' as const },
     { config: { ...config, displayName: 'Server edit B' }, published: false, defaultTheme: 'simple' as const },
   ];
   const saves = await Promise.allSettled(attempts.map((input) =>

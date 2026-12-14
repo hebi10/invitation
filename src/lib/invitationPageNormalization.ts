@@ -1,5 +1,6 @@
 import {
   DEFAULT_INVITATION_THEME,
+  isLegacyWeddingThemeKey,
   normalizeInvitationThemeKey,
 } from '@/lib/invitationThemes';
 import type { InvitationThemeKey } from '@/types/invitationPage';
@@ -41,5 +42,6 @@ export function normalizeInvitationTheme(
   value: unknown,
   fallback: InvitationThemeKey = DEFAULT_INVITATION_THEME
 ): InvitationThemeKey {
-  return normalizeInvitationThemeKey(value, fallback);
+  // Keep the source of an already published root URL until its page is read.
+  return isLegacyWeddingThemeKey(value) ? value : normalizeInvitationThemeKey(value, fallback);
 }

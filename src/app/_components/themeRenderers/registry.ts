@@ -1,6 +1,6 @@
-import type { ComponentType } from 'react';
+import { createElement, type ComponentType } from 'react';
 
-import type { InvitationThemeKey } from '@/lib/invitationThemes';
+import { WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey, type InvitationThemeKey, isWeddingInvitationThemeKey } from '@/lib/invitationThemes';
 
 import weddingClosingStyles from '../WeddingClosing.module.css';
 import {
@@ -8,49 +8,20 @@ import {
   withWeddingClosing,
   type WeddingThemeRendererProps,
 } from '../weddingPageRenderers';
-import {
-  GardenNotePage,
-  GyeolPage,
-  LetterpressPage,
-  PortraitLetterPage,
-  QuietCeremonyPage,
-  VowPage,
-} from '../public-invitations/wedding';
+import { QuietCeremonyPage, WeddingBase } from '../public-invitations/wedding';
 
-export type WeddingThemeRendererComponent =
-  ComponentType<WeddingThemeRendererProps>;
+export type WeddingThemeRendererComponent = ComponentType<WeddingThemeRendererProps>;
 
-type WeddingThemeRendererRegistryEntry = {
-  key: InvitationThemeKey;
-  component: WeddingThemeRendererComponent;
-};
+function createDesign(key: WeddingThemeKey): WeddingThemeRendererComponent {
+  if (key === 'simple') return QuietCeremonyPage;
+  return function WeddingDesign(props) {
+    return createElement(WeddingBase, { ...props, theme: key });
+  };
+}
 
-export const WEDDING_THEME_RENDERER_REGISTRY = [
-  {
-    key: 'emotional',
-    component: PortraitLetterPage,
-  },
-  {
-    key: 'romantic',
-    component: GardenNotePage,
-  },
-  {
-    key: 'simple',
-    component: QuietCeremonyPage,
-  },
-  {
-    key: 'classic-r',
-    component: LetterpressPage,
-  },
-  {
-    key: 'gyeol',
-    component: GyeolPage,
-  },
-  {
-    key: 'vow',
-    component: VowPage,
-  },
-] as const satisfies readonly WeddingThemeRendererRegistryEntry[];
+export const WEDDING_THEME_RENDERER_REGISTRY = WEDDING_INVITATION_THEME_KEYS.map(
+  key => ({ key, component: createDesign(key) })
+);
 
 const weddingThemeRendererByKey = Object.fromEntries(
   WEDDING_THEME_RENDERER_REGISTRY.map((entry) => {
@@ -65,8 +36,8 @@ const weddingThemeRendererByKey = Object.fromEntries(
       }),
     ];
   })
-) as Record<InvitationThemeKey, WeddingThemeRendererComponent>;
+) as Record<WeddingThemeKey, WeddingThemeRendererComponent>;
 
 export function getWeddingThemeRenderer(theme: InvitationThemeKey) {
-  return weddingThemeRendererByKey[theme];
+  return weddingThemeRendererByKey[isWeddingInvitationThemeKey(theme) ? theme : 'simple'];
 }

@@ -56,7 +56,7 @@ jobs:
           else:
               raise SystemExit("UI-07-C fictional page not ready")
           PY
-      - name: Validate 5 themes, contact groups, ICS export, inline disclosure and text scaling
+      - name: Validate 6 themes, contact groups, ICS export, inline disclosure and text scaling
         env:
           INVITATION_UI07C_BASE: http://127.0.0.1:3000
         run: python scripts/qa-invitation-ui07-c.py

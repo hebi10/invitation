@@ -14,6 +14,7 @@ import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../li
 import { DEFAULT_INVITATION_THEME } from '../../lib/invitationThemes';
 import { createRandomSuffix } from '../../lib/id';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs, type WeddingDateTimeInputs } from './editorWeddingDateTime';
+import { getEditorPageData } from './weddingPageData';
 
 export type ManageParentState = {
   relation: string;
@@ -520,7 +521,7 @@ export function buildManageFormFromDashboard(
   dashboard: MobileInvitationDashboard
 ): ManageFormState {
   const config = dashboard.page.config;
-  const pageData = readRecord<MobileInvitationPageData>(config.pageData);
+  const pageData = getEditorPageData(config);
   const ceremony = readRecord<NonNullable<MobileInvitationPageData['ceremony']>>(pageData.ceremony);
   const reception = readRecord<NonNullable<MobileInvitationPageData['reception']>>(pageData.reception);
   const kakaoMap = readRecord<MobileInvitationKakaoMapData>(pageData.kakaoMap);

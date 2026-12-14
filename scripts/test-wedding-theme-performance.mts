@@ -19,10 +19,11 @@ assert.match(sharedGallery, /loading=["']lazy["']/);
 assert.doesNotMatch(sharedGallery, /onLoadingComplete/);
 assert.match(weddingGallery, /<GalleryGridShared/);
 assert.doesNotMatch(weddingGallery, /preloadAllImages/);
-assert.match(registry, /component:\s*PortraitLetterPage/);
-assert.match(registry, /component:\s*GardenNotePage/);
-assert.match(registry, /component:\s*QuietCeremonyPage/);
-assert.match(registry, /component:\s*LetterpressPage/);
+assert.match(registry, /WEDDING_INVITATION_THEME_KEYS\.map/);
+assert.match(registry, /createElement\(WeddingBase/);
+for (const asset of ['hanji-knot', 'knot-divider', 'garden-eucalyptus', 'garden-canopy', 'rose-seal', 'sample-map']) {
+  assert.ok(statSync('public/images/wedding-concepts/' + asset + '.webp').size < 300000, asset);
+}
 
 for (const page of activePages) {
   assert.match(cover, /loading="eager"/);

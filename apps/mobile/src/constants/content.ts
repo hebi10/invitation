@@ -9,6 +9,8 @@ import {
   getInvitationThemePreviewDescription,
   getInvitationThemePreviewSampleUrl,
   getSelectableInvitationThemeKeys,
+  isLegacyWeddingThemeKey,
+  WEDDING_INVITATION_THEME_KEYS,
 } from '../lib/invitationThemes';
 
 export const servicePlans = [
@@ -21,6 +23,7 @@ export const servicePlans = [
     features: [
       `기본 노출 기간 ${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월`,
       '기본형 청첩장',
+      '관리 화면에서 디자인 6종 미리보기·공유',
       '갤러리 최대 18장',
       '배경음악 지원',
       '카카오톡 카드 공유',
@@ -67,8 +70,8 @@ export const guideSections = [
     title: '공개하고 공유하기',
     description: '미리보기와 하객용 링크 확인',
     items: [
-      '예식 정보와 사진을 저장하고 미리보기에서 내용을 확인합니다.',
-      '공개 설정과 실제 노출 상태를 확인한 뒤 하객용 링크를 공유해 주세요.',
+      '예식 정보와 사진을 저장하고 내 청첩장의 디자인·공유에서 원하는 디자인을 눌러 확인합니다.',
+      '공개 후 이 디자인 링크 복사 또는 카카오톡 공유로 보냅니다. 내용을 한 번 수정하면 모든 디자인에 함께 반영됩니다.',
       '결과물 파일이 아닌 링크 형식으로 공유합니다. 앱 연동 링크나 소유자 미리보기 주소는 하객에게 보내지 마세요.',
     ],
   },
@@ -114,7 +117,7 @@ const GUIDE_SAMPLE_PRODUCT_TIERS: MobileInvitationProductTier[] = [
   'premium',
 ];
 
-export const guideSamplePages = getSelectableInvitationThemeKeys().map((themeKey) => ({
+export const guideSamplePages = WEDDING_INVITATION_THEME_KEYS.map((themeKey) => ({
   title: getInvitationThemeLabel(themeKey),
   themeKey,
   items: GUIDE_SAMPLE_PRODUCT_TIERS.flatMap((tier) => {
@@ -145,12 +148,13 @@ export function findGuideSamplePageUrl(
   themeKey: MobileInvitationThemeKey,
   tier: MobileInvitationProductTier
 ) {
+  if (isLegacyWeddingThemeKey(themeKey)) return null;
   const sampleUrl = getInvitationThemePreviewSampleUrl(themeKey, tier);
   return sampleUrl ? `${sampleUrl.split('#', 1)[0]}#theme-preview` : null;
 }
 
 export const sampleInvitations = [
-  '기본형 청첩장 샘플 둘러보기',
+  '청첩장 디자인 6종 둘러보기',
   '서비스 금액과 구성 확인하기',
 ] as const;
 

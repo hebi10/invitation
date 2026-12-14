@@ -62,7 +62,7 @@ export function WeddingStoredContent({
         ) : null}
 
         {model.venueGuide.length > 0 ? (
-          <div className={contentStyles.group}>
+          <div className={contentStyles.group} data-venue-guides="">
             <h3>교통 · 방문 안내</h3>
             <ul className={contentStyles.guides}>
               {model.venueGuide.map((guide, index) => (

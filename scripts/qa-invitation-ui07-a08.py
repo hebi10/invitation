@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI-07-A-08: same-data visual review against the pre-A-06 baseline.
+"""UI-07-A-08: visual review of each design against the original simple fixture.
 
 The workflow injects ONLY the current dev-only fictional sample route into
 an isolated historical worktree; production pages and customer data are not used.
@@ -21,7 +21,7 @@ OUT = Path("artifacts/ui-07-a08")
 OUT.mkdir(parents=True, exist_ok=True)
 BEFORE = os.environ.get("INVITATION_A08_BEFORE", "http://127.0.0.1:3001").rstrip("/")
 AFTER = os.environ.get("INVITATION_A08_AFTER", "http://127.0.0.1:3000").rstrip("/")
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 SIZES = ((390, 844, 2), (1440, 900, 1))
 ALL_SECTIONS = ("contact", "gallery", "transport", "gift", "guestbook")
 BEFORE_SHA = os.environ.get("INVITATION_A08_BASE_SHA", "ae8e1ed3f6ff0df36a0f65dbb82f32845053fdea")
@@ -33,7 +33,8 @@ manifest = {
     "created_utc": datetime.now(timezone.utc).isoformat(),
     "before_code_sha": BEFORE_SHA,
     "after_code_sha": AFTER_SHA,
-    "fixture": "identical development-only synthetic qaUI07 full fixture copied to historical worktree",
+    "fixture": "development-only qaUI07 full fixture, historical simple against each current design",
+    "baseline_theme": "simple",
     "baseline_not_production": True,
     "production_reads_writes": 0,
     "payment_phone_sms_map_clipboard_guestbook_submission_actions": 0,
@@ -59,9 +60,9 @@ def metrics(page):
       const accounts = section('gift').querySelector('[class*="accountsContainer"]');
       const accountSummaries = [...accounts.querySelectorAll('details > summary')];
       const css = getComputedStyle(accounts);
-      const surface = getComputedStyle(disclosure);
-      const transportSummary = disclosure.querySelector('summary');
-      const transportControl = getComputedStyle(transportSummary);
+      const transportSummary = disclosure?.querySelector('summary');
+      const transportControl = transportSummary ? getComputedStyle(transportSummary) : null;
+      const visibleGuide = transport.querySelector('[class*="storedSection"]');
       const rect = main.getBoundingClientRect();
       const gallery = section('gallery');
       return {
@@ -77,16 +78,17 @@ def metrics(page):
         guide_summary: guide?.textContent?.trim(),
         guide_before_disclosure: !!guide && !!disclosure &&
           Boolean(guide.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
-        transport_summary: transportSummary.textContent.trim(),
-        transport_background: surface.backgroundColor,
-        transport_control_background: transportControl.backgroundColor,
-        transport_control_border: transportControl.borderTopWidth,
+        transport_summary: transportSummary?.textContent?.trim(),
+        guide_visible: !!visibleGuide?.getClientRects().length,
+        transport_control_background: transportControl?.backgroundColor,
+        transport_control_border: transportControl?.borderTopWidth,
         gift_border: [css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
         gift_card_borders: accountSummaries.map(summary => getComputedStyle(summary).borderTopWidth),
         gift_surface: css.backgroundColor,
         gift_accounts: section('gift').querySelectorAll('details').length,
         gallery_images: gallery?.querySelectorAll('img').length || 0,
         gallery_variant: gallery?.querySelector('[data-gallery-variant]')?.dataset.galleryVariant ?? null,
+        gallery_grid: gallery?.querySelectorAll('[data-photo-position] button[aria-label*="크게 보기"]').length,
         gallery_active_photo: !!gallery?.querySelector('.swiper-slide-active button[aria-label*="크게 보기"]'),
         guestbook_form: section('guestbook').querySelectorAll('form').length,
         guestbook_title: section('guestbook').querySelector('h2')?.textContent?.trim()
@@ -111,8 +113,8 @@ def paired_image(old_blob: bytes, new_blob: bytes, stem: str):
     panel.paste(aligned_new, (width + 24, 64))
     draw = ImageDraw.Draw(panel)
     font = ImageFont.load_default()
-    draw.text((10, 20), "BEFORE / pre-A06", font=font, fill="black")
-    draw.text((width + 34, 20), "AFTER / A07", font=font, fill="black")
+    draw.text((10, 20), "BEFORE / simple", font=font, fill="black")
+    draw.text((width + 34, 20), "AFTER / " + stem.split("-")[0], font=font, fill="black")
     file = OUT / (stem + "-before-after.png")
     panel.save(file, optimize=True)
     return {
@@ -145,17 +147,16 @@ with sync_playwright() as playwright:
                 new.on("pageerror", lambda error: errors.append("after: " + str(error)[:250]))
                 record = {"theme": theme, "width": width, "passed": False, "comparison": []}
                 try:
-                    query = urlencode({
-                        "qaTheme": theme, "qaUI07": "1",
-                        "qaUI07Case": "full", "embed": "1",
-                    })
-                    for page, root in ((old, BEFORE), (new, AFTER)):
+                    for page, root, design in ((old, BEFORE, "simple"), (new, AFTER, theme)):
+                        query = urlencode({
+                            "theme": design, "qaUI07": "1", "qaUI07Case": "full", "embed": "1",
+                        })
                         response = page.goto(
                             root + "/sample-invitation/?" + query,
                             wait_until="domcontentloaded", timeout=90000,
                         )
                         assert response and response.status == 200, (root, "HTTP")
-                        page.locator(f'main[data-design="{theme}"]').wait_for(
+                        page.locator(f'main[data-design="{design}"]').wait_for(
                             state="visible", timeout=45000
                         )
                         page.locator('[data-wedding-section="guestbook"]').wait_for(
@@ -163,13 +164,14 @@ with sync_playwright() as playwright:
                         )
                         page.evaluate("document.fonts.ready")
                         page.add_style_tag(content="nextjs-portal { display: none !important; }")
+                        gallery = page.locator('[data-wedding-section="gallery"]')
+                        gallery.scroll_into_view_if_needed()
+                        gallery.locator('img').first.wait_for(state="attached", timeout=20000)
                         if page is new:
-                            page.wait_for_function("""() => {
-                              const gallery = document.querySelector('[data-wedding-section="gallery"]');
-                              const slider = gallery?.querySelector('[data-gallery-variant]');
-                              const active = slider?.querySelector('.swiper-slide-active button[aria-label*="크게 보기"]');
-                              return Boolean(slider && active && active.getBoundingClientRect().width > 0);
-                            }""", timeout=20000)
+                            target = '.swiper-slide-active' if design == "simple" else '[data-photo-position]'
+                            gallery.locator(target + ' button[aria-label*="크게 보기"]').first.wait_for(
+                                state="visible", timeout=20000
+                            )
                     a, b = metrics(old), metrics(new)
                     record["before"] = a
                     record["after"] = b
@@ -177,40 +179,35 @@ with sync_playwright() as playwright:
                                 "schedule", "transport", "gift", "guestbook"]
                     assert a["section_order"] == b["section_order"] == expected, "section order"
                     assert not a["overflow"] and not b["overflow"], "horizontal overflow"
-                    assert a["contact_links"] == b["contact_links"] == 4, "contact action changed"
+                    # The original sample had two people. The new one also has a parent.
+                    assert a["contact_links"] == 4 and b["contact_links"] == 6, "contact action changed"
                     assert a["gift_accounts"] == b["gift_accounts"] == 2, "account action changed"
                     assert a["gallery_images"] > 0 and b["gallery_images"] > 0, "gallery images unavailable"
-                    assert b["gallery_variant"] == theme and b["gallery_active_photo"], "new theme slider unavailable"
+                    if theme == "simple":
+                        assert b["gallery_variant"] == theme and b["gallery_active_photo"], "simple slider unavailable"
+                    else:
+                        # Five sample photos are available to the six-slot Swiss gallery.
+                        expected_photos = {"hanji": 4, "swiss": 5, "magazine": 3, "garden": 4, "postcard": 4}
+                        assert b["gallery_grid"] == expected_photos[theme], ("wrong gallery layout", theme, b)
                     assert a["guestbook_form"] == b["guestbook_form"] == 1, "guestbook form changed"
                     assert a["guestbook_title"] and b["guestbook_title"], "guestbook title"
                     assert "연락처 확인" in b["contact"], "contact summary not improved"
+                    assert b["inline_calendar"], "calendar visible without opening a disclosure"
+                    expected_title = "축하의 말씀" if theme == "hanji" else "방명록"
+                    assert expected_title in b["guestbook_title"], "guestbook title"
                     if theme == "simple":
-                        assert b["inline_calendar"], "calendar visible without opening a disclosure"
-                        assert "방명록" in b["guestbook_title"], "default design guestbook title"
-                    else:
-                        assert "이 페이지에서 달력 확인" in (b["calendar"] or ""), "calendar semantics"
-                        assert "축하의 마음" in b["guestbook_title"], "legacy guestbook title"
-                    assert b["guide_before_disclosure"], "transport guide order"
-                    assert "교통·방문 상세 내용 보기" in b["transport_summary"], "transport action"
-                    if theme == "simple":
+                        assert b["guide_before_disclosure"], "transport guide order"
+                        assert "교통·방문 상세 내용 보기" in b["transport_summary"], "transport action"
                         assert b["transport_control_background"] not in TRANSPARENT, "missing transport control surface"
                         assert b["transport_control_border"] == "1px", "missing transport control border"
-                    else:
-                        assert b["transport_background"] not in TRANSPARENT, "missing transport panel"
-                    if theme == "gyeol":
-                        assert set(b["gift_border"]) == {"0px"}, "gyeol frame exception"
-                        assert b["gift_surface"] not in TRANSPARENT, "gyeol paper missing"
-                    elif theme == "simple":
                         assert set(b["gift_border"]) == {"0px"}, "no second account panel border"
-                        assert b["gift_card_borders"] == ["1px", "1px"], "account disclosure borders"
                     else:
-                        assert set(b["gift_border"]) == {"1px"}, "missing single gift frame"
-                    if theme != "simple":
-                        assert b["height"] <= a["height"] * 1.15, "excessive page-length growth"
+                        assert b["guide_visible"], "transport guide must be readable on arrival"
+                    assert b["gift_card_borders"] == (["2px", "2px"] if theme == "hanji" else ["1px", "1px"]), "account disclosure borders"
                     if width == 1440:
-                        main_width = 430 if theme == "simple" else 480
-                        assert abs(a["width"] - 480) <= 2 and abs(b["width"] - main_width) <= 2, "canvas width"
-                        assert abs(b["left"] - (width - main_width) / 2) <= 2, "canvas centered"
+                        assert abs(b["width"] - 430) <= 2, "canvas width"
+                        for metrics_row in (a, b):
+                            assert abs(metrics_row["left"] - (width - metrics_row["width"]) / 2) <= 2, "canvas centered"
                     targets = ALL_SECTIONS if width == 390 else ("transport", "gift", "guestbook")
                     for section in targets:
                         selector = f'[data-wedding-section="{section}"]'

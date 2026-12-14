@@ -17,7 +17,9 @@ import FirebaseAuthLoginCard from '@/app/_components/FirebaseAuthLoginCard';
 import CustomerEmailVerificationGate from './CustomerEmailVerificationGate';
 import {
   cloneConfig,
+  getWizardEditorConfig,
   normalizeFormConfig,
+  updateWizardEditorConfig,
 } from '@/app/page-wizard/pageWizardEditorUtils';
 import { useAdmin } from '@/contexts';
 import { buildAppRoutes, type AppRoutes } from '@/lib/demoExperienceRoutes';
@@ -182,9 +184,15 @@ export default function PageWizardClient({
   const requiresEmailVerification =
     !experience && isLoggedIn && !isAdminLoggedIn && authUser?.emailVerified !== true;
 
-  const [formState, setFormState] = useState<InvitationPageSeed | null>(null);
+  const [sourceForm, setFormState] = useState<InvitationPageSeed | null>(null);
+  const [storedConfig, setStoredConfig] = useState<InvitationPageSeed | null>(null);
+  const normalizeStoredConfig = useCallback((config: InvitationPageSeed) => {
+    setStoredConfig((config.eventType ?? 'wedding') === 'wedding' && config.pageData?.themeOverrides?.simple ? config : null);
+    return normalizeFormConfig(config);
+  }, []);
+  const formState = useMemo(() => sourceForm && getWizardEditorConfig(sourceForm), [sourceForm]);
   const formStateRef = useRef<InvitationPageSeed | null>(null);
-  formStateRef.current = formState;
+  formStateRef.current = sourceForm;
   const [eventType, setEventType] = useState<EventTypeKey>(requestedEventType);
   const [defaultTheme, setDefaultTheme] = useState<InvitationThemeKey>(
     getDefaultThemeForEventType(requestedEventType)
@@ -493,7 +501,7 @@ export default function PageWizardClient({
 
   const applyLoadedEditableConfig = useCallback(
     (editableConfig: EditableInvitationPageConfig, version: number | null = null) => {
-      const nextConfig = normalizeFormConfig(editableConfig.config);
+      const nextConfig = normalizeStoredConfig(editableConfig.config);
       const nextEventType = normalizeEventTypeKey(
         editableConfig.config.eventType,
         DEFAULT_EVENT_TYPE
@@ -523,7 +531,7 @@ export default function PageWizardClient({
       setRequiresOwnershipClaim(false);
       setAccessErrorMessage(null);
     },
-    [applyPublishedState, initialSlug]
+    [applyPublishedState, initialSlug, normalizeStoredConfig]
   );
 
   useEffect(() => {
@@ -585,12 +593,8 @@ export default function PageWizardClient({
       return;
     }
 
-    const next = cloneConfig(current);
-    updater(next);
-    if (JSON.stringify(next) === JSON.stringify(current)) {
-      return;
-    }
-
+    const next = updateWizardEditorConfig(current, updater);
+    if (next === current) return;
     formStateRef.current = next;
     setFormState(next);
     setHasUnsavedChanges(true);
@@ -733,12 +737,13 @@ export default function PageWizardClient({
         return current;
       }
 
-      if (!nextPageData.greetingMessage?.trim()) {
+      const simple = (next.eventType ?? 'wedding') === 'wedding' ? nextPageData.themeOverrides?.simple : undefined;
+      if (!nextPageData.greetingMessage?.trim() && simple?.greetingMessage === undefined) {
         nextPageData.greetingMessage = autoGreetingMessage;
         changed = true;
       }
 
-      if (!nextPageData.greetingAuthor?.trim()) {
+      if (!nextPageData.greetingAuthor?.trim() && simple?.greetingAuthor === undefined) {
         nextPageData.greetingAuthor = autoGreetingAuthor;
         changed = true;
       }
@@ -764,6 +769,7 @@ export default function PageWizardClient({
 
     if (requiresEmailVerification || (!isAdminLoggedIn && (setupOnly || !initialSlug || !isLoggedIn))) {
       loadedEditorIdentityRef.current = null;
+      setStoredConfig(null);
       setFormState(null);
       setRequiresOwnershipClaim(false);
       setAccessErrorMessage(null);
@@ -775,6 +781,7 @@ export default function PageWizardClient({
       if (loadedEditorIdentityRef.current === editorIdentity) return;
       const nextConfig = createInitialWizardConfig(requestedEventType);
 
+      setStoredConfig(null);
       setFormState(nextConfig);
       setSavedIntroPresetId(null);
       setEventType(normalizeEventTypeKey(nextConfig.eventType, DEFAULT_EVENT_TYPE));
@@ -845,6 +852,7 @@ export default function PageWizardClient({
         return;
       }
 
+      setStoredConfig(null);
       setFormState(null);
       setRequiresOwnershipClaim(true);
       loadedEditorIdentityRef.current = null;
@@ -855,6 +863,7 @@ export default function PageWizardClient({
 
     if (wizardLoadQuery.data?.status === 'blocked') {
       loadedEditorIdentityRef.current = null;
+      setStoredConfig(null);
       setFormState(null);
       setRequiresOwnershipClaim(false);
       setAccessErrorMessage(wizardLoadQuery.data.message);
@@ -1021,7 +1030,8 @@ export default function PageWizardClient({
 
     try {
       const result = await searchKakaoLocalAddress(query);
-      if (requestId !== venueRequestId.current || formStateRef.current?.pageData?.ceremonyAddress?.trim() !== query) return;
+      const source = formStateRef.current;
+      if (requestId !== venueRequestId.current || !source || getWizardEditorConfig(source).pageData?.ceremonyAddress?.trim() !== query) return;
 
       updateForm((draft) => {
         if (!draft.pageData) {
@@ -1051,7 +1061,8 @@ export default function PageWizardClient({
 
   const { ensureDraftCreated, persistDraft } = useWizardPersistence({
     mutationGuard,
-    formState,
+    formState: sourceForm,
+    storedConfig,
     previewFormState,
     eventType,
     defaultTheme,
@@ -1066,7 +1077,7 @@ export default function PageWizardClient({
     setPublished,
     setLastSavedAt,
     setIsSaving,
-    normalizeFormState: normalizeFormConfig,
+    normalizeFormState: normalizeStoredConfig,
     showNotice,
     showErrorNotice,
     gateway,
@@ -1661,12 +1672,13 @@ export default function PageWizardClient({
 
   return (
     <PageWizardWorkspace
+      key={initialSlug}
       experience={experience}
       canManageSetup={isAdminLoggedIn}
       setupOnly={setupOnly}
       setupContent={isAdminLoggedIn && setupOnly ? <WizardCustomerConnection slug={resolvedPersistedSlug} disabled={isSaving}
         experience={experience} onBusyChange={setIsConnectingCustomer} /> : undefined}
-        fullPreview={eventType === 'wedding' ? <WeddingWizardPreview formState={wizardMedia.displayConfig ?? formState} theme={defaultTheme} weddingDesignAccess={initialSlug ? formState.weddingDesignAccess : 'base-only'} activeStepKey={activeStepKey} showSampleCover={setupOnly} /> : undefined}
+      fullPreview={eventType === 'wedding' ? <WeddingWizardPreview formState={wizardMedia.displayConfig ?? formState} activeStepKey={activeStepKey} showSampleCover={setupOnly} /> : undefined}
       title={`${eventTypeMeta.label} ${setupOnly ? '생성 및 고객 연결' : '내용 입력'}`}
       subtitle={resolvedPersistedSlug ? `${formState.displayName || eventTypeMeta.label} · /${resolvedPersistedSlug}` : '관리자 전용 · 초대장을 만든 뒤 고객에게 연결해 주세요.'}
       sections={wizardSections}

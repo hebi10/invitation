@@ -2,7 +2,6 @@ import type { InvitationPageSeed } from '@/types/invitationPage';
 import {
   buildInvitationVariants,
   createInvitationVariantAvailability,
-  INVITATION_VARIANT_KEYS,
   type InvitationVariantKey,
 } from '@/lib/invitationVariants';
 import {
@@ -11,8 +10,8 @@ import {
   normalizeInvitationMusicSelection,
 } from '@/lib/musicLibrary';
 import {
-  DEFAULT_INVITATION_THEME,
-  INVITATION_THEME_METADATA_REGISTRY,
+  BASE_WEDDING_THEME,
+  WEDDING_INVITATION_THEME_KEYS,
 } from '@/lib/invitationThemes';
 
 type WeddingPageMetadata = InvitationPageSeed['metadata'];
@@ -23,16 +22,10 @@ type WeddingVariants = NonNullable<InvitationPageSeed['variants']>;
 export type WeddingVariantKey = keyof WeddingVariants;
 
 export const ALL_WEDDING_VARIANT_KEYS: readonly WeddingVariantKey[] =
-  INVITATION_VARIANT_KEYS as readonly WeddingVariantKey[];
-
-const simpleThemeKey = INVITATION_THEME_METADATA_REGISTRY.find(
-  (theme) => theme.pathSuffix === '/simple'
-)?.key;
+  WEDDING_INVITATION_THEME_KEYS;
 
 export const SIMPLE_WEDDING_VARIANT_KEYS: readonly WeddingVariantKey[] =
-  simpleThemeKey
-    ? ([simpleThemeKey] as readonly WeddingVariantKey[])
-    : ([DEFAULT_INVITATION_THEME] as readonly WeddingVariantKey[]);
+  [BASE_WEDDING_THEME];
 
 export interface WeddingPageMetadataInput {
   title?: string;

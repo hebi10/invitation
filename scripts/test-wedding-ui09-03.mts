@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { renderWeddingSample, themes } from './wedding-ui-test-helpers.mts';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const component = read('src/components/sections/Guestbook/GuestbookThemed.tsx');
 const css = read('src/app/_components/public-invitations/wedding/WeddingBase.module.css');
-const scope = css.slice(css.indexOf('/* UI-09-03 —'));
-assert.ok(scope.length > 2500, 'Missing UI-09-03 wedding-only UI rules');
+const guestbook = ".page [data-wedding-section='guestbook']";
+const start = css.indexOf(guestbook + ' .formDisclosure {');
+const end = css.lastIndexOf(guestbook + ' :is(.pageButton, .pageNumber) {');
+assert.ok(start >= 0 && end > start, 'Guestbook controls missing');
+const scope = css.slice(start, end);
+for (const theme of themes) {
+  const html = await renderWeddingSample(theme);
+  assert.match(html, /<form[^>]*aria-busy="false"/);
+  assert.match(html, /<input[^>]*placeholder="이름"[^>]*required/);
+  assert.match(html, /<textarea[^>]*maxLength="500"[^>]*required/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*>메시지 남기기<\/button>/);
+}
 
 for (const selector of ['.formDisclosure', '.formSummary', '.formContainer', '.form', '.submitButton', '.refreshButton', '.pagination', '.pageInfo']) {
   assert.ok(scope.includes("[data-wedding-section='guestbook'] " + selector), 'Missing scoped control: ' + selector);

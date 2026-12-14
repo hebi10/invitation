@@ -18,6 +18,7 @@ import { getAvailableInvitationVariantKeys } from '@/lib/invitationVariants';
 import {
   DEFAULT_INVITATION_THEME,
   normalizeInvitationThemeKey,
+  WEDDING_INVITATION_THEME_KEYS,
 } from '@/lib/invitationThemes';
 import {
   DEFAULT_INVITATION_PRODUCT_TIER,
@@ -110,6 +111,7 @@ function getAvailableThemesForCustomerSummary(
   summary: EventSummaryRecord,
   config: InvitationPageSeed | null = null
 ) {
+  if (summary.eventType === 'wedding') return [...WEDDING_INVITATION_THEME_KEYS];
   const configAvailableThemes = getAvailableInvitationVariantKeys(config?.variants);
   const rawThemeKeys =
     configAvailableThemes.length > 0
@@ -139,7 +141,7 @@ function toCustomerOwnedEventSummary(
     title: summary.title,
     displayName: summary.displayName,
     published: summary.visibility?.published ?? summary.published,
-    defaultTheme: summary.defaultTheme,
+    defaultTheme: normalizeInvitationThemeKey(summary.defaultTheme),
     availableThemes: getAvailableThemesForCustomerSummary(summary, config),
     updatedAt: summary.lastSavedAt ?? summary.updatedAt,
     publicAccess: getInvitationPublicAccessState({

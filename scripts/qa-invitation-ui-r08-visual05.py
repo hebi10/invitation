@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UI-R08-VISUAL-05: isolated full-page and functional acceptance of five sold wedding themes.
+"""UI-R08-VISUAL-05: isolated full-page and functional acceptance of six wedding themes.
 
 All data is fictional. No production Firebase, payment, external maps, SMS, or guestbook writes.
 Browser evidence is not a physical-device or screen-reader certification.
@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("INVITATION_R08_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-r08-visual05")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 SIZES = ((320, 740), (360, 780), (390, 720), (430, 932), (768, 1024), (1440, 900))
 ORDER = ("invitation", "contact", "gallery", "ceremony", "schedule", "transport", "gift", "guestbook")
 SECTIONS = ("invitation", "contact", "gallery", "ceremony", "schedule", "transport", "gift", "guestbook")
@@ -29,7 +29,7 @@ MAP_PROVIDERS = ("네이버 지도", "카카오맵", "구글 지도")
 REPORT = {
     "task": "UI-R08-VISUAL-05",
     "head": os.environ.get("GITHUB_SHA", "unavailable"),
-    "design_reference": "Default wedding redesign and existing five-theme compatibility",
+    "design_reference": "Basic and five additional wedding designs from shared invitation data",
     "source": "local dev-only synthetic sample; real Next.js + Chromium",
     "physical_devices": False,
     "real_screen_reader": False,
@@ -107,26 +107,24 @@ def cover_check(main, theme, no_cover=False):
         img.wait_for(state="visible")
         assert img.evaluate("(el) => el.complete && el.naturalWidth > 0")
         assert "50%" in img.evaluate("(el) => getComputedStyle(el).objectPosition")
-    if theme == "classic-r" and frame.count():
-        assert cover.get_attribute("data-cover-position") == "bottom"
-        assert frame.locator("h1").count() == 1
-        assert frame.locator("[data-wedding-editorial-photo-meta]").count() == 1
-    if theme == "gyeol":
-        classic = cover.locator("[data-wedding-traditional-frame]")
-        assert classic.count() == 1
-        assert classic.get_attribute("data-wedding-traditional-frame") is not None
+    if theme != "simple":
         assert cover.get_attribute("data-cover-has-photo") == ("false" if no_cover else "true")
+    if theme == "hanji":
+        assert cover.get_by_text("혼인", exact=True).is_visible()
+    elif theme == "swiss" and frame.count():
+        assert cover.locator("h1").bounding_box()["y"] < frame.bounding_box()["y"]
+    elif theme == "magazine":
+        assert cover.get_by_text("THE WEDDING", exact=True).is_visible()
         if frame.count():
-            overlap = cover.evaluate("""(node) => {
-              const p = node.querySelector('[data-wedding-cover-frame]').getBoundingClientRect();
-              const f = node.querySelector('[data-wedding-traditional-frame]').getBoundingClientRect();
-              return Math.round((p.bottom - f.top) * 10) / 10;
-            }""")
-            assert overlap > 10, ("classic frame overlap", overlap)
-    if theme == "romantic" and frame.count():
-        assert cover.get_attribute("data-cover-position") == "bottom"
-    if theme == "emotional":
-        assert cover.locator('[class*="letterSprig"]').count() == 1
+            assert cover.get_attribute("data-cover-position") == "bottom"
+            assert frame.locator("h1").count() == 1 and "2027" in frame.inner_text()
+    elif theme == "garden" and frame.count():
+        assert frame.evaluate("el => getComputedStyle(el).borderTopLeftRadius") != "0px"
+    elif theme == "postcard":
+        stamp = cover.locator('[class*="postmark"]')
+        assert stamp.count() == (0 if no_cover else 2)
+        if stamp.count():
+            assert stamp.locator("b").all_text_contents() == ["2027.04.17"] * 2
     return cover
 
 def check_map_fallback(page, section):
@@ -134,7 +132,7 @@ def check_map_fallback(page, section):
     map_box.scroll_into_view_if_needed()
     map_box.get_by_text("지도를 불러오지 못했습니다.", exact=True).wait_for(state="visible")
     page.wait_for_function("""() => {
-      const frame = document.querySelector('main[data-design="simple"] [data-map-status="failed"] [class*="viewport"]');
+      const frame = document.querySelector('main[data-design] [data-map-status="failed"] [class*="viewport"]');
       const height = frame?.getBoundingClientRect().height;
       return height >= 67 && height <= 120;
     }""", timeout=10000)
@@ -159,49 +157,58 @@ def check_full(page, main, theme, width, row):
         "(nodes) => nodes.map(n => n.dataset.weddingSection)"
     )
     assert order == list(ORDER), ("section reading order", order)
-    for target in ("#wedding-info", "#wedding-location", "#wedding-gallery"):
-        assert main.locator('nav[aria-label="청첩장 바로가기"] a[href="' + target + '"]').count() == 1
-        assert main.locator(target).count() == 1
-    quick = main.locator('nav[aria-label="청첩장 바로가기"] a')
-    assert quick.count() == 3
-    assert all(quick.nth(i).locator('svg[aria-hidden="true"]').count() == 1 for i in range(3))
     hero = cover_check(main, theme)
+    quick = main.locator('nav[aria-label="청첩장 바로가기"] a')
+    if theme == "swiss":
+        summary = main.locator('section[aria-label="예식 요약"]')
+        assert summary.locator("dt").all_text_contents() == ["일시", "장소", "주차", "교통"]
+        directions = summary.locator('a[href="#wedding-location"]')
+        assert quick.count() == 0 and directions.is_visible()
+    else:
+        targets = ["#wedding-contact", "#wedding-location"]
+        if theme == "simple":
+            targets = ["#wedding-info", "#wedding-location", "#wedding-gallery"]
+        elif theme != "hanji":
+            targets.append("#wedding-guestbook")
+        assert quick.count() == len(targets)
+        for index, target in enumerate(targets):
+            link = quick.nth(index)
+            assert link.get_attribute("href") == target and main.locator(target).count() == 1
+            assert link.locator('[aria-hidden="true"]').count() >= 1
+        directions = quick.nth(1)
     if width == 390:
-        # Start at the invitation itself, below the fixture's sample notice.
         main.evaluate("(el) => el.scrollIntoView({ block: 'start', behavior: 'instant' })")
-        directions = main.get_by_role("navigation", name="청첩장 바로가기").get_by_role("link", name="오시는 길")
         for label, target in (
             ("names", hero.locator("h1")),
             ("date", hero.get_by_text("2027", exact=False).first),
-            ("time", hero.get_by_text("오후 2:00", exact=False)),
-            ("venue", hero.get_by_text("메종 가든", exact=False)),
+            ("time", hero.get_by_text("오후 2:00", exact=False).first),
+            ("venue", hero.get_by_text("메종 가든", exact=False).first),
             ("directions", directions),
         ):
             box = target.bounding_box()
-            assert box and 0 <= box["y"] and box["y"] + box["height"] <= page.viewport_size["height"], (
-                "outside first viewport", theme, label, box
-            )
+            assert box and box["height"] > 0 and box["width"] > 0, ("missing cover information", theme, label)
+            if theme == "simple":
+                assert 0 <= box["y"] and box["y"] + box["height"] <= page.viewport_size["height"], (
+                    "outside first viewport", theme, label, box
+                )
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     assert "2027" in ceremony.inner_text()
     assert ceremony.get_by_role("button", name="캘린더에 저장").count() == 1
-    calendar_disclosure = ceremony.locator("details")
-    if theme == "simple":
-        calendar = ceremony.locator(CALENDAR)
-        assert calendar.is_visible(), "The default design shows the event calendar inline"
-        assert calendar.locator('[aria-current="date"]').count() == 1
-        assert calendar.locator("time").count() == 1
-        assert calendar_disclosure.count() == 0
-    else:
-        assert "메종 가든" in ceremony.inner_text()
-        assert calendar_disclosure.count() == 1 and calendar_disclosure.get_attribute("open") is None
+    calendar = ceremony.locator(CALENDAR)
+    assert calendar.is_visible(), "calendar should be visible without expanding a disclosure"
+    assert calendar.locator('[aria-current="date"]').count() == 1
+    assert calendar.locator("time").count() == 1
+    assert ceremony.locator("details").count() == 0
     schedule = main.locator('[data-wedding-section="schedule"]')
     assert "메종 가든" in schedule.inner_text()
-    assert schedule.locator('[class*="venueCard"]' if theme == "simple" else '[class*="scheduleContent"]').count() == 1
-    if theme == "classic-r":
-        assert ceremony.evaluate("(el) => getComputedStyle(el).backgroundColor") == "rgb(25, 25, 23)"
-    if theme == "emotional":
-        assert ceremony.locator('[class*="gardenDate"]').count() >= 1
+    assert schedule.locator('[class*="venueCard"]').count() == 1
+    transport = main.locator('[data-wedding-section="transport"]')
+    assert transport.locator("details").count() == (1 if theme == "simple" else 0)
+    if theme != "simple":
+        assert transport.locator('[class*="storedSection"]').is_visible()
+    if theme == "magazine":
+        assert ceremony.locator('[class*="issueDate"]').inner_text() == "04.17"
 
     contact = main.locator('[data-wedding-section="contact"]')
     gift = main.locator('[data-wedding-section="gift"]')
@@ -219,15 +226,16 @@ def check_full(page, main, theme, width, row):
     closing = page.locator('[data-wedding-closing][data-theme="' + theme + '"]')
     assert closing.count() == 1
     if width >= 768:
-        canvas = 430 if theme == "simple" else 480
+        canvas = 430
         for frame in (main, closing):
             box = frame.bounding_box()
             assert box and abs(box["width"] - canvas) <= 2 and abs(box["x"] - (width - canvas) / 2) <= 2, box
     assert "이서준" in closing.inner_text() and "김하은" in closing.inner_text()
-    assert "감사" in closing.inner_text(), ("closing copy", theme)
-    if theme != "emotional":
-        assert "2027" in closing.inner_text(), ("wedding date omitted from closing", theme)
-    if theme == "romantic":
+    thanks = "감사" if theme in ("simple", "hanji") else "THANK YOU"
+    assert thanks in closing.inner_text(), ("closing copy", theme)
+    assert "2027" in closing.inner_text(), ("wedding date omitted from closing", theme)
+    if theme == "postcard":
+        assert "Always Together" in closing.inner_text()
         assert closing.locator("img").count() == 1, "final photo must match production renderer"
         closing.scroll_into_view_if_needed()
         page.wait_for_function("""() => {
@@ -236,34 +244,40 @@ def check_full(page, main, theme, width, row):
         }""", timeout=30000)
 
     gallery = main.locator('[data-wedding-section="gallery"]')
-    slider = gallery.locator('[data-gallery-variant="' + theme + '"]')
-    assert slider.count() == 1
-    assert slider.locator(".swiper-slide").count() >= 5
-    nav = slider.locator("[data-gallery-navigation]")
-    assert nav.count() == 1
-    assert nav.locator('[role="status"]').inner_text().strip() == "01 / 05"
-    assert nav.get_by_role("button", name="이전 사진").is_disabled()
-    assert nav.get_by_role("button", name="다음 사진").is_enabled()
+    gallery.scroll_into_view_if_needed()
     if theme == "simple":
+        slider = gallery.locator('[data-gallery-variant="simple"]')
+        assert slider.count() == 1 and slider.locator(".swiper-slide").count() == 5
+        nav = slider.locator("[data-gallery-navigation]")
+        assert nav.count() == 1
+        counter = nav.locator('[role="status"]')
+        assert counter.inner_text().strip() == "01 / 05"
+        assert nav.get_by_role("button", name="이전 사진").is_disabled()
+        assert nav.get_by_role("button", name="다음 사진").is_enabled()
         thumbnails = gallery.get_by_role("group", name="갤러리 사진 선택")
         assert thumbnails.get_by_role("button").count() == 3
         assert thumbnails.locator('[aria-current="true"]').count() == 1
-    if width == 390:
-        nav.get_by_role("button", name="다음 사진").click()
-        page.wait_for_function("""() =>
-          document.querySelector('[data-gallery-navigation] [role=status]')?.textContent?.trim() === '02 / 05'""")
-        nav.get_by_role("button", name="이전 사진").click()
-        page.wait_for_function("""() =>
-          document.querySelector('[data-gallery-navigation] [role=status]')?.textContent?.trim() === '01 / 05'""")
-        if theme == "simple":
-            thumbnails.get_by_role("button").nth(1).click()
-            page.wait_for_function("""() =>
-              document.querySelector('[data-gallery-navigation] [role=status]')?.textContent?.trim() === '02 / 05'""")
-            assert thumbnails.get_by_role("button").nth(1).get_attribute("aria-current") == "true"
-            thumbnails.get_by_role("button").first.click()
-            page.wait_for_function("""() =>
-              document.querySelector('[data-gallery-navigation] [role=status]')?.textContent?.trim() === '01 / 05'""")
+        if width == 390:
+            for button, index in (
+                (nav.get_by_role("button", name="다음 사진"), 2),
+                (nav.get_by_role("button", name="이전 사진"), 1),
+                (thumbnails.get_by_role("button").nth(1), 2),
+                (thumbnails.get_by_role("button").first, 1),
+            ):
+                button.click()
+                page.wait_for_function("""text =>
+                  document.querySelector('[data-gallery-navigation] [role=status]')?.textContent?.trim() === text""",
+                  arg=f"{index:02d} / 05", timeout=12000)
+                assert thumbnails.get_by_role("button").nth(index - 1).get_attribute("aria-current") == "true"
         trigger = gallery.locator('.swiper-slide-active button[aria-label*="크게 보기"]').first
+    else:
+        expected_count = {"hanji": 4, "swiss": 5, "magazine": 3, "garden": 4, "postcard": 4}[theme]
+        tiles = gallery.locator('[data-photo-position] button[aria-label*="크게 보기"]')
+        tiles.first.wait_for(state="visible", timeout=20000)
+        assert tiles.count() == expected_count, (theme, "overview size")
+        assert not gallery.locator('[data-gallery-navigation]').count()
+        trigger = tiles.first
+    if width == 390:
         trigger.scroll_into_view_if_needed()
         trigger.click()
         dialog = page.locator('[role="dialog"][aria-modal="true"]').last
@@ -278,11 +292,12 @@ def check_full(page, main, theme, width, row):
         contents = download.path().read_text(encoding="utf-8-sig")
         assert "BEGIN:VCALENDAR" in contents and "BEGIN:VEVENT" in contents
         row["ics_download"] = True
-        if theme != "simple":
-            calendar_disclosure.locator("summary").click()
-            assert calendar_disclosure.get_attribute("open") is not None
-            calendar_disclosure.locator("summary").click()
-            assert calendar_disclosure.get_attribute("open") is None
+        if theme == "simple":
+            details = transport.locator("details")
+            details.locator("summary").click()
+            assert details.get_attribute("open") is not None
+            details.locator("summary").click()
+            assert details.get_attribute("open") is None
         for item in gift.locator("details").all():
             item.locator("summary").click()
             assert item.get_attribute("open") is not None
@@ -303,9 +318,9 @@ def check_full(page, main, theme, width, row):
                                       selector='[data-wedding-section="' + section + '"]'))
         row["images"].append(save(page, theme + "-390-cover.png", selector="section[data-cover-position]"))
         row["images"].append(save(page, theme + "-390-closing.png", selector='[data-wedding-closing]'))
+    check_map_fallback(page, schedule)
+    row["map_sdk_status"] = "unavailable"
     if theme == "simple":
-        check_map_fallback(page, schedule)
-        row["map_sdk_status"] = "unavailable"
         # Full-page screenshots do not consistently trigger off-screen lazy images.
         gallery.get_by_role("group", name="갤러리 사진 선택").scroll_into_view_if_needed()
         page.wait_for_function("""() => {
@@ -314,6 +329,12 @@ def check_full(page, main, theme, width, row):
           const thumbnails = gallery?.querySelectorAll('[aria-label="갤러리 사진 선택"] img');
           return !!active?.closest('[data-gallery-photo-state="ready"]') && thumbnails?.length === 3
             && [active, ...thumbnails].every(image => image.complete && image.naturalWidth > 0);
+        }""", timeout=20000)
+    else:
+        gallery.scroll_into_view_if_needed()
+        page.wait_for_function("""() => {
+          const imgs = document.querySelectorAll('[data-photo-position] img');
+          return imgs.length > 0 && [...imgs].every(img => img.complete && img.naturalWidth > 0);
         }""", timeout=20000)
     page.evaluate("window.scrollTo(0, 0)")
     row["images"].append(save(page, theme + "-" + str(width) + "-full.png", full=True, stitch=theme == "simple"))
@@ -331,8 +352,7 @@ def check_variant(page, main, theme, variant, row):
             assert main.locator('[data-wedding-section="' + section + '"]').count() == 0
         assert main.locator('[data-wedding-section="ceremony"]').count() == 1
         assert main.locator(CALENDAR).count() == 0
-        if theme == "simple":
-            assert main.locator('[data-wedding-section="ceremony"] dl').count() == 1
+        assert main.locator('[data-wedding-section="ceremony"] dl').count() == 1
         assert main.locator('[data-wedding-section="schedule"]').count() == 1
     elif variant == "long":
         assert len(main.locator('[data-wedding-section="invitation"]').inner_text()) > 150
@@ -346,23 +366,27 @@ def check_variant(page, main, theme, variant, row):
         count = int(variant.split("-")[-1])
         assert main.locator('[data-wedding-section="gallery"]').count() == (1 if count else 0)
         quick = main.locator('nav[aria-label="청첩장 바로가기"] a[href="#wedding-gallery"]')
-        assert quick.count() == (1 if count else 0)
+        assert quick.count() == (1 if count and theme == "simple" else 0)
         if count:
             gallery = main.locator('[data-wedding-section="gallery"]')
-            slider = gallery.locator("[data-gallery-variant]")
-            assert slider.locator(".swiper-slide").count() == count
-            nav = gallery.locator("[data-gallery-navigation]")
-            assert nav.count() == (1 if count > 1 or (theme == "gyeol" and count == 1) else 0)
+            gallery.scroll_into_view_if_needed()
+            gallery.locator('button[aria-label*="크게 보기"]').first.wait_for(state="visible")
+            if theme == "simple":
+                assert gallery.locator(".swiper-slide").count() == count
+                assert gallery.locator("[data-gallery-navigation]").count() == (1 if count > 1 else 0)
+            else:
+                slots = {"hanji": 4, "swiss": 6, "magazine": 3, "garden": 4, "postcard": 4}
+                assert gallery.locator("[data-photo-position]").count() == min(count, slots[theme])
+                assert gallery.locator("[data-gallery-navigation]").count() == 0
     row["images"].append(save(page, theme + "-" + str(row["width"]) + "-" + variant + ".png", full=True))
 
 def check_zoom(page, main, theme, row):
     page.evaluate("""() => {
-      for (const el of document.querySelectorAll(
+      const nodes = [...document.querySelectorAll(
         'main[data-design] :is(h1,h2,h3,p,a,button,summary,li,span,strong,dt,dd,address)'
-      )) {
-        const original = parseFloat(getComputedStyle(el).fontSize);
-        if (Number.isFinite(original)) el.style.fontSize = (original * 2) + 'px';
-      }
+      )];
+      const sizes = nodes.map(el => parseFloat(getComputedStyle(el).fontSize));
+      nodes.forEach((el, i) => { el.style.fontSize = (sizes[i] * 2) + 'px'; });
     }""")
     assert main.locator("h1").count() == 1
     assert main.locator('[data-wedding-section="gift"] details').count() == 2
@@ -372,10 +396,10 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
     try:
         cases = [(theme, w, h, "full") for theme in THEMES for w, h in SIZES]
-        cases += [("simple", 375, 812, variant) for variant in ("full", "no-photos")]
+        cases += [(theme, 375, 812, variant) for theme in THEMES for variant in ("full", "no-photos")]
         cases += [(theme, 390, 844, variant) for theme in THEMES
                   for variant in ("groom", "bride", "empty", "long", "no-cover")]
-        cases += [(theme, 390, 844, "gallery-" + str(n)) for theme in THEMES for n in (0, 1, 2, 3)]
+        cases += [(theme, 390, 844, "gallery-" + str(n)) for theme in THEMES for n in (0, 1, 2, 3, 4, 6, 18)]
         cases += [(theme, 390, 844, "text200") for theme in THEMES]
         for theme, width, height, variant in cases:
             context = browser.new_context(
@@ -392,9 +416,9 @@ with sync_playwright() as playwright:
             case = {"theme": theme, "width": width, "variant": variant,
                     "passed": False, "images": [], "ics_download": False}
             try:
-                params = {"qaTheme": theme, "qaUI07": "1", "qaUI07Case": "full",
+                params = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
                           "qaUI07Map": "off", "embed": "1"}
-                if theme == "simple" and variant == "full":
+                if variant == "full":
                     params["qaUI07Map"] = "coordinates"
                 elif variant in ("groom", "bride", "empty", "long"):
                     params["qaUI07Case"] = variant

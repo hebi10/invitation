@@ -19,7 +19,7 @@ BASE = os.environ.get("INVITATION_UI07C_BASE", "http://127.0.0.1:3000").rstrip("
 OUT = Path("artifacts/ui-07-c")
 OUT.mkdir(parents=True, exist_ok=True)
 
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = ((320, 740), (390, 844), (1440, 900))
 CASES = ("full", "groom", "bride", "empty", "long")
 REPORT = {
@@ -60,11 +60,9 @@ def inspect_case(page, theme, width, variant, doubled, record):
     page.add_style_tag(content="nextjs-portal { display:none !important; }")
     if doubled:
         page.evaluate("""() => {
-          document.querySelectorAll('main[data-design] :is(h1,h2,h3,p,a,button,summary,li,span,strong,dt,dd)')
-            .forEach(node => {
-              const size = parseFloat(getComputedStyle(node).fontSize);
-              if (Number.isFinite(size)) node.style.fontSize = (size * 2) + 'px';
-            });
+          const nodes = [...document.querySelectorAll('main[data-design] :is(h1,h2,h3,p,a,button,summary,li,span,strong,dt,dd)')];
+          const sizes = nodes.map(el => parseFloat(getComputedStyle(el).fontSize));
+          nodes.forEach((node, i) => { node.style.fontSize = (sizes[i] * 2) + 'px'; });
         }""")
 
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"), "horizontal scroll"
@@ -87,7 +85,10 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert labels == expected_names, (labels, expected_names)
         assert contact.locator('[class*="contactSide"]').count() == expected_groups, "side label repeated on every row"
         phone_buttons = contact.locator('a[href^="tel:"], a[href^="sms:"]')
-        assert phone_buttons.count() >= expected_groups * 2
+        expected_actions = {"bride": 2, "groom": 4}.get(variant, 6)
+        assert phone_buttons.count() == expected_actions, (theme, variant, phone_buttons.count())
+        if theme == "hanji" and variant != "bride":
+            assert "아버지" in phone_buttons.first.get_attribute("aria-label"), "한지형은 혼주 연락처 우선"
         for i in range(phone_buttons.count()):
             item = phone_buttons.nth(i)
             name = item.get_attribute("aria-label") or ""
@@ -108,69 +109,37 @@ def inspect_case(page, theme, width, variant, doubled, record):
     assert description_id, "ICS description not announced to screen readers"
     assert page.evaluate("(id) => document.getElementById(id)?.textContent?.trim()", description_id) == "일정 파일(.ics) 다운로드"
     assert save.bounding_box()["height"] >= 71.5, "ICS action min 72px"
-    disclosure = ceremony.locator("details")
     calendar = ceremony.locator('[data-public-invitation-feature="calendar-countdown"]')
     assert calendar.count() == (0 if variant == "empty" else 1), "inline calendar conditional rendering"
-    assert disclosure.count() == (0 if variant == "empty" or theme == "simple" else 1)
-    if theme == "simple" and variant != "empty":
+    assert ceremony.locator("details").count() == 0, "calendar must not require disclosure"
+    if variant != "empty":
         assert calendar.is_visible()
         assert calendar.locator('[aria-current="date"]').count() == 1
         if width in (390, 1440) and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "calendar-inline", ceremony))
-    if theme == "classic-r":
-        appearance = page.evaluate("""() => {
-          const panel = document.querySelector('main[data-design="classic-r"] [data-wedding-section="ceremony"]');
-          if (!panel) return null;
-          const nodes = {
-            heading: panel.querySelector('h2'),
-            date: panel.querySelector('[class*="photoDate"] strong'),
-            venue: panel.querySelector('[class*="venueName"]'),
-            icsButton: panel.querySelector('button'),
-            icsHint: panel.querySelector('button [class*="buttonHint"]'),
-            calendarSummary: panel.querySelector('details > summary'),
-            calendarTitle: panel.querySelector('details > summary [class*="summaryTitle"]'),
-            calendarDescription: panel.querySelector('details > summary [class*="summaryDescription"]'),
-          };
-          const colors = Object.fromEntries(Object.entries(nodes)
-            .filter(([, node]) => node)
-            .map(([name, node]) => [name, getComputedStyle(node).color]));
-          const heading = nodes.heading;
-          if (heading) {
-            colors.headingNumber = getComputedStyle(heading, '::before').color;
-            colors.headingLabel = getComputedStyle(heading, '::after').color;
+    # Contrast uses the nearest painted background, including the garden and magazine panels.
+    appearance = ceremony.evaluate("""panel => {
+      const nodes = {
+        heading: panel.querySelector('h2'),
+        action: panel.querySelector('button [class*="buttonTitle"]'),
+        hint: panel.querySelector('button [class*="buttonHint"]'),
+        date: panel.querySelector('[aria-current="date"], dd'),
+      };
+      return Object.fromEntries(Object.entries(nodes).map(([key, node]) => {
+        if (!node) return [key, null];
+        for (let current = node; current; current = current.parentElement) {
+          const bg = getComputedStyle(current).backgroundColor;
+          if (bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
+            return [key, [getComputedStyle(node).color, bg]];
           }
-          return { background: getComputedStyle(panel).backgroundColor, colors };
-        }""")
-        assert appearance, "modern ceremony panel missing"
-        assert appearance["background"] == "rgb(25, 25, 23)", (
-            "modern ceremony dark background regression", appearance["background"])
-        required = {"heading", "date", "venue", "icsButton", "icsHint", "headingNumber", "headingLabel"}
-        if variant != "empty":
-            required |= {"calendarSummary", "calendarTitle", "calendarDescription"}
-        assert required.issubset(appearance["colors"]), (
-            "modern ceremony expected text missing", sorted(required - appearance["colors"].keys()))
-        ratios = {name: wcag_contrast(appearance["background"], color)
-                  for name, color in appearance["colors"].items()}
-        assert all(ratio >= 4.5 for ratio in ratios.values()), (
-            "modern ceremony WCAG AA contrast 4.5:1", ratios)
-        record["modern_ceremony"] = {
-            "background": appearance["background"], "contrast_ratios": ratios}
-        if width == 390 and variant == "full" and not doubled:
-            record["shots"].append(capture(page, theme, width, variant, "modern-dark-panel", ceremony))
-
-    if disclosure.count():
-        inline = disclosure.locator("summary")
-        assert "이 페이지에서 달력 확인" in inline.inner_text()
-        assert inline.bounding_box()["height"] >= 71.5, "inline calendar min 72px"
-        assert not calendar.is_visible()
-        inline.focus()
-        page.keyboard.press("Enter")
-        assert disclosure.get_attribute("open") is not None, "Enter did not expand inline calendar"
-        assert calendar.is_visible()
-        if width in (390, 1440) and not doubled:
-            record["shots"].append(capture(page, theme, width, variant, "calendar-open", ceremony))
-        page.keyboard.press("Space")
-        assert disclosure.get_attribute("open") is None, "Space did not collapse inline calendar"
+        }
+        return [key, null];
+      }));
+    }""")
+    assert all(appearance.values()), ("calendar text or background missing", theme, appearance)
+    ratios = {name: wcag_contrast(*pair) for name, pair in appearance.items()}
+    assert all(ratio >= 4.5 for ratio in ratios.values()), ("calendar contrast", theme, ratios)
+    record["calendar_contrast"] = ratios
 
     if variant == "full" and width == 390 and not doubled:
         with page.expect_download(timeout=15000) as download_info:
@@ -187,7 +156,7 @@ def inspect_case(page, theme, width, variant, doubled, record):
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"), "overflow after interaction"
     if width >= 1440 and not doubled:
         panel = main.bounding_box()
-        main_width = 430 if theme == "simple" else 480
+        main_width = 430
         assert panel and abs(panel["width"] - main_width) <= 2, "Unexpected wedding canvas width"
         assert abs(panel["x"] - (width - main_width) / 2) <= 2, "wedding canvas not centered"
 
@@ -209,7 +178,7 @@ with sync_playwright() as playwright:
             record = {"theme": theme, "width": width, "variant": variant, "text_200": doubled,
                       "passed": False, "shots": [], "ics_checked": False}
             try:
-                query = urlencode({"qaTheme": theme, "qaUI07": "1", "qaUI07Case": variant, "embed": "1"})
+                query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Case": variant, "embed": "1"})
                 response = page.goto(f"{BASE}/sample-invitation/?{query}",
                                      wait_until="domcontentloaded", timeout=90000)
                 assert response and response.status == 200, "fixture HTTP 200"

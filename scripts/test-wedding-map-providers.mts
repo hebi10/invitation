@@ -58,7 +58,7 @@ const state = read('apps/mobile/src/features/manage/shared.ts');
 const save = read('apps/mobile/src/features/manage/buildConfigFromForm.ts');
 const types = read('src/types/invitationPage.ts');
 const androidTypes = read('apps/mobile/src/types/mobileInvitation.ts');
-const publicMap = read('src/app/_components/public-invitations/wedding/gyeol/LocationMap.tsx');
+const publicMap = read('src/app/_components/public-invitations/wedding/LocationMap.tsx');
 const previewRoute = read('src/app/sample-invitation/page.tsx');
 const previewState = read('src/app/sample-invitation/SampleInvitation.tsx');
 for (const [source, pattern] of [

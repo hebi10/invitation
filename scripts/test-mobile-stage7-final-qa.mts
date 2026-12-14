@@ -175,7 +175,8 @@ const manage = read('apps/mobile/src/features/screens/manage.tsx');
 assert.match(manage, /onClose=\{\(\) => void handleCloseEditorModal\(\)\}/);
 assert.match(manage, /onSetIntroPresetId=\{invitationForm\.setIntroPresetId\}/,
   'Mobile editor must save the selected GIF without changing legacy introStyle');
-assert.match(manage, /onKakaoShare=\{handleOpenKakaoShare\}/);
+assert.match(manage, /<InvitationDesignModal/);
+assert.match(manage, /handleShare\(previewLinkTargetCard, \{ kind, theme: selectedTheme \}\)/);
 assert.doesNotMatch(manage, /onPurchase=\{\(\) => void handlePurchaseExtension\(\)\}/);
 assert.match(manage, /onRecoverPendingPurchase=\{openExtensionModal\}/);
 assert.match(manage, /onRecover=\{\(\) => void handleRecoverExtension\(\)\}/);

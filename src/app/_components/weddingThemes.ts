@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import {
   getInvitationThemeDefinition,
   INVITATION_THEME_KEYS,
+  type LegacyWeddingThemeKey,
   type InvitationThemeKey,
 } from '@/lib/invitationThemes';
 import type { InvitationPage } from '@/types/invitationPage';
@@ -12,6 +13,7 @@ export type WeddingThemeKey = InvitationThemeKey;
 export interface WeddingInvitationRouteOptions {
   slug: string;
   theme: WeddingThemeKey;
+  legacyWeddingTheme?: LegacyWeddingThemeKey;
   initialPageConfig?: InvitationPage | null;
   initialBlockMessage?: string | null;
   loadingDelay?: number;
@@ -64,18 +66,18 @@ const resolveShareDescription = (pageConfig: InvitationPage) =>
 
 export const WEDDING_SHARE_PALETTES: Record<string, { paper: string; ink: string; line: string }> = {
   'simple': { paper: '#faf9f6', ink: '#282725', line: '#e6e2dc' },
-  'classic-r': { paper: '#ffffff', ink: '#252523', line: '#d9d9d4' },
-  'romantic': { paper: '#faf8f4', ink: '#2c2925', line: '#ddd7ce' },
-  'gyeol': { paper: '#f6f0e5', ink: '#302b26', line: '#d8c8b4' },
-  'emotional': { paper: '#faf9f5', ink: '#2f342d', line: '#cfd5c8' },
-  vow: { paper: '#fcfbf7', ink: '#292722', line: '#aaa49a' },
+  hanji: { paper: '#f6f0e4', ink: '#4a2525', line: '#aa9063' },
+  swiss: { paper: '#ffffff', ink: '#0f172a', line: '#cdd4de' },
+  magazine: { paper: '#111111', ink: '#ffffff', line: '#868686' },
+  garden: { paper: '#f3f5f0', ink: '#334e3d', line: '#a7b6a8' },
+  postcard: { paper: '#f8efe9', ink: '#824446', line: '#bf9990' },
 };
 
 export function getWeddingShareContainer(theme: string) {
   const palette = WEDDING_SHARE_PALETTES[theme];
   if (!palette) return undefined;
   return { style: {
-    backgroundColor: palette.paper, width: 'min(100%, 480px)', margin: '0 auto',
+    backgroundColor: palette.paper, width: 'min(100%, 430px)', margin: '0 auto',
     display: 'flow-root',
     padding: '0 30px 32px', boxSizing: 'border-box',
     '--share-paper': palette.paper, '--share-ink': palette.ink, '--share-line': palette.line,
@@ -100,5 +102,5 @@ const themeDefinitions = INVITATION_THEME_KEYS.reduce<
 }, {} as Record<WeddingThemeKey, WeddingThemeDefinition>);
 
 export function getWeddingThemeDefinition(theme: WeddingThemeKey) {
-  return themeDefinitions[theme];
+  return themeDefinitions[theme] ?? themeDefinitions.simple;
 }

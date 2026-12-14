@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("INVITATION_LOCAL_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-a06")
 OUT.mkdir(parents=True, exist_ok=True)
-THEMES = ("simple", "classic-r", "romantic", "gyeol", "emotional")
+THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = {
     "mobile320": (320, 740, 2),
     "mobile390": (390, 844, 2),
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
                 }
                 try:
                     response = page.goto(
-                        f"{BASE}/sample-invitation/?qaTheme={theme}&qaUI07=1&embed=1",
+                        f"{BASE}/sample-invitation/?theme={theme}&qaUI07=1&embed=1",
                         wait_until="domcontentloaded", timeout=90000,
                     )
                     assert response is not None and response.status == 200
@@ -101,17 +101,18 @@ with sync_playwright() as pw:
                       const guideSummary = transport?.querySelector('[class*="guideSummary"]');
                       const disclosure = transport?.querySelector('details');
                       const c = getComputedStyle(gift);
-                      const t = getComputedStyle(disclosure);
-                      const summary = getComputedStyle(disclosure.querySelector('summary'));
+                      const summary = disclosure ? getComputedStyle(disclosure.querySelector('summary')) : null;
+                      const guide = transport?.querySelector('[class*="storedSection"]');
                       const m = main.getBoundingClientRect();
                       return {
                         sectionOrder: [...main.querySelectorAll('[data-wedding-section]')]
                           .map(el => el.getAttribute('data-wedding-section')),
                         hasOverflow: document.documentElement.scrollWidth > innerWidth + 1,
                         mainWidth: m.width, mainLeft: m.left,
-                        transportBackground: t.backgroundColor,
-                        transportSummaryBackground: summary.backgroundColor,
-                        transportSummaryBorder: summary.borderTopWidth,
+                        guideVisible: !!guide?.getClientRects().length,
+                        transportCollapsed: !!disclosure && !disclosure.open,
+                        transportSummaryBackground: summary?.backgroundColor,
+                        transportSummaryBorder: summary?.borderTopWidth,
                         transportSummaryBeforeDetails: !!guideSummary &&
                           !!disclosure && Boolean(guideSummary.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
                         accountCount: section('gift')?.querySelectorAll('details').length,
@@ -119,7 +120,7 @@ with sync_playwright() as pw:
                         accountCardBorders: accountSummaries.map(summary => getComputedStyle(summary).borderTopWidth),
                         accountSurface: c.backgroundColor,
                         contactSummary: section('contact')?.querySelector('summary')?.textContent?.trim(),
-                        calendarSummary: section('ceremony')?.querySelector('details > summary')?.textContent?.trim(),
+                        eventDays: section('ceremony')?.querySelectorAll('[aria-current="date"]').length,
                         inlineCalendar: !!section('ceremony')?.querySelector('[data-wedding-base-calendar]')?.getClientRects().length,
                         panelPadding: getComputedStyle(main).getPropertyValue('--ui07-panel-padding-inline').trim(),
                       }
@@ -129,27 +130,18 @@ with sync_playwright() as pw:
                     assert not data["hasOverflow"], data
                     assert data["accountCount"] == 2, data
                     assert "신랑측·신부측 연락처 확인" in data["contactSummary"], data
+                    assert data["inlineCalendar"] and data["eventDays"] == 1, data
                     if theme == "simple":
-                        assert data["inlineCalendar"], data
-                    else:
-                        assert "이 페이지에서 달력 확인" in data["calendarSummary"], data
-                    assert data["transportSummaryBeforeDetails"], data
-                    if theme == "simple":
+                        assert data["transportCollapsed"] and data["transportSummaryBeforeDetails"], data
                         assert data["transportSummaryBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
                         assert data["transportSummaryBorder"] == "1px", data
-                    else:
-                        assert data["transportBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
-                    if theme == "gyeol":
-                        assert all(b == "0px" for b in data["accountBorder"]), data
-                        assert data["accountSurface"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
-                    elif theme == "simple":
                         assert set(data["accountBorder"]) == {"0px"}, data
-                        assert data["accountCardBorders"] == ["1px", "1px"], data
                     else:
-                        assert all(b == "1px" for b in data["accountBorder"]), data
+                        assert data["guideVisible"] and not data["transportCollapsed"], data
+                    assert data["accountCardBorders"] == (["2px", "2px"] if theme == "hanji" else ["1px", "1px"]), data
                     assert data["panelPadding"] == ("16px" if width <= 359 else "20px"), data
                     if width >= 768:
-                        main_width = 430 if theme == "simple" else 480
+                        main_width = 430
                         assert abs(data["mainWidth"] - main_width) <= 2, data
                         assert abs(data["mainLeft"] - (width - main_width) / 2) <= 2, data
 
@@ -160,13 +152,12 @@ with sync_playwright() as pw:
                         record["screenshots"].append(snapshot(page, theme, screen, full=True))
                         selectors = (
                             '[data-wedding-section="contact"] > summary',
-                            '[data-wedding-section="ceremony"] details > summary',
                             '[data-wedding-section="transport"] details > summary',
                             '[data-wedding-section="gift"] details > summary',
                             '[data-wedding-section="guestbook"] details > summary',
                         )
                         for selector in selectors:
-                            if theme == "simple" and selector == selectors[1]:
+                            if theme != "simple" and selector == selectors[1]:
                                 continue
                             check_disclosure_keyboard(page, selector)
                             record["disclosure_tests"] += 1

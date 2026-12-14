@@ -34,11 +34,11 @@ import { DUMMY_EVENT_SEEDS } from './seed-dummy-events.mts';
 
 const expectedWeddingThemes = [
   'simple',
-  'classic-r',
-  'romantic',
-  'gyeol',
-  'emotional',
-  'vow',
+  'hanji',
+  'swiss',
+  'magazine',
+  'garden',
+  'postcard',
 ] as const;
 
 assert.deepEqual(
@@ -55,19 +55,28 @@ assert.deepEqual(getPageCategoryPreviewLinks('invitation', {
 }).map((link) => link.key), expectedWeddingThemes);
 assert.deepEqual(getPageCategoryPreviewLinks('invitation', {
   slug: 'new-wedding', eventType: 'wedding', weddingDesignAccess: 'base-only',
-}).map((link) => link.path), ['/new-wedding/simple']);
+}).map((link) => link.path), expectedWeddingThemes.map(theme => `/new-wedding/${theme}`));
 assert.deepEqual(getEventPreviewLinks({
   slug: 'new-wedding', eventType: 'wedding', weddingDesignAccess: 'base-only',
   availableThemes: ['simple', 'gyeol'], defaultTheme: 'gyeol',
-}).map(({ path, isDefault }) => ({ path, isDefault })), [
-  { path: '/new-wedding/simple', isDefault: true },
-]);
+}).map(({ path, isDefault }) => ({ path, isDefault })), expectedWeddingThemes.map(theme => ({
+  path: `/new-wedding/${theme}`, isDefault: theme === 'simple',
+})));
+
+const weddingLabels = ['기본형', '전통 한지', '스위스 포멀', '다크 매거진', '가든 보태니컬', '빈티지 엽서'];
+assert.deepEqual(SHORTCUT_ITEMS.map((item) => item.label), weddingLabels);
+for (const [index, theme] of expectedWeddingThemes.entries()) {
+  const definition = getInvitationThemeDefinition(theme);
+  assert.equal(definition.label, weddingLabels[index]);
+  assert.equal(definition.adminLabel, weddingLabels[index]);
+  assert.equal(definition.variantLabel, weddingLabels[index]);
+  assert.ok(definition.wizardDescription.trim());
+  assert.ok(definition.preview.description.trim());
+  assert.equal(definition.pathSuffix, `/${theme}`);
+}
 
 const expectedInvitationThemeMetadata = [
-  ['emotional', '내추럴형', '은은한 초록빛과 식물 장식, 편안한 여백으로 두 사람의 시작을 전하는 청첩장입니다.', '/emotional'],
-  ['romantic', '포토형', '따뜻한 색감과 큰 사진, 앨범처럼 이어지는 갤러리로 두 사람의 순간을 담은 청첩장입니다.', '/romantic'],
   ['simple', '기본형', '이름과 예식 일정, 장소를 간결하게 정리한 기본 청첩장입니다.', '/simple'],
-  ['classic-r', '모던형', '흑백 대비와 단정한 고딕 글씨, 또렷한 제목과 여백으로 잡지처럼 구성한 청첩장입니다.', '/classic-r'],
   ['first-birthday-pink', '퍼스트 챕터', '아이 이름·날짜·성장 한 장면을 기록하는 첫 돌입니다.', '/first-birthday-pink'],
   ['first-birthday-mint', '새벽 챕터', '차분한 여백과 날짜 기록 중심의 첫 돌입니다.', '/first-birthday-mint'],
   ['birthday-minimal', '파티 노트', '일정·장소·연락처를 우선하는 생일 파티 메모입니다.', '/birthday-minimal'],
@@ -100,20 +109,6 @@ for (const [theme, label, description, pathSuffix] of expectedInvitationThemeMet
   );
   assert.equal(definition.pathSuffix, pathSuffix, `${theme} must preserve its public path suffix`);
 }
-
-const gyeolThemeDefinition = getInvitationThemeDefinition('gyeol');
-assert.equal(gyeolThemeDefinition.label, '클래식형');
-assert.equal(gyeolThemeDefinition.adminLabel, '클래식형');
-assert.equal(gyeolThemeDefinition.variantLabel, '클래식형');
-assert.equal(
-  gyeolThemeDefinition.wizardDescription,
-  '크림색 바탕과 명조 글씨, 섬세한 장식으로 예식의 격식을 담은 청첩장입니다.'
-);
-assert.equal(
-  gyeolThemeDefinition.preview.description,
-  '크림색 바탕과 명조 글씨, 섬세한 장식으로 예식의 격식을 담은 청첩장입니다.'
-);
-assert.equal(gyeolThemeDefinition.pathSuffix, '/gyeol');
 
 assert.deepEqual(BIRTHDAY_THEME_META['birthday-minimal'], {
   label: '파티 노트',
@@ -201,18 +196,15 @@ assert.deepEqual(
   ]
 );
 
-const gyeolPreview = {
-  label: '클래식형',
-  path: '/kim-shinlang-na-sinbu/gyeol',
-};
 assert.deepEqual(
   getEventPreviewLinks({
     slug: 'kim-shinlang-na-sinbu',
     eventType: 'wedding',
     availableThemes: ['gyeol'],
-    defaultTheme: 'gyeol',
-  }).filter(({ theme }) => theme === 'gyeol').map(({ label, path }) => ({ label, path })),
-  [gyeolPreview]
+    defaultTheme: 'hanji',
+    weddingDesignAccess: 'base-only',
+  }).filter(({ isDefault }) => isDefault).map(({ label, path }) => ({ label, path })),
+  [{ label: '전통 한지', path: '/kim-shinlang-na-sinbu/hanji' }]
 );
 assert.deepEqual(
   getEventPreviewLinks({ slug: 'single', eventType: 'wedding', availableThemes: ['gyeol'] }).map(({ theme }) => theme),
@@ -225,30 +217,13 @@ const previewProductTiers: InvitationThemePreviewProductTier[] = [
   'deluxe',
   'premium',
 ];
-const expectedWeddingPreviewSamplePaths: Array<
-  [InvitationThemeKey, InvitationThemePreviewProductTier, string]
-> = [
-  ['emotional', 'standard', '/kim-taehyun-choi-yuna/emotional/'],
-  ['emotional', 'deluxe', '/lee-junho-park-somin/emotional/'],
-  ['emotional', 'premium', '/shin-minje-kim-hyunji/emotional/'],
-  ['romantic', 'standard', '/kim-taehyun-choi-yuna/romantic/'],
-  ['romantic', 'deluxe', '/lee-junho-park-somin/romantic/'],
-  ['romantic', 'premium', '/shin-minje-kim-hyunji/romantic/'],
-  ['gyeol', 'standard', '/kim-taehyun-choi-yuna/gyeol/'],
-  ['gyeol', 'deluxe', '/lee-junho-park-somin/gyeol/'],
-  ['gyeol', 'premium', '/shin-minje-kim-hyunji/gyeol/'],
-  ['simple', 'standard', '/kim-taehyun-choi-yuna/simple/'],
-  ['simple', 'deluxe', '/lee-junho-park-somin/simple/'],
-  ['simple', 'premium', '/shin-minje-kim-hyunji/simple/'],
-  ['classic-r', 'standard', '/kim-taehyun-choi-yuna/classic-r/'],
-  ['classic-r', 'deluxe', '/lee-junho-park-somin/classic-r/'],
-  ['classic-r', 'premium', '/shin-minje-kim-hyunji/classic-r/'],
-];
-
-for (const [theme, productTier, expectedPath] of expectedWeddingPreviewSamplePaths) {
-  const sampleUrl = getInvitationThemePreviewSampleUrl(theme, productTier);
-  assert.ok(sampleUrl, `${theme} should have a ${productTier} sample URL`);
-  assert.equal(new URL(sampleUrl).pathname, expectedPath);
+for (const theme of expectedWeddingThemes) {
+  for (const productTier of previewProductTiers) {
+    const sampleUrl = getInvitationThemePreviewSampleUrl(theme, productTier);
+    assert.ok(sampleUrl, `${theme} should have a ${productTier} sample URL`);
+    const sample = new URL(sampleUrl);
+    assert.equal(sample.pathname + sample.search, `/sample-invitation/?theme=${theme}`);
+  }
 }
 
 const expectedPreviewSamplePaths: Array<[InvitationThemeKey, string]> = [
@@ -288,7 +263,7 @@ for (const [theme, expectedPath] of expectedPreviewSamplePaths) {
 
 for (const theme of expectedWeddingThemes) {
   assert.deepEqual(getInvitationThemeSalesPolicy(theme), {
-    isDefault: theme === 'emotional',
+    isDefault: theme === 'simple',
     canBeDefault: true,
     isSelectableAtCreation: theme === 'simple',
     isPurchasable: theme === 'simple',
@@ -352,7 +327,7 @@ function getFreshThemePreviewUrl(publicSiteUrl?: string) {
       scriptPath,
       [
         `import { getInvitationThemePreviewSampleUrl } from '${invitationThemesModuleUrl}';`,
-        "console.log(getInvitationThemePreviewSampleUrl('emotional', 'standard'));",
+        "console.log(getInvitationThemePreviewSampleUrl('hanji', 'standard'));",
       ].join('\n'),
       'utf8'
     );
@@ -405,7 +380,7 @@ withPublicSiteUrl('https://preview.msgnote.kr/custom-path/', () => {
   assert.equal(getPublicSiteUrl().origin, 'https://preview.msgnote.kr');
   assert.equal(
     getFreshThemePreviewUrl(process.env.NEXT_PUBLIC_SITE_URL),
-    'https://preview.msgnote.kr/kim-taehyun-choi-yuna/emotional/'
+    'https://preview.msgnote.kr/sample-invitation/?theme=hanji'
   );
 });
 
@@ -413,7 +388,7 @@ withPublicSiteUrl(undefined, () => {
   assert.equal(getPublicSiteUrl().toString(), `${DEFAULT_PUBLIC_SITE_URL}/`);
   assert.equal(
     getFreshThemePreviewUrl(),
-    'https://invite.msgnote.kr/kim-taehyun-choi-yuna/emotional/'
+    'https://invite.msgnote.kr/sample-invitation/?theme=hanji'
   );
 });
 

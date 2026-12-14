@@ -3,6 +3,7 @@ import { getCustomerEventPresentation } from '@/lib/customerEventPresentation';
 import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
 import {
   deleteCustomerEventGuestbookComment,
+  getCustomerEventOwnershipStatus,
   listCustomerEventGuestbookComments,
   listOwnedCustomerEvents,
   updateCustomerEventGuestbookCommentStatus,
@@ -15,6 +16,7 @@ import type { DemoExperienceStoredEvent } from '@/types/demoExperience';
 
 export interface CustomerDataGateway {
   listEvents(ownerUid: string): Promise<CustomerOwnedEventSummary[]>;
+  getOwnership?: typeof getCustomerEventOwnershipStatus;
   getWallet(ownerUid: string): Promise<CustomerWalletSummary>;
   listComments(slug: string): Promise<CustomerEventGuestbookComment[]>;
   deleteComment(slug: string, commentId: string): Promise<void>;
@@ -23,6 +25,7 @@ export interface CustomerDataGateway {
 
 export const productionCustomerDataGateway: CustomerDataGateway = {
   listEvents: listOwnedCustomerEvents,
+  getOwnership: getCustomerEventOwnershipStatus,
   getWallet: getCustomerWalletSnapshot,
   listComments: listCustomerEventGuestbookComments,
   deleteComment: deleteCustomerEventGuestbookComment,

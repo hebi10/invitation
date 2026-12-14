@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
-import { getInvitationThemeLabel, type WeddingDesignAccess } from '@/lib/invitationThemes';
+import { getInvitationThemeLabel } from '@/lib/invitationThemes';
 import { getWeddingPreviewThemeKeys, isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
 import { normalizeWeddingIntroStyle, WEDDING_INTRO_OPTIONS, type WeddingIntroStyle } from '@/lib/weddingIntro';
 import { isPreviewStep, previewSections, type PreviewStep } from '../wizard-preview/previewSections';
@@ -10,18 +10,17 @@ import styles from './WeddingWizardPreview.module.css';
 
 export type WeddingIntroPreview = { style: Exclude<WeddingIntroStyle, 'none'> };
 
-export default function WeddingWizardPreview({ formState, theme: selectedTheme, weddingDesignAccess = formState.weddingDesignAccess, activeStepKey = 'basic', introPreview = null, showSampleCover = true, onThemeChange }: {
+const availableThemes = getWeddingPreviewThemeKeys();
+
+export default function WeddingWizardPreview({ formState, theme: selectedTheme, activeStepKey = 'basic', introPreview = null, showSampleCover = true, onThemeChange }: {
   formState: InvitationPageSeed;
-  theme: InvitationThemeKey;
-  weddingDesignAccess?: WeddingDesignAccess;
+  theme?: InvitationThemeKey;
   activeStepKey?: PreviewStep;
   introPreview?: WeddingIntroPreview | null;
   showSampleCover?: boolean;
   onThemeChange?: (theme: InvitationThemeKey) => void;
 }) {
-  const availableThemes = getWeddingPreviewThemeKeys(weddingDesignAccess);
-  const theme = availableThemes.length === 1 ? availableThemes[0] : selectedTheme;
-  const changeTheme = availableThemes.length > 1 ? onThemeChange : undefined;
+  const theme = isWeddingPreviewThemeKey(selectedTheme) ? selectedTheme : availableThemes[0];
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
@@ -107,11 +106,11 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
   return (
     <div className={styles.preview}>
       <div className={styles.toolbar}>
-        {changeTheme ? <label className={styles.themeSelect}>
+        {onThemeChange ? <label className={styles.themeSelect}>
           <span>미리볼 디자인</span>
           <select value={theme} onChange={event => {
             const nextTheme = event.target.value;
-            if (isWeddingPreviewThemeKey(nextTheme) && availableThemes.includes(nextTheme)) changeTheme(nextTheme);
+            if (isWeddingPreviewThemeKey(nextTheme)) onThemeChange(nextTheme);
           }}>
             {availableThemes.map(option => <option key={option} value={option}>{getInvitationThemeLabel(option)}</option>)}
           </select>
@@ -143,7 +142,7 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
           : introPreview ? `${WEDDING_INTRO_OPTIONS.find(option => option.value === introPreview.style)?.label} 미리보기 · 저장되지 않습니다.` : viewingTop ? '청첩장을 처음부터 보고 있습니다.' : `편집 위치 · ${previewSections[focusedStep].label}`}</p>
         <details className={styles.previewHelp}>
           <summary>미리보기 안내</summary>
-          <p className={styles.hint}>저장 전 내용이 반영됩니다. 미입력 정보와 {showSampleCover ? '사진' : '갤러리'}에 표시되는 예시는 저장되지 않습니다. 지도는 실제 페이지에서 확인할 수 있고, 미리보기 방명록은 연습용입니다.{changeTheme ? ' 디자인 선택은 미리보기에만 적용됩니다.' : ''}</p>
+          <p className={styles.hint}>저장 전 내용이 반영됩니다. {showSampleCover ? '예시 문구와 사진은' : '예시 문구는'} 저장되지 않습니다. 지도는 실제 페이지에서 확인할 수 있고, 미리보기 방명록은 연습용입니다.{onThemeChange ? ' 디자인 선택은 미리보기에만 적용됩니다.' : ''}</p>
         </details>
       </div>
     </div>

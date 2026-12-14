@@ -137,3 +137,57 @@
   font-size: 13px;
   font-weight: 700;
 }
+/* Wedding print layouts use the same dates, cell order and countdown clock. */
+.card[data-calendar-design] .month { line-height: 1.4; font-size: 1.16rem; margin-bottom: 9px; }
+.card[data-calendar-design] .weekdays span { min-height: 26px; font-weight: 600; }
+.card[data-calendar-design] .day { min-height: 1.875rem; width: min(100%, 1.875rem); font-size: .92rem; }
+.card[data-calendar-design] .summary { gap: 5px; margin-top: 13px; padding-top: 12px; }
+.card[data-calendar-design] .date { font-size: .96rem; line-height: 1.5; }
+.card[data-calendar-design] .countdown { font-weight: 500; }
+.card[data-calendar-design='hanji'] :is(.week,.weekdays) span:first-child:not(.eventDay),
+.card[data-calendar-design='postcard'] :is(.week,.weekdays) span:first-child:not(.eventDay) { color: #a63737; }
+.card[data-calendar-design='hanji'] :is(.week,.weekdays) span:last-child:not(.eventDay) { color: #264d7c; }
+.card[data-calendar-design='hanji'] .eventDay { outline: 1px solid #a58957; outline-offset: 1px; }
+.card[data-calendar-design='hanji'] .eventDay::after, .card[data-calendar-design='garden'] .eventDay::after {
+  position: absolute; top: -5px; right: -6px; content: '✦'; color: #a68a58;
+  text-shadow: 0 0 2px #fff; font-size: .95rem; line-height: 1;
+}
+.card[data-calendar-design] .eventDay { position: relative; }
+.card[data-calendar-design='hanji'] .summary { line-height: 1.45; gap: 2px; font-weight: 700; }
+.card[data-calendar-design='hanji'] .countdown { font-size: .78rem; background: none; color: var(--muted); }
+.card[data-calendar-design='swiss'] .countdown { background: none; color: var(--muted); font-size: .875rem; }
+.card[data-calendar-design='magazine'] .month { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.card[data-calendar-design='magazine'] .summary { margin: 0 0 20px; border: 0; padding: 0; align-items: start; gap: 10px; text-align: left; }
+.card[data-calendar-design='magazine'] .countdown { font: 700 1.8rem/1.4 var(--font-sans); -webkit-text-stroke: .02em; background: none; padding: 0; }
+.card[data-calendar-design='magazine'] .calendar { border-top: 1px solid #111; padding-block: 17px; border-bottom: 1px solid #bbb; }
+.card[data-calendar-design='magazine'] .weekdays { border: 0; color: #111; margin: 0; }
+.card[data-calendar-design='magazine'] .weekdays span { font-weight: 700; font-size: .92rem; }
+.colophon { font-size: .82rem; margin: 14px auto 0; text-align: center; }
+.card[data-calendar-design='garden'] .eventDay::after { content: '♥'; color: var(--accent); text-shadow: 0 0 3px #354d3e; }
+.card[data-calendar-design='garden'] .countdown { font-size: .88rem; }
+.card[data-calendar-design='postcard'] .calendar {
+  position: relative;
+  padding: 20px 15% 17px;
+  background: var(--input-surface);
+  outline: 1px solid #d0baa4;
+  outline-offset: -12px;
+}
+.stub {
+  position: absolute; top: 12px; bottom: 12px; left: 12px; width: calc(13% - 12px);
+  display: grid; place-items: center; text-align: center;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  border-left: 1px dashed #c7ac92; font-size: clamp(.55rem,2.6vw,.7rem);
+  letter-spacing: .04em; color: #765b4c;
+}
+.stub + .stub { left: auto; right: 12px; transform: none; }
+.card[data-calendar-design='postcard'] .weekdays { border: 0; margin: 0; }
+.card[data-calendar-design='postcard'] .day { font-size: .86rem; min-height: 1.57rem; }
+.card[data-calendar-design='postcard'] .eventDay { background: none; color: #8a423e; }
+.card[data-calendar-design='postcard'] .eventDay::after {
+  position: absolute; content: '♡'; font-size: 2.15rem; color: #9a4c49; line-height: 1;
+  top: 42%; left: 50%; transform: translate(-50%,-50%) scale(1.18,.94); font-family: Georgia,serif; opacity: .8;
+}
+.card[data-calendar-design='postcard'] .summary { border: none; padding-top: 1px; }
+.card[data-calendar-design='postcard'] .date { font-weight: 700; }
+.card[data-calendar-design='postcard'] .countdown { color: #251915; background: none; }
+.card[data-calendar-design='postcard'] .countdown span { color: var(--accent); }

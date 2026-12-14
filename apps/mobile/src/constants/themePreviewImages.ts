@@ -1,16 +1,16 @@
-import vowPreview from '../../assets/theme-previews/vow.jpg';
 import simplePreview from '../../assets/theme-previews/simple.jpg';
-import classicRPreview from '../../assets/theme-previews/classic-r.jpg';
-import romanticPreview from '../../assets/theme-previews/romantic.jpg';
-import gyeolPreview from '../../assets/theme-previews/gyeol.jpg';
-import emotionalPreview from '../../assets/theme-previews/emotional.jpg';
+import hanjiPreview from '../../assets/theme-previews/hanji.jpg';
+import swissPreview from '../../assets/theme-previews/swiss.jpg';
+import magazinePreview from '../../assets/theme-previews/magazine.jpg';
+import gardenPreview from '../../assets/theme-previews/garden.jpg';
+import postcardPreview from '../../assets/theme-previews/postcard.jpg';
+import type { InvitationThemeKey, WeddingThemeKey } from '../lib/invitationThemes';
 
-// 한글 서약장은 예시 데이터로 실제 VowCover를 렌더링한 글 중심 표지입니다.
-export const themePreviewImages: Record<string, number> = {
+export const themePreviewImages: Partial<Record<InvitationThemeKey, number>> = {
   simple: simplePreview,
-  'classic-r': classicRPreview,
-  romantic: romanticPreview,
-  gyeol: gyeolPreview,
-  emotional: emotionalPreview,
-  vow: vowPreview,
-};
+  hanji: hanjiPreview,
+  swiss: swissPreview,
+  magazine: magazinePreview,
+  garden: gardenPreview,
+  postcard: postcardPreview,
+} satisfies Record<WeddingThemeKey, number>;

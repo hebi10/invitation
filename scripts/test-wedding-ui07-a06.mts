@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { renderWeddingSample, themes } from './wedding-ui-test-helpers.mts';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 const wedding = read('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
@@ -18,20 +19,35 @@ for (const token of [
 
 assert.match(wedding, /const contactSummary = \[\.\.\.new Set\(contacts\.map\(\(contact\) => contact\.side\)\)\]\.join\('·'\)/);
 assert.match(wedding, /<details[\s\S]*?data-wedding-section="contact"[\s\S]*?<summary className=\{styles\.disclosureSummary\}>[\s\S]*?styles\.summaryDescription\}>\{contactSummary\}/);
-assert.match(wedding, /<summary className=\{styles\.disclosureSummary\}>[\s\S]*?예식 달력 보기[\s\S]*?이 페이지에서 달력 확인/);
-assert.match(wedding, /\{guideSummary \? <p className=\{styles\.guideSummary\}>\{guideSummary\}<\/p> : null\}\s*<details className=\{styles\.guideDisclosure\}>/);
-assert.match(wedding, /<summary className=\{styles\.disclosureSummary\}>교통·방문 상세 내용 보기<\/summary>/);
-assert.doesNotMatch(wedding, /교통 · 식사 안내 자세히 보기/);
-
-const sectionIndexes = [
-  "data-wedding-section=\"invitation\"", "data-wedding-section=\"contact\"",
-  "data-wedding-section=\"gallery\"", "data-wedding-section=\"ceremony\"",
-  "data-wedding-section=\"schedule\"", "data-wedding-section=\"transport\"",
-  "data-wedding-section=\"gift\"", "data-wedding-section=\"guestbook\"",
-];
-// The gallery JSX is a variable assembled above the return statement;
-// check stable names without claiming the source-order matches the rendered order.
-for (const section of sectionIndexes) assert.ok(wedding.includes(section), section);
+const actions = {
+  simple: '축하 글 남기기', hanji: '축하 글 남기기', swiss: '축하 메시지 작성',
+  magazine: '축하 메시지 남기기', garden: '축하 마음 남기기', postcard: '축하 편지 남기기',
+};
+for (const theme of themes) {
+  const html = await renderWeddingSample(theme);
+  const sections = Array.from(html.matchAll(/data-wedding-section="([^"]+)"/g), match => match[1]);
+  assert.deepEqual(sections, ['invitation', 'contact', 'gallery', 'ceremony', 'schedule', 'transport', 'gift', 'guestbook'], theme);
+  const travel = html.slice(html.indexOf('data-wedding-section="transport"'), html.indexOf('data-wedding-section="gift"'));
+  assert.ok(travel.includes('건물 내 지하 주차장 2시간 무료'), theme);
+  assert.equal(travel.includes('교통·방문 상세 내용 보기'), theme === 'simple');
+  if (theme === 'simple') assert.match(travel, /지하철 · 주차 안내[\s\S]*?<details[^>]*><summary[^>]*>교통·방문 상세 내용 보기/);
+  if (theme === 'hanji') assert.doesNotMatch(travel, /<details/);
+  assert.match(html, /<details[^>]*><summary[^>]*>신랑측 마음 전하실 곳/);
+  const book = html.slice(html.indexOf('id="wedding-guestbook"'));
+  assert.ok(book.includes('>' + actions[theme] + '</summary>'), theme + ' guestbook action');
+  const closed = book.slice(book.indexOf('<details'), book.indexOf('</details>'));
+  assert.ok(closed.includes('<form'), theme + ' guestbook writer');
+  assert.equal(closed.includes('<article'), theme !== 'simple', theme + ' guestbook reader');
+  if (theme === 'postcard') {
+    assert.equal((html.match(/data-postmark=/g) ?? []).length, 2);
+    assert.equal((html.match(/ADMIT ONE/g) ?? []).length, 2);
+  }
+  if (theme === 'magazine') {
+    assert.ok(html.includes('EDITORIAL CAPTURE'));
+    assert.ok(html.includes('SATURDAY'));
+  }
+  assert.equal((html.match(/계좌번호 복사"/g) ?? []).length, 2);
+}
 assert.match(wedding, /<WeddingCalendarDownload/);
 assert.match(wedding, /<LocationMap/);
 assert.match(wedding, /<GiftInfoThemed/);
@@ -39,7 +55,7 @@ assert.match(wedding, /<GuestbookThemed/);
 
 assert.match(css, /\.page \[data-wedding-section='transport'\] \.guideDisclosure \{[\s\S]*?background: var\(--paper-soft\)/);
 assert.match(css, /\.page \[data-wedding-section='gift'\] \.accountsContainer \{[\s\S]*?border: var\(--ui07-panel-border\)/);
-assert.match(css, /\.page\[data-design='gyeol'\] \[data-wedding-section='gift'\] \.accountsContainer \{[\s\S]*?border: 0;[\s\S]*?background: var\(--paper-soft\)/);
+assert.match(css, /\.page\[data-design='simple'\] \[data-wedding-section='gift'\] \.accountsContainer/);
 assert.match(css, /\.page \[data-wedding-section='transport'\] \.guideDisclosure\[open\] \.storedSection \{[\s\S]*?var\(--ui07-details-content-gap\)/);
 assert.match(css, /\.page \.summaryDescription \{[\s\S]*?font-size: 14px;/);
 assert.match(css, /\.page \[data-wedding-section='contact'\] > \.disclosureSummary::after/);

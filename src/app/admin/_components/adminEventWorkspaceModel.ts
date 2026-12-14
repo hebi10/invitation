@@ -1,5 +1,6 @@
 import { daysBetween, DUE_SOON_DAYS } from './adminPageUtils';
 import { getEventPreviewLinks } from '@/lib/eventPreviewLinks';
+import type { AppRoutes } from '@/lib/demoExperienceRoutes';
 import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
 import { isEventDeletionBlockingAccess } from '@/server/eventDeletionPolicy';
 import {
@@ -344,6 +345,16 @@ export function getAdminEventPreviewLinks(page: InvitationPageSummary) {
     weddingDesignAccess: page.weddingDesignAccess,
     labelMode: 'admin',
   });
+}
+
+export function getAdminEventDefaultPreviewHref(page: InvitationPageSummary, routes: AppRoutes, experience: boolean) {
+  // Older default URLs can show different saved content than the explicit /simple link.
+  if (!experience && page.eventType === 'wedding' && page.hasLegacyWeddingDefault) {
+    return `/${encodeURIComponent(page.slug)}`;
+  }
+  const links = getAdminEventPreviewLinks(page);
+  const preview = links.find(link => link.isDefault) ?? links[0];
+  return routes.preview(page.slug, preview?.theme ?? page.defaultTheme, page.eventType);
 }
 
 export function getAdminEventRelatedQuery(

@@ -37,48 +37,22 @@ export function WeddingClosing({
           {weddingDateTime ? <p className={styles.simpleDate}>{weddingDateTime.year}. {String(weddingDateTime.month + 1).padStart(2, '0')}. {String(weddingDateTime.day).padStart(2, '0')}</p> : null}
           <p className={styles.simpleThanks}>귀한 걸음과 따뜻한 마음에 감사드립니다</p>
         </>
-      ) : theme === 'classic-r' ? (
+      ) : (
         <>
-          <p className={styles.modernEyebrow}>OUR WEDDING DAY</p>
-          <p className={styles.modernNames}>{groomName}<br />{brideName}</p>
-          {weddingDateTime ? <p className={styles.modernDate}>{weddingDateTime.year}. {String(weddingDateTime.month + 1).padStart(2, '0')}. {String(weddingDateTime.day).padStart(2, '0')}</p> : null}
-          <p className={styles.modernThanks}>THANK YOU</p>
-          <p className={styles.modernMessage}>귀한 걸음과 따뜻한 마음에 감사드립니다</p>
+          {theme === 'postcard' && imageUrl ? (
+            <img className={styles.photoFinalImage} src={imageUrl} alt={groomName + ' · ' + brideName + '의 웨딩 사진'} loading="lazy" decoding="async" />
+          ) : null}
+          {theme === 'postcard' ? <p className={styles.phrase} lang="en">Always Together</p> : null}
+          {theme === 'hanji' ? <b aria-hidden="true" className={styles.seal}>혼인</b> : null}
+          <p className={styles.names}>{groomName} {theme === 'magazine' ? '&' : '·'} {brideName}</p>
+          {weddingDateTime ? <p className={styles.date}>{theme === 'hanji'
+            ? weddingDateTime.year + '년 ' + (weddingDateTime.month + 1) + '월 ' + weddingDateTime.day + '일'
+            : [weddingDateTime.year, String(weddingDateTime.month + 1).padStart(2, '0'), String(weddingDateTime.day).padStart(2, '0')].join('. ')}</p> : null}
+          <p className={styles.thanks}>{theme === 'hanji' ? '감사합니다' : 'THANK YOU'}</p>
+          {theme === 'swiss' ? <p className={styles.copyright}>Copyright © {groomName} · {brideName}. All rights reserved.</p> : null}
+          {theme === 'magazine' ? <p className={styles.credit} lang="en">THE WEDDING EDITORIAL</p> : null}
         </>
-      ) : theme === 'romantic' ? (
-        <>
-          {imageUrl ? <img className={styles.photoFinalImage} src={imageUrl} alt={`${groomName} · ${brideName}의 웨딩 사진`} loading="lazy" decoding="async" /> : null}
-          <div className={styles.photoFinalCopy}>
-            <p className={styles.photoFinalPhrase}>Always together</p>
-            <p className={styles.photoFinalNames}>{groomName} · {brideName}</p>
-            <p className={styles.photoFinalThanks}>귀한 걸음과 따뜻한 마음에<br />감사드립니다</p>
-            {weddingDateTime ? <p className={styles.photoFinalDate}>{weddingDateTime.year}. {String(weddingDateTime.month + 1).padStart(2, '0')}. {String(weddingDateTime.day).padStart(2, '0')}</p> : null}
-          </div>
-        </>
-      ) : theme === 'emotional' ? (
-        <>
-          <p className={styles.letterThanks}>귀한 걸음과 따뜻한 마음에<br />감사드립니다</p>
-          <div className={styles.letterSignoff}>
-            <div className={styles.letterSprig} aria-hidden="true" />
-            <p className={styles.letterNames}>{groomName}<br />{brideName}</p>
-          </div>
-        </>
-      ) : theme === 'gyeol' ? (
-        <>
-          <p className={styles.classicNames}>{groomName} · {brideName}</p>
-          <p className={styles.classicThanks}>귀한 걸음과 따뜻한 마음에<br />감사드립니다</p>
-          {weddingDateTime ? <p className={styles.classicDate}>{weddingDateTime.year}년 {weddingDateTime.month + 1}월 {weddingDateTime.day}일</p> : null}
-        </>
-      ) : theme === 'vow' ? (
-        <>
-          <p className={styles.vowThanks}>함께해 주실 그날을<br />소중히 기다리겠습니다.</p>
-          <p className={styles.vowNames}>{groomName} · {brideName} 드림</p>
-        </>
-      ) : (<>
-      <p>{groomName} · {brideName}</p>
-      <span aria-hidden="true" />
-      <p>귀한 걸음과 따뜻한 마음에 감사드립니다</p>
-      </>)}
+      )}
     </footer>
   );
 }

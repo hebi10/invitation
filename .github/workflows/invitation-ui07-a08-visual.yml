@@ -37,19 +37,16 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Prepare isolated historical baseline with identical dev-only synthetic fixture
         env:
-          A08_BEFORE_SHA: ae8e1ed3f6ff0df36a0f65dbb82f32845053fdea
+          A08_BEFORE_SHA: 5b3bef3e42620b0e8fb642a54c377b457478e68b
         run: |
           set -euo pipefail
           git cat-file -e "$A08_BEFORE_SHA^{commit}"
           git worktree add --detach "$RUNNER_TEMP/invitation-ui07-a08-before" "$A08_BEFORE_SHA"
-          cp src/app/sample-invitation/SampleInvitation.tsx "$RUNNER_TEMP/invitation-ui07-a08-before/src/app/sample-invitation/SampleInvitation.tsx"
-          cp src/app/sample-invitation/page.tsx "$RUNNER_TEMP/invitation-ui07-a08-before/src/app/sample-invitation/page.tsx"
-          # Resolve the copied sample's intro imports. The embedded fixture skips playback.
-          cp -R src/app/sample-invitation/intro-comparison "$RUNNER_TEMP/invitation-ui07-a08-before/src/app/sample-invitation/"
+          # Use the original basic sample with its own dependencies.
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/invitation-ui07-a08-before/node_modules"
           test -L "$RUNNER_TEMP/invitation-ui07-a08-before/node_modules"
           echo "Original baseline commit: $A08_BEFORE_SHA"
-          echo "Fixture copied only to disconnected temporary worktree; production untouched"
+          echo "Using the historical basic sample in a disconnected temporary worktree"
       - name: Start current and original fictional demo in separate development servers
         env:
           NEXT_PUBLIC_USE_FIREBASE: 'false'
@@ -76,11 +73,11 @@ jobs:
               else:
                   raise SystemExit(f"Baseline/current fixture unavailable: {port}")
           PY
-      - name: Compare 5 themes at 390px and 1440px using exactly the same fictional fixture
+      - name: Compare 6 themes at 390px and 1440px using the fictional sample
         env:
           INVITATION_A08_BEFORE: http://127.0.0.1:3001
           INVITATION_A08_AFTER: http://127.0.0.1:3000
-          INVITATION_A08_BASE_SHA: ae8e1ed3f6ff0df36a0f65dbb82f32845053fdea
+          INVITATION_A08_BASE_SHA: 5b3bef3e42620b0e8fb642a54c377b457478e68b
         run: python scripts/qa-invitation-ui07-a08.py
       - name: Keep comparison pairs, hashes, dimensions and failures
         if: always()

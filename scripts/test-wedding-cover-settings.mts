@@ -10,6 +10,8 @@ import {
 } from '../src/lib/invitationPagePersistence.ts';
 import { normalizeFormConfig, prepareConfigForSave } from '../src/app/page-wizard/pageWizardEditorUtils.ts';
 import { buildServerTrustedMobileInvitationPageConfigForSave } from '../src/server/invitationContentSavePolicy.ts';
+import { resolveWeddingPageForRoute } from '../src/lib/invitationThemePageData.ts';
+import { createInvitationPageFromSeed } from '../src/config/weddingPages.ts';
 import {
   buildInvitationPageConfigRecordFromEventContent,
   normalizeEventSummaryRecord,
@@ -37,10 +39,10 @@ assert.deepEqual(normalizeWeddingCoverSettings({ focusX: -1, focusY: 101, textPo
   { focusX: 0, focusY: 100, textPosition: 'bottom' });
 assert.deepEqual(normalizeWeddingCoverSettings({ focusX: 25.5, focusY: 74.5, textPosition: 'top' }),
   { focusX: 25.5, focusY: 74.5, textPosition: 'top' });
-for (const theme of ['modern', 'simple', 'gyeol', 'vow', 'unknown']) {
+for (const theme of ['simple', 'hanji', 'swiss', 'garden', 'postcard', 'romantic', 'classic-r', 'unknown']) {
   assert.equal(resolveWeddingCoverTextPosition(theme, 'theme'), 'below');
 }
-for (const theme of ['romantic', 'classic-r']) {
+for (const theme of ['magazine']) {
   assert.equal(resolveWeddingCoverTextPosition(theme, 'theme'), 'bottom');
   for (const position of ['below', 'top', 'bottom'] as const) {
     assert.equal(resolveWeddingCoverTextPosition(theme, position), position,
@@ -128,16 +130,19 @@ function loadPreviewBuilder() {
 }
 const { buildPreview } = loadPreviewBuilder();
 assert.deepEqual(buildPreview(reloaded.config, 'simple').pageConfig.pageData?.weddingCover, selected);
-assert.deepEqual(buildPreview(reloaded.config, 'romantic').pageConfig.pageData?.weddingCover,
-  { focusX: 25, focusY: 75, textPosition: 'bottom' }, 'The live preview must keep the selected theme cover override');
+for (const key of ['hanji', 'swiss', 'magazine', 'garden', 'postcard'] as const) {
+  assert.deepEqual(buildPreview(reloaded.config, key).pageConfig.pageData?.weddingCover, selected);
+}
+assert.deepEqual(resolveWeddingPageForRoute(createInvitationPageFromSeed(reloaded.config), 'romantic').pageData?.weddingCover,
+  { focusX: 25, focusY: 75, textPosition: 'bottom' }, 'A previously issued photo design URL keeps its original cover');
 for (const romantic of [{ greetingMessage: '문구만 변경' }, { greetingMessage: '문구만 변경', weddingCover: undefined }]) {
   const inheritedCover = mergeInvitationPageSeed(custom, { pageData: { themeOverrides: { romantic } } })!;
   assert.deepEqual(inheritedCover.pageData?.themeOverrides?.romantic, { greetingMessage: '문구만 변경' },
     'Missing cover overrides must stay absent so the theme inherits global cover settings');
-  assert.deepEqual(buildPreview(inheritedCover, 'romantic').pageConfig.pageData?.weddingCover, selected);
+  assert.deepEqual(resolveWeddingPageForRoute(createInvitationPageFromSeed(inheritedCover), 'romantic').pageData?.weddingCover, selected);
   const form = normalizeFormConfig({ ...custom, pageData: { ...custom.pageData, themeOverrides: { romantic } } });
   assert.deepEqual(form.pageData?.themeOverrides?.romantic, { greetingMessage: '문구만 변경' });
-  assert.deepEqual(buildPreview(form, 'romantic').pageConfig.pageData?.weddingCover, selected);
+  assert.deepEqual(buildPreview(form, 'garden').pageConfig.pageData?.weddingCover, selected);
 }
 
 for (const requestedPageData of [undefined, { greetingMessage: '고객 인사말' }, {
@@ -162,21 +167,22 @@ const withoutAdministratorCover = buildServerTrustedMobileInvitationPageConfigFo
 assert.equal(withoutAdministratorCover.pageData?.weddingCover, undefined);
 assert.equal(withoutAdministratorCover.pageData?.themeOverrides?.romantic?.weddingCover, undefined);
 const permittedTextChange = buildServerTrustedMobileInvitationPageConfigForSave({
-  ...custom, pageData: { themeOverrides: { romantic: { greetingMessage: '허용된 문구 수정' } } },
+  ...custom, pageData: { greetingMessage: '허용된 문구 수정', themeOverrides: { romantic: { greetingMessage: '다른 문구' } } },
 }, custom);
-assert.equal(permittedTextChange.pageData?.themeOverrides?.romantic?.greetingMessage, '허용된 문구 수정',
+assert.equal(permittedTextChange.pageData?.greetingMessage, '허용된 문구 수정',
   'Protecting cover controls must not remove existing customer text editing');
+assert.deepEqual(permittedTextChange.pageData?.themeOverrides?.romantic, custom.pageData.themeOverrides.romantic);
 const omittedThemeText = buildServerTrustedMobileInvitationPageConfigForSave({ ...custom, pageData: { themeOverrides: {} } }, custom);
-assert.deepEqual(omittedThemeText.pageData?.themeOverrides, {
-  romantic: { weddingCover: { focusX: 25, focusY: 75, textPosition: 'bottom' } },
-}, 'Customer resets keep only the administrator cover while removing ordinary theme fields');
+assert.deepEqual(omittedThemeText.pageData?.themeOverrides, custom.pageData.themeOverrides,
+  'An old client omitting the override map must preserve the published URL’s text and cover');
 const currentWithTextOnly = { ...custom, pageData: { ...custom.pageData, themeOverrides: { romantic: { greetingMessage: '기존 문구' } } } };
 const clearedTextOnly = buildServerTrustedMobileInvitationPageConfigForSave({ ...custom, pageData: { themeOverrides: {} } }, currentWithTextOnly);
-assert.deepEqual(clearedTextOnly.pageData?.themeOverrides, {}, 'Themes with no administrator cover may still be removed');
+assert.deepEqual(clearedTextOnly.pageData?.themeOverrides, currentWithTextOnly.pageData.themeOverrides,
+  'An old URL also keeps its original text if no cover was customized');
 const trustedTextOnly = buildServerTrustedMobileInvitationPageConfigForSave({
   ...custom, pageData: { themeOverrides: { romantic: { greetingMessage: '고객 문구', weddingCover: selected } } },
 }, currentWithTextOnly);
-assert.deepEqual(trustedTextOnly.pageData?.themeOverrides, { romantic: { greetingMessage: '고객 문구' } },
+assert.deepEqual(trustedTextOnly.pageData?.themeOverrides, currentWithTextOnly.pageData.themeOverrides,
   'Removing an unauthorized cover override must not shadow the administrator global cover with undefined');
-assert.deepEqual(buildPreview(trustedTextOnly, 'romantic').pageConfig.pageData?.weddingCover, selected);
+assert.deepEqual(buildPreview(trustedTextOnly, 'magazine').pageConfig.pageData?.weddingCover, selected);
 console.log('Wedding cover normalization, persistence, preview and administrator boundary checks passed');

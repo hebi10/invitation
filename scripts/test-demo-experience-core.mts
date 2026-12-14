@@ -31,16 +31,15 @@ assert.equal(
   experience.wizardEdit('daily-experience-wedding'),
   '/experience/page-wizard/daily-experience-wedding'
 );
-assert.equal(
-  experience.preview('daily-experience-wedding', 'romantic'),
-  '/experience/preview/daily-experience-wedding/romantic'
-);
 
 const production = buildAppRoutes('production');
 assert.equal(production.admin(), '/admin');
 assert.equal(production.customerDashboard(), '/my-invitations');
 assert.equal(production.wizardEdit('sample'), '/page-wizard/sample');
-assert.equal(production.preview('sample', 'romantic'), '/sample/romantic');
+for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'] as const) {
+  assert.equal(experience.preview(DEMO_EXPERIENCE_DAILY_SLUG, theme), `/experience/preview/daily-experience-wedding/${theme}`);
+  assert.equal(production.preview('sample', theme), `/sample/${theme}`);
+}
 
 const workspaces = new Map<string, DemoExperienceStoredEvent>();
 let writes = 0;

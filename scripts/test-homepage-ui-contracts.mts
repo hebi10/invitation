@@ -49,6 +49,14 @@ Object.assign(globalThis, { React });
 register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
 const { default: SampleInvitationPage } = await import('../src/app/sample-invitation/page.tsx');
 const { default: SampleInvitation } = await import('../src/app/sample-invitation/SampleInvitation.tsx');
+const { default: Home } = await import('../src/app/page.tsx');
+const hero = React.Children.toArray(Home().props.children).find(
+  node => React.isValidElement(node) && node.type === 'section'
+);
+const heroMarkup = renderToStaticMarkup(React.createElement(React.Fragment, null, hero));
+assert(heroMarkup.includes('src="/sample-invitation/?embed=1"'), 'Home should start on the base sample.');
+assert(heroMarkup.includes('href="/sample-invitation/"') && /6가지 디자인/.test(heroMarkup),
+  'The full sample should let visitors discover all six designs.');
 const require = createRequire(import.meta.url);
 const { QueryClient, QueryClientProvider } = require('@tanstack/react-query') as typeof import('@tanstack/react-query');
 

@@ -2,14 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import ivoryFlowers from '../../../assets/editorial/ivory-flowers.webp';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Linking, View } from 'react-native';
 import { formatWeddingDateTimeLabel, isValidWeddingDateTime } from '../../../../../src/contracts/weddingDateTime';
 
 import { EditorPreparingModal } from '../manage/components/EditorPreparingModal';
 import { GuestbookModal } from '../manage/components/GuestbookModal';
 import { LinkedInvitationsSection } from '../manage/components/LinkedInvitationsSection';
-import { InvitationThemeActionList } from '../manage/components/InvitationThemeActionList';
+import { InvitationDesignModal, type DesignFeedback } from '../manage/components/InvitationThemeActionList';
 import { ManageEditorStepContent } from '../manage/components/ManageEditorStepContent';
 import { OnboardingModal } from '../manage/components/OnboardingModal';
 import { PeriodExtensionModal } from '../manage/components/PeriodExtensionModal';
@@ -32,7 +32,6 @@ import { AppText } from '../../components/AppText';
 import { ModalFeedback } from '../../components/ModalPrimitives';
 import { BulletList } from '../../components/BulletList';
 import { DraftInvitationsSection } from '../../components/DraftInvitationsSection';
-import { InvitationEditorModalShell } from '../../components/manage/InvitationEditorModalShell';
 import { InvitationEditorWorkspace } from '../../components/manage/InvitationEditorWorkspace';
 import { SectionCard } from '../../components/SectionCard';
 import { useAuth } from '../../contexts/AuthContext';
@@ -42,10 +41,12 @@ import { usePreferences } from '../../contexts/PreferencesContext';
 import {
   issueMobileClientEditorLinkToken,
   revokeMobileClientEditorLinkTokens,
+  validateMobileClientEditorSession,
 } from '../../lib/api';
 import { buildManageAppDeepLink } from '../../lib/appDeepLink';
 import {
-  getLinkedInvitationThemeKeys,
+  getSelectedInvitationTheme,
+  type InvitationThemeSelection,
   type LinkedInvitationCard,
 } from '../../lib/linkedInvitationCards';
 import { copyTextWithFallback } from '../../lib/textTransfer';
@@ -53,13 +54,13 @@ import { createPrivatePreviewUrl } from '../../lib/apiPreview';
 import type { InvitationIntroPresetId } from '../../lib/invitationIntroCatalog';
 import { buildInvitationIntroSamplePreviewUrl } from '../../lib/weddingIntroPreview';
 import { normalizeEventTypeKey } from '../../../../../src/lib/eventTypes';
-import { buildMobileKakaoShareTarget, getMobilePublicLinkTarget } from '../../lib/invitationSharing';
+import { getVerifiedMobileShareTarget, type MobileShareAction } from '../../lib/invitationSharing';
 import type {
   MobileInvitationThemeKey,
 } from '../../types/mobileInvitation';
 
 export default function ManageScreen() {
-  const { editSlug } = useLocalSearchParams<{ editSlug?: string }>();
+  const { editSlug, designSlug } = useLocalSearchParams<{ editSlug?: string; designSlug?: string }>();
   const { apiBaseUrl, palette, fontScale } = usePreferences();
   const { drafts, isReady: draftsReady } = useDrafts();
   const {
@@ -91,11 +92,12 @@ export default function ManageScreen() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [savedNextSteps, setSavedNextSteps] = useState(false);
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
-  const [isOpeningPreview, setIsOpeningPreview] = useState(false);
-  const [previewError, setPreviewError] = useState('');
-  const [kakaoShareTargetCard, setKakaoShareTargetCard] = useState<LinkedInvitationCard | null>(null);
-  const [isOpeningKakaoShare, setIsOpeningKakaoShare] = useState(false);
-  const [shareError, setShareError] = useState('');
+  const [selection, setSelection] = useState<InvitationThemeSelection | null>(null);
+  const [designFeedback, setDesignFeedback] = useState<DesignFeedback | null>(null);
+  const [pendingAction, setPendingAction] = useState<MobileShareAction['kind'] | 'preview' | null>(null);
+  const isOpeningPreview = pendingAction === 'preview';
+  const activeSession = useRef(session);
+  activeSession.current = session;
 
   const invitationForm = useInvitationForm({
     dashboard,
@@ -144,6 +146,27 @@ export default function ManageScreen() {
     clearAuthError,
     setNotice,
   });
+
+  useEffect(() => {
+    setSelection(null);
+    setDesignFeedback(null);
+    closePreviewLinkModal();
+  }, [session?.pageSlug, closePreviewLinkModal]);
+
+  useEffect(() => {
+    if (!designSlug || !session?.pageSlug || editSlug) return;
+    if (session.pageSlug !== designSlug) {
+      router.setParams({ designSlug: '' });
+      setNotice('청첩장이 바뀌었습니다. 목록에서 디자인을 다시 열어 주세요.');
+      return;
+    }
+    if (dashboard?.page.slug !== designSlug || dashboardLoading) return;
+    router.setParams({ designSlug: '' });
+    setDesignFeedback(null);
+    openPreviewLinkModal(designSlug);
+  }, [dashboard?.page.slug, dashboardLoading, designSlug, editSlug, openPreviewLinkModal, session?.pageSlug]);
+
+  const selectedTheme = previewLinkTargetCard && getSelectedInvitationTheme(previewLinkTargetCard, selection);
 
   const addressSearch = useAddressSearch({
     apiBaseUrl,
@@ -298,66 +321,51 @@ export default function ManageScreen() {
     }
   };
 
-  const resolveShareCard = (card: LinkedInvitationCard) =>
-    card.slug === session?.pageSlug && pageSummary?.slug === card.slug
-      ? { ...card, published: pageSummary.published, displayPeriod: pageSummary.displayPeriod }
-      : card;
+  const handleOpenDesign = (card: LinkedInvitationCard) => {
+    if (pendingAction) return;
+    setDesignFeedback(null);
+    setSelection((current) => current?.slug === card.slug ? current : null);
+    openPreviewLinkModal(card.slug);
+  };
 
-  const handleCopyPublicUrl = async (card: LinkedInvitationCard) => {
-    const { url: address, notice } = getMobilePublicLinkTarget(apiBaseUrl, resolveShareCard(card));
-    if (!address) {
-      setNotice(notice);
-      return;
-    }
-
+  const handleShare = async (card: LinkedInvitationCard, action: MobileShareAction) => {
+    if (pendingAction) return;
+    const inform = (message: string, tone: DesignFeedback['tone'] = 'error') => {
+      if (action.kind === 'base') setNotice(message);
+      else setDesignFeedback({ tone, message });
+    };
+    setPendingAction(action.kind);
+    setDesignFeedback(null);
     try {
-      const method = await copyTextWithFallback(address);
-      setNotice(
-        method === 'clipboard'
-          ? '청첩장 주소를 복사했습니다.'
-          : '이 기기에서는 복사 대신 공유창을 열었습니다.'
+      const { url, notice } = await getVerifiedMobileShareTarget(
+        apiBaseUrl, card, action, validateMobileClientEditorSession
       );
-    } catch {
-      setNotice('청첩장 주소를 전달하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    }
-  };
-
-  const handleOpenKakaoShare = (card: LinkedInvitationCard) => {
-    const targetCard = resolveShareCard(card);
-    const theme = getLinkedInvitationThemeKeys(targetCard)[0] ?? targetCard.defaultTheme;
-    const target = buildMobileKakaoShareTarget(apiBaseUrl, targetCard, theme);
-    if (!target.url) {
-      setNotice(target.notice);
-      return;
-    }
-    setShareError('');
-    setKakaoShareTargetCard(targetCard);
-  };
-
-  const handleShareTheme = async (card: LinkedInvitationCard, theme: MobileInvitationThemeKey) => {
-    if (isOpeningKakaoShare) return;
-    setShareError('');
-    const target = buildMobileKakaoShareTarget(apiBaseUrl, resolveShareCard(card), theme);
-    if (!target.url) {
-      setShareError(target.notice);
-      return;
-    }
-    setIsOpeningKakaoShare(true);
-    try {
-      try {
-        await WebBrowser.openBrowserAsync(target.url, {
-          enableDefaultShareMenuItem: false,
-          controlsColor: palette.accent,
-          createTask: true,
-        });
-      } catch {
-        await Linking.openURL(target.url);
+      if (activeSession.current?.token !== session?.token) return;
+      if (!url) {
+        inform(notice);
+        return;
       }
-      setKakaoShareTargetCard(null);
+      if (action.kind === 'kakao') {
+        try {
+          await WebBrowser.openBrowserAsync(url, {
+            enableDefaultShareMenuItem: false,
+            controlsColor: palette.accent,
+            createTask: true,
+          });
+        } catch {
+          await Linking.openURL(url);
+        }
+        return;
+      }
+      const method = await copyTextWithFallback(url);
+      const copied = action.kind === 'base' ? '기본 주소를 복사했습니다.' : '이 디자인의 하객용 링크를 복사했습니다.';
+      inform(method === 'clipboard' ? copied : '이 기기에서는 복사 대신 공유창을 열었습니다.', 'success');
     } catch {
-      setShareError('카카오톡 공유 화면을 열지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
+      inform(action.kind === 'kakao'
+        ? '카카오톡 공유 화면을 열지 못했습니다. 네트워크 연결을 확인해 주세요.'
+        : '청첩장 주소를 전달하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
-      setIsOpeningKakaoShare(false);
+      setPendingAction(null);
     }
   };
 
@@ -472,25 +480,9 @@ export default function ManageScreen() {
     );
   };
 
-  const handleOpenUrl = async () => {
-    if (!activeLinkedInvitationCard) {
-      setNotice('열 수 있는 청첩장 링크를 먼저 확인해 주세요.');
-      return;
-    }
-
-    try {
-      const themeKeys = getLinkedInvitationThemeKeys(activeLinkedInvitationCard);
-      if (themeKeys.length > 1) {
-        setPreviewError('');
-        openPreviewLinkModal(activeLinkedInvitationCard.slug);
-        return;
-      }
-
-      const themeKey = themeKeys[0] ?? activeLinkedInvitationCard.defaultTheme;
-      await handleOpenThemeLink(activeLinkedInvitationCard, themeKey);
-    } catch {
-      setNotice('청첩장 링크를 열지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    }
+  const handleOpenUrl = () => {
+    if (activeLinkedInvitationCard) handleOpenDesign(activeLinkedInvitationCard);
+    else setNotice('열 수 있는 청첩장 링크를 먼저 확인해 주세요.');
   };
 
   const handleOpenMapUrl = async () => {
@@ -538,36 +530,36 @@ export default function ManageScreen() {
   const handleOpenThemeLink = async (
     card: LinkedInvitationCard,
     themeKey: MobileInvitationThemeKey,
-    showError = setNotice,
+    showError: (message: string) => void = setNotice,
   ) => {
     const previewSession = card.session ?? (session?.pageSlug === card.slug ? session : null);
-    if (!previewSession || isOpeningPreview) {
-      if (!previewSession) showError('다시 로그인한 뒤 미리보기를 열어 주세요.');
+    if (pendingAction) return;
+    if (!previewSession || previewSession.pageSlug !== card.slug) {
+      showError('다시 로그인한 뒤 미리보기를 열어 주세요.');
       return;
     }
 
     showError('');
-    setIsOpeningPreview(true);
+    setPendingAction('preview');
     try {
       const targetUrl = await createPrivatePreviewUrl(apiBaseUrl, card.slug, previewSession.token, themeKey);
+      if (activeSession.current?.token !== session?.token) return;
       try {
         await WebBrowser.openBrowserAsync(targetUrl, {
           enableDefaultShareMenuItem: false,
           controlsColor: palette.accent,
           createTask: true,
         });
-        closePreviewLinkModal();
         return;
       } catch {
         // noop
       }
 
       await Linking.openURL(targetUrl);
-      closePreviewLinkModal();
     } catch {
       showError('미리보기를 열지 못했습니다. 로그인과 네트워크 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {
-      setIsOpeningPreview(false);
+      setPendingAction(null);
     }
   };
 
@@ -584,7 +576,7 @@ export default function ManageScreen() {
           {activeLinkedInvitationCard ? <ActionButton
             variant="secondary"
             loading={isOpeningPreview}
-            onPress={() => void handleOpenThemeLink(activeLinkedInvitationCard, conflictChanges.latest.defaultTheme)}
+            onPress={() => void handleOpenThemeLink(activeLinkedInvitationCard, getSelectedInvitationTheme(activeLinkedInvitationCard, selection))}
             fullWidth
           >
             최신 저장본 미리보기
@@ -600,15 +592,6 @@ export default function ManageScreen() {
       )}
     </View>
   ) : null;
-
-  const showThemeActionError = (message: string, title: string, onClose: () => void) => message ? (
-    <View style={{ gap: 8 }}>
-      <ModalFeedback palette={palette} tone="error">{message}</ModalFeedback>
-      <ActionButton variant="secondary" accessibilityLabel={`${title} 닫기`} onPress={onClose} fullWidth>
-        닫기
-      </ActionButton>
-    </View>
-  ) : undefined;
 
   return (
     <>
@@ -685,12 +668,11 @@ export default function ManageScreen() {
           needsRefreshRetry={needsRefreshRetry}
           activatingLinkedInvitationSlug={activatingLinkedInvitationSlug}
           onOpenEditor={() => void invitationForm.openEditorModal()}
-          onOpenUrl={handleOpenUrl}
+          onOpenDesign={handleOpenDesign}
           onTogglePublished={() => void invitationForm.handleTogglePublished()}
           pendingExtensionSlug={pendingExtensionSlug}
           onRecoverPendingPurchase={openExtensionModal}
-          onCopyPublicUrl={(card) => void handleCopyPublicUrl(card)}
-          onKakaoShare={handleOpenKakaoShare}
+          onCopyPublicUrl={(card) => void handleShare(card, { kind: 'base' })}
           onOpenInApp={() => void handleOpenInApp()}
           onOpenGuestbook={guestbook.openGuestbookModal}
           onRefresh={() => void handleRefreshManageScreen()}
@@ -784,11 +766,14 @@ export default function ManageScreen() {
         onSelectStep={invitationForm.setEditorStepIndex}
         onSaveCurrent={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}
         onPreview={() => {
-          if (invitationForm.isContentDirty) {
-            setNotice('미리보기는 저장된 내용을 보여줍니다. 먼저 내용을 저장해 주세요.');
-            return;
+          if (activeLinkedInvitationCard) {
+            const savedOnly = invitationForm.isFormDirty ? '저장된 내용으로 미리봅니다. 아직 저장하지 않은 변경사항은 편집창에 남아 있습니다.' : '';
+            void handleOpenThemeLink(
+              activeLinkedInvitationCard,
+              getSelectedInvitationTheme(activeLinkedInvitationCard, selection),
+              (error) => setNotice(error || savedOnly)
+            );
           }
-          if (activeLinkedInvitationCard) void handleOpenThemeLink(activeLinkedInvitationCard, invitationForm.form.defaultTheme);
         }}
         busy={isEditorBusy || isOpeningPreview}
         compactFooter={<ActionButton fullWidth loading={isEditorBusy}
@@ -934,53 +919,23 @@ export default function ManageScreen() {
         onRecover={() => void handleRecoverExtension()}
       />
 
-      <InvitationEditorModalShell
-        visible={Boolean(previewLinkTargetCard)}
-        onClose={closePreviewLinkModal}
-        title="청첩장 미리보기"
-        description="디자인을 선택해 실제 청첩장 내용을 확인해 주세요."
-        closeDisabled={isOpeningPreview}
-        closeConfirmation={showThemeActionError(previewError, '청첩장 미리보기', closePreviewLinkModal)}
-        palette={palette}
-        fontScale={fontScale}
-      >
-        <AppText variant="title">
-          {previewLinkTargetCard?.displayName.trim() || '연동된 청첩장'}
-        </AppText>
-        <InvitationThemeActionList
+      {previewLinkTargetCard && selectedTheme ? (
+        <InvitationDesignModal
+          name={previewLinkTargetCard.displayName.trim() || '연동된 청첩장'}
           themes={previewLinkThemeKeys}
-          currentTheme={previewLinkTargetCard?.defaultTheme}
-          action="preview"
-          busy={isOpeningPreview}
+          currentTheme={selectedTheme}
+          pending={pendingAction === 'base' ? null : pendingAction}
+          feedback={designFeedback}
+          onClose={closePreviewLinkModal}
           onSelect={(theme) => {
-            if (previewLinkTargetCard) void handleOpenThemeLink(previewLinkTargetCard, theme, setPreviewError);
+            setSelection({ slug: previewLinkTargetCard.slug, theme });
+            void handleOpenThemeLink(previewLinkTargetCard, theme, (message) => {
+              setDesignFeedback(message ? { tone: 'error', message } : null);
+            });
           }}
+          onShare={(kind) => void handleShare(previewLinkTargetCard, { kind, theme: selectedTheme })}
         />
-      </InvitationEditorModalShell>
-
-      <InvitationEditorModalShell
-        visible={Boolean(kakaoShareTargetCard)}
-        onClose={() => setKakaoShareTargetCard(null)}
-        title="카카오톡 카드 공유"
-        description="공유할 디자인을 선택해 하객에게 청첩장을 전달해 주세요."
-        closeDisabled={isOpeningKakaoShare}
-        closeConfirmation={showThemeActionError(shareError, '카카오톡 카드 공유', () => setKakaoShareTargetCard(null))}
-        palette={palette}
-        fontScale={fontScale}
-      >
-        <AppText variant="title">
-          {kakaoShareTargetCard?.displayName.trim() || '청첩장 공유'}
-        </AppText>
-        <InvitationThemeActionList
-          themes={kakaoShareTargetCard ? getLinkedInvitationThemeKeys(kakaoShareTargetCard) : []}
-          currentTheme={kakaoShareTargetCard?.defaultTheme}
-          action="share"
-          busy={isOpeningKakaoShare}
-          onSelect={(theme) => {
-            if (kakaoShareTargetCard) void handleShareTheme(kakaoShareTargetCard, theme);
-          }}
-        />
-      </InvitationEditorModalShell>
+      ) : null}
 
       <OnboardingModal
         visible={invitationForm.onboardingVisible}

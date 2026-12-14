@@ -14,7 +14,7 @@ import {
   getInvitationPublicAccessState,
   shouldRunClientInvitationPageQuery,
 } from '@/lib/invitationPublicAccess';
-import { resolveInvitationPageDataByTheme } from '@/lib/invitationThemePageData';
+import { resolveInvitationPageDataByTheme, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import { resolveWeddingCoverImage } from '@/lib/weddingCoverImage';
 import { getCurrentFirebaseIdToken } from '@/services/adminAuth';
 import { getStorageDownloadUrl, type UploadedImage } from '@/services/imageService';
@@ -372,8 +372,8 @@ export function useWeddingInvitationState(
 ): WeddingPageState {
   const initialBlockMessage = options.initialBlockMessage?.trim() ?? '';
   const initialPage = useMemo(
-    () => getInitialWeddingPage(options.slug, options.initialPageConfig),
-    [options.slug, options.initialPageConfig]
+    () => initialBlockMessage ? null : getInitialWeddingPage(options.slug, options.initialPageConfig),
+    [initialBlockMessage, options.slug, options.initialPageConfig]
   );
   const isInitiallyBlocked = !initialPage && Boolean(initialBlockMessage);
   const [status, setStatus] = useState<WeddingPageState['status']>(
@@ -382,7 +382,12 @@ export function useWeddingInvitationState(
   const [blockMessage, setBlockMessage] = useState<string | null>(
     isInitiallyBlocked ? initialBlockMessage : null
   );
-  const [pageConfig, setPageConfig] = useState<InvitationPage | null>(initialPage);
+  const [sourcePage, setPageConfig] = useState<InvitationPage | null>(initialPage);
+  // The query cache is shared by slug. Apply historical data only after reading it.
+  const pageConfig = useMemo(
+    () => sourcePage && resolveWeddingPageForRoute(sourcePage, options.legacyWeddingTheme),
+    [sourcePage, options.legacyWeddingTheme]
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [musicLoadError, setMusicLoadError] = useState(false);
   const [musicLoadAttempt, setMusicLoadAttempt] = useState(0);
@@ -391,6 +396,7 @@ export function useWeddingInvitationState(
     setMusicLoadAttempt(attempt => attempt + 1);
   }, []);
   const { isAdminLoading, isAdminLoggedIn } = useAdmin();
+  const blockedByServer = isInitiallyBlocked && !isAdminLoggedIn;
   const themedPageData = useMemo(
     () => resolveInvitationPageDataByTheme(pageConfig, options.theme),
     [options.theme, pageConfig]
@@ -451,8 +457,12 @@ export function useWeddingInvitationState(
       : false;
   const { refetch: refetchPage, isRefetching: isPageRefetching } = pageQuery;
   const refreshPage = useCallback(async () => {
+    if (blockedByServer) {
+      window.location.reload();
+      return;
+    }
     await refetchPage();
-  }, [refetchPage]);
+  }, [blockedByServer, refetchPage]);
 
   useEffect(() => {
     if (isAdminLoading) {
@@ -473,6 +483,8 @@ export function useWeddingInvitationState(
   ]);
 
   useEffect(() => {
+    // A disabled query may still contain an earlier public result for this slug.
+    if (blockedByServer) return;
     if (!pageQuery.data) {
       if (pageQuery.isPending) {
         setStatus(initialPage ? 'ready' : isInitiallyBlocked ? 'blocked' : 'loading');
@@ -490,11 +502,7 @@ export function useWeddingInvitationState(
     }
 
     setStatus(pageQuery.data.status);
-    setBlockMessage(
-      !isAdminLoggedIn && pageQuery.data.status === 'blocked' && initialBlockMessage
-        ? initialBlockMessage
-        : pageQuery.data.blockMessage
-    );
+    setBlockMessage(pageQuery.data.blockMessage);
     setPageConfig(pageQuery.data.pageConfig);
 
     if (pageQuery.data.status === 'blocked') {
@@ -505,6 +513,7 @@ export function useWeddingInvitationState(
     initialPage,
     isAdminLoggedIn,
     isInitiallyBlocked,
+    blockedByServer,
     pageQuery.data,
     pageQuery.isPending,
   ]);
@@ -667,11 +676,11 @@ export function useWeddingInvitationState(
     adminNotice: pageConfig ? getAdminNotice(pageConfig, isAdminLoggedIn) : null,
   };
 
-  if (status === 'blocked') {
+  if (blockedByServer || status === 'blocked') {
     return {
       ...baseState,
       status: 'blocked',
-      blockMessage: blockMessage ?? BLOCKED_MESSAGE,
+      blockMessage: blockedByServer ? initialBlockMessage : blockMessage ?? BLOCKED_MESSAGE,
       pageConfig: null,
       weddingDate: null,
       hasGiftAccounts: false,

@@ -36,7 +36,7 @@ jobs:
       - name: Verify public section hierarchy and baseline contracts
         run: |
           npx --yes tsx scripts/test-wedding-ui07-a06.mts
-          npx --yes tsx scripts/test-wedding-p2-editorial-natural.mts
+          npx --yes tsx scripts/test-wedding-editorial-botanical.mts
       - name: Start isolated development-only fictional fixture
         env:
           NEXT_PUBLIC_USE_FIREBASE: 'false'
@@ -45,7 +45,7 @@ jobs:
           nohup npm run dev > "$RUNNER_TEMP/invitation-ui07-a06-next.log" 2>&1 &
           python - <<'PY'
           import time, urllib.request
-          url = "http://127.0.0.1:3000/sample-invitation/?qaTheme=emotional&qaUI07=1&embed=1"
+          url = "http://127.0.0.1:3000/sample-invitation/?theme=garden&qaUI07=1&embed=1"
           for _ in range(110):
               try:
                   with urllib.request.urlopen(url, timeout=12) as response:
@@ -58,7 +58,7 @@ jobs:
           else:
               raise SystemExit("Local UI-07 QA fixture did not start")
           PY
-      - name: Capture five themes and test five native disclosure groups
+      - name: Capture six themes and test five native disclosure groups
         env:
           INVITATION_LOCAL_BASE: http://127.0.0.1:3000
         run: python scripts/qa-invitation-ui07-a06.py

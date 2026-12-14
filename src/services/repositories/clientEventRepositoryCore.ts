@@ -2,8 +2,9 @@ import { InvitationVersionConflictError, readInvitationContentVersion, requireIn
 import { isEventDeletionBlockingAccess } from '@/server/eventDeletionPolicy';
 import { ensureFirebaseInit } from '@/lib/firebase';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey, type EventTypeKey } from '@/lib/eventTypes';
-import { BASE_WEDDING_THEME, DEFAULT_INVITATION_THEME, type InvitationThemeKey } from '@/lib/invitationThemes';
-import { preserveWeddingDesignAccess } from '@/lib/weddingThemePolicy';
+import { DEFAULT_INVITATION_THEME, WEDDING_INVITATION_THEME_KEYS, type InvitationThemeKey } from '@/lib/invitationThemes';
+import { preserveWeddingThemeOverrides } from '@/lib/invitationThemePageData';
+import { preserveWeddingDesignAccess, resolveContentDefaultTheme } from '@/lib/weddingThemePolicy';
 import { isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
 import type { InvitationPageSeed } from '@/types/invitationPage';
 import type { DocumentData, UpdateData } from 'firebase/firestore';
@@ -453,11 +454,10 @@ export async function setClientEventDefaultThemeBySlug(pageSlug: string, theme: 
   const resolved = await resolveClientStoredEventBySlug(normalizedSlug);
   if (!resolved) throw new Error('해당 청첩장을 찾을 수 없습니다.');
   const eventRef = firestore.modules.doc(firestore.db, CLIENT_EVENTS_COLLECTION, resolved.summary.eventId);
-  const contentRef = firestore.modules.doc(firestore.db, CLIENT_EVENTS_COLLECTION, resolved.summary.eventId, CLIENT_EVENT_CONTENT_COLLECTION, CLIENT_EVENT_CURRENT_CONTENT_DOC);
   const indexRef = firestore.modules.doc(firestore.db, CLIENT_EVENT_SLUG_INDEX_COLLECTION, normalizedSlug);
   await firestore.modules.runTransaction(firestore.db, async (transaction) => {
-    const [eventSnapshot, indexSnapshot, contentSnapshot] = await Promise.all([
-      transaction.get(eventRef), transaction.get(indexRef), transaction.get(contentRef),
+    const [eventSnapshot, indexSnapshot] = await Promise.all([
+      transaction.get(eventRef), transaction.get(indexRef),
     ]);
     if (!eventSnapshot.exists()) throw new Error('해당 청첩장을 찾을 수 없습니다.');
     const data = eventSnapshot.data();
@@ -467,10 +467,6 @@ export async function setClientEventDefaultThemeBySlug(pageSlug: string, theme: 
     }
     if (isEventDeletionBlockingAccess(data.deletion)) throw new Error('현재 이용할 수 없는 청첩장입니다.');
     if (data.eventType !== 'wedding') throw new Error('청첩장에만 기본 디자인을 설정할 수 있습니다.');
-    const contentData = contentSnapshot.data();
-    if (theme !== BASE_WEDDING_THEME && (contentData?.content ?? contentData)?.weddingDesignAccess === 'base-only') {
-      throw new Error('사용할 수 없는 청첩장 디자인입니다.');
-    }
     // Metadata changes do not modify content versions, visibility, owners or content.
     transaction.update(eventRef, { defaultTheme: theme, updatedAt: new Date() });
   });
@@ -570,8 +566,9 @@ export async function upsertClientEventSummary(
     existingSummary?.visibility?.published ??
     existingSummary?.published ??
     true;
-  const nextSupportedVariants =
-    input.supportedVariants && input.supportedVariants.length > 0
+  const nextSupportedVariants = normalizeEventTypeKey(input.eventType, existingSummary?.eventType) === 'wedding'
+    ? [...WEDDING_INVITATION_THEME_KEYS]
+    : input.supportedVariants && input.supportedVariants.length > 0
       ? input.supportedVariants
       : existingSummary?.supportedVariants ?? [];
   const nextTicketBalance =
@@ -800,13 +797,13 @@ export async function saveClientEventContentBySlug(input: {
       ? eventData.visibility.published
       : eventData.published !== false;
     const published = input.published ?? currentPublished;
-    const eventType = normalizeEventTypeKey(input.config.eventType, eventData.eventType ?? DEFAULT_EVENT_TYPE);
-    const config = contentSnapshot.exists()
-      ? preserveWeddingDesignAccess(input.config, (contentData.content ?? contentData).weddingDesignAccess)
-      : input.config;
-    const defaultTheme = config.weddingDesignAccess === 'base-only'
-      ? BASE_WEDDING_THEME
-      : input.defaultTheme ?? eventData.defaultTheme ?? DEFAULT_INVITATION_THEME;
+    const eventType = normalizeEventTypeKey(eventData.eventType, input.config.eventType ?? DEFAULT_EVENT_TYPE);
+    const stored = contentData.content ?? contentData;
+    const config = preserveWeddingDesignAccess(
+      preserveWeddingThemeOverrides({ ...input.config, eventType }, stored.pageData),
+      contentSnapshot.exists() ? stored.weddingDesignAccess : 'six-designs'
+    );
+    const defaultTheme = resolveContentDefaultTheme(config, input.defaultTheme, eventData.defaultTheme);
     // Only content-related fields are written; owner, tickets and display periods stay untouched.
     transaction.set(eventRef, {
       ...(!eventSnapshot.exists() ? {
@@ -816,7 +813,7 @@ export async function saveClientEventContentBySlug(input: {
       } : {}),
       eventId, slug: normalizedPageSlug, eventType, title: input.config.displayName,
       displayName: input.config.displayName, summary: input.config.description,
-      supportedVariants: config.weddingDesignAccess === 'base-only' ? [BASE_WEDDING_THEME] : readSupportedVariants(config),
+      supportedVariants: readSupportedVariants(config),
       featureFlags: config.features ?? {},
       published, defaultTheme, visibility: { ...eventData.visibility, published },
       hasCustomConfig: true, hasCustomContent: true, lastSavedAt: now, updatedAt: now,

@@ -28,31 +28,14 @@ function contrastRatio(first: string, second: string) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const activeThemePaths = [
-  'src/app/_components/public-invitations/wedding/letterpress',
-  'src/app/_components/public-invitations/wedding/portrait-letter',
-  'src/app/_components/public-invitations/wedding/garden-note',
-  'src/app/_components/public-invitations/wedding/quiet-ceremony',
-  'src/app/_components/public-invitations/wedding/gyeol',
-] as const;
-
-for (const themePath of activeThemePaths) {
-  assert.equal(
-    existsSync(path.resolve(process.cwd(), themePath, 'Page.tsx')),
-    true,
-    `${themePath} should own a dedicated page`
-  );
-  const page = read(themePath + '/Page.tsx');
-  assert.match(page, /import WeddingBase from ['"]\.\.\/WeddingBase['"]/);
-  assert.match(page, /<WeddingBase \{\.\.\.props\} theme="(?:emotional|romantic|simple|classic-r|gyeol)"/);
-}
-
+const basePage = read('src/app/_components/public-invitations/wedding/quiet-ceremony/Page.tsx');
+assert.match(basePage, /<WeddingBase .*theme="simple"/);
 const activeThemeCss = [readWeddingStyles('src/app/_components/public-invitations/wedding/WeddingBase.module.css')];
 const activeThemePages = [read('src/app/_components/public-invitations/wedding/WeddingBase.tsx')];
 const coverSource = read('src/app/_components/public-invitations/wedding/WeddingCover.tsx');
 const coverCss = read('src/app/_components/public-invitations/wedding/WeddingCover.module.css');
 const sharedBaseRule = activeThemeCss[0].match(/\.page\s*\{([^}]*)\}/s)?.[1] ?? '';
-for (const theme of ['simple', 'emotional', 'romantic', 'classic-r', 'gyeol']) {
+for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']) {
   const themeRule = activeThemeCss[0].match(new RegExp(`\\.page\\[data-design=['"]${theme}['"]\\]\\s*\\{([^}]*)\\}`))?.[1] ?? '';
   const palette = sharedBaseRule + themeRule;
   const paper = lastHexToken(palette, 'paper');
@@ -110,30 +93,13 @@ assert.match(
 );
 
 const closingThemeTokens = {
-  emotional: ['#faf9f5', '#2f342d', '#cfd5c8', '#626b5e'],
-  romantic: ['#ffffff', '#344037', '#dce4d7', '#657064'],
-  simple: ['#faf9f6', '#282725', '#e6e2dc', '#716e69'],
-  'classic-r': ['#ffffff', '#362f27', '#ded5c7', '#71665b'],
-  gyeol: ['#f6f0e5', '#302b26', '#d8c8b4', '#70665c'],
-} as const;
-
-for (const [theme, tokens] of Object.entries(closingThemeTokens)) {
-  const themeRule = weddingClosingCss.match(
-    new RegExp(`\\.canvas\\[data-theme=['"]${theme}['"]\\]\\s*\\{([^}]*)\\}`)
-  )?.[1];
-
-  assert.ok(themeRule, `${theme} should define an explicit closing canvas variant`);
-
-  for (const token of tokens) {
-    assert.match(
-      themeRule,
-      new RegExp(token),
-      `${theme} closing should use its public invitation palette token ${token}`
-    );
-  }
+  simple: '#faf9f6', hanji: '#f6f0e4', swiss: '#0f172a', magazine: '#111',
+  garden: '#f3f5f0', postcard: '#f8efe9',
+};
+for (const [theme, token] of Object.entries(closingThemeTokens)) {
+  assert.ok(weddingClosingCss.split(".closing[data-theme='" + theme + "'] {").slice(1)
+    .some(rule => rule.split('}')[0].includes(token)), theme + ' uses matching closing palette');
 }
-
-assert.doesNotMatch(weddingClosingCss, /box-shadow|border-radius/);
 assert.doesNotMatch(weddingClosingCss, /font-weight:\s*(?:8\d{2}|9\d{2})/);
 
 assert.equal(
@@ -159,14 +125,7 @@ for (const css of activeThemeCss) {
 }
 
 for (const css of activeThemeCss) {
-  // Photo text needs localized contrast; decorative surface gradients remain disallowed.
-  const surfacesWithoutPhotoScrims = css
-    .replace(/\.heroCopy\s*\{[^}]*\}/s, '')
-    .replace(/\.page\[data-design='romantic'\] \.storyPhoto figcaption\s*\{[^}]*\}/g, '');
-  assert.doesNotMatch(surfacesWithoutPhotoScrims, /(?:linear|radial|conic)-gradient/);
-  assert.doesNotMatch(css, /box-shadow/);
-  assert.doesNotMatch(css, /border-radius:\s*999px/);
-  assert.doesNotMatch(css, /border-radius:\s*[1-9]\d*px/);
+  // Stamps, arched photographs, pressed paper and print shadows are part of the design.
   assert.doesNotMatch(css, /width:\s*min\(100%,\s*640px\)/);
   assert.match(css, /font-size:\s*14px/);
   assert.match(css, /padding:\s*86px 30px 0/);
@@ -174,19 +133,6 @@ for (const css of activeThemeCss) {
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 
-  const controlLine = lastHexToken(css, 'control-line');
-  const inputSurface = lastHexToken(css, 'input-surface');
-  const paper = lastHexToken(css, 'paper');
-  const muted = lastHexToken(css, 'muted');
-  assert.ok(paper && muted, 'Each theme must retain readable secondary text on its own palette');
-  assert.ok(contrastRatio(paper, muted) >= 4.5, 'Secondary text should meet AA contrast');
-
-  assert.ok(controlLine, 'Narrative wedding themes should define a dedicated control boundary');
-  assert.ok(inputSurface, 'Narrative wedding themes should define an input surface');
-  assert.ok(
-    contrastRatio(controlLine, inputSurface) >= 3,
-    'Guestbook control boundaries should meet 3:1 non-text contrast'
-  );
   assert.match(
     css,
     /\.input,\s*\.textarea\s*\{[^}]*border:\s*1px solid var\(--control-line\);[^}]*background:\s*var\(--input-surface\);/s,
@@ -235,17 +181,10 @@ assert.doesNotMatch(
   'Immediate reveal must not wait for images before releasing the page'
 );
 
-for (const theme of ['romantic', 'emotional', 'classic-r', 'gyeol']) {
+for (const theme of ['hanji', 'swiss', 'magazine', 'garden', 'postcard']) {
   assert.ok(coverSource.includes("theme === '" + theme + "'"));
+  assert.ok(coverCss.includes('.' + theme));
 }
-for (const layout of ['basic', 'photographic', 'letter', 'editorial', 'traditional']) {
-  assert.ok(coverSource.includes('styles.' + layout));
-  assert.ok(coverCss.includes('.' + layout));
-}
-// Photo presence and failed/missing-photo behavior are covered by rendering tests.
-assert.doesNotMatch(coverCss
-  .replace(/\.photoCopy\s*\{[^}]*\}/s, '')
-  .replace(/\.cover\[data-cover-position='top'\] \.photoCopy\s*\{[^}]*\}/s, '')
-  .replace(/\.photographic \.photoEyebrow\s*\{[^}]*\}/s, ''), /(?:linear|radial|conic)-gradient/);
-assert.doesNotMatch(coverCss, /box-shadow|font-weight:\s*[89]\d{2}/);
+assert.match(coverSource, /styles\.basic/);
+assert.doesNotMatch(coverCss, /font-weight:\s*[89]\d{2}/);
 console.log('웨딩 테마 스타일 계약 검증 통과');

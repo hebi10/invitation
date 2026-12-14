@@ -6,6 +6,8 @@ import {
   getWeddingPageBySlug,
 } from '@/config/weddingPages';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey } from '@/lib/eventTypes';
+import { normalizeInvitationThemeKey, WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
+import { resolveLegacyWeddingTheme } from '@/lib/weddingThemePolicy';
 import {
   buildInvitationVariants,
   createInvitationVariantAvailability,
@@ -35,7 +37,9 @@ function isInvitationVariantKey(value: string): value is InvitationVariantKey {
 }
 
 function buildFallbackVariants(summary: EventSummaryRecord, displayName: string) {
-  const availableVariants = summary.supportedVariants.filter(isInvitationVariantKey);
+  const availableVariants = summary.eventType === 'wedding'
+    ? WEDDING_INVITATION_THEME_KEYS
+    : summary.supportedVariants.filter(isInvitationVariantKey);
 
   return buildInvitationVariants(summary.slug, displayName, {
     availability: createInvitationVariantAvailability(availableVariants),
@@ -113,7 +117,8 @@ export function buildAdminInvitationPageSummary(
     updatedAt: summary.lastSavedAt ?? summary.updatedAt,
     published: summary.visibility?.published ?? summary.published,
     ...(summary.billingAccessHeld ? { billingAccessHeld: true } : {}),
-    defaultTheme: summary.defaultTheme,
+    defaultTheme: normalizeInvitationThemeKey(summary.defaultTheme),
+    ...(resolveLegacyWeddingTheme(page, summary.defaultTheme) ? { hasLegacyWeddingDefault: true } : {}),
     productTier,
     features: resolveInvitationFeatures(productTier, page?.features ?? summary.featureFlags),
     displayPeriodEnabled: summary.displayPeriod?.isActive ?? false,

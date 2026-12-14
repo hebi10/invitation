@@ -1,3 +1,4 @@
+import { WEDDING_INVITATION_THEME_KEYS } from '../src/lib/invitationThemes.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -70,7 +71,7 @@ runInNewContext(source, { exports, Date, require(id: string) {
   if (id === '../firebaseAdmin') return { getServerFirestore: () => db };
   if (id.includes('invitationPagePersistence')) return { normalizeInvitationPageSlugInput: (s: string) => s.trim(), stripUndefinedDeep: (v: unknown) => v };
   if (id.includes('eventTypes')) return { DEFAULT_EVENT_TYPE: 'wedding', normalizeEventTypeKey: (v: string, fallback: string) => v ?? fallback };
-  if (id.includes('invitationThemes')) return { DEFAULT_INVITATION_THEME: 'simple' };
+  if (id.includes('invitationThemes')) return { DEFAULT_INVITATION_THEME: 'simple', WEDDING_INVITATION_THEME_KEYS };
   if (id === './eventSlugIndex') return { assertEventSlugIndexOwnership() {}, isReservedEventSlugIndexStatus: () => true };
   if (id === '../eventDeletionPolicy') return { isEventDeletionBlockingAccess: (deletion: Data | null) => deletion?.status === 'running' };
   if (id === './eventReadThroughDtos') return {

@@ -176,6 +176,10 @@ export function buildDraftConfigFromSeed(
   });
   nextSeed.pageData = {
     ...nextSeed.pageData,
+    ...(overrides.eventType === 'wedding' ? {
+      ceremony: { time: '', location: '' },
+      reception: { time: '', location: '' },
+    } : {}),
     subtitle: '',
     ceremonyTime: '',
     ceremonyAddress: '',
@@ -207,7 +211,8 @@ export function buildDraftConfigFromSeed(
     },
   };
 
+  if (overrides.eventType === 'wedding') delete nextSeed.pageData.themeOverrides;
   return withWeddingThemeAvailability(overrides.eventType === 'wedding'
-    ? { ...nextSeed, weddingDesignAccess: 'base-only' }
+    ? { ...nextSeed, weddingDesignAccess: 'six-designs' }
     : nextSeed);
 }

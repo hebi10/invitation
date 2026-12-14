@@ -62,7 +62,7 @@ jobs:
           INVITATION_UI07E_BASE: http://127.0.0.1:3000
           INVITATION_UI07E_LIMIT: '1'
         run: python scripts/qa-invitation-ui07-e.py
-      - name: Validate five themes, audio toggle/error and all viewports
+      - name: Validate six themes, audio toggle/error and all viewports
         env:
           INVITATION_UI07E_BASE: http://127.0.0.1:3000
         run: python scripts/qa-invitation-ui07-e.py

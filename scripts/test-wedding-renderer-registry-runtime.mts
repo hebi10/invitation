@@ -26,7 +26,7 @@ const weddingClosingProps = {
       brideName: '해비',
     },
   },
-  options: { theme: 'gyeol' },
+  options: { theme: 'hanji' },
 } as never;
 
 for (const definition of WEDDING_THEME_CLOSING_DEFINITIONS) {

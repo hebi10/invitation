@@ -26,8 +26,8 @@ for (const theme of getWeddingPreviewThemeKeys()) {
     supplied.pageData = { ...supplied.pageData, weddingCover: { focusX: 0, focusY: 83, textPosition } };
     const original = JSON.stringify(supplied);
     const html = renderToStaticMarkup(React.createElement(WeddingCover, { theme, page: supplied, imageUrl, time }));
-    const position = textPosition === 'theme' ? (theme === 'romantic' || theme === 'classic-r' ? 'bottom' : 'below') : textPosition;
-    assert.ok(html.indexOf('<img ') < html.indexOf('<h1'), `${theme}/${textPosition}: the cover starts with the saved photo`);
+    const position = textPosition === 'theme' ? (theme === 'magazine' ? 'bottom' : 'below') : textPosition;
+    assert.equal(html.indexOf('<h1') < html.indexOf('<img '), theme === 'swiss' && position === 'below', theme);
     assert.match(html, /object-position:0% 83%/, `${theme}/${textPosition}: zero horizontal focus and saved vertical focus reach the photo`);
     assert.match(html, new RegExp(`data-cover-position="${position}"`));
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${theme}/${textPosition}: one accessible invitation title`);
@@ -36,33 +36,20 @@ for (const theme of getWeddingPreviewThemeKeys()) {
     }
     assert.match(html, /loading="eager"/);
     const photoFrameEnd = html.indexOf('data-wedding-cover-details');
-    assert.ok(photoFrameEnd > html.indexOf('<img '));
-    assert.ok(html.indexOf(page.venue) > photoFrameEnd, `${theme}/${textPosition}: venue stays outside the photograph`);
-    if (theme === 'classic-r') {
-      assert.equal((html.match(/WEDDING INVITATION/g) ?? []).length, 1,
-        'Modern editorial overline must not be duplicated');
-      if (position !== 'below') {
-        assert.ok(html.indexOf(time) < photoFrameEnd,
-          'Modern top/bottom photo positions must place the saved date/time on the image');
-        assert.ok(html.indexOf('WEDDING INVITATION') < photoFrameEnd,
-          'Modern overline must accompany names and date on the image');
-      } else {
-        assert.ok(html.indexOf(time) > photoFrameEnd,
-          'Explicit modern below must keep time on the paper');
-      }
-    } else {
-      assert.ok(html.indexOf(time) > photoFrameEnd,
-        `${theme}/${textPosition}: time stays outside the photograph`);
+    if (theme === 'magazine') {
+      assert.equal((html.match(/THE WEDDING/g) ?? []).length, 1);
+      assert.equal(photoFrameEnd < 0, position !== 'below', 'Magazine overlays the schedule with the names');
     }
-    if (theme === 'gyeol') {
-      assert.match(html, /data-cover-has-photo="true"/,
-        'Classic cover must mark real photo presence for its overlapping frame');
+    if (theme !== 'magazine' || position === 'below') {
+      assert.ok(photoFrameEnd > 0 && html.indexOf(time) > photoFrameEnd);
+      assert.ok(html.indexOf(page.venue) > photoFrameEnd);
     }
+    if (theme !== 'simple') assert.match(html, /data-cover-has-photo="true"/);
     assert.equal(JSON.stringify(supplied), original, 'Rendering never mutates persisted settings');
 
     const noPhoto = renderToStaticMarkup(React.createElement(WeddingCover, { theme, page: supplied, imageUrl: '', time }));
     assert.doesNotMatch(noPhoto, /<img\b|data-wedding-cover-frame/);
-    if (theme === 'gyeol') {
+    if (theme !== 'simple') {
       assert.match(noPhoto, /data-cover-has-photo="false"/,
         'The classic frame must not overlap when the image is missing');
     }
@@ -84,7 +71,6 @@ const dependencies: Record<string, unknown> = {
   '@/lib/weddingCover': coverSettings,
   './WeddingCover.module.css': { default: {} },
   './WeddingFonts.css': {},
-  './vow/VowCover': {},
 };
 runInNewContext(ts.transpileModule(readFileSync(new URL('../src/app/_components/public-invitations/wedding/WeddingCover.tsx', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
