@@ -130,7 +130,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .message, .subtitle { max-width: 320px; margin: -12px auto 28px; color: var(--muted); font-size: 13px; line-height: 1.95; text-align: center; }
 .accountsContainer { display: grid; gap: 12px; }
 .accountSection { min-width: 0; }
-details.accountSection:not([open]) > :not(summary) { display: none; }
 .accountCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 4px; text-align: left; }
 .accountInfo { min-width: 0; }
 .accountRow { display: flex; flex-wrap: wrap; column-gap: 6px; font-size: 12px; }
@@ -1766,3 +1765,5 @@ details.accountSection:not([open]) > :not(summary) { display: none; }
   .overview dl { grid-template-columns: minmax(0,1fr); }
   .overview dl div:nth-child(even) { border-left: none; padding-left: 0; }
 }
+
+.page [data-wedding-section='gift'] details.accountSection:not([open]) > .accountCard { display: none; }

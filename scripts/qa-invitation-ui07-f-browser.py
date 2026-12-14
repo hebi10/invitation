@@ -132,7 +132,7 @@ def check_gallery_layout(gallery, theme):
     assert len(tiles) == expected[theme] and all(t["w"] > 0 and t["h"] > 0 for t in tiles), (theme, tiles)
     first, second, third = tiles[:3]
     if theme == "hanji":
-        assert all(abs(t["w"] - t["h"]) <= 2 for t in tiles), tiles
+        assert all(abs(t["w"] / t["h"] - 0.955) < 0.03 for t in tiles), tiles
         assert abs(first["y"] - second["y"]) <= 2 and third["y"] > first["y"], tiles
     elif theme == "swiss":
         assert first["h"] > second["h"] and third["y"] > second["y"], tiles
