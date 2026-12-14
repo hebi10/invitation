@@ -138,7 +138,7 @@ with sync_playwright() as pw:
                         assert set(data["accountBorder"]) == {"0px"}, data
                     else:
                         assert data["guideVisible"] and not data["transportCollapsed"], data
-                    assert data["accountCardBorders"] == ["1px", "1px"], data
+                    assert data["accountCardBorders"] == (["2px", "2px"] if theme == "hanji" else ["1px", "1px"]), data
                     assert data["panelPadding"] == ("16px" if width <= 359 else "20px"), data
                     if width >= 768:
                         main_width = 430

@@ -37,6 +37,7 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl --fail --retry 15 --retry-connrefused --retry-delay 2 'http://127.0.0.1:3000/sample-invitation/?embed=1' -o /dev/null
           node scripts/capture-clean-wedding-previews.mjs
+          node scripts/capture-clean-wedding-previews.mjs http://127.0.0.1:3000 --reference
           node scripts/capture-clean-wedding-previews.mjs http://127.0.0.1:3000 --full
       - name: Compare bundled cards allowing for platform font rendering
         run: |

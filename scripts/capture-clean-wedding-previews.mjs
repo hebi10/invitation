@@ -57,10 +57,21 @@ async function capture(theme, width) {
     await page.evaluate(async full => {
       await document.fonts.ready;
       const images = full ? [...document.images] : [document.querySelector('[data-wedding-cover-photo]')];
-      await Promise.all(images.map(img => img.decode()));
+      for (const img of images) img.loading = "eager";
       window.scrollTo(0, 0);
     }, fullPage);
     await page.waitForLoadState('networkidle');
+    await page.evaluate(async full => {
+      const images = full ? [...document.images].filter(img => img.currentSrc || img.getAttribute('src')) : [document.querySelector('[data-wedding-cover-photo]')];
+      await Promise.all(images.map(async img => {
+        try { await img.decode(); }
+        catch {
+          // Chromium may reject decode while switching a responsive image candidate.
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await img.decode().catch(() => { throw new Error('Sample image failed to load: ' + (img.currentSrc || img.src)); });
+        }
+      }));
+    }, fullPage);
     const bounds = await main.boundingBox();
     if (!bounds || bounds.width !== width || await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) {
       throw new Error(theme + ': invitation overflows ' + width);

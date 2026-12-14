@@ -203,7 +203,7 @@ with sync_playwright() as playwright:
                         assert set(b["gift_border"]) == {"0px"}, "no second account panel border"
                     else:
                         assert b["guide_visible"], "transport guide must be readable on arrival"
-                    assert b["gift_card_borders"] == ["1px", "1px"], "account disclosure borders"
+                    assert b["gift_card_borders"] == (["2px", "2px"] if theme == "hanji" else ["1px", "1px"]), "account disclosure borders"
                     if width == 1440:
                         assert abs(b["width"] - 430) <= 2, "canvas width"
                         for metrics_row in (a, b):

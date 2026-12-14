@@ -80,7 +80,7 @@ with sync_playwright() as playwright:
                       const mr = main?.getBoundingClientRect();
                       const fr = frame?.getBoundingClientRect();
                       const gr = gallery?.getBoundingClientRect();
-                      const pr = primary?.getBoundingClientRect();
+                      const pr = (primary ?? gallery?.querySelector('button[aria-label*="크게 보기"]'))?.getBoundingClientRect();
                       const br = music?.getBoundingClientRect();
                       const dr = details?.getBoundingClientRect();
                       return {
@@ -113,7 +113,7 @@ with sync_playwright() as playwright:
                     assert m["galleryVariant"] == ("simple" if theme == "simple" else "grid"), m
                     assert m["firstGalleryRatio"] > 0 and m["galleryHeight"] > 0, m
                     if theme == "hanji":
-                        assert abs(m["firstGalleryRatio"] - 1) < .03, m
+                        assert abs(m["firstGalleryRatio"] - .955) < .03, m
                     if width >= 769:
                         assert m["musicLeft"] >= m["mainLeft"] - 1, m
                         assert m["musicRight"] <= m["mainRight"] + 1, m

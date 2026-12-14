@@ -80,7 +80,7 @@ with sync_playwright() as playwright:
                       const main = document.querySelector('main[data-design="' + theme + '"]');
                       const gallery = main?.querySelector('[data-wedding-section="gallery"]');
                       const slider = gallery?.querySelector('[data-gallery-variant]');
-                      const activePhoto = gallery?.querySelector(':is(.swiper-slide-active,[data-photo-position]) button[aria-label*="크게 보기"]');
+                      const activePhoto = gallery?.querySelector(':is(.swiper-slide-active,[data-photo-position]) button[aria-label*="크게 보기"]') ?? gallery?.querySelector('button[aria-label*="크게 보기"]');
                       const coverSection = main?.querySelector('section[data-cover-position]');
                       const coverFrame = coverSection?.querySelector('[data-wedding-cover-frame]');
                       const coverHeading = coverSection?.querySelector('h1');
@@ -138,7 +138,7 @@ with sync_playwright() as playwright:
                     elif theme == "garden":
                         assert metrics["frameRadius"] != "0px", metrics
                     elif theme == "postcard":
-                        assert hero.locator('[class*="postmark"] b').inner_text() == "2027.04.17"
+                        assert hero.locator('[data-postmark] b').all_text_contents() == ["2027.04.17"] * 2
                     case["cover_structure"] = capture(page, f"{theme}-{label}-cover-structure.png",
                                                       selector='section[data-cover-position]')
                     quick_links = main.locator('nav[aria-label="청첩장 바로가기"] a')

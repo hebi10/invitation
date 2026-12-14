@@ -122,9 +122,9 @@ def cover_check(main, theme, no_cover=False):
         assert frame.evaluate("el => getComputedStyle(el).borderTopLeftRadius") != "0px"
     elif theme == "postcard":
         stamp = cover.locator('[class*="postmark"]')
-        assert stamp.count() == (0 if no_cover else 1)
+        assert stamp.count() == (0 if no_cover else 2)
         if stamp.count():
-            assert "2027.04.17" in stamp.inner_text()
+            assert stamp.locator("b").all_text_contents() == ["2027.04.17"] * 2
     return cover
 
 def check_map_fallback(page, section):
