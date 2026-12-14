@@ -36,9 +36,10 @@ assert(
 );
 
 const policy = getInvitationThemeSalesPolicy(themeKey);
-assert(policy.isSelectableAtCreation, 'classic-r must be selectable at creation.');
-assert(policy.isPurchasable, 'classic-r must be purchasable.');
-assert(policy.allowsAdditionalPurchase, 'classic-r must support additional purchase.');
+assert(policy.canBeDefault, 'Existing invitations can retain classic-r as their default design.');
+assert(!policy.isSelectableAtCreation, 'New invitations exclude classic-r from the catalog.');
+assert(!policy.isPurchasable, 'The new invitation product excludes classic-r.');
+assert(!policy.allowsAdditionalPurchase, 'The classic-r design is unavailable for additional purchase.');
 
 const registrySource = fs.readFileSync('src/app/_components/themeRenderers/registry.ts', 'utf8');
 const weddingIndexSource = fs.readFileSync(weddingIndexPath, 'utf8');

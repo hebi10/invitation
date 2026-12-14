@@ -235,6 +235,7 @@
 
 .venueCard .copyButton {
   border-color: var(--line);
+  border-radius: var(--base-radius);
   background: var(--paper);
   white-space: nowrap;
 }
@@ -252,6 +253,29 @@
   margin: 0;
   padding: 0 1px 1px;
   background: var(--line);
+  border-radius: 0 0 var(--base-radius) var(--base-radius);
+  overflow: hidden;
+}
+
+.locationMap[data-appearance='simple'] .viewport {
+  border-radius: var(--base-radius);
+}
+
+.locationMap[data-appearance='simple'] .viewport:has(+ .actions) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.locationMap[data-appearance='simple'][data-map-status='failed'] .viewport {
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.locationMap[data-appearance='simple'][data-map-status='failed'] .message {
+  position: static;
+  min-height: 66px;
+  padding: 12px;
 }
 
 .locationMap[data-appearance='simple'] .actions a {

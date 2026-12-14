@@ -102,10 +102,11 @@ def check_map_fallback(section):
     assert tuple(links.all_text_contents()) == MAP_PROVIDERS
     assert section.get_by_role("button", name="주소 복사").is_visible()
     frame = map_box.locator('[class*="viewport"]').bounding_box()
+    assert frame and 67 <= frame["height"] <= 120, ("The map failure message should be compact", frame)
     widths = []
     for link in links.all():
         box = link.bounding_box()
-        assert box and frame and box["y"] >= frame["y"] + frame["height"] - 1, "Directions must follow the map"
+        assert box and box["y"] >= frame["y"] + frame["height"] - 1, "Directions must follow the map"
         assert box["height"] >= 43.5, "Directions need a 44px touch target"
         assert link.get_attribute("href").startswith((
             "https://map.naver.com/", "https://map.kakao.com/", "https://www.google.com/maps/"
@@ -265,6 +266,15 @@ def check_full(page, main, theme, width, row):
     if theme == "simple":
         check_map_fallback(schedule)
         row["map_sdk_status"] = "unavailable"
+        # Full-page screenshots do not consistently trigger off-screen lazy images.
+        gallery.get_by_role("group", name="갤러리 사진 선택").scroll_into_view_if_needed()
+        page.wait_for_function("""() => {
+          const gallery = document.querySelector('[data-wedding-section="gallery"]');
+          const active = gallery?.querySelector('.swiper-slide-active img');
+          const thumbnails = gallery?.querySelectorAll('[aria-label="갤러리 사진 선택"] img');
+          return !!active?.closest('[data-gallery-photo-state="ready"]') && thumbnails?.length === 3
+            && [active, ...thumbnails].every(image => image.complete && image.naturalWidth > 0);
+        }""", timeout=20000)
     page.evaluate("window.scrollTo(0, 0)")
     row["images"].append(save(page, theme + "-" + str(width) + "-full.png", full=True))
     return {"sections": len(order), "guestbook_comments": 3, "gallery_images": 5,

@@ -364,3 +364,28 @@
     min-height: 44px;
   }
 }
+
+.gallery[data-gallery-thumbnails='true'] .companion .photo {
+  object-fit: cover;
+}
+
+.gallery[data-gallery-thumbnails='true'] .primary .controls button {
+  position: relative;
+  border: 0;
+  background: transparent;
+}
+
+.gallery[data-gallery-thumbnails='true'] .primary .controls button::before {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(41, 37, 32, .82);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+.gallery[data-gallery-thumbnails='true'] .primary .chevron {
+  position: relative;
+}

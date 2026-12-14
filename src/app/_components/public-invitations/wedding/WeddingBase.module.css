@@ -2426,6 +2426,14 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   margin: 0;
 }
 
+.page[data-design='simple'] .classicFamilies :is(span, strong) {
+  display: inline;
+}
+
+.page[data-design='simple'] .classicFamilies strong {
+  font-weight: 700;
+}
+
 .page[data-design='simple'] .ceremonySection {
   display: block;
   padding: 0;
@@ -2443,7 +2451,11 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 
 .page[data-design='simple'] .ceremonySection > button {
   margin-top: 8px;
+  border-color: var(--line);
+  border-radius: var(--base-radius);
+  background: transparent;
   color: var(--accent);
+  text-align: center;
   text-decoration: none;
 }
 
@@ -2453,6 +2465,11 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   border-radius: var(--base-radius);
   background: var(--input-surface);
   color: var(--ink);
+}
+
+.page[data-design='simple'] [data-wedding-section='transport'] .guideDisclosure {
+  padding: 0;
+  background: transparent;
 }
 
 .page[data-design='simple'] [data-wedding-section='guestbook'] .formSummary {

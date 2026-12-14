@@ -171,8 +171,10 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
     record["metrics"] = data
     assert data["map_status"] == expected_status
     assert not data["horizontal_overflow"], ("horizontal overflow", mode, theme, width)
-    assert data["frame_height"] >= 207, "Map min-height should stay usable"
-    assert data["frame_height"] <= 294, "Map must not grow beyond the visual limit"
+    if theme == "simple" and mode == "failure":
+        assert 67 <= data["frame_height"] <= 120, ("compact failure message", data["frame_height"])
+    else:
+        assert 207 <= data["frame_height"] <= 294, ("usable map viewport", data["frame_height"])
     if width >= 768:
         main_width = 430 if theme == "simple" else 480
         assert abs(data["main_width"] - main_width) <= 2, data

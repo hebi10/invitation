@@ -37,9 +37,9 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Validate scoped P2 design contracts
         run: |
-          npx --no-install tsx scripts/test-wedding-p2-editorial-natural.mts
-          npx --no-install tsx scripts/test-wedding-public-stage3.mts
-          npx --no-install tsx scripts/test-wedding-public-stage4.mts
+          npx --yes tsx scripts/test-wedding-p2-editorial-natural.mts
+          npx --yes tsx scripts/test-wedding-public-stage3.mts
+          npx --yes tsx scripts/test-wedding-public-stage4.mts
       - name: Start isolated fictional sample without Firebase credentials
         env:
           NEXT_PUBLIC_USE_FIREBASE: 'false'

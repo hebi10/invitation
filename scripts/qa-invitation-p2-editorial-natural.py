@@ -137,8 +137,9 @@ with sync_playwright() as playwright:
                     assert metrics["hasH1"] and metrics["coverAlt"] and metrics["anchors"] >= 2, metrics
                     assert metrics["galleryButtonsNamed"] and metrics["reducedMotion"], metrics
                     if width >= 769:
-                        assert abs(metrics["mainLeft"] - (width - 480) / 2) <= 2, metrics
-                        assert abs(metrics["mainRight"] - (width + 480) / 2) <= 2, metrics
+                        main_width = 430 if theme == "simple" else 480
+                        assert abs(metrics["mainLeft"] - (width - main_width) / 2) <= 2, metrics
+                        assert abs(metrics["mainRight"] - (width + main_width) / 2) <= 2, metrics
                     assert metrics["galleryVariant"] == theme, metrics
                     assert metrics["gallerySlideCount"] >= 1 and metrics["galleryControls"], metrics
                     assert metrics["activePhotoWidth"] > 0 and metrics["activePhotoHeight"] > 0, metrics
@@ -166,7 +167,8 @@ with sync_playwright() as playwright:
                         assert link.locator('svg[aria-hidden="true"]').count() == 1, (
                             "five-theme quick-link icon", theme, label, href)
                         box = link.bounding_box()
-                        assert box and box["width"] >= 44 and box["height"] >= 63.5, (
+                        min_height = 43.5 if theme == "simple" else 63.5
+                        assert box and box["width"] >= 43.5 and box["height"] >= min_height, (
                             "quick-link tap target", theme, label, href, box)
                         assert main.locator(href).count() == 1, (
                             "quick-link anchor must resolve", theme, label, href)

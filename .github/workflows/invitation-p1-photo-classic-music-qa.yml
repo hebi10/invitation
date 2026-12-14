@@ -38,8 +38,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Validate public wedding layout contracts
         run: |
-          npx --no-install tsx scripts/test-wedding-p1-photo-classic-music.mts
-          npx --no-install tsx scripts/test-wedding-simple-p1-and-sample-p0.mts
+          npx --yes tsx scripts/test-wedding-p1-photo-classic-music.mts
+          npx --yes tsx scripts/test-wedding-simple-p1-and-sample-p0.mts
       - name: Start isolated fictional local sample without Firebase credentials
         env:
           NEXT_PUBLIC_USE_FIREBASE: 'false'
