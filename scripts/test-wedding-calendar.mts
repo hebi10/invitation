@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildWeddingCalendar, toKoreanWeddingInstant } from '../src/lib/weddingCalendar.ts';
+import { buildWeddingCalendar, differenceInKoreanCalendarDays, toKoreanWeddingInstant } from '../src/lib/weddingCalendar.ts';
 
 const originalTimezone = process.env.TZ;
 try {
@@ -20,6 +20,11 @@ const event = {
 };
 const calendar = buildWeddingCalendar(event, new Date('2026-09-11T01:00:00Z'))!;
 assert.ok(Number.isNaN(toKoreanWeddingInstant({ year: 0, month: 0, day: 0, hour: 0, minute: 0 }).getTime()));
+
+const weddingDay = toKoreanWeddingInstant({ year: 2027, month: 0, day: 1, hour: 13, minute: 30 });
+assert.equal(differenceInKoreanCalendarDays(weddingDay, new Date('2026-12-31T14:59:59Z')), 1);
+assert.equal(differenceInKoreanCalendarDays(weddingDay, new Date('2026-12-31T15:00:00Z')), 0);
+assert.equal(differenceInKoreanCalendarDays(weddingDay, new Date('2027-01-01T15:00:00Z')), -1);
 assert.ok(calendar.includes('DTSTART:20270726T043000Z\r\n'));
 assert.ok(calendar.includes('DTSTAMP:20260911T010000Z\r\n'));
 assert.ok(calendar.includes('LOCATION:서울\\, 예식장\\; 2층\\\\홀\\n입구\r\n'));

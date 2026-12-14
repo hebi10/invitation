@@ -20,6 +20,7 @@ type PublicInvitationDateFeatureProps = {
   title: string;
   titleClassName?: string;
   presentation?: 'card';
+  countdownTimeZone?: 'Asia/Seoul';
 };
 
 export function PublicInvitationDateFeature({
@@ -32,9 +33,10 @@ export function PublicInvitationDateFeature({
   title,
   titleClassName,
   presentation,
+  countdownTimeZone,
 }: PublicInvitationDateFeatureProps) {
   const [now, setNow] = useState(() => new Date());
-  const model = buildPublicInvitationDateFeature(page, eventDate, { mode, now, eventInstant });
+  const model = buildPublicInvitationDateFeature(page, eventDate, { mode, now, eventInstant, countdownTimeZone });
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);

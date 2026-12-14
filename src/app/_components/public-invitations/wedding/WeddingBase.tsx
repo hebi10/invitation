@@ -145,6 +145,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
         title={isBase ? '예식 달력' : '저희, 결혼합니다'}
         titleClassName={styles.heading}
         presentation={isBase ? 'card' : undefined}
+        countdownTimeZone={isBase ? 'Asia/Seoul' : undefined}
       />);
 
   const showNavigationIcons = theme === 'simple' || theme === 'classic-r' || theme === 'romantic' || theme === 'gyeol' || theme === 'emotional';
@@ -173,7 +174,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
           <h2 id="wedding-invitation-title" className={styles.heading}>
             {sectionLabel('Invitation')}초대의 글
           </h2>
-          {isBase ? <div className={styles.invitationRule} aria-hidden="true" /> : null}
+          {isBase ? <div className={styles.invitationRule} aria-hidden="true"><span /></div> : null}
           <div className={styles.invitationCopy} data-wedding-motion="passage">
             {invitationMessage ? <p>{invitationMessage}</p> : null}
             {invitationAuthor ? <p className={styles.invitationAuthor}>{invitationAuthor}</p> : null}

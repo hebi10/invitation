@@ -8,7 +8,8 @@ const gallery = read('src/components/sections/Gallery/GalleryGridShared.tsx');
 const dialog = read('src/hooks/useDialogLayer.ts');
 
 assert.match(carousel, /<Swiper\s+role="region"/, 'Swiper needs an explicit labelled landmark role');
-assert.match(carousel, /className=\{styles\.companions\} role="group" aria-label="다른 사진 선택"/);
+assert.match(carousel, /className=\{styles\.companions\} role="group" aria-label=\{showThumbnails \? '갤러리 사진 선택' : '다른 사진 선택'\}/);
+assert.match(carousel, /aria-current=\{showThumbnails && imageIndex === activeIndex \? 'true' : undefined\}/);
 assert.match(carousel, /<span role="status" aria-live="polite" aria-atomic="true" aria-label=/);
 for (const className of ['photoDate', 'classicDate', 'gardenDate']) {
   assert.match(wedding, new RegExp('className=\\{styles\\.' + className + '\\} role="group" aria-label=\\{page\\.date\\}'));

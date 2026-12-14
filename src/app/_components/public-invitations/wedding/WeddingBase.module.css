@@ -2389,22 +2389,26 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 }
 
 .invitationRule {
+  display: grid;
+  grid-template-columns: 1fr 38px 1fr;
+  align-items: center;
+  gap: 7px;
   width: min(54%, 176px);
-  height: 22px;
   margin: -4px auto 16px;
-  background: linear-gradient(var(--line), var(--line)) left center / 36% 1px no-repeat,
-    linear-gradient(var(--line), var(--line)) right center / 36% 1px no-repeat;
 }
 
-.invitationRule::before {
-  display: block;
-  width: 38px;
+.invitationRule::before,
+.invitationRule::after {
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.invitationRule > span {
   height: 22px;
-  margin-inline: auto;
   background: url('/images/wedding-concepts/garden-sprig.webp') center / contain no-repeat;
   filter: grayscale(1) sepia(.45);
   opacity: .64;
-  content: '';
 }
 
 .page[data-design='simple'] .invitationCopy {
