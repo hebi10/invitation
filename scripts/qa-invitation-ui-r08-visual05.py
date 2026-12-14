@@ -7,12 +7,14 @@ Browser evidence is not a physical-device or screen-reader certification.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("INVITATION_R08_BASE", "http://127.0.0.1:3000").rstrip("/")
@@ -39,14 +41,47 @@ REPORT = {
     "cases": [],
 }
 
-def save(page, filename, *, selector=None, full=False):
+def capture_scroll(page, target):
+    # Chromium can omit decoded off-screen carousel layers from a full-page shot.
+    # Capture the real viewport at each scroll position before joining the frames.
+    geometry = page.evaluate("""() => ({
+      width: innerWidth, viewport: innerHeight,
+      document: document.documentElement.scrollHeight, scale: devicePixelRatio
+    })""")
+    scale = geometry["scale"]
+    width = round(geometry["width"] * scale)
+    total = round(geometry["document"] * scale)
+    with Image.new("RGB", (width, total)) as stitched:
+        written = 0
+        for offset in range(0, geometry["document"], geometry["viewport"]):
+            top = page.evaluate("""async (offset) => {
+              window.scrollTo({top: offset, behavior: 'instant'});
+              await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+              return window.scrollY;
+            }""", offset)
+            pixels_from_top = round(top * scale)
+            with Image.open(io.BytesIO(page.screenshot(animations="disabled", timeout=60000))) as frame:
+                start = written - pixels_from_top
+                stop = min(frame.height, total - pixels_from_top)
+                assert 0 <= start < stop, ("incomplete screenshot segment", offset, top, start, stop)
+                stitched.paste(frame.crop((0, start, width, stop)), (0, written))
+                written = pixels_from_top + stop
+        assert written == total, ("incomplete scroll capture", written, total)
+        stitched.save(target, format="PNG")
+
+def save(page, filename, *, selector=None, full=False, stitch=False):
     target = OUT / filename
-    if selector:
+    if stitch:
+        capture_scroll(page, target)
+    elif selector:
         page.locator(selector).first.screenshot(path=str(target), animations="disabled", timeout=60000)
     else:
         page.screenshot(path=str(target), full_page=full, animations="disabled", timeout=60000)
     raw = target.read_bytes()
-    return {"name": filename, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    info = {"name": filename, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    if stitch:
+        info["capture"] = "joined viewport screenshots"
+    return info
 
 def no_horizontal_overflow(page):
     widths = page.evaluate("""() => ({
@@ -281,7 +316,7 @@ def check_full(page, main, theme, width, row):
             && [active, ...thumbnails].every(image => image.complete && image.naturalWidth > 0);
         }""", timeout=20000)
     page.evaluate("window.scrollTo(0, 0)")
-    row["images"].append(save(page, theme + "-" + str(width) + "-full.png", full=True))
+    row["images"].append(save(page, theme + "-" + str(width) + "-full.png", full=True, stitch=theme == "simple"))
     return {"sections": len(order), "guestbook_comments": 3, "gallery_images": 5,
             "title": hero.get_attribute("data-cover-position"), "closing": theme}
 
