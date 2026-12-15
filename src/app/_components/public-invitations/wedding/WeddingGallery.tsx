@@ -1,5 +1,6 @@
 'use client';
 
+import { isPhotoDesign, photoStyle, resolvePhotoCrop, type WeddingPhotoLayout } from '@/contracts/weddingPhoto';
 import { getPostcardPhotoSequence } from '@/lib/postcardPhotoSequence';
 import type { ReactNode } from 'react';
 import GalleryGridShared from '@/components/sections/Gallery/GalleryGridShared';
@@ -10,6 +11,7 @@ interface WeddingGalleryProps {
   images: string[];
   coverUrl?: string;
   previewImages?: string[];
+  photoSettings?: WeddingPhotoLayout['gallery'];
   imageAltPrefix: string;
   styles: Record<string, string>;
   title?: ReactNode;
@@ -21,6 +23,7 @@ export default function WeddingGallery({
   theme,
   images,
   previewImages,
+  photoSettings,
   coverUrl,
   imageAltPrefix,
   styles,
@@ -38,6 +41,8 @@ export default function WeddingGallery({
     <GalleryGridShared
       images={images}
       previewImages={previewImages}
+      photoStyles={isPhotoDesign(theme) ? photoSettings?.map(item =>
+        item ? photoStyle(resolvePhotoCrop(item, theme)) : undefined) : undefined}
       imageAltPrefix={imageAltPrefix}
       title="사진"
       titleContent={title}

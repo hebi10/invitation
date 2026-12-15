@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { stripUndefinedDeep } from '@/lib/invitationPagePersistence';
+import { prepareInvitationIntroForSave } from '@/lib/invitationIntroSavePolicy';
+import { parseWeddingIntroSettings } from '@/lib/weddingIntroSettings';
 import { toDate } from '@/lib/invitationPageNormalization';
 import { normalizeInvitationThemeKey } from '@/lib/invitationThemes';
 import type {
@@ -41,7 +43,7 @@ export interface DemoExperienceRepository {
     dateKey: string,
     slug: string
   ): Promise<DemoExperienceStoredEvent | null>;
-  saveDailyWorkspace(input: DemoExperienceSaveInput): Promise<DemoExperienceStoredEvent>;
+  saveDailyWorkspace(input: DemoExperienceSaveInput & { requestedConfig?: InvitationPageSeed }): Promise<DemoExperienceStoredEvent>;
   deleteDailyWorkspace(dateKey: string, slug: string): Promise<void>;
   listComments(dateKey: string, slug: string): Promise<DemoExperienceComment[]>;
   deleteComment(dateKey: string, slug: string, commentId: string): Promise<void>;
@@ -152,7 +154,9 @@ async function hydrateEvent(
 
   return {
     ...event,
-    config: content as InvitationPageSeed,
+    config: content.weddingIntro === undefined
+      ? content as InvitationPageSeed
+      : { ...content, weddingIntro: parseWeddingIntroSettings(content.weddingIntro) },
   };
 }
 
@@ -276,6 +280,12 @@ export const firestoreDemoExperienceRepository: DemoExperienceRepository = {
         throw new DemoExperienceVersionConflictError(storedVersion);
       }
 
+      const storedConfig = stored ? (await transaction.get(workspaceContentRef)).data()?.content ?? {} : null;
+      const config = prepareInvitationIntroForSave(
+        { ...input.config, eventType: 'wedding' },
+        input.requestedConfig ?? input.config,
+        storedConfig
+      );
       const now = new Date();
       const nextVersion = storedVersion + 1;
       const createdAt = stored?.createdAt ?? now;
@@ -293,7 +303,7 @@ export const firestoreDemoExperienceRepository: DemoExperienceRepository = {
 
       transaction.set(workspaceRef, eventDocument);
       transaction.set(workspaceContentRef, {
-        content: stripUndefinedDeep(input.config),
+        content: stripUndefinedDeep(config),
         createdAt,
         updatedAt: now,
       });
@@ -307,7 +317,9 @@ export const firestoreDemoExperienceRepository: DemoExperienceRepository = {
 
       savedEvent = {
         ...eventDocument,
-        config: input.config,
+        config: config.weddingIntro === undefined
+          ? config
+          : { ...config, weddingIntro: parseWeddingIntroSettings(config.weddingIntro) },
       };
     });
 

@@ -1,3 +1,4 @@
+import { normalizePhotoLayout } from '@/contracts/weddingPhoto';
 import type { InvitationPageSeed } from '@/types/invitationPage';
 import { sanitizeHeartIconPlaceholdersDeep } from '@/utils/textSanitizers';
 import { isRecord } from '@/lib/invitationPageNormalization';
@@ -17,26 +18,33 @@ export function buildServerTrustedMobileInvitationPageConfigForSave(
   const themeOverrides = themes.length || isRecord(requestedConfig.pageData?.themeOverrides) ? Object.fromEntries(themes.map((theme) => {
     const current = isRecord(currentOverrides[theme]) ? currentOverrides[theme] : {};
     const requested = isRecord(requestedOverrides[theme]) ? requestedOverrides[theme] : {};
-    const editableFields = Object.fromEntries(Object.entries(requested).filter(([key]) => key !== 'weddingCover'));
+    const editableFields = Object.fromEntries(Object.entries(requested).filter(([key]) => key !== 'weddingCover' && key !== 'photoLayout'));
     return [theme, {
       ...editableFields,
       ...(current.weddingCover !== undefined ? { weddingCover: current.weddingCover } : {}),
     }];
   })) : undefined;
 
+  const layout = (currentConfig.eventType ?? 'wedding') === 'wedding'
+    ? requestedConfig.pageData?.photoLayout ?? currentConfig.pageData?.photoLayout
+    : undefined;
   const trusted: InvitationPageSeed = {
     ...requestedConfig,
     weddingDesignAccess: currentConfig.weddingDesignAccess,
     slug: currentConfig.slug,
     eventType: currentConfig.eventType,
-    // Preserve a PC-saved preset when an older Android client omits this field.
-    ...(requestedConfig.introPresetId !== undefined || currentConfig.introPresetId !== undefined
-      ? { introPresetId: requestedConfig.introPresetId ?? currentConfig.introPresetId }
-      : {}),
+    // Omission is not an edit. Keep explicit invalid values for validation in the transaction.
+    ...(requestedConfig.introPresetId === undefined && currentConfig.introPresetId !== undefined
+      ? { introPresetId: currentConfig.introPresetId } : {}),
+    ...(requestedConfig.introStyle === undefined && currentConfig.introStyle !== undefined
+      ? { introStyle: currentConfig.introStyle } : {}),
+    ...(requestedConfig.weddingIntro === undefined && currentConfig.weddingIntro !== undefined
+      ? { weddingIntro: currentConfig.weddingIntro } : {}),
     pageData: requestedConfig.pageData || currentConfig.pageData
       ? {
           ...requestedConfig.pageData,
           weddingCover: currentConfig.pageData?.weddingCover,
+          photoLayout: layout === undefined ? undefined : normalizePhotoLayout(layout, currentConfig.features?.maxGalleryImages),
           themeOverrides,
           birthdayTheme: currentConfig.pageData?.birthdayTheme,
           generalEventTheme: currentConfig.pageData?.generalEventTheme,

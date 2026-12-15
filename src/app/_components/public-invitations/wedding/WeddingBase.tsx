@@ -193,6 +193,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
             theme={theme}
             images={state.galleryImageUrls}
             coverUrl={heroImageUrl}
+            photoSettings={pageData?.photoLayout?.gallery}
             previewImages={state.galleryPreviewImageUrls}
             imageAltPrefix={`${page.groomName} · ${page.brideName} 웨딩 갤러리`}
             styles={styles}

@@ -97,11 +97,16 @@ const staged = new Map();
 const batches: number[] = [];
 let uploadedCount = 0;
 let interruptAt = 0;
+const interrupted = new Set<number>();
 let offline = false;
+let changesSession = false;
+let unmount = () => {};
+const uploadedNames = [];
 let form = { galleryImages: [], galleryImageThumbnailUrls: [] };
 const gallery = Array.from({ length: 18 }, (_, i) => ({
   uri: 'file:///fixture-' + i + '.webp', width: 640, height: 480, fileSize: 4096, mimeType: 'image/webp',
 }));
+let selection = gallery;
 runInNewContext(ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, {
@@ -109,17 +114,28 @@ runInNewContext(ts.transpileModule(source, {
   require(id) {
     if (id === 'react') return {
       useRef: value => ({ current: value }), useCallback: fn => fn, useState: value => [value, () => {}],
+      useLayoutEffect: effect => { unmount = effect(); },
     };
-    if (id === 'expo-image-picker') return { launchImageLibraryAsync: async () => ({ assets: gallery }) };
+    if (id === 'expo-image-picker') return { launchImageLibraryAsync: async () => ({ assets: selection }) };
     if (id === 'expo-file-system/legacy') return {};
-    if (id.endsWith('/shared')) return { buildUploadFileName: () => 'fixture.webp' };
+    if (id.endsWith('/shared')) return {
+      buildUploadFileName: () => 'fixture.webp',
+      moveArrayItem: (items, from, to) => {
+        const copy = [...items];
+        copy.splice(to, 0, ...copy.splice(from, 1));
+        return copy;
+      },
+    };
     if (id.endsWith('/id')) return { createRandomSuffix: () => 'fixture' };
+    if (id.endsWith('/weddingPhoto')) return { CENTER_CROP: { x: 50, y: 50, zoom: 1, fit: 'cover' } };
     if (id.endsWith('/nativeEditorMedia')) return { selectNativeUploadPreviewReference: image => image.previewUrl };
     if (id.endsWith('/api')) return {
       async uploadMobileInvitationImage() {
         const n = ++uploadedCount;
-        if (n === interruptAt) throw new Error('interrupted');
+        if (n === interruptAt || interrupted.has(n)) throw new Error('interrupted');
+        if (changesSession) unmount();
         const group = getMobileUploadVariantPaths(slug, prefix + 'gallery-' + n + '-abc.webp', 'original')!;
+        uploadedNames.push(group[1]);
         group.forEach((path, i) => staged.set(path, { ...records[i], path }));
         return { originalPath: group[0], path: group[1], thumbnailPath: group[2], url: group[1], thumbnailUrl: group[2] };
       },
@@ -140,6 +156,7 @@ const editor = hook.useImageUpload({
 });
 await editor.handleUploadImage('gallery');
 assert.equal(form.galleryImages.length, 18);
+assert.equal(form.photoLayout, undefined, 'Other events keep their existing photo data');
 assert.equal(staged.size, 54);
 offline = true;
 assert.equal(await editor.discardTrackedUploads(), false);
@@ -147,14 +164,31 @@ assert.equal(staged.size, 15, 'Only the interrupted second batch should remain')
 offline = false;
 assert.equal(await editor.discardTrackedUploads(), true);
 assert.equal(staged.size, 0, 'Retry must accept already removed variants');
-form = { galleryImages: [], galleryImageThumbnailUrls: [] };
+form = { galleryImages: [], galleryImageThumbnailUrls: [], photoLayout: { gallery: [] } };
 interruptAt = uploadedCount + 16;
 await editor.handleUploadImage('gallery');
-assert.equal(staged.size, 0, 'A failed upload must clean up the first 15 complete photos');
-assert.equal(form.galleryImages.length, 0);
-await editor.handleUploadImage('gallery');
+assert.equal(staged.size, 51, 'Keep staged photos on a partial failure so only failed selections need retry');
+assert.equal(form.galleryImages.length, 17);
+const successful = [...form.galleryImages];
+const beforeRetry = uploadedCount;
+await editor.handleRetryUpload('gallery');
+assert.equal(uploadedCount, beforeRetry + 1);
+assert.deepEqual([...form.galleryImages], [...successful.slice(0, 15), uploadedNames.at(-1), ...successful.slice(15)]);
 assert.equal(form.galleryImages.length, 18);
+assert.equal(form.photoLayout.gallery.length, 18);
 assert.equal(new Set(form.galleryImages).size, 18, 'Retry must not duplicate gallery items');
+const setting = { common: { x: 33, y: 65, fit: 'cover', zoom: 2 } };
+const thumb = form.galleryImageThumbnailUrls[15];
+form.photoLayout.gallery[15] = setting;
+editor.handleReorderGallery(15, 2);
+assert.equal(form.photoLayout.gallery[2], setting);
+assert.equal(form.galleryImageThumbnailUrls[2], thumb);
+editor.handleMoveGalleryImage(2, 'down');
+assert.equal(form.photoLayout.gallery[3], setting);
+editor.handleRemoveGalleryImage(3);
+assert.equal(form.photoLayout.gallery.length, 17);
+assert.ok(!form.photoLayout.gallery.includes(setting));
+assert.ok(!form.galleryImageThumbnailUrls.includes(thumb));
 const retained = form.galleryImages[0];
 assert.equal(await editor.finalizeTrackedUploads({
   coverImageUrl: '', sharePreviewImageUrl: '', kakaoCardImageUrl: '', galleryImages: [retained],
@@ -162,4 +196,38 @@ assert.equal(await editor.finalizeTrackedUploads({
 assert.equal(staged.size, 3);
 assert.ok(staged.has(retained), 'A saved image and both related variants must remain');
 assert.ok(batches.every(count => count > 0 && count <= 40 && count % 3 === 0));
-console.log('18-photo discard, interrupted cleanup retry and partial upload rollback passed');
+form = { galleryImages: [], galleryImageThumbnailUrls: [], photoLayout: { cover: setting } };
+await editor.handleUploadImage('cover');
+assert.deepEqual(form.photoLayout.cover.common, { x: 50, y: 50, zoom: 1, fit: 'cover' },
+  'A replacement photo starts centered even with a legacy focus point');
+editor.handleRemoveSingleImage('cover');
+assert.equal(form.photoLayout.cover, undefined, 'Removing a photo clears its settings');
+assert.equal(await editor.discardTrackedUploads(), true);
+assert.equal(staged.size, 3);
+selection = gallery.slice(0, 6);
+const initial = uploadedCount;
+for (const offset of [1, 2, 4, 7]) interrupted.add(initial + offset);
+await editor.handleUploadImage('gallery');
+const savedPhotos = [...form.galleryImages];
+assert.equal(savedPhotos.length, 3);
+assert.equal(await editor.finalizeTrackedUploads({ ...form, sharePreviewImageUrl: '', kakaoCardImageUrl: '' }), true);
+await editor.handleRetryUpload('gallery');
+assert.equal(uploadedCount, initial + 9);
+assert.equal(form.galleryImages.length, 5);
+await editor.handleRetryUpload('gallery');
+const [second, fourth, first] = uploadedNames.slice(-3);
+assert.deepEqual([...form.galleryImages], [first, second, savedPhotos[0], fourth, ...savedPhotos.slice(1)],
+  'Adjacent failures retain order after saving a partial draft and retrying twice');
+assert.equal(await editor.discardTrackedUploads(), true);
+assert.equal(staged.size, 12, 'Only saved photos remain');
+form = { galleryImages: [], galleryImageThumbnailUrls: [] };
+interruptAt = uploadedCount + 1;
+await editor.handleUploadImage('cover');
+editor.handleDismissUpload('cover');
+await editor.handleRetryUpload('cover');
+assert.equal(uploadedCount, interruptAt, 'Dismissed failures cannot be retried');
+changesSession = true;
+await editor.handleUploadImage('gallery');
+assert.equal(form.galleryImages.length, 0, 'A delayed upload must not edit a different invitation');
+assert.equal(staged.size, 12, 'An obsolete upload is cleaned up with the original editor session');
+console.log('18-photo discard, selective retry, frame order and interrupted cleanup checks passed');

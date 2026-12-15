@@ -1,32 +1,23 @@
 import type { EventTypeKey } from '@/lib/eventTypes';
 import { getInvitationIntroPreset, parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import type { RegisteredInvitationIntroPreset } from '@/lib/invitationIntroCatalog';
-import { normalizeWeddingIntroStyle, type WeddingIntroStyle } from '@/lib/weddingIntro';
 
 export type PublicInvitationIntroDecision =
   | { kind: 'gif'; preset: RegisteredInvitationIntroPreset }
-  | { kind: 'legacy-wedding'; style: Exclude<WeddingIntroStyle, 'none'> }
   | { kind: 'none' };
 
-/**
- * A verified customer choice takes priority over legacy animations for all event types.
- * Unknown future IDs must not silently disable an older customer's working intro.
- */
+/** GIF playback is reserved for non-wedding invitations. */
 export function resolvePublicInvitationIntro(
   introPresetId: unknown,
-  introStyle: unknown,
+  _introStyle: unknown,
   eventType: EventTypeKey
 ): PublicInvitationIntroDecision {
+  if (eventType === 'wedding') return { kind: 'none' };
   const choice = parseInvitationIntroChoice(introPresetId, eventType);
   if (choice === 'none') return { kind: 'none' };
   if (choice) {
     const preset = getInvitationIntroPreset(choice, eventType);
     if (preset) return { kind: 'gif', preset };
-  }
-
-  const legacy = normalizeWeddingIntroStyle(introStyle);
-  if (eventType === 'wedding' && legacy !== 'none') {
-    return { kind: 'legacy-wedding', style: legacy };
   }
 
   return { kind: 'none' };

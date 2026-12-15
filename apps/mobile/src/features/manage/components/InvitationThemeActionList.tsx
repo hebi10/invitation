@@ -15,16 +15,19 @@ type InvitationThemeActionListProps = {
   currentTheme: MobileInvitationThemeKey;
   busy: boolean;
   onSelect: (theme: MobileInvitationThemeKey) => void;
+  selectOnly?: boolean;
 };
 
-export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect }: InvitationThemeActionListProps) {
+export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect, selectOnly = false }: InvitationThemeActionListProps) {
   const { palette, fontScale } = useVisualPreferences();
   const { width } = useWindowDimensions();
   const compactLayout = width < 360 || (width < 390 && fontScale > 1);
   return (
     <View style={styles.list}>
       <AppText variant="muted">
-        디자인 샘플을 누르면 저장된 사진과 내용으로 미리봅니다. 기본 주소는 바뀌지 않습니다.
+        {selectOnly
+          ? '첫 화면을 확인할 디자인을 선택해 주세요. 기본 주소는 바뀌지 않습니다.'
+          : '디자인 샘플을 누르면 저장된 사진과 내용으로 미리봅니다. 기본 주소는 바뀌지 않습니다.'}
       </AppText>
       {themes.length === 0 ? (
         <AppText variant="muted">사용 가능한 디자인이 없습니다. 청첩장 연결 정보를 확인해 주세요.</AppText>
@@ -37,7 +40,7 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
           <Pressable
             key={theme}
             accessibilityRole="button"
-            accessibilityLabel={`${label} 미리보기`}
+            accessibilityLabel={selectOnly ? `${label} 선택` : `${label} 미리보기`}
             accessibilityHint={description}
             accessibilityState={{ selected: isCurrentTheme, disabled: busy }}
             disabled={busy}
@@ -55,7 +58,12 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
             {themePreviewImages[theme] ? (
               <Image
                 source={themePreviewImages[theme]}
-                style={[styles.thumbnail, compactLayout ? styles.thumbnailCompact : null, { backgroundColor: palette.surfaceMuted }]}
+                style={[
+                  styles.thumbnail,
+                  compactLayout ? styles.thumbnailCompact : null,
+                  selectOnly && styles.thumbnailChoice,
+                  { backgroundColor: palette.surfaceMuted },
+                ]}
                 contentFit="contain"
                 contentPosition="top"
                 alt=""
@@ -63,10 +71,16 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
             ) : null}
             <View style={styles.details}>
               <AppText variant="cardTitle" style={styles.name}>{label}</AppText>
-              <AppText variant="caption" color={palette.textMuted}>{description}</AppText>
-              <AppText color={palette.accent} style={styles.name}>
-                {isCurrentTheme ? '선택됨 · 미리보기' : '미리보기'}
-              </AppText>
+              {selectOnly ? (
+                isCurrentTheme ? <AppText variant="caption" color={palette.accent}>선택됨</AppText> : null
+              ) : (
+                <>
+                  <AppText variant="caption" color={palette.textMuted}>{description}</AppText>
+                  <AppText color={palette.accent} style={styles.name}>
+                    {isCurrentTheme ? '선택됨 · 미리보기' : '미리보기'}
+                  </AppText>
+                </>
+              )}
             </View>
           </Pressable>
         );
@@ -157,6 +171,7 @@ const styles = StyleSheet.create({
   thumbnail: { width: 108, height: 156 },
   itemCompact: { padding: 10, gap: 10 },
   thumbnailCompact: { width: 84, height: 120 },
+  thumbnailChoice: { width: 42, height: 56 },
   details: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 8 },
   name: { fontWeight: '700' },
   footer: { gap: 8 },

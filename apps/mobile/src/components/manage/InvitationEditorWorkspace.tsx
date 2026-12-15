@@ -19,6 +19,10 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
   activeStepIndex: number;
   onSelectStep: (index: number) => void;
   onPreview: () => void;
+  onPreviewDraft?: () => void;
+  focusOnRowError?: boolean;
+  completionLabel?: string;
+  published?: boolean;
   onSaveCurrent?: () => void;
   busy: boolean;
   footer: ReactNode;
@@ -30,7 +34,8 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
 export function InvitationEditorWorkspace({
   visible, onClose, title, description, status, statusTone, publicationLabel,
   steps, activeStepIndex, onSelectStep, onPreview, onSaveCurrent, busy, footer, compactFooter,
-  compactNavigationFooter, confirmation, children,
+  compactNavigationFooter, confirmation, children, onPreviewDraft,
+  focusOnRowError, completionLabel, published,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
   const { width } = useWindowDimensions();
@@ -48,15 +53,18 @@ export function InvitationEditorWorkspace({
   }, []);
 
   useEffect(() => {
-    if (visible) scrollRef.current?.scrollTo({ y: 0, animated: false });
+    if (visible) {
+      setContentsOpen(false);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
     else { setContentsOpen(false); setKeyboardVisible(false); }
   }, [activeStepIndex, visible]);
 
   useEffect(() => {
-    if (visible && statusTone === 'danger') {
+    if (visible && !focusOnRowError && statusTone === 'danger') {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     }
-  }, [statusTone, visible]);
+  }, [statusTone, visible, focusOnRowError]);
 
   const statusColor = statusTone === 'neutral' ? palette.textMuted : palette[statusTone];
   const statusBackgroundColor = statusTone === 'success'
@@ -75,7 +83,9 @@ export function InvitationEditorWorkspace({
       >
         <View style={[styles.header, compactLayout ? styles.headerNarrow : null, { backgroundColor: palette.surface }]}>
           <View style={styles.topRow}>
-            <AppText variant="title" accessibilityRole="header" style={styles.heading}>청첩장 편집</AppText>
+            <AppText variant={compactLayout ? 'body' : 'title'} accessibilityRole="header" style={styles.heading}>
+              청첩장 편집
+            </AppText>
             {!keyboardVisible && onSaveCurrent ? (
               <ActionButton
                 variant="secondary"
@@ -96,7 +106,7 @@ export function InvitationEditorWorkspace({
                 numberOfLines={statusTone === 'danger' ? 2 : 1}
                 accessibilityLiveRegion="polite"
               >
-                {status} · {compactPublicationLabel}
+                {status} · {published ? '공개 중 · 저장 즉시 반영' : compactPublicationLabel}
               </AppText>
             ) : (
               <View style={styles.statusRow}>
@@ -106,10 +116,14 @@ export function InvitationEditorWorkspace({
                   </AppText>
                 </View>
                 <AppText variant="caption" color={palette.textMuted} style={styles.publicationLabel}>
-                  {publicationLabel}
+                  {published ? '공개 중 · 저장 즉시 반영' : compactPublicationLabel}
+                  {completionLabel ? ` · ${completionLabel}` : ''}
                 </AppText>
               </View>
             )
+          ) : null}
+          {keyboardVisible && published ? (
+            <AppText variant="caption" color={palette.notice}>공개 중 · 저장하면 하객 화면에 바로 반영됩니다.</AppText>
           ) : null}
           {!keyboardVisible ? <View style={styles.navigation}>
             <ActionButton
@@ -121,7 +135,9 @@ export function InvitationEditorWorkspace({
                 ? `${activeStepIndex + 1} / ${steps.length} · 목차${contentsOpen ? ' 접기' : ''}`
                 : `${activeStepIndex + 1} / ${steps.length} · ${title} ${contentsOpen ? '접기' : '목차'}`}
             </ActionButton>
-            <ActionButton variant="secondary" onPress={onPreview} disabled={busy}>저장본 미리보기</ActionButton>
+            <ActionButton variant="secondary" onPress={onPreviewDraft ?? onPreview} disabled={busy}>
+              {onPreviewDraft ? '편집본 미리보기' : '저장본 미리보기'}
+            </ActionButton>
           </View> : null}
           {!keyboardVisible ? (
             <View
@@ -149,8 +165,11 @@ export function InvitationEditorWorkspace({
           {contentsOpen ? (
             <View style={[styles.contents, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
               <AppText variant="caption" color={palette.textMuted}>
-                다른 단계로 이동해도 입력값은 남지만 자동 저장되지 않습니다. 저장 버튼으로 먼저 저장해 주세요.
+                {completionLabel ? `${completionLabel} · ` : ''}단계를 옮겨도 입력값은 유지됩니다. 기기 임시본은 이 청첩장에 반영되지 않습니다. 변경사항을 반영하려면 내용 저장을 눌러 주세요.
               </AppText>
+              {onPreviewDraft ? (
+                <ActionButton variant="secondary" onPress={onPreview} disabled={busy} fullWidth>저장본 미리보기</ActionButton>
+              ) : null}
               {steps.map((step, index) => (
                 <ActionButton
                   key={step.key} variant={index === activeStepIndex ? 'primary' : 'secondary'}
@@ -163,8 +182,11 @@ export function InvitationEditorWorkspace({
             </View>
           ) : null}
           <View style={styles.sectionHeading}>
-            <AppText variant="display" accessibilityRole="header" style={styles.sectionTitle}>{title}</AppText>
-            <AppText variant="muted">{description}</AppText>
+            <AppText variant={compactLayout ? 'title' : 'display'} accessibilityRole="header" style={styles.sectionTitle}>{title}</AppText>
+            {compactLayout && completionLabel ? (
+              <AppText variant="caption" color={palette.textMuted}>{completionLabel}</AppText>
+            ) : null}
+            {!compactLayout && !keyboardVisible ? <AppText variant="muted">{description}</AppText> : null}
           </View>
           <View pointerEvents={busy ? 'none' : 'auto'} style={styles.fields}>{children}</View>
         </ScrollView>

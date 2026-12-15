@@ -1,13 +1,34 @@
-.section {
+.section,
+.settings:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
-  margin-bottom: 32px;
-  color: var(--operation-color-text);
 }
+
+.section {
+  margin-bottom: 32px;
+  color: var(--operation-color-text, #1c1d1a);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
 .title {
-  margin: 0 0 8px;
   font-size: 18px;
   font-weight: 500;
+}
+
+.status {
+  margin-inline-start: 12px;
+  color: var(--operation-color-text-secondary, #60635e);
+  font-size: 13px;
 }
 
 .description {
@@ -15,12 +36,14 @@
   margin: 6px 0 0;
   font-size: 14px;
   line-height: 1.7;
-  color: var(--operation-color-text-secondary);
+  color: var(--operation-color-text-secondary, #60635e);
 }
+
+.settings { container-type: inline-size; }
 
 .options {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   border: 0;
   padding: 0;
@@ -28,111 +51,95 @@
   min-width: 0;
 }
 
+.options + .options {
+  margin-top: 20px;
+}
+
+@container (width < 285px) {
+  .options { grid-template-columns: minmax(0, 1fr); }
+}
+
 .legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
   padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  margin-bottom: 10px;
+  font-weight: 500;
+  font-size: 15px;
 }
 
-.option {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 20px;
-  border: 1px solid var(--operation-color-border);
-  padding: 16px 20px;
-  min-width: 0;
-}
-
-.option[data-selected='true'] {
-  border-color: var(--operation-color-action);
-  background: var(--operation-color-surface-muted);
+.choice,
+.design select,
+.button,
+.previewButton,
+.action {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--operation-color-border, #dedfd9);
+  border-radius: 0;
+  background: var(--operation-color-surface, #fff);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  cursor: pointer;
 }
 
 .choice {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  min-height: 48px;
-  cursor: pointer;
 }
 
-/* Extend the native radio label to the card edges. */
-.choice::after {
-  position: absolute;
-  inset: 0;
-  content: '';
+.choice:has(input:checked) {
+  border-color: var(--operation-color-action, #292b27);
+  background: var(--operation-color-surface-muted, #f3f4f1);
 }
 
 .choice input {
-  margin: 4px 0 0;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--operation-color-action);
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--operation-color-action, #292b27);
 }
 
-.choiceCopy { min-width: 0; }
-
-.choiceHeading {
+.design {
+  flex: 1 1 190px;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  line-height: 1.6;
-}
-
-.choice strong {
-  font-size: 15px;
+  align-items: center;
+  gap: 8px 12px;
   font-weight: 500;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 
-.selectedLabel {
-  color: var(--operation-color-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.optionDescription {
-  display: block;
-  margin-top: 4px;
-  color: var(--operation-color-text-secondary);
-  font-size: 14px;
-  line-height: 1.7;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+.design select {
+  flex: 1 1 150px;
+  min-width: 0;
 }
 
 .previewButton {
-  position: relative;
-  z-index: 1;
-  min-height: 44px;
-  padding: 10px 4px;
+  min-height: 46px;
+  align-self: flex-end;
+  background: var(--operation-color-action, #292b27);
+  border-color: var(--operation-color-action, #292b27);
+  color: var(--operation-color-surface, #fff);
+}
+
+.action {
+  padding-inline: 0;
   border: 0;
   background: transparent;
-  color: var(--operation-color-text);
-  font: inherit;
-  font-size: 13px;
-  white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 4px;
-  cursor: pointer;
 }
 
-.previewButton:focus-visible, .choice input:focus-visible {
-  outline: 2px solid var(--operation-color-focus);
+.action:disabled {
+  color: var(--operation-color-text-secondary, #60635e);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.section :is(button, input, select):focus-visible {
+  outline: 2px solid var(--operation-color-focus, #596257);
   outline-offset: 3px;
-}
-
-@media (max-width: 560px) {
-  .option { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px; }
-  .previewButton { justify-self: start; margin-left: 30px; }
 }

@@ -1,5 +1,7 @@
-import { View } from 'react-native';
+import { useRef } from 'react';
+import { View, type TextInput } from 'react-native';
 
+import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
 import { SectionCard } from '../../../../components/SectionCard';
 import { TextField } from '../../../../components/TextField';
@@ -34,6 +36,7 @@ export function BasicEditorStep({
   onUpdatePersonField,
   onUpdateParentField,
 }: BasicEditorStepProps) {
+  const brideInput = useRef<TextInput>(null);
   const hasExistingFamilyInformation = ([form.groom, form.bride] as ManagePersonState[])
     .some((person) => [
       person.order, person.phone,
@@ -43,35 +46,41 @@ export function BasicEditorStep({
 
   return (
     <>
-      <SectionCard
-        title="청첩장 제목과 두 분의 이름"
-        description="하객에게 가장 먼저 보여줄 기본 정보를 입력해 주세요."
-      >
+      <SectionCard title="두 분의 이름" description="표지에 표시할 이름을 입력해 주세요." compact>
+        <View style={manageStyles.twoColumnRow}>
+          <TextField
+            label="신랑 이름 (필수)"
+            value={form.weddingIntro !== undefined && form.groom.name === '신랑 입력 전' ? '' : form.groom.name}
+            onChangeText={(value) => onUpdatePersonField('groom', 'name', value)}
+            placeholder="예: 김도윤"
+            autoCorrect={false}
+            returnKeyType="next"
+            onSubmitEditing={() => brideInput.current?.focus()}
+            containerStyle={manageStyles.halfField}
+          />
+          <TextField
+            label="신부 이름 (필수)"
+            value={form.weddingIntro !== undefined && form.bride.name === '신부 입력 전' ? '' : form.bride.name}
+            onChangeText={(value) => onUpdatePersonField('bride', 'name', value)}
+            placeholder="예: 이서연"
+            inputRef={brideInput}
+            autoCorrect={false}
+            containerStyle={manageStyles.halfField}
+          />
+        </View>
         <TextField
           label="청첩장 제목"
-          value={form.displayName}
+          value={form.weddingIntro !== undefined && form.displayName === '신랑 입력 전 · 신부 입력 전' ? '' : form.displayName}
           onChangeText={(value) => onUpdateField('displayName', value)}
           placeholder="예: 김도윤 · 이서연 결혼합니다"
-          helperText="청첩장 목록과 초대장 상단에 표시되는 이름입니다."
-        />
-        <TextField
-          label="신랑 이름 (필수)"
-          value={form.groom.name}
-          onChangeText={(value) => onUpdatePersonField('groom', 'name', value)}
-          placeholder="예: 김도윤"
-          autoCorrect={false}
-        />
-        <TextField
-          label="신부 이름 (필수)"
-          value={form.bride.name}
-          onChangeText={(value) => onUpdatePersonField('bride', 'name', value)}
-          placeholder="예: 이서연"
-          autoCorrect={false}
+          helperText={form.weddingIntro !== undefined
+            ? '목록에 표시되는 제목입니다. 자동으로 채워진 제목도 수정할 수 있습니다.'
+            : '목록에 표시되는 제목입니다.'}
         />
       </SectionCard>
-      <SectionCard
-        title="표지 소개 문구"
-        description="짧은 초대 문구를 적고, 필요하면 소개 글을 덧붙여 주세요."
+      <Disclosure
+        title="청첩장 소개 (선택)"
+        description="기본 표지에는 소개 글이 표시되지 않습니다. 하객에게 전할 문구는 인사말에 적어 주세요."
       >
         <TextField
           label="한 줄 소개"
@@ -83,18 +92,21 @@ export function BasicEditorStep({
           label="소개 글 (선택)"
           value={form.description}
           onChangeText={(value) => onUpdateField('description', value)}
-          placeholder="청첩장 첫 화면에 전할 내용을 입력해 주세요"
+          placeholder="청첩장에 대한 설명을 입력해 주세요"
           multiline
         />
-      </SectionCard>
+      </Disclosure>
       <Disclosure
         title="연락처·가족 정보 (선택)"
         description={hasExistingFamilyInformation
-          ? '입력된 연락처·가족 정보가 있습니다. 펼쳐서 확인하거나 수정해 주세요.'
-          : '연락처와 혼주 정보를 추가하려면 펼쳐서 입력해 주세요.'}
+          ? '입력된 연락처·가족 정보가 있습니다.'
+          : '두 분의 연락처와 혼주 정보를 추가할 수 있습니다.'}
         defaultExpanded={hasExistingFamilyInformation}
         expandWhenPopulated
       >
+        <AppText>
+          번호를 입력하면 청첩장을 보는 분이 전화하거나 문자를 보낼 수 있습니다. 공개할 연락처만 입력해 주세요.
+        </AppText>
         <View style={manageStyles.personGrid}>
           <PersonEditorCard
             role="groom"

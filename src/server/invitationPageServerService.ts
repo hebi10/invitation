@@ -26,7 +26,7 @@ import {
   type InvitationPageRegistryRecord,
 } from '@/lib/invitationPagePersistence';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey, type EventTypeKey } from '@/lib/eventTypes';
-import { assertInvitationIntroChoiceForEvent } from '@/lib/invitationIntroCatalog';
+import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import { assertInvitationReadyForPublication } from '@/lib/invitationPublication';
 import {
   getInvitationPageSlugValidationErrorMessage,
@@ -188,6 +188,7 @@ function buildDraftConfigFromSeed(
 
   nextSeed.slug = overrides.slug;
   nextSeed.eventType = overrides.eventType;
+  initializeDraftIntro(nextSeed);
   nextSeed.displayName = '';
   nextSeed.description = '';
   nextSeed.date = '';
@@ -608,10 +609,6 @@ export async function saveServerInvitationPageConfig(
     allowFirstPublication?: boolean;
   } = {}
 ) {
-  assertInvitationIntroChoiceForEvent(
-    config.introPresetId,
-    normalizeEventTypeKey(config.eventType, DEFAULT_EVENT_TYPE)
-  );
   const fallbackTheme = options.defaultTheme
     ? normalizeInvitationTheme(options.defaultTheme)
     : resolveAvailableInvitationVariant(config.variants, DEFAULT_INVITATION_THEME) ??

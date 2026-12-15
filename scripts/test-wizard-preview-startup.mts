@@ -6,7 +6,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
 import { createInitialWizardConfig } from '../src/app/page-wizard/pageWizardData.ts';
 import * as previewSections from '../src/app/wizard-preview/previewSections.ts';
-import * as weddingIntro from '../src/lib/weddingIntro.ts';
+import * as weddingIntroSettings from '../src/lib/weddingIntroSettings.ts';
 
 type Element = { type: unknown; key: unknown; props: Record<string, unknown> & { children?: unknown } };
 type Message = { type: string; formState?: unknown; theme?: string; step?: string; showSampleCover?: boolean };
@@ -83,8 +83,8 @@ function createPreview() {
       },
     };
     if (name === '@/lib/invitationThemes') return { getInvitationThemeLabel: (theme: string) => theme };
-    if (name === '@/lib/eventPreviewLinks') return { getWeddingPreviewThemeKeys: () => ['simple', 'emotional'], isWeddingPreviewThemeKey: () => true };
-    if (name === '@/lib/weddingIntro') return weddingIntro;
+    if (name === '@/lib/eventPreviewLinks') return { getWeddingPreviewThemeKeys: () => weddingIntroSettings.WEDDING_INTRO_DESIGNS, isWeddingPreviewThemeKey: weddingIntroSettings.isWeddingIntroDesign };
+    if (name === '@/lib/weddingIntroSettings') return weddingIntroSettings;
     if (name === '../wizard-preview/previewSections') return previewSections;
     if (name.endsWith('.module.css')) return { default: {} };
     throw new Error(`Unexpected preview dependency: ${name}`);
@@ -205,13 +205,13 @@ test('A silent first frame retries once, then waits for an explicit retry withou
   const draft = createInitialWizardConfig('wedding');
   draft.couple.groom.name = '저장 전 이름';
   const before = JSON.stringify(draft);
-  preview.update({ formState: draft, theme: 'emotional' });
+  preview.update({ formState: draft, theme: 'magazine' });
   preview.retry();
   assert.notEqual(preview.frame.key, retryKey);
   preview.load();
   const update = preview.messages.filter(({ message }) => message.type === 'wedding-wizard-preview:update').at(-1)!.message;
   assert.equal(update.formState, draft, 'Reload sends the current unsaved draft');
-  assert.equal(update.theme, 'emotional');
+  assert.equal(update.theme, 'magazine');
   assert.equal(JSON.stringify(draft), before, 'Recovery must never mutate the input draft');
   const manualKey = preview.frame.key;
   preview.advance(60000);
@@ -246,7 +246,7 @@ test('Automatic recovery completes the replacement frame handshake with the late
   const draft = createInitialWizardConfig('wedding');
   draft.couple.groom.name = '자동 복구 중 수정한 이름';
   preview.advance(10000);
-  preview.update({ formState: draft, theme: 'emotional', activeStepKey: 'images', showSampleCover: false });
+  preview.update({ formState: draft, theme: 'garden', activeStepKey: 'images', showSampleCover: false });
   preview.advance(5000);
   assert.notEqual(preview.currentWindow, firstWindow);
 
@@ -257,7 +257,7 @@ test('Automatic recovery completes the replacement frame handshake with the late
   assert.equal(sent.source, preview.currentWindow);
   assert.equal(sent.message.type, 'wedding-wizard-preview:update');
   assert.equal(sent.message.formState, draft);
-  assert.equal(sent.message.theme, 'emotional');
+  assert.equal(sent.message.theme, 'garden');
   assert.equal(sent.message.showSampleCover, false, 'A recovered editor preview must keep its photo-free cover preference');
   assert.equal(preview.positionDisabled, true);
   assert.equal(preview.timerCount, 1);
@@ -312,21 +312,35 @@ test('The first timeout exposes manual recovery while the single automatic retry
   preview.unmount();
 });
 
-test('An automatic reload preserves temporary intro preview without changing the saved intro style', () => {
+test('Automatic reload replays only the requested design preview and preserves the draft', () => {
   const preview = createPreview();
   const draft = createInitialWizardConfig('wedding');
   draft.introStyle = 'none';
-  preview.update({ formState: draft, introPreview: { style: 'envelope' } });
+  draft.weddingIntro = weddingIntroSettings.createWeddingIntroSettings();
+  draft.weddingIntro.byDesign.garden = 'envelope-tap';
+  preview.update({ formState: draft, theme: 'garden', introPreview: 1 });
   const firstKey = preview.frame.key;
   preview.advance(15000);
   assert.notEqual(preview.frame.key, firstKey);
   preview.load();
   preview.receive('wedding-wizard-preview:rendered');
   const update = preview.messages.filter(({ message }) => message.type === 'wedding-wizard-preview:update').at(-1)!.message;
-  assert.equal((update.formState as { introStyle: string }).introStyle, 'envelope');
+  assert.equal(update.theme, 'garden');
+  assert.equal(update.formState, draft);
   assert.equal(draft.introStyle, 'none');
   assert.equal(preview.messages.at(-1)!.message.type, 'wedding-wizard-preview:top');
-  assert.match(preview.status, /저장되지 않습니다/);
+  assert.match(preview.status, /봉투 터치 우선/);
+  const countReplays = () => preview.messages.filter(({ message }) => message.type === 'wedding-wizard-preview:top').length;
+  assert.equal(countReplays(), 1);
+  preview.load();
+  assert.equal(preview.messages.at(-1)!.message.type, 'wedding-wizard-preview:top',
+    'A late iframe load event does not replace the draft and interrupt a requested preview');
+  preview.update({ formState: { ...draft, venue: '변경' } });
+  assert.equal(countReplays(), 1, 'Editing never starts playback');
+  preview.update({ introPreview: 2 });
+  assert.equal(countReplays(), 2, 'A second explicit request replays the same choice');
+  preview.update({ introPreview: null, activeStepKey: 'music' });
+  assert.equal(countReplays(), 2, 'Focusing music never starts playback');
   preview.unmount();
 });
 

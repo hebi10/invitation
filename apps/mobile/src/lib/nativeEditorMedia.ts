@@ -61,12 +61,16 @@ export async function readNativeEditorMedia(input: {
     method: 'GET', headers: { Authorization: `Bearer ${input.token}`, 'x-mobile-device-id': input.deviceId, Accept: 'image/jpeg,image/png,image/webp' },
     cache: 'no-store', redirect: 'error', credentials: 'omit', signal: input.signal,
   });
+  return readEditorImageData(response, input.signal);
+}
+
+export async function readEditorImageData(response: MediaResponse, signal: AbortSignal) {
   const type = response.headers.get('content-type') ?? '';
   const length = Number(response.headers.get('content-length'));
   if (!response.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(type) ||
       !Number.isSafeInteger(length) || length <= 0 || length > MAX_IMAGE_BYTES) throw new Error('이미지를 불러오지 못했습니다.');
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (input.signal.aborted || bytes.length !== length || !matchesImage(bytes, type)) throw new Error('이미지 전송을 확인하지 못했습니다.');
+  if (signal.aborted || bytes.length !== length || !matchesImage(bytes, type)) throw new Error('이미지 전송을 확인하지 못했습니다.');
   return `data:${type};base64,${encodeBase64(bytes)}`;
 }
 

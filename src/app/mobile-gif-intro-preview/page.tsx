@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import { getInvitationIntroPreset } from '@/lib/invitationIntroCatalog';
 import { getEventTypeMeta, isEventTypeKey } from '@/lib/eventTypes';
+import IntroPreviewClient from '../mobile-intro-preview/IntroPreviewClient';
 import MobileGifIntroPreviewClient from './MobileGifIntroPreviewClient';
 
 export const metadata: Metadata = {
@@ -21,5 +22,6 @@ export default async function MobileGifIntroPreviewPage({
   const selectedPreset = getInvitationIntroPreset(preset, eventType);
   if (!selectedPreset) notFound();
 
+  if (eventType === 'wedding') return <IntroPreviewClient theme="simple" choice="auto" />;
   return <MobileGifIntroPreviewClient preset={selectedPreset} />;
 }

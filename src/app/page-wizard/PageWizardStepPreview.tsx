@@ -7,6 +7,7 @@ import {
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import { getInvitationIntroPreset, parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import { normalizeWeddingIntroStyle, WEDDING_INTRO_OPTIONS } from '@/lib/weddingIntro';
+import { describeWeddingIntro, getWeddingIntroSettings, WEDDING_INTRO_DESIGNS } from '@/lib/weddingIntroSettings';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/invitationMetadata';
 import {
   getGeneralEventTheme,
@@ -408,6 +409,19 @@ export default function PageWizardStepPreview({
   }
 
   if (stepKey === 'intro') {
+    if ((formState.eventType ?? 'wedding') === 'wedding') {
+      const settings = getWeddingIntroSettings(formState);
+      return (
+        <section className={styles.previewSummary}>
+          <h3 className={styles.previewTitle}>첫 화면 연출</h3>
+          <div className={styles.previewKeyList}>
+            {settings.enabled ? WEDDING_INTRO_DESIGNS.map(design => (
+              <PreviewRow key={design} label={getThemeLabel(design)} value={describeWeddingIntro(design, settings.byDesign[design])} />
+            )) : <PreviewRow label="모든 디자인" value="사용 안 함" />}
+          </div>
+        </section>
+      );
+    }
     const introChoice = parseInvitationIntroChoice(formState.introPresetId);
     const legacyLabel = WEDDING_INTRO_OPTIONS.find(
       option => option.value === normalizeWeddingIntroStyle(formState.introStyle)

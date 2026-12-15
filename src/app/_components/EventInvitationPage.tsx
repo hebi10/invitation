@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { resolvePublicInvitationIntro } from '@/lib/publicInvitationIntro';
-import PublicInvitationGifIntro from '@/components/sections/InvitationIntro/PublicInvitationGifIntro';
-import WeddingIntro from '@/components/sections/WeddingIntro/WeddingIntro';
+import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
+import { isWeddingIntroDesign } from '@/lib/weddingIntroSettings';
 
 import { BackgroundMusic } from '@/components';
 import {
@@ -178,11 +177,7 @@ function EventInvitationPageBody(options: EventInvitationRouteOptions) {
   const readyState: EventPageReadyState = state;
   const ThemeRenderer = getWeddingThemeRenderer(weddingTheme);
   const isLoaderVisible = readyState.isLoading || readyState.imagesLoading;
-  const introDecision = resolvePublicInvitationIntro(
-    readyState.pageConfig.introPresetId,
-    readyState.pageConfig.introStyle,
-    'wedding'
-  );
+
   const shareFeatures = resolveInvitationFeatures(
     readyState.pageConfig.productTier,
     readyState.pageConfig.features
@@ -238,29 +233,16 @@ function EventInvitationPageBody(options: EventInvitationRouteOptions) {
         </div>
       ) : null}
       <ThemeRenderer state={readyState} options={{ ...options, theme: weddingTheme }} />
-      {!isLoaderVisible && introDecision.kind === 'gif' ? (
-        <PublicInvitationGifIntro
-          key={`${readyState.pageConfig.slug}:${introDecision.preset.id}`}
-          slug={readyState.pageConfig.slug}
-          preset={introDecision.preset}
-          preview={options.queryScope === 'experience'}
-        />
-      ) : null}
-      {introDecision.kind === 'legacy-wedding' ? (
-        <WeddingIntro
-          style={introDecision.style}
-          slug={readyState.pageConfig.slug}
-          groomName={readyState.pageConfig.groomName}
-          brideName={readyState.pageConfig.brideName}
-          date={readyState.pageConfig.date}
-          imageUrl={readyState.mainImageUrl}
-          theme={weddingTheme}
-        />
-      ) : null}
+      <WeddingIntroOverlay
+        page={readyState.pageConfig}
+        theme={isWeddingIntroDesign(weddingTheme) ? weddingTheme : 'simple'}
+        imageUrl={readyState.mainImageUrl}
+        preview={options.queryScope === 'experience'}
+      />
       {shouldRenderMusic ? (
         <BackgroundMusic
           alignToInvitation
-          autoPlay
+          autoPlay={options.queryScope !== 'experience'}
           volume={clampInvitationMusicVolume(
             readyState.pageConfig.musicVolume,
             DEFAULT_INVITATION_MUSIC_VOLUME

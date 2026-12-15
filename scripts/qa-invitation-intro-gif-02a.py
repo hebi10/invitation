@@ -42,12 +42,17 @@ with sync_playwright() as playwright:
             page.locator('[data-intro-catalog-ready="true"]').wait_for(state="attached")
             page.get_by_role("heading", name="고객 선택형 인트로 카탈로그").wait_for(state="visible")
             radio = picker.locator('input[type="radio"]')
-            assert radio.count() == 13, (width, "twelve verified GIFs plus explicit none")
+            # This fixture is a birthday invitation. Wedding-only IDs stay unavailable.
+            assert radio.count() == 7, (width, "six shared GIFs plus explicit none")
             assert all(not radio.nth(i).is_checked() for i in range(radio.count()))
-            assert picker.locator("[data-intro-preset]").count() == 12
-            assert picker.locator("[data-intro-preset='intro-01'] img").count() == 1
-            assert picker.locator("[data-intro-preset='intro-12'] img").count() == 1
-            assert picker.locator(".gif").count() == 0
+            assert picker.locator("[data-intro-preset]").count() == 6
+            for number in range(1, 7):
+                preset = f"intro-{number:02d}"
+                item = picker.locator(f'[data-intro-preset="{preset}"]')
+                poster = "poster" if number == 1 else preset
+                assert item.locator(f'input[value="{preset}"]').count() == 1
+                assert item.locator("img").get_attribute("src") == f"/assets/invitation-intro/{poster}.webp"
+            assert picker.locator('img[src*=".gif"]').count() == 0
             assert not gif_requests, "GIF downloaded in list rather than on demand"
             assert picker.get_by_text("미저장 선택: 없음").count() == 1
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), (
@@ -55,11 +60,13 @@ with sync_playwright() as playwright:
             screenshot(page, f"intro-catalog-{width}.png")
 
             button = picker.locator("[data-intro-preset='intro-01']").get_by_role("button", name="GIF 미리보기")
-            button.click()
+            with page.expect_request("**/assets/invitation-intro/universal-2s.gif"):
+                button.click()
             modal = page.locator("dialog[open]")
             modal.wait_for(state="visible")
             image = modal.locator("img")
             assert image.get_attribute("src") == "/assets/invitation-intro/universal-2s.gif"
+            assert len(gif_requests) == 1, gif_requests
             assert modal.get_by_text("저장 상태는 변경되지 않습니다.", exact=False).count() == 1
             assert picker.get_by_text("미저장 선택: 없음").count() == 1, "Preview changed selection"
             assert modal.get_by_role("button", name="다시 보기").is_enabled()

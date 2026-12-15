@@ -1,0 +1,490 @@
+/* The stage has the same width as a wedding cover. Its artwork also scales into
+   the comparison page without iframes, timers or additional dialogs. */
+.layer {
+  --paper: #faf9f6;
+  --ink: #292520;
+  --accent: #766652;
+  --serif: 'Wedding Myeongjo', Batang, serif;
+  --sans: 'Wedding SUIT', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --ease: cubic-bezier(.22,.61,.28,1);
+  position: fixed;
+  z-index: 12000;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 1rem/1.5 var(--sans);
+  text-align: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+  isolation: isolate;
+}
+.layer[data-intro-design='hanji'] { --paper: #f6f0e4; --ink: #191410; --accent: #74502d; }
+.layer[data-intro-design='swiss'] { --paper: #fff; --ink: #101827; --accent: #435166; }
+.layer[data-intro-design='magazine'] { --paper: #111; --ink: #fff; --accent: #d0d0d0; }
+.layer[data-intro-design='garden'] { --paper: #f5f6f0; --ink: #24372c; --accent: #45614b; }
+.layer[data-intro-design='postcard'] { --paper: #f8efe9; --ink: #382423; --accent: #8d474b; }
+.layer[data-wedding-intro-pending] { animation: pending 1ms 2600ms forwards; }
+.layer[data-opening] { animation: reveal 350ms ease-in calc(var(--duration) - 350ms) both; }
+.layer[data-opening='magazine'], .layer[data-opening='garden'] {
+  animation-duration: 245ms;
+  animation-delay: calc(var(--duration) - 245ms);
+}
+.layer[data-opening='envelope']:not([data-opened]) { animation: none; }
+.layer[data-opened] { animation: reveal 400ms ease-in 1300ms both; }
+.stage {
+  position: relative;
+  container-type: size;
+  width: min(100%,430px);
+  height: 100%;
+}
+.layer[data-intro-design='hanji'] .stage {
+  background: linear-gradient(#f9f7e9aa,#f9f7e9aa), url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
+}
+.layer[data-intro-design='postcard'] .stage {
+  background: linear-gradient(#faede7ce,#fcf5efdf), url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
+}
+.layer button {
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: var(--sans);
+}
+.layer button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.layer .skip {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 10px);
+  right: max(env(safe-area-inset-right), 12px);
+  z-index: 5;
+  min-height: 44px;
+  min-width: 72px;
+  padding-inline: 10px;
+  font-size: .875rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.layer:is([data-intro-design='hanji'],[data-intro-design='postcard'],[data-intro-design='magazine']) .skip {
+  right: max(env(safe-area-inset-right), 9cqi);
+  top: max(env(safe-area-inset-top), 8cqi);
+}
+.layer:is([data-intro-design='postcard'],[data-intro-design='hanji']) .skip::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  border: 1px solid currentColor;
+  border-radius: 2em;
+  opacity: .54;
+}
+.scene {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding-block: max(env(safe-area-inset-top), 5cqb) max(env(safe-area-inset-bottom), 5cqb);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.stage:focus { outline: none; }
+.content { width: 100%; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.details { margin-inline: 6cqi; }
+.names {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto minmax(0, auto);
+  align-items: baseline;
+  justify-content: center;
+  gap: .32em;
+  font: 700 min(8.35cqi,2.25rem)/1.42 var(--serif);
+  letter-spacing: -.035em;
+}
+.names > span { min-width: 0; }
+.join { font-size: .68em; font-weight: 400; }
+.date { margin-top: 2.4cqi; font-size: min(4.65cqi,1.25rem); letter-spacing: .025em; }
+.label {
+  color: var(--accent);
+  font-size: min(3.15cqi,.875rem);
+  letter-spacing: .19em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.leaf {
+  display: block;
+  width: 20cqi;
+  height: 9cqi;
+  margin: 4cqi auto 4.5cqi;
+  background: url('/images/wedding-concepts/classic-ornament.webp') center / 100% auto no-repeat;
+}
+.layer[data-opening='simple'] .date {
+  font: 400 min(5.1cqi,1.38rem)/1.5 var(--serif);
+  letter-spacing: 0;
+}
+.layer[data-opening='simple'] .date::before {
+  display: block;
+  content: '';
+  width: 50cqi;
+  height: 1px;
+  margin: 4.6cqi auto 3.8cqi;
+  background: #c6b8a5;
+  animation: rule 490ms var(--ease) both;
+}
+.layer[data-opening='simple'] .details { animation: enter 580ms 230ms var(--ease) both; }
+.leaf, .label { animation: enter 400ms var(--ease) both; }
+
+/* Square corners and the same seal as the printed cover. */
+.layer[data-intro-design='hanji'] .scene::before,
+.layer[data-intro-design='postcard'] .scene::before {
+  content: '';
+  position: absolute;
+  inset: max(4cqi,env(safe-area-inset-top)) 4cqi max(4cqi,env(safe-area-inset-bottom));
+  border: 1px solid #a78a5b;
+  outline: 1px solid #ab915e;
+  outline-offset: -5px;
+}
+.layer[data-intro-design='hanji'] .stage::before,
+.layer[data-intro-design='hanji'] .stage::after {
+  content: '';
+  position: absolute;
+  inset: max(3cqi,calc(env(safe-area-inset-top) - 1cqi)) 3cqi auto;
+  height: 5.8cqi;
+  color: #a78a5b;
+  background:
+    linear-gradient(currentColor,currentColor) left top / 3.5cqi 1px,
+    linear-gradient(currentColor,currentColor) left top / 1px 3.5cqi,
+    linear-gradient(currentColor,currentColor) left 3.5cqi top / 1px 5.8cqi,
+    linear-gradient(currentColor,currentColor) left top 3.5cqi / 5.8cqi 1px,
+    linear-gradient(currentColor,currentColor) right top / 3.5cqi 1px,
+    linear-gradient(currentColor,currentColor) right top / 1px 3.5cqi,
+    linear-gradient(currentColor,currentColor) right 3.5cqi top / 1px 5.8cqi,
+    linear-gradient(currentColor,currentColor) right top 3.5cqi / 5.8cqi 1px;
+  background-repeat: no-repeat;
+}
+.layer[data-intro-design='hanji'] .stage::after {
+  top: auto;
+  bottom: max(3cqi,calc(env(safe-area-inset-bottom) - 1cqi));
+  transform: scaleY(-1);
+}
+.content [data-opening-seal] {
+  width: 13.3cqi;
+  margin: 0 auto min(7cqb,14cqi);
+  font-size: 4.85cqi;
+  animation: stamp 240ms ease-out both;
+}
+.layer[data-opening='hanji'] .names { font-size: min(9cqi,2.4rem); -webkit-text-stroke: .022em; }
+.layer[data-opening='hanji'] .date, .layer[data-opening='hanji'] .venue {
+  font: 700 min(4.8cqi,1.3rem)/1.65 var(--serif);
+  letter-spacing: -.025em;
+}
+.layer[data-opening='hanji'] .date::before {
+  content: '';
+  display: block;
+  width: 37cqi;
+  height: 6cqi;
+  margin: min(3.2cqb,6cqi) auto;
+  background: url('/images/wedding-concepts/knot-divider.webp') center / 27cqi 13.5cqi no-repeat,
+    linear-gradient(to right,#bca47b 16%, transparent 16% 84%,#bca47b 84%) center / 100% 1px no-repeat;
+}
+.tassel {
+  display: block;
+  margin: min(3.4cqb,6cqi) auto 0;
+  width: 24cqi;
+  height: min(14cqb,23cqi);
+  background: url('/images/wedding-concepts/hanji-knot.webp') center / contain no-repeat;
+}
+.layer[data-opening='hanji'] .details, .layer[data-opening='swiss'] .details { animation: enter 250ms var(--ease) both; }
+
+/* The Swiss opening keeps the left axis and baseline of the cover. */
+.layer[data-opening='swiss'] .content {
+  box-sizing: border-box;
+  padding: 0 min(6.15cqi,24px);
+  text-align: left;
+}
+.layer[data-opening='swiss'] .label { letter-spacing: .085em; font-weight: 600; }
+.layer[data-opening='swiss'] .label::after, .layer[data-opening='swiss'] .details::after {
+  content: '';
+  display: block;
+  height: max(1px,.4cqi);
+  margin-block: 3.9cqi 5.3cqi;
+  background: var(--ink);
+  transform-origin: left center;
+  animation: rule 410ms var(--ease) both;
+}
+.layer[data-opening='swiss'] .details { margin-inline: 0; }
+.layer[data-opening='swiss'] .details::after { background: #dde2eb; margin-block: 6cqi 0; }
+.layer[data-opening='swiss'] .names {
+  justify-content: start;
+  font-family: var(--sans);
+  font-size: min(9.4cqi,2.52rem);
+  font-weight: 700;
+  letter-spacing: -.05em;
+}
+.layer[data-opening='swiss'] .join { font-size: inherit; font-weight: inherit; }
+.layer[data-opening='swiss'] :is(.date,.venue) { font-size: min(4.2cqi,1.14rem); color: var(--accent); font-weight: 600; }
+.layer[data-opening='swiss'] .venue { margin-top: .65cqi; }
+/* Black film strip and arched botanical portrait use the original focus point. */
+.photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+.window { position: relative; }
+.frame { position: relative; }
+.masthead { position: relative; z-index: 1; margin-bottom: min(9cqb,16cqi); text-transform: uppercase; }
+.masthead strong {
+  display: block;
+  font: 700 min(13.1cqi,3.52rem)/1.04 'Times New Roman', serif;
+  letter-spacing: -.055em;
+  word-spacing: -.02em;
+}
+.masthead span { display: block; font-size: min(3.2cqi,.78rem); margin-top: min(2.05cqi,8px); letter-spacing: .035em; color: var(--accent); }
+.layer[data-opening='magazine'] .window {
+  --strip-height: min(54.4cqi,32cqb);
+  height: var(--strip-height);
+  display: grid;
+  align-items: center;
+}
+.layer[data-opening='magazine'] .frame {
+  --strip-inset: calc((100% - var(--strip-height)) / 2);
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 5 / 8;
+  translate: 0 var(--strip-shift);
+  clip-path: inset(calc(var(--strip-inset) - var(--strip-shift)) 0 calc(var(--strip-inset) + var(--strip-shift)));
+}
+.layer[data-opening='magazine'] .photo { position: absolute; inset: 0; filter: grayscale(1) contrast(1.22) brightness(.79); }
+.layer[data-opening='magazine'] .frame::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 42%;
+  background: linear-gradient(#030303, #060606ef 32%, #05050583 67%, transparent);
+  content: '';
+  animation: shade 300ms 1350ms ease-out both;
+}
+.layer[data-still][data-opening='magazine'] .frame::after { opacity: 0; }
+.layer[data-opening='magazine'] .details { position: relative; margin-top: min(9cqb,16cqi); }
+.layer[data-intro-design='magazine'] .scene::after {
+  position: absolute;
+  content: '';
+  inset: 3.5cqi;
+  background:
+    linear-gradient(currentColor,currentColor) left top,
+    linear-gradient(currentColor,currentColor) left top,
+    linear-gradient(currentColor,currentColor) left bottom,
+    linear-gradient(currentColor,currentColor) left bottom,
+    linear-gradient(currentColor,currentColor) right top,
+    linear-gradient(currentColor,currentColor) right top,
+    linear-gradient(currentColor,currentColor) right bottom,
+    linear-gradient(currentColor,currentColor) right bottom;
+  background-size: 5cqi 1px,1px 5cqi;
+  background-repeat: no-repeat;
+  opacity: .52;
+}
+.layer[data-intro-design='magazine'] .names {
+  font: 700 min(7.6cqi,2rem)/1.32 var(--sans);
+  letter-spacing: -.045em;
+}
+.layer[data-intro-design='magazine'] .join { font-weight: inherit; font-size: .9em; }
+.layer[data-intro-design='magazine'] .date { font-size: min(3.9cqi,1.1rem); color: var(--accent); letter-spacing: .12em; }
+.layer[data-opening='garden'] .window { margin: min(12cqi,6cqb) auto 0; width: min(70cqi,42cqb); }
+.layer[data-opening='garden'] .frame { width: 100%; aspect-ratio: .81; }
+.cropMask { overflow: hidden; }
+.layer[data-opening='garden'] .cropMask, .layer[data-opening='garden'] .frame::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+}
+.layer[data-opening='garden'] .frame::before {
+  content: '';
+  inset: -1.8cqi;
+  border: 1px solid #4d6553;
+}
+.layer[data-opening='garden'] [data-position='top'] :is(.cropMask, .frame::before) {
+  border-radius: 0 0 50% 50% / 0 0 40% 40%;
+}
+.layer[data-opening='garden'] .frame::after {
+  content: '';
+  position: absolute;
+  inset: -15.5% -15% auto;
+  aspect-ratio: 960/472;
+  background: url('/images/wedding-concepts/garden-eucalyptus.webp') center / contain no-repeat;
+  filter: saturate(.78);
+  mask-image: linear-gradient(transparent, #000 9%);
+}
+.layer[data-opening='garden'] .details { margin-top: min(10cqi,5cqb); }
+.layer[data-intro-design='garden'] .names { font-size: min(7.45cqi,2rem); gap: .26em; }
+.layer[data-intro-design='garden'] .join { color: #4d6553; font-size: .73em; }
+.layer[data-intro-design='garden'] .date { font-size: min(4.45cqi,1.2rem); }
+.sprig {
+  display: block;
+  width: 19cqi;
+  height: 9cqi;
+  margin: min(5cqi,2.4cqb) auto 0;
+  background: url('/images/wedding-concepts/garden-sprig.webp') center / contain no-repeat;
+  transform: rotate(18deg);
+}
+.layer[data-opening='type'] .sprig { margin-bottom: 5cqi; }
+.layer:is([data-opening='magazine'],[data-opening='garden']) .details,
+.layer[data-opening='garden'] .sprig {
+  animation: enter 420ms var(--ease) both, leave 260ms calc(var(--duration) - 800ms) ease-in forwards;
+}
+
+/* Stationery. The lid rotates behind the card, then the pocket slides away. */
+.layer[data-intro-design='postcard'] .scene::before {
+  border-color: #cbb0a1;
+  outline-color: #d6bdaf;
+  border-radius: 5cqi;
+}
+.layer[data-intro-design='postcard'] .scene::after {
+  content: '';
+  position: absolute;
+  inset: 5.4cqi;
+  background: radial-gradient(ellipse 3cqi 1cqi at 2.6cqi 2cqi, #c6a394 45%, transparent 55%),
+    radial-gradient(ellipse 1cqi 3cqi at 2cqi 2.6cqi, #c6a394 45%, transparent 55%);
+  background-size: calc(100% - 4.7cqi) calc(100% - 4.7cqi);
+}
+.script {
+  font: 400 min(15.6cqi,8cqb,4.2rem)/.87 'Gyeol Brush', cursive;
+  color: var(--accent);
+  -webkit-text-stroke: .018em;
+  transform: scale(.87,1.13) skewX(8deg);
+  margin: 0 auto min(10cqi,5.5cqb);
+}
+.layer[data-opening='envelope'] .content { --letter-width: min(77cqi,42cqb); }
+.layer[data-opening='envelope'] .names { font-size: min(7.4cqi,2rem); }
+.layer[data-opening='envelope'] .date { font: 400 min(4.55cqi,1.24rem)/1.45 var(--serif); }
+.layer .letterButton {
+  display: block;
+  position: relative;
+  width: var(--letter-width);
+  margin: auto;
+  pointer-events: auto;
+}
+.prompt {
+  position: absolute;
+  inset: calc(100% + min(39cqi,20cqb)) 0 auto;
+  font-weight: 600;
+  font-size: min(4cqi,1.05rem);
+  line-height: 1.5;
+}
+.envelope {
+  --fold: color-mix(in srgb, var(--accent) 14%, #fffcf4);
+  --trim: color-mix(in srgb, var(--accent) 38%, #fffcf4);
+  position: relative;
+  display: block;
+  width: var(--letter-width);
+  aspect-ratio: 1.44;
+  margin-inline: auto;
+  background: var(--fold);
+  perspective: 1100px;
+  box-shadow: 0 1.6cqi 4cqi #62433432, 0 .3cqi .8cqi #62433429;
+}
+.layer[data-opening='envelope'] .details { margin-top: min(9cqi,4.8cqb); }
+.card, .pocket, .flap, .wax { position: absolute; display: block; }
+.card {
+  inset: 4% 6% 6%;
+  display: grid;
+  align-content: center;
+  gap: 1cqi;
+  box-sizing: border-box;
+  padding: 2cqi;
+  background: #fffef9;
+  color: #49372a;
+  font: 400 3.6cqi/1.5 var(--serif);
+  box-shadow: 0 .5cqi 1.6cqi #62433440;
+  overflow: hidden;
+}
+.cropMask .photo { position: absolute; inset: 0; }
+.card .photo { position: absolute; inset: 4%; height: 92%; width: 92%; }
+.pocket {
+  inset: 0;
+  background: linear-gradient(31deg,#fffdf6 0%, var(--fold) 50%, #fffdf6 100%);
+  clip-path: polygon(0 0,50% 62%,100% 0,100% 100%,0 100%);
+}
+.pocket::before, .flap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#fff9edcc,#fffdf7ed), url('/images/wedding-intro/ivory-paper.webp') center / cover;
+}
+.pocket::before { clip-path: polygon(0 100%,50% 36%,100% 100%); }
+.pocket::after {
+  content: '';
+  position: absolute;
+  inset: 5% 3%;
+  border: 1px solid var(--trim);
+  outline: 1px solid var(--trim);
+  outline-offset: -4px;
+}
+.flap {
+  inset: 0;
+  transform-origin: top;
+  filter: drop-shadow(0 1cqi 1cqi #6f4c3440);
+}
+.flap::before { clip-path: polygon(0 0,100% 0,97% 9%,50% 64%,3% 9%); }
+.flap::after {
+  position: absolute;
+  content: '';
+  inset: 4% 3% 5%;
+  background: var(--trim);
+  clip-path: polygon(0 0,100% 0,97% 9%,50% 64%,3% 9%,0 0,1% .7%,3.6% 8.7%,50% 63%,96.4% 8.7%,99% .7%,1% .7%);
+}
+.wax {
+  width: 26%;
+  aspect-ratio: 1;
+  left: 37%;
+  top: 38%;
+  background: url('/images/wedding-concepts/rose-seal.webp') center / contain no-repeat;
+  filter: drop-shadow(0 .9cqi .8cqi #5b351f4d);
+}
+.layer[data-opened] .wax { animation: unseal 275ms ease-in both; }
+.layer[data-opened] .card { animation: lift 700ms 500ms var(--ease) both; }
+.layer[data-opened] .envelope { animation: lower 730ms 610ms var(--ease) both; }
+.layer[data-opened] .details, .layer[data-opened]:not([data-intro-design='postcard']) .script { animation: leave 400ms ease-in both; }
+.layer[data-opened][data-intro-design='postcard'] [data-opening-card] { animation: none; }
+.layer[data-opened] .pocket { animation: leave 310ms 990ms ease-in forwards; }
+.layer[data-opened] .flap { animation: unfold 460ms 130ms var(--ease) both, leave 310ms 990ms ease-in forwards; }
+
+@keyframes pending { to { visibility: hidden; pointer-events: none; } }
+@keyframes reveal { from { opacity: 1; } to { opacity: 0; } }
+@keyframes enter { from { opacity: 0; transform: translateY(1.8cqi); } to { opacity: 1; transform: none; } }
+@keyframes leave { to { opacity: 0; } }
+@keyframes rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes stamp { from { opacity: .1; } to { opacity: 1; } }
+@keyframes unseal { to { transform: translateY(-18%) rotate(-13deg) scale(1.15); opacity: 0; } }
+@keyframes unfold {
+  0% { transform: rotateX(0); z-index: 2; }
+  50% { z-index: 2; }
+  51%, 100% { z-index: -1; }
+  100% { transform: rotateX(180deg); }
+}
+@keyframes lift { to { transform: translateY(-80%) scale(1.15); } }
+@keyframes lower {
+  55% { background-color: var(--fold); }
+  to { transform: translateY(65%); background-color: transparent; box-shadow: none; }
+}
+@keyframes shade { from { opacity: 0; } to { opacity: 1; } }
+
+/* In previews shorter than a 9:16 portrait, reserve the skip control's
+   space outside the measured invitation copy. */
+@container (aspect-ratio > 9/16) {
+  .scene .tassel, .scene .sprig { display: none; }
+  .scene { padding-block-start: calc(max(8cqi, env(safe-area-inset-top)) + 52px); }
+  .scene .content .masthead { margin-bottom: 4cqb; }
+  .layer[data-opening='magazine'] .window { --strip-height: 28cqb; }
+
+  .layer[data-opening='magazine'] .details { margin-top: 5cqb; }
+  .layer[data-opening='garden'] .window { width: 36cqb; }
+  .layer[data-opening='envelope'] .content { --letter-width: min(65cqi,34cqb); }
+  .prompt { inset: auto 0 1cqb; }
+  .layer[data-opening='envelope'] .letterButton { position: static; }
+}
+.layer[data-reduced] { animation: reveal 220ms ease-in 150ms both; }
+.layer[data-reduced] .stage *, .layer[data-reduced] .stage ::before, .layer[data-reduced] .stage ::after,
+.layer[data-still] .stage *, .layer[data-still] .stage ::before, .layer[data-still] .stage ::after {
+  animation: none;
+}
+.layer[data-still] { position: relative; z-index: 0; animation: none; width: 100%; aspect-ratio: 9 / 16; }
+.layer[data-still] .scene { padding: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .stage *, .stage ::before, .stage ::after { animation: none; }
+}

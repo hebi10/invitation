@@ -102,10 +102,11 @@ export function buildWizardSections(steps: WizardStepDefinition[], _eventType?: 
       return [];
     }
 
+    const weddingIntro = _eventType === 'wedding' && definition.id === 'intro' ? sectionSteps[0] : undefined;
     return [{
       id: definition.id,
-      title: _eventType === 'wedding' && definition.id === 'basic' ? '기본·가족' : definition.title,
-      description: definition.description,
+      title: _eventType === 'wedding' && definition.id === 'basic' ? '기본·가족' : weddingIntro?.title ?? definition.title,
+      description: weddingIntro?.description ?? definition.description,
       steps: _eventType === 'wedding' ? sectionSteps.map(step => {
         const copy: Partial<Record<WizardStepKey, { title: string; description: string }>> = {
           basic: { title: '기본·가족', description: '이름을 입력하고 필요한 가족 연락처를 추가해 주세요.' },

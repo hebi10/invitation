@@ -1,3 +1,4 @@
+import { normalizePhotoLayout } from '@/contracts/weddingPhoto';
 import {
   clampInvitationMusicVolume,
   DEFAULT_INVITATION_MUSIC_VOLUME,
@@ -18,6 +19,7 @@ import {
 } from '@/lib/invitationProducts';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey } from '@/lib/eventTypes';
 import { normalizeWeddingIntroStyle } from '@/lib/weddingIntro';
+import { parseWeddingIntroSettings } from '@/lib/weddingIntroSettings';
 import { parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import { normalizeWeddingCoverSettings } from '@/lib/weddingCover';
 import { normalizeWeddingMapProviders } from '@/lib/weddingMapProviders';
@@ -511,11 +513,20 @@ export function mergeInvitationPageSeed(
     metadata,
     pageData: pageData ? {
       ...pageData,
+      ...(pageData.photoLayout !== undefined && { photoLayout: normalizePhotoLayout(pageData.photoLayout, features.maxGalleryImages) }),
       weddingCover: mergeWeddingCoverSettings(base?.pageData?.weddingCover, pageDataInput?.weddingCover),
       themeOverrides: mergeThemeOverrides(base?.pageData?.themeOverrides, pageDataInput?.themeOverrides),
     } : undefined,
     variants: normalizedVariants,
   };
+
+  // Do not migrate old invitations on read. Future formats must never fall through to a legacy GIF.
+  const weddingIntro = candidate.weddingIntro === undefined ? base?.weddingIntro : candidate.weddingIntro;
+  if (normalizedEventType === 'wedding' && weddingIntro !== undefined) {
+    normalizedSeed.weddingIntro = parseWeddingIntroSettings(weddingIntro);
+  } else {
+    delete normalizedSeed.weddingIntro;
+  }
 
   const hasRequiredNames =
     normalizedSeed.eventType === 'opening' || normalizedSeed.eventType === 'general-event'

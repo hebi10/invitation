@@ -1,26 +1,26 @@
-import { memo } from 'react';
-import { Image as ExpoImage } from 'expo-image';
-import { ProtectedEditorImage } from '../../../../components/ProtectedEditorImage';
-import { isStableNativeMediaReference } from '../../../../lib/nativeEditorMedia';
-import {
-  Image as NativeImage,
-  type ImageStyle,
-  type StyleProp,
-  View,
-} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { memo, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '../../../../components/ActionButton';
 import { Disclosure } from '../../../../components/Disclosure';
 import { AppText } from '../../../../components/AppText';
 import { SectionCard } from '../../../../components/SectionCard';
+import { APP_SPACING } from '../../../../constants/uiTokens';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
-import type { ImageUploadProgressState } from '../../hooks/useImageUpload';
+import { getInvitationThemeLabel } from '../../../../lib/invitationThemes';
+import { isWeddingIntroDesign, resolveWeddingOpening, WEDDING_INTRO_DESIGNS } from '../../../../lib/weddingIntro';
+import { resolvePhotoCrop, type PhotoCrop, type PhotoDesign, type PhotoSettings, type WeddingPhotoLayout } from '../../../../lib/weddingPhoto';
+import { getWeddingSchedulePreview } from '../../editorWeddingDateTime';
+import type { ImageUploadFailure, ImageUploadProgressState } from '../../hooks/useImageUpload';
 import {
-  isTemporaryImagePreviewUrl,
-  type EditableImageAssetKind,
-  type ManageGalleryPreviewItem,
+  isTemporaryImagePreviewUrl, type EditableImageAssetKind, type ManageFormState, type ManageGalleryPreviewItem,
 } from '../../shared';
 import { manageStyles } from '../../manageStyles';
+import { InvitationThemeActionList } from '../InvitationThemeActionList';
+import { GalleryOrderDialog } from './GalleryOrderDialog';
+import { PhotoAdjustDialog } from './PhotoAdjustDialog';
+import { PhotoFrame, PreviewImage, type CoverTextPosition } from './PhotoFrame';
 
 type ImagesEditorStepProps = {
   coverPreviewUrl: string;
@@ -34,67 +34,85 @@ type ImagesEditorStepProps = {
   onRemoveSingleImage: (assetKind: 'cover' | 'share-preview' | 'kakao-card') => void;
   onMoveGalleryImage: (index: number, direction: 'up' | 'down') => void;
   onRemoveGalleryImage: (index: number) => void;
+  form?: ManageFormState;
+  design?: PhotoDesign;
+  availableDesigns?: readonly PhotoDesign[];
+  onChangeDesign?: (design: PhotoDesign) => void;
+  onChangeLayout?: (layout: WeddingPhotoLayout) => void;
+  coverFallback?: PhotoCrop;
+  coverTextPosition?: CoverTextPosition;
+  failedUploads?: readonly ImageUploadFailure[];
+  onRetryUpload?: (kind: EditableImageAssetKind) => Promise<void>;
+  onDismissUpload?: (kind: EditableImageAssetKind) => void;
+  onReorderGallery?: (from: number, to: number) => void;
 };
 
-type GalleryPreviewCardProps = {
+type OpenPhoto = (index: number | null, mode: 'view' | 'adjust') => void;
+type GalleryPreviewCardProps = Pick<ImagesEditorStepProps, 'onMoveGalleryImage' | 'onRemoveGalleryImage'> & {
   image: ManageGalleryPreviewItem;
   index: number;
   isFirst: boolean;
   isLast: boolean;
-  onMoveGalleryImage: (index: number, direction: 'up' | 'down') => void;
-  onRemoveGalleryImage: (index: number) => void;
+  disabled: boolean;
+  design?: PhotoDesign;
+  settings?: PhotoSettings | null;
+  onOpen?: OpenPhoto;
 };
 
-type PreviewImageProps = {
-  uri: string;
-  alt: string;
-  style: StyleProp<ImageStyle>;
-  fit?: 'cover' | 'contain';
-};
-
-type SingleImageCardProps = {
+type SingleImageCardProps = Pick<ImagesEditorStepProps, 'uploadingImageKind' | 'onUploadImage' | 'onRemoveSingleImage'> & {
   title: string;
   description: string;
   previewUrl: string;
   assetKind: 'cover' | 'share-preview' | 'kakao-card';
-  uploadingImageKind: EditableImageAssetKind | null;
-  onUploadImage: (assetKind: EditableImageAssetKind) => void | Promise<void>;
-  onRemoveSingleImage: (assetKind: 'cover' | 'share-preview' | 'kakao-card') => void;
+  header?: ReactNode;
+  preview?: ReactNode;
+  status: ReactNode;
+  pending: boolean;
 };
 
-const IMAGE_CACHE_POLICY = 'memory-disk' as const;
-
-function PreviewImage({ uri, alt, style, fit = 'cover' }: PreviewImageProps) {
-  if (isStableNativeMediaReference(uri)) return <ProtectedEditorImage uri={uri} alt={alt} style={style} fit={fit} />;
-  const normalizedUri = uri.trim().toLowerCase();
-  const shouldUseExpoImage =
-    normalizedUri.startsWith('ph://') ||
-    normalizedUri.startsWith('assets-library://') ||
-    !isTemporaryImagePreviewUrl(uri);
-
-  if (!shouldUseExpoImage) {
-    return (
-      <NativeImage
-        key={uri}
-        source={{ uri }}
-        accessibilityLabel={alt}
-        style={style}
-        resizeMode={fit}
-      />
-    );
-  }
-
+function PhotoPress({ label, disabled, onOpen, children }: {
+  label: string; disabled: boolean; onOpen: (mode: 'view' | 'adjust') => void; children: ReactNode;
+}) {
+  // Native Pressable cancels the pending long press on drag or scroll takeover.
   return (
-    <ExpoImage
-      key={uri}
-      source={{ uri }}
-      alt={alt}
-      accessibilityLabel={alt}
-      style={style}
-      contentFit={fit}
-      cachePolicy={IMAGE_CACHE_POLICY}
-      transition={120}
-    />
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} 크게 보기`}
+      accessibilityHint="길게 누르면 사진의 위치와 크기를 조절합니다."
+      disabled={disabled} delayLongPress={500} onLongPress={() => onOpen('adjust')}
+      onPress={() => onOpen('view')}>
+      {children}
+    </Pressable>
+  );
+}
+
+function CoverNote({ form, design, textPosition }: {
+  form: ManageFormState; design: PhotoDesign; textPosition?: CoverTextPosition;
+}) {
+  const position = !textPosition || textPosition === 'theme'
+    ? design === 'magazine' ? 'bottom' : 'below' : textPosition;
+  const opening = form.weddingIntro?.enabled
+    ? resolveWeddingOpening(design, form.weddingIntro.byDesign[design]) : null;
+  const usesPhoto = opening && ['magazine', 'garden', 'envelope'].includes(opening.kind);
+  const schedule = getWeddingSchedulePreview(form)?.label || form.legacyWeddingDateTimeLabel;
+  return (
+    <View style={styles.caption}>
+      {position === 'below' && (
+        <AppText variant="cardTitle" style={styles.center}>
+          {form.groom.name.trim() || '신랑'} · {form.bride.name.trim() || '신부'}
+        </AppText>
+      )}
+      {(position === 'below' || design !== 'magazine') && !!schedule && (
+        <AppText variant="muted" style={styles.center}>{schedule}</AppText>
+      )}
+      {position !== 'below' && (
+        <AppText variant="muted">사진 {position === 'top' ? '위' : '아래'}에 글자가 겹쳐요. 얼굴이 가려지지 않는지 확인하세요.</AppText>
+      )}
+      {design === 'postcard' && <AppText variant="muted">오른쪽 위와 왼쪽 아래에 소인이 찍혀요.</AppText>}
+      {usesPhoto && (
+        <AppText variant="muted">
+          첫 화면의 ‘{opening.label}’에도 이 사진을 써요. 보이는 영역은 편집본 미리보기에서 확인하세요.
+        </AppText>
+      )}
+    </View>
   );
 }
 
@@ -120,6 +138,7 @@ function SingleImageCard({
   uploadingImageKind,
   onUploadImage,
   onRemoveSingleImage,
+  header, preview, pending, status,
 }: SingleImageCardProps) {
   const { palette } = useVisualPreferences();
 
@@ -127,7 +146,8 @@ function SingleImageCard({
     <SectionCard title={title} description={description}
       badge={previewUrl ? '등록됨' : '미등록'}
       badgeTone={previewUrl ? 'success' : 'neutral'}>
-      {previewUrl ? (
+      {header}
+      {previewUrl ? preview ?? (
         <View
           style={[
             manageStyles.previewFrame,
@@ -160,11 +180,13 @@ function SingleImageCard({
           </AppText>
         </View>
       )}
+      {status}
       <View style={manageStyles.actionRow}>
         <ActionButton
           variant="secondary"
           onPress={() => void onUploadImage(assetKind)}
           loading={uploadingImageKind === assetKind}
+          disabled={!!uploadingImageKind || pending}
           style={manageStyles.imageAction}
         >
           {previewUrl ? '사진 교체' : '사진 등록'}
@@ -172,7 +194,7 @@ function SingleImageCard({
         <ActionButton
           variant={previewUrl ? 'danger' : 'secondary'}
           onPress={() => onRemoveSingleImage(assetKind)}
-          disabled={!previewUrl}
+          disabled={!previewUrl || !!uploadingImageKind || pending}
           style={manageStyles.imageAction}
         >
           이미지 제거
@@ -187,6 +209,7 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
   index,
   isFirst,
   isLast,
+  disabled, design, settings, onOpen,
   onMoveGalleryImage,
   onRemoveGalleryImage,
 }: GalleryPreviewCardProps) {
@@ -197,7 +220,14 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
       backgroundColor: palette.surface,
       borderColor: palette.cardBorder,
     }]}>
-      <View style={[
+      {onOpen && design ? (
+        <View style={styles.thumb}>
+          <PhotoPress label={`갤러리 사진 ${index + 1}`} disabled={disabled} onOpen={mode => onOpen(index, mode)}>
+            <PhotoFrame uri={image.previewUrl} alt={`사진 ${index + 1}`} design={design}
+              crop={resolvePhotoCrop(settings, design)} />
+          </PhotoPress>
+        </View>
+      ) : <View style={[
         manageStyles.previewFrame,
         manageStyles.galleryPreviewFrame,
         { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder },
@@ -208,21 +238,23 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
           style={manageStyles.galleryPreviewImage}
           fit="contain"
         />
-      </View>
+      </View>}
       <View style={manageStyles.galleryCardBody}>
         <View style={manageStyles.galleryCardCopy}>
           <AppText style={manageStyles.galleryCardTitle}>사진 {index + 1}</AppText>
-          <AppText variant="caption" color={palette.textMuted} style={manageStyles.galleryCardMeta}>
-            청첩장에 표시되는 순서입니다.
-          </AppText>
+          {design && !!settings?.byDesign?.[design] && (
+            <AppText variant="caption" color={palette.textMuted}>이 디자인만 맞춤</AppText>
+          )}
         </View>
+        {!!onOpen && <ActionButton variant="secondary" disabled={disabled} onPress={() => onOpen(index, 'adjust')}
+          accessibilityLabel={`갤러리 사진 ${index + 1} 맞추기`}>사진 맞추기</ActionButton>}
         <View style={manageStyles.galleryCardActions}>
           <ActionButton variant="secondary" onPress={() => onMoveGalleryImage(index, 'up')}
-            disabled={isFirst} style={manageStyles.galleryAction}>앞으로</ActionButton>
+            disabled={isFirst || disabled} style={manageStyles.galleryAction}>앞으로</ActionButton>
           <ActionButton variant="secondary" onPress={() => onMoveGalleryImage(index, 'down')}
-            disabled={isLast} style={manageStyles.galleryAction}>뒤로</ActionButton>
+            disabled={isLast || disabled} style={manageStyles.galleryAction}>뒤로</ActionButton>
           <ActionButton variant="danger" onPress={() => onRemoveGalleryImage(index)}
-            style={manageStyles.galleryAction}>제거</ActionButton>
+            disabled={disabled} style={manageStyles.galleryAction}>제거</ActionButton>
         </View>
       </View>
     </View>
@@ -230,126 +262,197 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
 });
 
 export function ImagesEditorStep({
-  coverPreviewUrl,
-  sharePreviewUrl,
-  kakaoCardPreviewUrl,
-  galleryPreviewItems,
-  maxGalleryImageCount,
-  uploadingImageKind,
-  uploadProgress,
-  onUploadImage,
-  onRemoveSingleImage,
-  onMoveGalleryImage,
-  onRemoveGalleryImage,
+  coverPreviewUrl, sharePreviewUrl, kakaoCardPreviewUrl, galleryPreviewItems, maxGalleryImageCount,
+  uploadingImageKind, uploadProgress, onUploadImage, onRemoveSingleImage, onMoveGalleryImage,
+  onRemoveGalleryImage, form, design = 'simple', availableDesigns = WEDDING_INTRO_DESIGNS,
+  onChangeDesign, onChangeLayout, coverFallback, coverTextPosition, failedUploads = [],
+  onRetryUpload, onDismissUpload, onReorderGallery,
 }: ImagesEditorStepProps) {
   const { palette } = useVisualPreferences();
+  const [choosingDesign, setChoosingDesign] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const [editing, setEditing] = useState<{
+    index: number | null; mode: 'view' | 'adjust'; original: string; uri: string;
+  } | null>(null);
+  const enabled = !!form && !!onChangeLayout;
+  const busy = uploadingImageKind !== null;
+  const openPhoto: OpenPhoto = (index, mode) => {
+    if (!form || busy) return;
+    const original = index === null ? form.coverImageUrl : form.galleryImages[index];
+    const preview = index === null ? coverPreviewUrl : galleryPreviewItems[index].previewUrl;
+    setEditing({ index, mode, original, uri: isTemporaryImagePreviewUrl(preview) ? preview : original || preview });
+  };
+  const selected = editing && (editing.index === null ? form?.coverImageUrl : form?.galleryImages[editing.index]);
+  const apply = (settings: PhotoSettings) => {
+    if (!form || !editing || editing.original !== selected) return;
+    const index = editing.index;
+    const layout = form.photoLayout;
+    if (index === null) onChangeLayout?.({ ...layout, cover: settings });
+    else onChangeLayout?.({
+      ...layout,
+      gallery: form.galleryImages.map((_, i) => i === index ? settings : layout?.gallery?.[i] ?? null),
+    });
+    setEditing(null);
+  };
+
+  function uploadStatus(kind: EditableImageAssetKind) {
+    if (uploadProgress?.assetKind === kind) {
+      const { completedCount, totalCount, currentIndex, failedCount = 0 } = uploadProgress;
+      return (
+        <View accessibilityLiveRegion="polite" style={[manageStyles.uploadProgressCard, {
+          backgroundColor: palette.noticeSoft, borderColor: palette.notice,
+        }]}>
+          <AppText color={palette.notice} style={manageStyles.uploadProgressTitle}>
+            {getUploadProgressLabel(kind)} · {currentIndex}/{totalCount}
+          </AppText>
+          <AppText variant="caption" color={palette.notice}>
+            전송 완료 {completedCount - failedCount}장 · 실패 {failedCount}장
+          </AppText>
+        </View>
+      );
+    }
+    const failure = failedUploads.find(row => row.assetKind === kind);
+    if (!failure) return null;
+    return (
+      <View style={styles.caption}>
+        <AppText accessibilityRole="alert" color={palette.danger}>{failure.message}</AppText>
+        <View style={manageStyles.actionRow}>
+          {onRetryUpload && <ActionButton variant="secondary" disabled={busy} style={manageStyles.imageAction}
+            onPress={() => void onRetryUpload(kind)}>실패한 {failure.count}장 재시도</ActionButton>}
+          {onDismissUpload && <ActionButton variant="secondary" disabled={busy} style={manageStyles.imageAction}
+            onPress={() => onDismissUpload(kind)}>건너뛰기</ActionButton>}
+        </View>
+      </View>
+    );
+  }
+
+  const shared = { uploadingImageKind, onUploadImage, onRemoveSingleImage };
+  const hasFailure = (kind: EditableImageAssetKind) => failedUploads.some(row => row.assetKind === kind);
+  const picker = enabled && onChangeDesign && (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`사진 디자인 변경, ${getInvitationThemeLabel(design)}`}
+        accessibilityState={{ expanded: choosingDesign, disabled: busy }} disabled={busy}
+        onPress={() => setChoosingDesign(!choosingDesign)}
+        style={[manageStyles.dropdownButton, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
+        <View style={styles.summary}>
+          <AppText variant="caption" color={palette.textMuted}>미리 볼 디자인</AppText>
+          <AppText variant="cardTitle">{getInvitationThemeLabel(design)}</AppText>
+        </View>
+        <Ionicons name={choosingDesign ? 'chevron-up' : 'chevron-down'} color={palette.accent} size={18} />
+      </Pressable>
+      {choosingDesign && <InvitationThemeActionList selectOnly themes={availableDesigns}
+        currentTheme={design} busy={busy} onSelect={theme => {
+          if (isWeddingIntroDesign(theme)) onChangeDesign(theme);
+          setChoosingDesign(false);
+        }} />}
+    </>
+  );
 
   return (
     <>
-      {uploadProgress ? (
-        <View
-          accessibilityLiveRegion="polite"
-          style={[
-            manageStyles.uploadProgressCard,
-            {
-              backgroundColor: palette.noticeSoft,
-              borderColor: palette.notice,
-            },
-          ]}
-        >
-          <AppText color={palette.notice} style={manageStyles.uploadProgressTitle}>
-            {getUploadProgressLabel(uploadProgress.assetKind)}
-          </AppText>
-          <AppText variant="caption" color={palette.notice} style={manageStyles.helperText}>
-            총 {uploadProgress.totalCount}장 중 {uploadProgress.completedCount}장 완료
-          </AppText>
-          <AppText variant="muted" style={manageStyles.helperText}>
-            현재 {Math.min(uploadProgress.currentIndex, uploadProgress.totalCount)} /{' '}
-            {uploadProgress.totalCount} 처리 중
-          </AppText>
-        </View>
-      ) : null}
-
       <SingleImageCard
+        {...shared}
         title="대표 이미지"
-        description="청첩장을 열었을 때 가장 먼저 보이는 사진입니다."
+        description={enabled && coverPreviewUrl
+          ? '한 번 누르면 크게 보고, 0.5초간 누르면 사진을 맞출 수 있어요.'
+          : '청첩장을 열었을 때 가장 먼저 보이는 사진입니다.'}
         previewUrl={coverPreviewUrl}
         assetKind="cover"
-        uploadingImageKind={uploadingImageKind}
-        onUploadImage={onUploadImage}
-        onRemoveSingleImage={onRemoveSingleImage}
+        status={uploadStatus('cover')}
+        pending={hasFailure('cover')}
+        header={picker}
+        preview={form && enabled ? (
+          <>
+            <PhotoPress label="대표 사진" onOpen={mode => openPhoto(null, mode)} disabled={busy}>
+              <PhotoFrame uri={coverPreviewUrl} alt="대표 사진" design={design}
+                crop={resolvePhotoCrop(form.photoLayout?.cover, design, coverFallback)}
+                cover={{ form, textPosition: coverTextPosition }} />
+            </PhotoPress>
+            <CoverNote form={form} design={design} textPosition={coverTextPosition} />
+            <ActionButton disabled={busy} fullWidth onPress={() => openPhoto(null, 'adjust')}>사진 맞추기</ActionButton>
+          </>
+        ) : undefined}
       />
 
       <Disclosure
         title="공유용 이미지 (선택)"
         description="링크 미리보기와 카카오톡 공유 카드에 별도 사진을 사용하려면 펼쳐 주세요."
-        defaultExpanded={Boolean(sharePreviewUrl || kakaoCardPreviewUrl)}
+        defaultExpanded={Boolean(sharePreviewUrl || kakaoCardPreviewUrl || hasFailure('share-preview') || hasFailure('kakao-card'))}
       >
-        <SingleImageCard
+        <SingleImageCard {...shared}
           title="링크 미리보기 사진"
           description="메신저로 청첩장 링크를 보낼 때 미리 보이는 사진입니다."
-          previewUrl={sharePreviewUrl}
-          assetKind="share-preview"
-          uploadingImageKind={uploadingImageKind}
-          onUploadImage={onUploadImage}
-          onRemoveSingleImage={onRemoveSingleImage}
+          previewUrl={sharePreviewUrl} assetKind="share-preview"
+          status={uploadStatus('share-preview')} pending={hasFailure('share-preview')}
         />
-        <SingleImageCard
+        <SingleImageCard {...shared}
           title="카카오톡 공유 카드 사진"
           description="카카오톡 카드형 공유에 사용할 사진입니다."
-          previewUrl={kakaoCardPreviewUrl}
-          assetKind="kakao-card"
-          uploadingImageKind={uploadingImageKind}
-          onUploadImage={onUploadImage}
-          onRemoveSingleImage={onRemoveSingleImage}
+          previewUrl={kakaoCardPreviewUrl} assetKind="kakao-card"
+          status={uploadStatus('kakao-card')} pending={hasFailure('kakao-card')}
         />
       </Disclosure>
 
       <SectionCard
         title={`갤러리 사진 (${galleryPreviewItems.length}/${maxGalleryImageCount})`}
-        description="여러 장의 사진을 등록하고, 하객에게 보여줄 순서를 조정해 주세요."
+        description={enabled && galleryPreviewItems.length
+          ? `${getInvitationThemeLabel(design)} · 사진을 0.5초간 눌러 한 장씩 맞출 수 있어요.`
+          : '여러 장의 사진을 등록하고, 하객에게 보여줄 순서를 조정해 주세요.'}
       >
+        {uploadStatus('gallery')}
         <View style={manageStyles.actionRow}>
           <ActionButton
-            variant="secondary"
-            onPress={() => void onUploadImage('gallery')}
+            variant="secondary" onPress={() => void onUploadImage('gallery')}
             loading={uploadingImageKind === 'gallery'}
-            disabled={galleryPreviewItems.length >= maxGalleryImageCount}
+            disabled={busy || hasFailure('gallery') || galleryPreviewItems.length >= maxGalleryImageCount}
             style={manageStyles.imageAction}
           >
             갤러리 사진 추가
           </ActionButton>
+          {enabled && onReorderGallery && galleryPreviewItems.length > 1 && (
+            <ActionButton variant="secondary" disabled={busy} onPress={() => setReordering(true)}
+              style={manageStyles.imageAction}>순서 바꾸기</ActionButton>
+          )}
         </View>
         {galleryPreviewItems.length ? (
           <View style={manageStyles.galleryList}>
+            {enabled && design !== 'simple' && (
+              <AppText variant="muted">
+                {design === 'postcard' ? '표지와 중복된 사진을 제외하고 최대 4장이 먼저 보여요.'
+                  : `앞에서부터 최대 ${design === 'magazine' ? 3 : design === 'swiss' ? 6 : 4}장이 먼저 보여요.`}
+                {' '}사진별로 보이는 영역은 편집본 미리보기에서 확인하세요.
+              </AppText>
+            )}
             {galleryPreviewItems.map((image, index) => (
-              <GalleryPreviewCard
-                key={image.id}
-                image={image}
-                index={index}
-                isFirst={index === 0}
-                isLast={index === galleryPreviewItems.length - 1}
-                onMoveGalleryImage={onMoveGalleryImage}
-                onRemoveGalleryImage={onRemoveGalleryImage}
+              <GalleryPreviewCard key={image.id} image={image} index={index}
+                isFirst={index === 0} isLast={index === galleryPreviewItems.length - 1}
+                disabled={busy} design={enabled ? design : undefined}
+                settings={form?.photoLayout?.gallery?.[index]} onOpen={enabled ? openPhoto : undefined}
+                onMoveGalleryImage={onMoveGalleryImage} onRemoveGalleryImage={onRemoveGalleryImage}
               />
             ))}
           </View>
         ) : (
-          <View
-            style={[
-              manageStyles.emptyImageState,
-              {
-                backgroundColor: palette.surfaceMuted,
-                borderColor: palette.cardBorder,
-              },
-            ]}
-          >
-            <AppText variant="muted" style={manageStyles.helperText}>
-              아직 갤러리 이미지가 없습니다. 업로드하면 현재 순서 그대로 미리보기가 표시됩니다.
-            </AppText>
+          <View style={[manageStyles.emptyImageState, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
+            <AppText variant="muted" style={manageStyles.helperText}>등록한 사진이 여기에 순서대로 표시됩니다.</AppText>
           </View>
         )}
       </SectionCard>
+      {enabled && reordering && onReorderGallery && (
+        <GalleryOrderDialog items={galleryPreviewItems} onReorder={onReorderGallery} onClose={() => setReordering(false)} />
+      )}
+      {form && enabled && editing && selected === editing.original && (
+        <PhotoAdjustDialog form={form} design={design} index={editing.index} initialMode={editing.mode}
+          uri={editing.uri} coverTextPosition={coverTextPosition} coverFallback={coverFallback}
+          onApply={apply} onClose={() => setEditing(null)} />
+      )}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  summary: { flex: 1, gap: 2 },
+  caption: { gap: APP_SPACING.xs },
+  center: { textAlign: 'center' },
+  thumb: { width: 104 },
+});

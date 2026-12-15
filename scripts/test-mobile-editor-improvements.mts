@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { encodeEditorDraft, restoreEditorDraft } from '../apps/mobile/src/features/manage/editorDraft';
+import { rebaseWeddingEditorDraft } from '../apps/mobile/src/features/manage/editorSavePolicy';
+import { createWeddingIntroSettings } from '../apps/mobile/src/lib/weddingIntro';
+import { CENTER_CROP } from '../src/contracts/weddingPhoto';
+import { EMPTY_FORM } from '../apps/mobile/src/features/manage/shared';
+import { suggestWeddingCopy, weddingReadiness } from '../apps/mobile/src/features/manage/editorReadiness';
+
+const blank = {
+  ...EMPTY_FORM,
+  weddingIntro: null,
+  groom: { ...EMPTY_FORM.groom, name: '신랑 입력 전' },
+  bride: { ...EMPTY_FORM.bride, name: '신부 입력 전' },
+  displayName: '신랑 입력 전 · 신부 입력 전',
+  shareDescription: '신랑 입력 전님과 신부 입력 전님의 모바일 청첩장입니다.',
+};
+assert.equal(weddingReadiness(blank).missing.length, 4);
+const names = suggestWeddingCopy({
+  ...blank, groom: { ...blank.groom, name: '민재' }, bride: { ...blank.bride, name: '현지' }
+}, blank);
+assert.equal(names.displayName, '민재 · 현지');
+assert.equal(names.shareTitle, names.displayName);
+assert.equal(names.shareDescription, '민재님과 현지님의 모바일 청첩장입니다.');
+const custom = { ...names, displayName: '우리의 봄', shareDescription: '꼭 와 주세요.' };
+const renamed = suggestWeddingCopy({ ...custom, groom: { ...custom.groom, name: '민준' } }, custom);
+assert.equal(renamed.displayName, '우리의 봄');
+assert.equal(renamed.shareDescription, custom.shareDescription);
+assert.equal(renamed.shareTitle, '민준 · 현지');
+assert.equal(suggestWeddingCopy({ ...blank, weddingIntro: undefined }, blank).shareTitle, '');
+const ready = { ...names, venue: '로즈홀', ceremonyAddress: '상세 주소', weddingDateInput: '20270712', weddingTimeInput: '1130' };
+assert.deepEqual(weddingReadiness(ready).missing, []);
+assert.deepEqual(weddingReadiness({ ...ready, weddingTimeInput: '2561', ceremonyAddress: '' }).missing.map(row => row.step), ['schedule', 'location']);
+assert.equal(weddingReadiness({ ...ready, displayName: '신랑 ♥ 신부' }).missing[0].step, 'basic');
+const draft = { ...ready, published: true, coverImageUrl: '/uploads/main', coverImageThumbnailUrl: 'file://local',
+  galleryImages: ['/uploads/extra'], galleryImageThumbnailUrls: ['content://local'], greetingMessage: '반갑습니다.' };
+const payload = encodeEditorDraft(ready, draft, 31, 4, 5000)!;
+assert.ok(!/content:|file:|published|우리의 봄/.test(payload));
+const restored = restoreEditorDraft(payload, ready, 31, 5100)!;
+assert.equal(restored.form.coverImageThumbnailUrl, '/uploads/main');
+assert.equal(restored.form.galleryImageThumbnailUrls[0], '/uploads/extra');
+assert.equal(restored.form.published, ready.published);
+assert.equal(restored.step, 4);
+assert.equal(restored.form.greetingMessage, draft.greetingMessage);
+assert.equal(restoreEditorDraft(payload, ready, 32, 5100), null);
+assert.equal(restoreEditorDraft(payload, ready, 31, 9 * 86400000), null);
+assert.equal(restoreEditorDraft('bad json', ready, 31), null);
+assert.equal(encodeEditorDraft(ready, { ...ready, published: true }, 31, 0), null);
+assert.equal(restoreEditorDraft(payload.replace('greetingMessage','published'), ready, 31, 5100), null);
+const first = { ...ready, coverImageUrl: 'photo1', weddingIntro: createWeddingIntroSettings() };
+const local = { ...first, photoLayout: { cover: { byDesign: { magazine: CENTER_CROP } } } };
+const server = { ...first, photoLayout: { cover: { byDesign: { simple: CENTER_CROP } } } };
+const rebased = rebaseWeddingEditorDraft(first, local, server);
+assert.equal(rebased.hasOverlappingChanges, false);
+assert.deepEqual(rebased.form.photoLayout?.cover?.byDesign, { simple: CENTER_CROP, magazine: CENTER_CROP });
+const replaced = rebaseWeddingEditorDraft(first, local, { ...first, coverImageUrl: 'photo2' });
+assert.equal(replaced.hasOverlappingChanges, true);
+assert.equal(replaced.form.coverImageUrl, 'photo1');
+console.log('모바일 작성 안내, 자동 문구, 기기 복구 및 구도 충돌 검사 통과');

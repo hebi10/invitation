@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import * as FileSystem from 'expo-file-system/legacy';
@@ -12,6 +12,7 @@ import {
 } from '../../../lib/api';
 import { createRandomSuffix } from '../../../lib/id';
 import { selectNativeUploadPreviewReference } from '../../../lib/nativeEditorMedia';
+import { CENTER_CROP } from '../../../lib/weddingPhoto';
 import type {
   MobileInvitationDashboard,
   MobileSessionSummary,
@@ -29,6 +30,19 @@ export type ImageUploadProgressState = {
   totalCount: number;
   completedCount: number;
   currentIndex: number;
+  failedCount?: number;
+};
+
+type PendingPhoto = {
+  asset: ImagePicker.ImagePickerAsset;
+  position: number;
+  beforeUrl?: string;
+};
+
+export type ImageUploadFailure = {
+  assetKind: EditableImageAssetKind;
+  count: number;
+  message: string;
 };
 
 type TrackedUploadedImage = {
@@ -69,6 +83,7 @@ type UseImageUploadOptions = {
   apiBaseUrl: string;
   dashboard: MobileInvitationDashboard | null;
   session: MobileSessionSummary | null;
+  editorOpen?: boolean;
   galleryPreviewItems: ManageGalleryPreviewItem[];
   setForm: Dispatch<SetStateAction<ManageFormState>>;
   setNotice: (message: string) => void;
@@ -384,10 +399,24 @@ function toUploadErrorMessage(error: unknown) {
   return '이미지 업로드에 실패했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
+function clearCoverCrop(current: ManageFormState, replacement = false) {
+  if (!current.photoLayout && current.weddingIntro === undefined) return {};
+  const photoLayout = { ...current.photoLayout };
+  // A missing crop falls back to the old cover's focus coordinates.
+  if (replacement) photoLayout.cover = { common: CENTER_CROP };
+  else delete photoLayout.cover;
+  return { photoLayout };
+}
+
+function alignedGallery(current: ManageFormState) {
+  return current.galleryImages.map((_, index) => current.photoLayout?.gallery?.[index] ?? null);
+}
+
 export function useImageUpload({
   apiBaseUrl,
   dashboard,
   session,
+  editorOpen = true,
   galleryPreviewItems,
   setForm,
   setNotice,
@@ -399,6 +428,35 @@ export function useImageUpload({
 
   const trackedUploadsRef = useRef<TrackedUploadedImage[]>([]);
   const uploadSessionIdRef = useRef(createUploadSessionId());
+  const failures = useRef(new Map<EditableImageAssetKind, PendingPhoto[]>());
+  const [failedUploads, setFailedUploads] = useState<ImageUploadFailure[]>([]);
+  const busy = useRef(false);
+  const generation = useRef(0);
+
+  const handleDismissUpload = useCallback((kind: EditableImageAssetKind) => {
+    failures.current.delete(kind);
+    setFailedUploads(rows => rows.filter(row => row.assetKind !== kind));
+  }, []);
+
+  const invalidatePending = useCallback((keepFailures = false) => {
+    generation.current += 1;
+    uploadSessionIdRef.current = createUploadSessionId();
+    if (!keepFailures) failures.current.clear();
+    busy.current = false;
+  }, []);
+
+  // A library picker or network request can return after a draft closes or the
+  // account changes. Never apply its local URI, retry list or result to another draft.
+  useLayoutEffect(() => {
+    trackedUploadsRef.current = [];
+  }, [apiBaseUrl, session?.pageSlug, session?.token]);
+
+  useLayoutEffect(() => {
+    setUploadingImageKind(null);
+    setUploadProgress(null);
+    setFailedUploads([]);
+    return invalidatePending;
+  }, [apiBaseUrl, dashboard?.page.slug, editorOpen, invalidatePending, session?.pageSlug, session?.token]);
 
   const readUploadSessionId = useCallback(() => {
     const currentValue = uploadSessionIdRef.current.trim();
@@ -411,9 +469,12 @@ export function useImageUpload({
     return nextValue;
   }, []);
 
-  const rotateUploadSessionId = useCallback(() => {
-    uploadSessionIdRef.current = createUploadSessionId();
-  }, []);
+  const finishBatch = useCallback((keepFailures: boolean) => {
+    invalidatePending(keepFailures);
+    setUploadingImageKind(null);
+    setUploadProgress(null);
+    if (!keepFailures) setFailedUploads([]);
+  }, [invalidatePending]);
 
   const appendTrackedUploads = useCallback((entries: TrackedUploadedImage[]) => {
     if (!entries.length) {
@@ -461,13 +522,15 @@ export function useImageUpload({
     async (
       asset: ImagePicker.ImagePickerAsset,
       assetKind: EditableImageAssetKind,
-      uploadSessionId: string
+      uploadSessionId: string,
+      isCurrent: () => boolean,
     ) => {
       const initialMimeType =
         typeof asset.mimeType === 'string' && asset.mimeType.trim().startsWith('image/')
           ? asset.mimeType.trim()
           : 'image/jpeg';
       const uploadAssetCandidate = await optimizeAssetForUpload(asset, initialMimeType);
+      if (!isCurrent()) return;
       const mimeType =
         typeof uploadAssetCandidate.mimeType === 'string' &&
         uploadAssetCandidate.mimeType.trim().startsWith('image/')
@@ -493,6 +556,7 @@ export function useImageUpload({
           );
         } catch (error) {
           multipartError = error;
+          if (!isCurrent()) return;
           if (!isRetryableMultipartUploadError(error)) {
             throw error;
           }
@@ -519,6 +583,7 @@ export function useImageUpload({
         uploadSessionId
       );
 
+      if (!isCurrent()) return;
       if (!base64Payload) {
         if (multipartError) {
           throw multipartError;
@@ -539,247 +604,198 @@ export function useImageUpload({
     [apiBaseUrl, session]
   );
 
-  const discardTrackedUploads = useCallback(async () => {
-    const trackedUploads = trackedUploadsRef.current;
-    if (!trackedUploads.length) {
-      rotateUploadSessionId();
-      return true;
-    }
-
-    const cleaned = await deleteUploadedEntries(trackedUploads);
-    if (cleaned) {
-      trackedUploadsRef.current = [];
-    }
-
-    rotateUploadSessionId();
+  const cleanupTracked = useCallback(async (entries: TrackedUploadedImage[], keepFailures: boolean) => {
+    finishBatch(keepFailures);
+    trackedUploadsRef.current = entries;
+    const cleaned = await deleteUploadedEntries(entries);
+    if (cleaned && trackedUploadsRef.current === entries) trackedUploadsRef.current = [];
     return cleaned;
-  }, [deleteUploadedEntries, rotateUploadSessionId]);
+  }, [deleteUploadedEntries, finishBatch]);
 
-  const finalizeTrackedUploads = useCallback(
-    async (form: ManageFormState) => {
-      const retainedUrls = new Set(
-        [
-          form.coverImageUrl,
-          form.sharePreviewImageUrl,
-          form.kakaoCardImageUrl,
-          ...form.galleryImages,
-        ]
-          .map((value) => value.trim())
-          .filter(Boolean)
-      );
-      const staleUploads = trackedUploadsRef.current.filter(
-        (entry) => !retainedUrls.has(entry.url)
-      );
-
-      trackedUploadsRef.current = staleUploads;
-
-      if (!staleUploads.length) {
-        rotateUploadSessionId();
-        return true;
-      }
-
-      const cleaned = await deleteUploadedEntries(staleUploads);
-      if (cleaned) {
-        trackedUploadsRef.current = [];
-      }
-
-      rotateUploadSessionId();
-      return cleaned;
-    },
-    [deleteUploadedEntries, rotateUploadSessionId]
+  const discardTrackedUploads = useCallback(
+    () => cleanupTracked(trackedUploadsRef.current, false), [cleanupTracked],
   );
 
-  const handleUploadImage = useCallback(
-    async (assetKind: EditableImageAssetKind) => {
-      if (!dashboard || !session) {
+  const finalizeTrackedUploads = useCallback(
+    (form: ManageFormState) => {
+      const retained = new Set([
+        form.coverImageUrl, form.sharePreviewImageUrl, form.kakaoCardImageUrl,
+        ...form.galleryImages,
+      ].map(value => value.trim()));
+      return cleanupTracked(trackedUploadsRef.current.filter(entry => !retained.has(entry.url)), true);
+    }, [cleanupTracked],
+  );
+
+  const runUpload = useCallback(
+    async (assetKind: EditableImageAssetKind, retry: boolean) => {
+      if (!editorOpen || busy.current) return;
+      if (!dashboard || !session || session.pageSlug !== dashboard.page.slug) {
         setNotice('청첩장을 먼저 연동해야 이미지를 업로드할 수 있습니다.');
         return;
       }
+      const max = dashboard.page.features.maxGalleryImages;
+      const limit = assetKind === 'gallery' ? max - galleryPreviewItems.length : 1;
+      if (limit < 1) {
+        setNotice(`갤러리는 최대 ${max}장까지 등록할 수 있습니다.`);
+        return;
+      }
 
-      if (assetKind === 'gallery') {
-        const remainingSlots = Math.max(
-          0,
-          dashboard.page.features.maxGalleryImages - galleryPreviewItems.length
-        );
-
-        if (remainingSlots <= 0) {
-          setNotice(
-            `갤러리는 최대 ${dashboard.page.features.maxGalleryImages}장까지 등록할 수 있습니다.`
-          );
+      const version = generation.current;
+      const isCurrent = () => generation.current === version;
+      const uploadSessionId = readUploadSessionId();
+      const uploadedEntries: TrackedUploadedImage[] = [];
+      busy.current = true;
+      try {
+        let pending = failures.current.get(assetKind) ?? [];
+        if (!retry) {
+          const picker = await openImageLibraryWithPermissionRecovery({
+            mediaTypes: 'images',
+            allowsMultipleSelection: assetKind === 'gallery',
+            selectionLimit: limit,
+            quality: CLIENT_IMAGE_PICKER_QUALITY,
+          });
+          if (picker.canceled || !isCurrent()) return;
+          pending = picker.assets.slice(0, limit).map((asset, index) => ({ asset, position: index + 1 }));
+        }
+        if (!pending.length) return;
+        if (pending.length > limit) {
+          setNotice(`갤러리 사진을 ${pending.length - limit}장 더 비운 다음 다시 시도해 주세요.`);
           return;
         }
-      }
+        setNotice('');
+        setUploadingImageKind(assetKind);
+        const failed: PendingPhoto[] = [];
+        const images: { url: string; previewUrl: string; beforeUrl?: string }[] = [];
+        let message = '';
+        // Fill each failed slot in front of the next successful photo from
+        // the same selection. The URL anchor survives a reorder or another retry.
+        let waiting: PendingPhoto[] = [];
+        for (const [index, item] of pending.entries()) {
+          setUploadProgress({
+            assetKind, totalCount: pending.length, completedCount: index, currentIndex: index + 1,
+            failedCount: failed.length,
+          });
+          try {
+            const uploaded = await uploadAsset(item.asset, assetKind, uploadSessionId, isCurrent);
+            if (!uploaded) break;
+            uploadedEntries.push(buildTrackedUploadedImage(uploaded, assetKind, uploadSessionId));
+            if (!isCurrent()) break;
+            const result = { url: uploaded.url, previewUrl: uploaded.thumbnailUrl.trim() || uploaded.url };
+            images.push({
+              url: result.url,
+              previewUrl: selectNativeUploadPreviewReference(result, item.asset.uri.trim(), dashboard.page.slug),
+              beforeUrl: item.beforeUrl,
+            });
+            for (const photo of waiting) {
+              if (photo.beforeUrl === item.beforeUrl) photo.beforeUrl = result.url;
+            }
+            waiting = [];
+          } catch (error) {
+            if (!isCurrent()) break;
+            message ||= toUploadErrorMessage(error);
+            const missed = { ...item };
+            failed.push(missed);
+            waiting.push(missed);
+          }
+        }
 
-      const selectionLimit =
-        assetKind === 'gallery'
-          ? Math.max(1, dashboard.page.features.maxGalleryImages - galleryPreviewItems.length)
-          : 1;
+        if (!isCurrent()) {
+          await deleteUploadedEntries(uploadedEntries);
+          return;
+        }
+        appendTrackedUploads(uploadedEntries);
+        if (failed.length) {
+          failures.current.set(assetKind, failed);
+          const numbers = failed.map(item => item.position).join(', ');
+          setFailedUploads(rows => [
+            ...rows.filter(row => row.assetKind !== assetKind),
+            { assetKind, count: failed.length,
+              message: assetKind === 'gallery' ? `선택한 사진 중 ${numbers}번 전송 실패 · ${message}` : message },
+          ]);
+        } else handleDismissUpload(assetKind);
 
-      let pickerResult: ImagePicker.ImagePickerResult;
-      try {
-        pickerResult = await openImageLibraryWithPermissionRecovery({
-          mediaTypes: 'images',
-          allowsMultipleSelection: assetKind === 'gallery',
-          selectionLimit,
-          quality: CLIENT_IMAGE_PICKER_QUALITY,
+        if (!images.length) return;
+        setForm(current => {
+          const [image] = images;
+          if (assetKind === 'cover') {
+            return { ...current, ...clearCoverCrop(current, true),
+              coverImageUrl: image.url, coverImageThumbnailUrl: image.previewUrl };
+          }
+          if (assetKind === 'share-preview') {
+            return { ...current,
+              sharePreviewImageUrl: image.url, sharePreviewImageThumbnailUrl: image.previewUrl };
+          }
+          if (assetKind === 'kakao-card') {
+            return { ...current,
+              kakaoCardImageUrl: image.url, kakaoCardImageThumbnailUrl: image.previewUrl };
+          }
+
+          const galleryImages = [...current.galleryImages];
+          const galleryImageThumbnailUrls = current.galleryImages.map(
+            (_, i) => current.galleryImageThumbnailUrls[i] ?? '',
+          );
+          const gallery = alignedGallery(current);
+          for (const photo of images) {
+            if (galleryImages.length >= max) break;
+            const anchor = photo.beforeUrl ? galleryImages.indexOf(photo.beforeUrl) : -1;
+            const index = anchor < 0 ? galleryImages.length : anchor;
+            galleryImages.splice(index, 0, photo.url);
+            galleryImageThumbnailUrls.splice(index, 0, photo.previewUrl);
+            gallery.splice(index, 0, null);
+          }
+          return {
+            ...current, galleryImages, galleryImageThumbnailUrls, galleryImagesText: galleryImages.join('\n'),
+            ...((current.photoLayout || current.weddingIntro !== undefined) && {
+              photoLayout: { ...current.photoLayout, gallery },
+            }),
+          };
         });
       } catch (error) {
-        setNotice(toUploadErrorMessage(error));
-        return;
-      }
-
-      if (pickerResult.canceled || pickerResult.assets.length === 0) {
-        return;
-      }
-
-      const selectedAssets = pickerResult.assets.slice(0, selectionLimit);
-      const localPreviewUrls = selectedAssets
-        .map((asset) => asset.uri.trim())
-        .filter(Boolean);
-      const uploadSessionId = readUploadSessionId();
-
-      setUploadingImageKind(assetKind);
-      setUploadProgress({
-        assetKind,
-        totalCount: selectedAssets.length,
-        completedCount: 0,
-        currentIndex: 1,
-      });
-
-      const uploadedImages: Array<{ url: string; previewUrl: string }> = [];
-      const uploadedEntries: TrackedUploadedImage[] = [];
-
-      try {
-        for (const [index, asset] of selectedAssets.entries()) {
-          setUploadProgress({
-            assetKind,
-            totalCount: selectedAssets.length,
-            completedCount: index,
-            currentIndex: index + 1,
-          });
-
-          const uploaded = await uploadAsset(asset, assetKind, uploadSessionId);
-
-          uploadedImages.push({
-            url: uploaded.url,
-            previewUrl: uploaded.thumbnailUrl.trim() || uploaded.url,
-          });
-          uploadedEntries.push(
-            buildTrackedUploadedImage(uploaded, assetKind, uploadSessionId)
-          );
-
-          setUploadProgress({
-            assetKind,
-            totalCount: selectedAssets.length,
-            completedCount: index + 1,
-            currentIndex: Math.min(selectedAssets.length, index + 2),
-          });
-        }
-
-        if (assetKind === 'cover' || assetKind === 'share-preview' || assetKind === 'kakao-card') {
-          const uploadedSingleImage = uploadedImages[0];
-          if (uploadedSingleImage) {
-            setForm((current) => {
-              const nextPreviewUrl =
-                selectNativeUploadPreviewReference(uploadedSingleImage, localPreviewUrls[0] ?? '', dashboard.page.slug);
-
-              if (assetKind === 'cover') {
-                return {
-                  ...current,
-                  coverImageUrl: uploadedSingleImage.url,
-                  coverImageThumbnailUrl: nextPreviewUrl,
-                };
-              }
-
-              if (assetKind === 'share-preview') {
-                return {
-                  ...current,
-                  sharePreviewImageUrl: uploadedSingleImage.url,
-                  sharePreviewImageThumbnailUrl: nextPreviewUrl,
-                };
-              }
-
-              return {
-                ...current,
-                kakaoCardImageUrl: uploadedSingleImage.url,
-                kakaoCardImageThumbnailUrl: nextPreviewUrl,
-              };
-            });
-          }
-        } else {
-          setForm((current) => {
-            const maxGalleryImages = dashboard.page.features.maxGalleryImages;
-            const nextGallery = [
-              ...current.galleryImages,
-              ...uploadedImages.map((image) => image.url),
-            ].slice(0, maxGalleryImages);
-            const nextGalleryThumbnailUrls = [
-              ...current.galleryImageThumbnailUrls,
-              ...uploadedImages.map(
-                (image, index) => selectNativeUploadPreviewReference(image, localPreviewUrls[index] ?? '', dashboard.page.slug)
-              ),
-            ].slice(0, maxGalleryImages);
-
-            return {
-              ...current,
-              galleryImages: nextGallery,
-              galleryImageThumbnailUrls: nextGalleryThumbnailUrls,
-              galleryImagesText: nextGallery.join('\n'),
-            };
-          });
-        }
-
-        appendTrackedUploads(uploadedEntries);
-        setNotice('');
-      } catch (error) {
-        const cleanupSucceeded = await deleteUploadedEntries(uploadedEntries);
-        if (!cleanupSucceeded) {
-          appendTrackedUploads(uploadedEntries);
-        }
-
-        const uploadMessage = toUploadErrorMessage(error);
-        setNotice(
-          cleanupSucceeded
-            ? uploadMessage
-            : `${uploadMessage} 임시 업로드 이미지 정리도 확인이 필요합니다.`
-        );
+        if (isCurrent()) setNotice(toUploadErrorMessage(error));
       } finally {
-        setUploadingImageKind(null);
-        setUploadProgress(null);
+        if (isCurrent()) {
+          busy.current = false;
+          setUploadingImageKind(null);
+          setUploadProgress(null);
+        }
       }
     },
     [
-      appendTrackedUploads,
-      dashboard,
-      deleteUploadedEntries,
-      galleryPreviewItems.length,
-      readUploadSessionId,
-      session,
-      setForm,
-      setNotice,
-      uploadAsset,
-    ]
+      appendTrackedUploads, dashboard, deleteUploadedEntries, editorOpen, galleryPreviewItems.length,
+      handleDismissUpload, readUploadSessionId, session, setForm, setNotice, uploadAsset,
+    ],
   );
 
-  const handleMoveGalleryImage = useCallback(
-    (index: number, direction: 'up' | 'down') => {
-      setForm((current) => {
-        const targetIndex = direction === 'up' ? index - 1 : index + 1;
-        const nextGalleryImages = moveArrayItem(current.galleryImages, index, targetIndex);
+  const handleUploadImage = useCallback((kind: EditableImageAssetKind) => runUpload(kind, false), [runUpload]);
+  const handleRetryUpload = useCallback((kind: EditableImageAssetKind) => runUpload(kind, true), [runUpload]);
 
+  const handleReorderGallery = useCallback(
+    (index: number, targetIndex: number) => {
+      setForm(current => {
+        if (index === targetIndex || index < 0 || targetIndex < 0 ||
+          index >= current.galleryImages.length || targetIndex >= current.galleryImages.length) return current;
+        const nextGalleryImages = moveArrayItem(current.galleryImages, index, targetIndex);
         return {
           ...current,
           galleryImages: nextGalleryImages,
           galleryImageThumbnailUrls: moveArrayItem(
-            current.galleryImageThumbnailUrls,
-            index,
-            targetIndex
+            current.galleryImages.map((_, i) => current.galleryImageThumbnailUrls[i] ?? ''),
+            index, targetIndex,
           ),
           galleryImagesText: nextGalleryImages.join('\n'),
+          ...(current.photoLayout && {
+            photoLayout: { ...current.photoLayout, gallery: moveArrayItem(alignedGallery(current), index, targetIndex) },
+          }),
         };
       });
     },
-    [setForm]
+    [setForm],
+  );
+
+  const handleMoveGalleryImage = useCallback(
+    (index: number, direction: 'up' | 'down') => {
+      handleReorderGallery(index, direction === 'up' ? index - 1 : index + 1);
+    }, [handleReorderGallery],
   );
 
   const handleRemoveGalleryImage = useCallback(
@@ -795,6 +811,9 @@ export function useImageUpload({
           galleryImageThumbnailUrls: current.galleryImageThumbnailUrls.filter(
             (_, itemIndex) => itemIndex !== index
           ),
+          ...(current.photoLayout && {
+            photoLayout: { ...current.photoLayout, gallery: alignedGallery(current).filter((_, i) => i !== index) },
+          }),
           galleryImagesText: nextGalleryImages.join('\n'),
         };
       });
@@ -808,6 +827,7 @@ export function useImageUpload({
         if (assetKind === 'cover') {
           return {
             ...current,
+            ...clearCoverCrop(current),
             coverImageUrl: '',
             coverImageThumbnailUrl: '',
           };
@@ -834,6 +854,10 @@ export function useImageUpload({
   return {
     uploadingImageKind,
     uploadProgress,
+    failedUploads,
+    handleRetryUpload,
+    handleDismissUpload,
+    handleReorderGallery,
     handleUploadImage,
     handleRemoveSingleImage,
     handleMoveGalleryImage,

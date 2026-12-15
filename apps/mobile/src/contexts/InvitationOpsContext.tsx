@@ -332,7 +332,9 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           page: {
             ...current.page,
             version: saved.version,
-            config: trustedConfig,
+            config: trustedConfig.weddingIntro === undefined && current.page.config.weddingIntro !== undefined
+              ? { ...trustedConfig, weddingIntro: current.page.config.weddingIntro }
+              : trustedConfig,
             published: options.published ?? current.page.published,
             defaultTheme: options.defaultTheme ?? current.page.defaultTheme,
           },

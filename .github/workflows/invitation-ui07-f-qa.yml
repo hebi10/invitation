@@ -131,7 +131,9 @@ jobs:
           profile: pixel_7_pro
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
+          # Android Chrome maps a zero animation scale to prefers-reduced-motion.
+          # This job captures the envelope in motion. Chromium also checks reduced motion.
+          disable-animations: false
           script: python3 scripts/qa-invitation-ui07-f-android.py
       - name: Save Android emulator screenshots, UI hierarchy and manifest
         if: always()

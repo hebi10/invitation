@@ -5,6 +5,7 @@ import {
   type InvitationVariantKey,
 } from '@/lib/invitationVariants';
 import { createInvitationPageDisplayName } from '@/lib/invitationPagePersistence';
+import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import {
   buildInvitationTemplateDefinitions,
   resolveInvitationFeatures,
@@ -66,6 +67,7 @@ export function buildDraftConfigFromSeed(
 
   nextSeed.slug = overrides.slug;
   nextSeed.eventType = overrides.eventType;
+  initializeDraftIntro(nextSeed);
   nextSeed.displayName = '';
   nextSeed.description = '';
   nextSeed.date = '';

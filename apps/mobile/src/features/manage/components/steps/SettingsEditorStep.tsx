@@ -13,10 +13,13 @@ import { getInvitationIntroPreset, listAvailableInvitationIntroPresets, listAvai
   parseInvitationIntroChoice, type InvitationIntroChoice, type InvitationIntroGroup,
   type InvitationIntroPresetId } from '../../../../lib/invitationIntroCatalog';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
-import type { ManageFormState, ManageStringFieldKey } from '../../shared';
+import { ShareCardPreview, WeddingReview } from '../WeddingReview';
+import type { EditorStepKey, ManageFormState, ManageStringFieldKey } from '../../shared';
 import { manageStyles } from '../../manageStyles';
 
 type SettingsEditorStepProps = {
+  onReviewStep?: (key: EditorStepKey) => void;
+  onPreviewDraft?: () => void;
   form: ManageFormState;
   eventType: EventTypeKey;
   savedPublished?: boolean;
@@ -29,15 +32,12 @@ type SettingsEditorStepProps = {
   onPreviewIntroPreset: (id: InvitationIntroPresetId) => void;
 };
 
-export function SettingsEditorStep({
+function EventGifEditor({
   form,
   eventType,
-  savedPublished = form.published,
   savedIntroPresetId,
   hasUnknownSavedIntroPreset,
   introAssetBaseUrl,
-  onUpdateField,
-  onSetPublished,
   onSetIntroPresetId,
   onPreviewIntroPreset,
 }: SettingsEditorStepProps) {
@@ -69,7 +69,6 @@ export function SettingsEditorStep({
       : savedLabel;
 
   return (
-    <>
       <Disclosure
         title="인트로 GIF (선택)"
         expanded={introOpen}
@@ -157,7 +156,7 @@ export function SettingsEditorStep({
                       source={{ uri: new URL(preset.posterSrc, introAssetBaseUrl).toString() }}
                       style={styles.posterImage}
                       contentFit="contain"
-                      accessibilityLabel={`${preset.label} 인트로 정지 이미지`}
+                      alt={`${preset.label} 인트로 정지 이미지`}
                       onError={() => setFailedPosters((current) => ({ ...current, [preset.id]: true }))}
                     />
                   )}
@@ -197,7 +196,17 @@ export function SettingsEditorStep({
           현재 행사에서 사용 가능한 GIF만 표시합니다. 미리보기는 샘플 자료만 재생하며 저장값을 바꾸지 않습니다.
         </AppText>
       </Disclosure>
+  );
+}
 
+export function SettingsEditorStep(props: SettingsEditorStepProps) {
+  const { palette } = useVisualPreferences();
+  const { form, eventType, savedPublished = form.published, onUpdateField, onSetPublished } = props;
+  return (
+    <>
+      {eventType === 'wedding'
+        ? <WeddingReview form={form} onReviewStep={props.onReviewStep} onPreviewDraft={props.onPreviewDraft} />
+        : <EventGifEditor {...props} />}
       <SectionCard
         title="공유 제목과 설명"
         description="청첩장 링크를 전달할 때 보이는 글을 확인해 주세요."
@@ -215,6 +224,9 @@ export function SettingsEditorStep({
           placeholder="미리보기 카드에서 보일 설명을 입력해 주세요."
           multiline
         />
+        {eventType === 'wedding' ? (
+          <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images')} />
+        ) : null}
       </SectionCard>
 
       <SectionCard

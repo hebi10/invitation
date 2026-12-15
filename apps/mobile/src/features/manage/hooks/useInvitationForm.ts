@@ -12,6 +12,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import type { RefreshInvitationDashboardOptions, SaveInvitationConfigResult } from '../../../contexts/InvitationOpsContext';
 import { useIsFocused } from '@react-navigation/native';
 import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
+import type { WeddingIntroSettings } from '../../../lib/weddingIntro';
 import type {
   MobileInvitationDashboard,
   MobileInvitationSeed,
@@ -19,8 +20,10 @@ import type {
   PendingManageOnboarding,
 } from '../../../types/mobileInvitation';
 import { buildConfigFromForm } from '../buildConfigFromForm';
-import { rebaseEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
-import { validateEditorRows } from '../editorDelimitedRows';
+import { rebaseEditorDraft, rebaseWeddingEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
+import type { EditorRowError } from '../components/DelimitedRowsEditor';
+import { suggestWeddingCopy, weddingReadiness } from '../editorReadiness';
+import { readEditorRows, validateEditorRows } from '../editorDelimitedRows';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../editorWeddingDateTime';
 import {
   EDITOR_STEPS,
@@ -42,12 +45,15 @@ import {
 const RELATED_EDITOR_FIELDS: readonly (readonly (keyof ManageFormState)[])[] = [
   ['weddingDateInput', 'weddingTimeInput', 'legacyWeddingDateTimeLabel'],
   ['ceremonyAddress', 'mapUrl', 'kakaoLatitude', 'kakaoLongitude', 'kakaoLevel', 'kakaoMarkerTitle'],
-  ['coverImageUrl', 'coverImageThumbnailUrl'],
+  ['coverImageUrl', 'coverImageThumbnailUrl', 'galleryImages', 'galleryImageThumbnailUrls', 'galleryImagesText', 'photoLayout'],
   ['sharePreviewImageUrl', 'sharePreviewImageThumbnailUrl'],
   ['kakaoCardImageUrl', 'kakaoCardImageThumbnailUrl'],
-  ['galleryImages', 'galleryImageThumbnailUrls', 'galleryImagesText'],
   ['musicCategoryId', 'musicTrackId', 'musicStoragePath'],
 ];
+
+function hasContentChanges(draft: ManageFormState, baseline: ManageFormState) {
+  return JSON.stringify({ ...draft, published: baseline.published }) !== JSON.stringify(baseline);
+}
 
 type UseInvitationFormOptions = {
   dashboard: MobileInvitationDashboard | null;
@@ -82,7 +88,7 @@ export function useInvitationForm({
   const { runHighRiskAction } = useAuth();
   const isFocused = useIsFocused();
   const [form, setFormState] = useState<ManageFormState>(EMPTY_FORM);
-  const formBaselineRef = useRef(EMPTY_FORM);
+  const [formBaseline, setFormBaseline] = useState(EMPTY_FORM);
   const formPageSlugRef = useRef<string | null>(null);
   const formVersionRef = useRef<number | undefined>(undefined);
   const [editorModalVisible, setEditorModalVisible] = useState(false);
@@ -97,6 +103,7 @@ export function useInvitationForm({
   const [savedIntroPresetId, setSavedIntroPresetId] = useState<InvitationIntroChoice | null>(null);
   const [hasUnknownSavedIntroPreset, setHasUnknownSavedIntroPreset] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<EditorRowError>();
   const [saveFailed, setSaveFailed] = useState(false);
   const [hasSaveConflict, setHasSaveConflict] = useState(false);
   const [conflictDashboard, setConflictDashboard] = useState<MobileInvitationDashboard | null>(null);
@@ -113,6 +120,7 @@ export function useInvitationForm({
   }, []);
 
   const hydrateForm = useCallback((nextDashboard: MobileInvitationDashboard | null) => {
+    setRowError(undefined);
     formPageSlugRef.current = nextDashboard?.page.slug ?? null;
     formVersionRef.current = nextDashboard?.page.version;
     setSavedPublished(nextDashboard?.page.published ?? false);
@@ -122,7 +130,7 @@ export function useInvitationForm({
     setHasSaveConflict(false);
     setConflictDashboard(null);
     const savedForm = nextDashboard ? buildManageFormFromDashboard(nextDashboard) : EMPTY_FORM;
-    formBaselineRef.current = savedForm;
+    setFormBaseline(savedForm);
     setFormState(savedForm);
     setIsContentDirty(false);
   }, [updateSavedIntroPreset]);
@@ -214,6 +222,7 @@ export function useInvitationForm({
   const updateField = useCallback(
     (field: ManageStringFieldKey, value: string) => {
       markFormDirty();
+      setRowError(current => current?.field === field ? undefined : current);
       setFormState((current) => ({
         ...current,
         [field]: value,
@@ -252,17 +261,19 @@ export function useInvitationForm({
     [markFormDirty]
   );
 
-  const setIntroStyle = useCallback((introStyle: ManageFormState['introStyle']) => {
-    if (form.introStyle === introStyle) return;
-    markFormDirty();
-    setFormState((current) => ({ ...current, introStyle }));
-  }, [form.introStyle, markFormDirty]);
+  const setWeddingIntro = useCallback((weddingIntro: WeddingIntroSettings) => {
+    if (!isEditingForm || !form.weddingIntro) return;
+    setSaveFailed(false);
+    setIsContentDirty(hasContentChanges({ ...form, weddingIntro }, formBaseline));
+    setFormState((current) => ({ ...current, weddingIntro }));
+  }, [form, formBaseline, isEditingForm]);
 
   const setIntroPresetId = useCallback((introPresetId: InvitationIntroChoice) => {
+    if (form.weddingIntro !== undefined) return;
     if (form.introPresetId === introPresetId) return;
     markFormDirty();
     setFormState((current) => ({ ...current, introPresetId }));
-  }, [form.introPresetId, markFormDirty]);
+  }, [form.introPresetId, form.weddingIntro, markFormDirty]);
 
   const setMusicEnabled = useCallback(
     (musicEnabled: boolean) => {
@@ -278,13 +289,10 @@ export function useInvitationForm({
   const updatePersonField = useCallback(
     (role: 'groom' | 'bride', field: 'name' | 'order' | 'phone', value: string) => {
       markFormDirty();
-      setFormState((current) => ({
-        ...current,
-        [role]: {
-          ...current[role],
-          [field]: value,
-        },
-      }));
+      setFormState((current) => {
+        const updated = { ...current, [role]: { ...current[role], [field]: value } };
+        return field === 'name' ? suggestWeddingCopy(updated, current) : updated;
+      });
     },
     [markFormDirty]
   );
@@ -406,6 +414,7 @@ export function useInvitationForm({
         return false;
       }
 
+      setRowError(undefined);
       const groomName = form.groom.name.trim();
       const brideName = form.bride.name.trim();
 
@@ -425,16 +434,20 @@ export function useInvitationForm({
         return false;
       }
 
-      for (const [label, value, columns] of [
-        ['신랑측 계좌', form.groomAccountsText, 3],
-        ['신부측 계좌', form.brideAccountsText, 3],
-        ['교통 안내', form.venueGuideText, 2],
-        ['화환 안내', form.wreathGuideText, 2],
+      for (const [label, field, columns, stepKey] of [
+        ['신랑측 계좌', 'groomAccountsText', 3, 'greeting'],
+        ['신부측 계좌', 'brideAccountsText', 3, 'greeting'],
+        ['교통 안내', 'venueGuideText', 2, 'location'],
+        ['화환 안내', 'wreathGuideText', 2, 'location'],
       ] as const) {
+        const value = form[field];
         const incomplete = validateEditorRows(value, columns);
         if (incomplete !== null) {
+          const row = incomplete - 1;
+          const column = readEditorRows(value, columns)[row].findIndex(cell => !cell.trim());
+          setRowError({ field, row, column });
           setSaveFailed(true);
-          setEditorStepIndex(Math.max(0, EDITOR_STEPS.findIndex(step => step.key === 'greeting')));
+          setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === stepKey));
           setNotice(`${label} ${incomplete}번째 항목을 모두 입력하거나 해당 항목을 삭제해 주세요.`);
           return false;
         }
@@ -446,6 +459,17 @@ export function useInvitationForm({
         requestedPublished: form.published,
         applyPublicationChange: options.applyPublicationChange ?? true,
       });
+
+      if (savePolicy.requiresPublishConfirmation && form.weddingIntro !== undefined) {
+        const [first] = weddingReadiness(form).missing;
+        if (first) {
+          setSaveFailed(true);
+          if (onboardingVisible) setOnboardingStepIndex(first.step === 'basic' ? 0 : 1);
+          else setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === first.step));
+          setNotice(`공개 전에 ${first.label} 항목을 확인해 주세요. 비공개로 내용만 저장할 수도 있습니다.`);
+          return false;
+        }
+      }
 
       let saveAttempted = false;
       let savedVersion: number | undefined;
@@ -478,7 +502,7 @@ export function useInvitationForm({
                 title: '청첩장을 공개할까요?',
                 description:
                   '공개 전환은 하객에게 바로 노출되는 민감한 작업입니다. 로그인 세션을 다시 확인한 뒤 저장합니다.',
-                confirmLabel: '공개 후 저장',
+                confirmLabel: '저장하고 공개',
               },
               performSave
             )
@@ -496,7 +520,7 @@ export function useInvitationForm({
         setFormState(current => ({ ...current, legacyWeddingDateTimeLabel }));
         savedForm = { ...savedForm, legacyWeddingDateTimeLabel };
       }
-      formBaselineRef.current = savedForm;
+      setFormBaseline(savedForm);
       setSavedPublished(savePolicy.published);
       updateSavedIntroPreset(nextConfig.introPresetId);
       setIsContentDirty(false);
@@ -518,6 +542,7 @@ export function useInvitationForm({
       dashboard,
       form,
       hasSaveConflict,
+      onboardingVisible,
       runHighRiskAction,
       saveCurrentPageConfig,
       savedPublished,
@@ -539,20 +564,22 @@ export function useInvitationForm({
   const conflictChanges = useMemo(() => {
     if (!conflictDashboard) return null;
     const latest = buildManageFormFromDashboard(conflictDashboard);
-    const changes = rebaseEditorDraft(formBaselineRef.current, form, latest, RELATED_EDITOR_FIELDS);
+    const changes = formBaseline.weddingIntro
+      ? rebaseWeddingEditorDraft(formBaseline, form, latest, RELATED_EDITOR_FIELDS)
+      : rebaseEditorDraft(formBaseline, form, latest, RELATED_EDITOR_FIELDS);
     return { ...changes, latest };
-  }, [conflictDashboard, form]);
+  }, [conflictDashboard, form, formBaseline]);
 
   const applySaveConflict = useCallback(() => {
     if (!conflictDashboard || !conflictChanges || formPageSlugRef.current !== conflictDashboard.page.slug) return;
     const { form: rebased, latest } = conflictChanges;
-    formBaselineRef.current = latest;
+    setFormBaseline(latest);
     formVersionRef.current = conflictDashboard.page.version;
     setFormState(rebased);
     setSavedPublished(latest.published);
     updateSavedIntroPreset(conflictDashboard.page.config.introPresetId);
     setLastSavedAt(conflictDashboard.page.lastSavedAt ?? null);
-    setIsContentDirty(JSON.stringify({ ...rebased, published: latest.published }) !== JSON.stringify(latest));
+    setIsContentDirty(hasContentChanges(rebased, latest));
     setHasSaveConflict(false);
     setConflictDashboard(null);
     setSaveFailed(false);
@@ -595,6 +622,14 @@ export function useInvitationForm({
     }
 
     const nextPublished = !dashboard.page.published;
+    const saved = buildManageFormFromDashboard(dashboard);
+    if (nextPublished && saved.weddingIntro !== undefined) {
+      const { missing } = weddingReadiness(saved);
+      if (missing.length) {
+        setNotice(`편집에서 ${missing.map(item => item.label).join(', ')} 항목을 채운 후 공개해 주세요.`);
+        return;
+      }
+    }
     const changed = nextPublished
       ? await runHighRiskAction(
           {
@@ -620,6 +655,10 @@ export function useInvitationForm({
   return {
     form,
     setForm,
+    formBaseline,
+    formVersion: formVersionRef.current,
+    formPageSlug: formPageSlugRef.current,
+    rowError,
     editorModalVisible,
     editorPreparingVisible,
     editorPreparingMessage,
@@ -630,6 +669,7 @@ export function useInvitationForm({
     isContentDirty,
     isFormDirty,
     savedPublished,
+    savedWeddingIntro: formBaseline.weddingIntro,
     savedIntroPresetId,
     hasUnknownSavedIntroPreset,
     lastSavedAt,
@@ -654,7 +694,7 @@ export function useInvitationForm({
     setPublished,
     setDefaultTheme,
     setMusicEnabled,
-    setIntroStyle,
+    setWeddingIntro,
     setIntroPresetId,
     updatePersonField,
     updateParentField,

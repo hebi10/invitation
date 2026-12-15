@@ -143,7 +143,7 @@ export default function SettingsScreen() {
             </AppText>
           </View>
           <AppText variant="caption" color={palette.textMuted}>
-            기본형 청첩장 · 결제 후 비공개 초안 생성 · 이용 기간 {INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월
+            기본형 청첩장 포함 디자인 6종 · 결제 후 비공개 초안 생성 · 이용 기간 {INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월
           </AppText>
         </View>
         {guideSections.map((section) => (

@@ -7,6 +7,7 @@ import type {
   MobileInvitationPageData,
   MobileInvitationSeed,
 } from '../../types/mobileInvitation';
+import { isSameWeddingIntro, readWeddingIntroDraft } from '../../lib/weddingIntro';
 import { resolveWeddingDateTimeForSave } from './editorWeddingDateTime';
 import { applyWeddingPageEdits, getEditorPageData, getSimpleWeddingFields } from './weddingPageData';
 
@@ -40,6 +41,10 @@ export function buildConfigFromForm({
   if (stored && next.pageData && getSimpleWeddingFields(dashboard.page.config)) {
     const baseline = serializeForm({ dashboard, form: buildManageFormFromDashboard(dashboard) });
     next.pageData = applyWeddingPageEdits(stored, baseline.pageData ?? {}, next.pageData);
+  }
+  // Photo settings are one value. Merging nested fields would resurrect cleared overrides.
+  if (next.pageData && form.photoLayout && (dashboard.page.config.eventType ?? 'wedding') === 'wedding') {
+    next.pageData.photoLayout = form.photoLayout;
   }
   return next;
 }
@@ -132,8 +137,9 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       ? buildKakaoMapSearchUrl(form.ceremonyAddress.trim())
       : form.mapUrl.trim();
 
+  const { weddingIntro, ...original } = dashboard.page.config;
   const nextConfig: MobileInvitationSeed = {
-    ...dashboard.page.config,
+    ...original,
     displayName: form.displayName.trim(),
     description: form.description.trim(),
     ...(schedule ? { date: schedule.date, weddingDateTime: schedule.weddingDateTime } : {}),
@@ -141,8 +147,6 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
     groomName,
     brideName,
     musicEnabled: dashboard.page.features.showMusic ? form.musicEnabled : false,
-    introStyle: form.introStyle,
-    ...(form.introPresetId !== undefined ? { introPresetId: form.introPresetId } : {}),
     musicCategoryId: dashboard.page.features.showMusic ? form.musicCategoryId.trim() : '',
     musicTrackId: dashboard.page.features.showMusic ? form.musicTrackId.trim() : '',
     musicStoragePath: dashboard.page.features.showMusic
@@ -248,6 +252,17 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       },
     },
   };
+
+  // Wedding GIF fields are read-only. Omit unsupported and unedited legacy settings so
+  // the server preserves them, even when this save changes other parts of the invitation.
+  const storedIntro = readWeddingIntroDraft(dashboard.page.config);
+  if (storedIntro === undefined) {
+    nextConfig.introStyle = form.introStyle;
+    if (form.introPresetId !== undefined) nextConfig.introPresetId = form.introPresetId;
+  } else if (storedIntro && form.weddingIntro &&
+    (weddingIntro !== undefined || !isSameWeddingIntro(storedIntro, form.weddingIntro))) {
+    nextConfig.weddingIntro = form.weddingIntro;
+  }
 
   nextConfig.metadata = {
     ...existingMetadata,

@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import IntroCatalogSettings from '../page-wizard/steps/IntroCatalogSettings';
+import WeddingWizardPreview from '../page-wizard/WeddingWizardPreview';
 import { normalizeFormConfig } from '../page-wizard/pageWizardEditorUtils';
 import { prepareWizardConfigForSave } from '../page-wizard/pageWizardData';
 import { getRequiredWeddingPageBySlug } from '@/config/weddingPages';
+import { SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
 import { listEnabledEventTypes, getEventTypeMeta, type EventTypeKey } from '@/lib/eventTypes';
 import { mergeInvitationPageSeed } from '@/lib/invitationPagePersistence';
 import { parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
+import { describeWeddingIntro, getWeddingIntroSettings, type WeddingIntroDesign } from '@/lib/weddingIntroSettings';
 import type { InvitationPageSeed } from '@/types/invitationPage';
 
 const initialPage = getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna');
@@ -15,6 +18,10 @@ const initialPage = getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna');
 function fixture(eventType: EventTypeKey): InvitationPageSeed {
   return normalizeFormConfig({
     ...structuredClone(initialPage),
+    metadata: {
+      ...initialPage.metadata,
+      images: { ...initialPage.metadata.images, wedding: SAMPLE_WEDDING_COVER },
+    },
     eventType,
     introStyle: eventType === 'wedding' ? 'cinema' : 'none',
     displayName: initialPage.displayName || '초대장 테스트',
@@ -28,6 +35,22 @@ export default function IntroCatalogEditorQaClient() {
   const [hydrated, setHydrated] = useState(false);
   const [saveCount, setSaveCount] = useState(0);
   const [error, setError] = useState('');
+  const [theme, setTheme] = useState<WeddingIntroDesign>('simple');
+  const [introPreview, setIntroPreview] = useState<number | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const changeTheme = (next: WeddingIntroDesign) => {
+    setIntroPreview(null);
+    setTheme(next);
+  };
+  const preview = () => {
+    setIntroPreview(run => (run ?? 0) + 1);
+    previewRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  };
+  const describe = (page: InvitationPageSeed) => {
+    if (eventType !== 'wedding') return parseInvitationIntroChoice(page.introPresetId) ?? '미선택';
+    const settings = getWeddingIntroSettings(page);
+    return settings.enabled ? describeWeddingIntro(theme, settings.byDesign[theme]) : '사용 안 함';
+  };
 
   useEffect(() => { setHydrated(true); }, []);
 
@@ -57,6 +80,7 @@ export default function IntroCatalogEditorQaClient() {
     setEventType(value);
     setSaved(next);
     setForm(next);
+    changeTheme('simple');
     setSaveCount(0);
     setError('');
   };
@@ -75,18 +99,27 @@ export default function IntroCatalogEditorQaClient() {
           ))}
         </select>
       </label>
-      <IntroCatalogSettings formState={form} previewFormState={form}
-        savedValue={parseInvitationIntroChoice(saved.introPresetId)} updateForm={updateForm} />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
-        <button type="button" onClick={onSave} data-qa-save style={{ minHeight: 48, padding: 12 }}>저장 검증</button>
-        <button type="button" onClick={() => setForm(normalizeFormConfig(saved))} data-qa-reset
-          style={{ minHeight: 48, padding: 12 }}>미저장 변경 취소</button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 370px), 1fr))', gap: 24, marginTop: 24 }}>
+        <div>
+          <IntroCatalogSettings key={eventType} formState={form} previewFormState={form}
+            controls={{ theme, onThemeChange: changeTheme, onPreview: preview }}
+            savedWeddingIntro={saved}
+            savedValue={parseInvitationIntroChoice(saved.introPresetId)} updateForm={updateForm} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+            <button type="button" onClick={onSave} data-qa-save style={{ minHeight: 48, padding: 12 }}>저장 검증</button>
+            <button type="button" onClick={() => setForm(normalizeFormConfig(saved))} data-qa-reset
+              style={{ minHeight: 48, padding: 12 }}>미저장 변경 취소</button>
+          </div>
+          <p role="status" data-qa-summary>
+            입력값 · {describe(form)}<br />저장값 · {describe(saved)}<br />저장 성공 {saveCount}회
+          </p>
+          {error ? <p role="alert">{error}</p> : null}
+        </div>
+        {eventType === 'wedding' && <div ref={previewRef}>
+          <WeddingWizardPreview formState={form} theme={theme} onThemeChange={changeTheme}
+            activeStepKey="intro" introPreview={introPreview} />
+        </div>}
       </div>
-      <p role="status" data-qa-summary>
-        이벤트: {eventType} · 미저장 선택: {parseInvitationIntroChoice(form.introPresetId) ?? '미선택'}
-        {' · '}저장값: {parseInvitationIntroChoice(saved.introPresetId) ?? '기존 설정'} · 저장 성공 {saveCount}회
-      </p>
-      {error ? <p role="alert">{error}</p> : null}
     </main>
   );
 }

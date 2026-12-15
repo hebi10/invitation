@@ -42,6 +42,7 @@ export interface ClientInvitationPageRepository {
   isSlugTaken(pageSlug: string): Promise<boolean>;
   createUniqueSlug(slugBase: string): Promise<string>;
   saveConfig(input: {
+    requestedConfig?: InvitationPageSeed;
     expectedVersion: number;
     published?: boolean;
     defaultTheme?: InvitationThemeKey;
@@ -207,6 +208,7 @@ export const clientInvitationPageRepository: ClientInvitationPageRepository = {
     const normalizedSlug = requirePageSlug(input.slug);
 
     return saveClientEventContentBySlug({
+      requestedConfig: input.requestedConfig,
       expectedVersion: input.expectedVersion,
       published: input.published,
       defaultTheme: input.defaultTheme,

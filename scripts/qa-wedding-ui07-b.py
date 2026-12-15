@@ -16,7 +16,35 @@ BASE = os.environ.get("INVITATION_UI07B_BASE", "http://127.0.0.1:3000").rstrip("
 OUTPUT = Path("artifacts/ui-07-b-intro")
 OUTPUT.mkdir(parents=True, exist_ok=True)
 THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
-STYLES = ("light", "cinema", "envelope")
+STYLES = ("auto", "type", "envelope-auto", "envelope-tap")
+# Record even a short reduced-motion frame without racing browser automation.
+OBSERVER = """
+window.openings = [];
+let current = null;
+new MutationObserver(() => {
+    const dialog = document.querySelector('[role=dialog][data-opening]');
+    if (dialog === current) return;
+    current = dialog;
+    if (!dialog) {
+        window.openings.at(-1).end = performance.now();
+        return;
+    }
+    window.openings.push({kind: dialog.dataset.opening, design: dialog.dataset.introDesign,
+                          reduced: dialog.hasAttribute('data-reduced'), start: performance.now()});
+}).observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-opening', 'role']});
+"""
+
+
+def expected_scene(theme, choice, reduced):
+    if choice == "auto" and theme == "hanji":
+        return None
+    if reduced or choice == "type":
+        return theme if theme in ("simple", "hanji", "swiss") else "type"
+    if choice.startswith("envelope-") or theme == "postcard":
+        return "envelope"
+    return theme
+
+
 VIEWPORTS = ((320, 740, 2), (390, 844, 2), (1440, 900, 1))
 REPORT = {
     "task": "UI-07-B",
@@ -45,13 +73,14 @@ with sync_playwright() as engine:
                         reduced_motion="reduce" if reduced else "no-preference",
                         color_scheme="light",
                     )
+                    context.add_init_script(script=OBSERVER)
                     page = context.new_page()
                     page_errors = []
                     page.on("pageerror", lambda error: page_errors.append(str(error)[:300]))
                     label = f"{theme}-{style}-{width}" + ("-reduced" if reduced else "")
                     case = {"theme": theme, "style": style, "width": width, "reduced": reduced, "passed": False, "screens": []}
                     try:
-                        query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Intro": style, "embed": "1"})
+                        query = urlencode({"theme": theme, "qaUI07": "1", "intro": style})
                         response = page.goto(
                             f"{BASE}/sample-invitation/?{query}",
                             wait_until="domcontentloaded", timeout=90000,
@@ -59,67 +88,58 @@ with sync_playwright() as engine:
                         assert response is not None and response.status == 200, "preview must return 200"
                         cover = page.locator(f'main[data-design="{theme}"] [data-wedding-cover-photo]')
                         cover.wait_for(state="attached", timeout=20000)
-                        intro = page.locator(f'[data-wedding-intro="{style}"]')
-                        if reduced and style != "envelope":
-                            page.locator('[data-wedding-intro-pending]').wait_for(state="detached", timeout=12000)
-                            intro.wait_for(state="detached", timeout=4500)
-                            page.wait_for_timeout(250)
-                            assert not intro.count(), "reduced-motion should reach the main content immediately"
-                            assert cover.is_visible(), "selected wedding cover unavailable"
-                            assert not page.evaluate("document.body.style.overflow === 'hidden'")
-                            assert not page_errors, page_errors
-                            case["passed"] = True
-                            print("UI07B_OK", label, flush=True)
-                            continue
-                        intro.wait_for(state="visible", timeout=20000)
-                        assert intro.get_attribute("aria-modal") == "true"
-                        assert intro.get_attribute("role") == "dialog"
-                        skip = page.locator("[data-skip]")
-                        assert skip.is_visible()
-                        bounds = skip.bounding_box()
-                        assert bounds and bounds["width"] >= 47.5 and bounds["height"] >= 47.5
-                        stage = page.locator('[data-style="' + style + '"]').first
-                        stage_box = stage.bounding_box()
-                        assert stage_box and stage_box["width"] <= min(width, 480) + 2
-                        assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 2")
-
-                        if reduced:
-                            assert page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
-                            if style == "envelope":
-                                intro.wait_for(state="visible", timeout=3000)
-                                assert page.locator("[data-letter-open]").is_visible()
-                                page.locator("[data-letter-open]").click()
-                                intro.wait_for(state="detached", timeout=3500)
-                            else:
-                                intro.wait_for(state="detached", timeout=3500)
-                        elif style == "envelope":
-                            page.wait_for_timeout(950)
-                            assert intro.is_visible(), "envelope should not auto-close"
-                            assert page.locator("[data-letter-open]").is_enabled()
-                            case["screens"].append(snapshot(page, label + "-ready"))
-                            page.locator("[data-letter-open]").click()
-                            assert intro.get_attribute("data-intro-opening") == "true"
-                            page.wait_for_timeout(140)
-                            assert intro.is_visible(), "letter should visibly react to tap"
-                            case["screens"].append(snapshot(page, label + "-opening"))
-                            intro.wait_for(state="detached", timeout=3200)
+                        kind = expected_scene(theme, style, reduced)
+                        intro = page.locator(f'[data-intro-design="{theme}"]')
+                        dialog = page.locator(f'[role="dialog"][data-opening="{kind}"]')
+                        if kind is None:
+                            assert not intro.count(), "hanji auto should go directly to the cover"
+                            assert not page.locator("button", has_text="다시 보기").count()
+                        elif reduced:
+                            page.wait_for_function("window.openings[0]?.end", timeout=10000)
                         else:
-                            lead = page.locator("[data-intro-lead]").first
-                            name = page.locator("[data-intro-names]").first
-                            date = page.locator("[data-intro-date]").first
-                            for node in (lead, name, date):
-                                animation = node.evaluate("(el) => getComputedStyle(el).animationName")
-                                assert "introTextReveal" in animation, ("missing intro animation", animation)
-                            if style == "cinema":
-                                photo = page.locator("[data-intro-photo]")
-                                assert photo.is_visible(), "cinema needs the sample hero image"
-                                assert "introPhotoApproach" in photo.evaluate("(el) => getComputedStyle(el).animationName")
-                            page.wait_for_timeout(1050)
-                            assert intro.is_visible(), "reading frame dismissed too early"
-                            assert float(name.evaluate("(el) => getComputedStyle(el).opacity")) > 0.95
-                            assert float(date.evaluate("(el) => getComputedStyle(el).opacity")) > 0.4
-                            case["screens"].append(snapshot(page, label + "-reading"))
-                            intro.wait_for(state="detached", timeout=4800)
+                            dialog.wait_for(state="visible", timeout=10000)
+                            assert dialog.get_attribute("aria-modal") == "true"
+                            skip = dialog.get_by_role("button", name="건너뛰기")
+                            bounds = skip.bounding_box()
+                            assert bounds and bounds["width"] >= 44 and bounds["height"] >= 44
+                            stage = dialog.locator("[data-dialog-initial-focus]").bounding_box()
+                            assert stage and stage["width"] <= min(width, 430) + 2
+                            assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 2")
+                            copy = dialog.locator("[data-opening-copy]")
+                            content = copy.text_content()
+                            assert all(value in content for value in ("이서준", "김하은", "2027", "17")), content
+                            if kind == "envelope":
+                                if style == "envelope-tap":
+                                    button = dialog.get_by_role("button", name="봉투를 눌러 열어 주세요")
+                                    assert button.is_enabled()
+                                    case["screens"].append(snapshot(page, label + "-ready"))
+                                    button.click(timeout=1200)
+                                else:
+                                    assert not dialog.get_by_role("button", name="봉투를 눌러 열어 주세요").count()
+                                page.locator('[data-opened="true"]').wait_for(state="visible", timeout=1700)
+                                assert copy.evaluate("el => el.getAnimations({subtree: true}).length > 0")
+                                page.wait_for_timeout(160)
+                                assert dialog.is_visible(), "letter should visibly react to opening"
+                                case["screens"].append(snapshot(page, label + "-opening"))
+                            else:
+                                assert dialog.evaluate("el => el.getAnimations({subtree: true}).length > 0")
+                                if kind in ("garden", "magazine"):
+                                    photo = copy.locator("[data-opening-frame] img")
+                                    assert photo.is_visible() and photo.evaluate("el => el.naturalWidth > 0")
+                                if kind == "hanji":
+                                    assert copy.locator("[data-opening-seal]").is_visible()
+                                page.wait_for_timeout(430)
+                                assert dialog.is_visible(), "reading frame dismissed too early"
+                                case["screens"].append(snapshot(page, label + "-reading"))
+                        intro.wait_for(state="detached", timeout=4500)
+                        runs = page.evaluate("window.openings")
+                        assert len(runs) == int(kind is not None), runs
+                        if runs:
+                            run = runs[0]
+                            assert run["design"] == theme and run["kind"] == kind and run["reduced"] == reduced, run
+                            case["elapsed_ms"] = elapsed = round(run["end"] - run["start"])
+                            assert (elapsed <= 500 if reduced else 1050 <= elapsed <= 3200), run
+                        page.wait_for_function("!document.querySelector('main[inert]') && document.body.style.overflow !== 'hidden'", timeout=3000)
                         assert cover.is_visible(), "intro handoff did not show selected wedding cover"
                         assert not page.locator('[data-wedding-intro-pending]').count()
                         assert not page.evaluate("document.body.style.overflow === 'hidden'")

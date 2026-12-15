@@ -7,7 +7,8 @@ import {
 } from '../src/lib/invitationIntroCatalog.ts';
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm.ts';
 import { buildManageFormFromDashboard } from '../apps/mobile/src/features/manage/shared.ts';
-import { buildInvitationIntroSamplePreviewUrl } from '../apps/mobile/src/lib/weddingIntroPreview.ts';
+import { buildInvitationIntroSamplePreviewUrl, buildWeddingIntroSamplePreviewUrl } from '../apps/mobile/src/lib/weddingIntroPreview.ts';
+import { WEDDING_INTRO_CHOICES, WEDDING_INTRO_DESIGNS, createWeddingIntroSettings } from '../src/lib/weddingIntroSettings.ts';
 import type { MobileInvitationDashboard, MobileInvitationSeed } from '../apps/mobile/src/types/mobileInvitation.ts';
 
 const original: MobileInvitationSeed = {
@@ -43,9 +44,6 @@ function dashboardWith(config: MobileInvitationSeed): MobileInvitationDashboard 
   } as MobileInvitationDashboard;
 }
 
-assert.deepEqual(listAvailableInvitationIntroPresets('wedding').map((preset) => preset.id),
-  Array.from({ length: 12 }, (_, i) => `intro-${String(i+1).padStart(2,'0')}`));
-assert.equal(listAvailableInvitationIntroPresets('opening').length, 6);
 assert.equal(parseInvitationIntroChoice('intro-99'), null, 'Do not offer unverified GIF assets');
 
 const legacyDashboard = dashboardWith(original);
@@ -59,16 +57,24 @@ const untouchedLegacySave = buildConfigFromForm({
 assert.equal(untouchedLegacySave.introPresetId, undefined, 'Do not select GIF automatically');
 assert.equal(untouchedLegacySave.introStyle, 'cinema');
 
-for (const choice of ['intro-01', 'none'] as const) {
-  const outgoing = buildConfigFromForm({
-    dashboard: legacyDashboard,
-    form: { ...untouchedLegacyForm, introPresetId: choice },
-  });
-  assert.equal(outgoing.introPresetId, choice, 'Android saves explicit customer choice');
-  assert.equal(outgoing.introStyle, 'cinema', 'Legacy intro field remains untouched');
-
-  const rehydrated = buildManageFormFromDashboard(dashboardWith(outgoing));
-  assert.equal(rehydrated.introPresetId, choice, 'PC/Android stored choice is restored');
+assert.equal('weddingIntro' in untouchedLegacySave, false);
+for (const eventType of ['first-birthday', 'birthday', 'general-event', 'opening'] as const) {
+  const eventDashboard = dashboardWith({ ...original, eventType });
+  const eventForm = buildManageFormFromDashboard(eventDashboard);
+  const choices = listAvailableInvitationIntroPresets(eventType).map(preset => preset.id);
+  assert.equal(choices.length, 6);
+  for (const choice of [...choices, 'none'] as const) {
+    const outgoing = buildConfigFromForm({
+      dashboard: eventDashboard,
+      form: { ...eventForm, introPresetId: choice, weddingIntro: createWeddingIntroSettings() },
+    });
+    assert.equal(outgoing.introPresetId, choice);
+    assert.equal(outgoing.introStyle, 'cinema');
+    assert.equal('weddingIntro' in outgoing, false, 'Other events cannot save wedding settings');
+    const rehydrated = buildManageFormFromDashboard(dashboardWith(outgoing));
+    assert.equal(rehydrated.introPresetId, choice);
+    assert.equal(rehydrated.weddingIntro, undefined);
+  }
 }
 
 const pcSelection = { ...original, introPresetId: 'intro-01' as const };
@@ -77,6 +83,45 @@ const pcForm = buildManageFormFromDashboard(pcDashboard);
 assert.equal(pcForm.introPresetId, 'intro-01');
 assert.equal(buildConfigFromForm({ dashboard: pcDashboard, form: pcForm }).introPresetId, 'intro-01',
   'Android content-only edit preserves PC selection');
+for (let id = 1; id <= 12; id++) {
+  const oldPreset = `intro-${String(id).padStart(2, '0')}` as MobileInvitationSeed['introPresetId'];
+  const dashboard = dashboardWith({ ...original, introPresetId: oldPreset, introStyle: 'none' });
+  const form = buildManageFormFromDashboard(dashboard);
+  assert.equal(form.weddingIntro?.enabled, true);
+  assert.equal(form.weddingIntro?.byDesign.hanji, 'type');
+  const outgoing = buildConfigFromForm({ dashboard, form: { ...form, introPresetId: 'none' } });
+  assert.equal(outgoing.introPresetId, oldPreset);
+  assert.equal('weddingIntro' in outgoing, false);
+}
+const disabled = dashboardWith({ ...original, introPresetId: 'none' });
+assert.equal(buildManageFormFromDashboard(disabled).weddingIntro?.enabled, false);
+const edited = buildConfigFromForm({ dashboard: pcDashboard, form: { ...pcForm, weddingIntro: createWeddingIntroSettings() } });
+assert.deepEqual(edited.weddingIntro, createWeddingIntroSettings(), 'Resetting legacy Hanji writes explicit auto');
+const editedDashboard = dashboardWith(edited);
+const editedForm = buildManageFormFromDashboard(editedDashboard);
+
+for (const theme of WEDDING_INTRO_DESIGNS) {
+  for (const choice of WEDDING_INTRO_CHOICES) {
+    const weddingIntro = createWeddingIntroSettings();
+    weddingIntro.byDesign[theme] = choice;
+    const outgoing = buildConfigFromForm({ dashboard: editedDashboard, form: { ...editedForm, weddingIntro } });
+    assert.deepEqual(outgoing.weddingIntro, weddingIntro);
+    assert.equal(outgoing.introStyle, original.introStyle);
+    assert.equal(outgoing.introPresetId, pcSelection.introPresetId);
+    const restoredDashboard = dashboardWith(outgoing);
+    const restored = buildManageFormFromDashboard(restoredDashboard);
+    assert.deepEqual(restored.weddingIntro, weddingIntro);
+    const off = buildConfigFromForm({
+      dashboard: restoredDashboard,
+      form: { ...restored, weddingIntro: { ...weddingIntro, enabled: false } },
+    });
+    assert.deepEqual(off.weddingIntro, { ...weddingIntro, enabled: false });
+    const preview = buildWeddingIntroSamplePreviewUrl('https://user:pass@example.com/private?token=x#slug', theme, choice);
+    assert.equal(preview, `https://example.com/mobile-intro-preview/?theme=${theme}&choice=${choice}`);
+  }
+}
+assert.throws(() => buildWeddingIntroSamplePreviewUrl('https://example.com', 'invalid' as never, 'auto'));
+assert.throws(() => buildWeddingIntroSamplePreviewUrl('https://example.com', 'garden', 'private' as never));
 
 const unknownConfig = { ...original, introPresetId: 'intro-99' } as unknown as MobileInvitationSeed;
 const unknownDashboard = dashboardWith(unknownConfig);
@@ -84,26 +129,37 @@ const unknownForm = buildManageFormFromDashboard(unknownDashboard);
 assert.equal(unknownForm.introPresetId, undefined, 'Unsupported future ID is not falsely selected');
 assert.equal(buildConfigFromForm({ dashboard: unknownDashboard, form: unknownForm }).introPresetId,
   'intro-99', 'Unrelated Android edit must not overwrite unknown future ID');
-assert.equal(buildConfigFromForm({
-  dashboard: unknownDashboard,
-  form: { ...unknownForm, introPresetId: 'none' },
-}).introPresetId, 'none', 'Explicit customer choice may replace unknown ID');
+for (const weddingIntro of [null, { version: 2 } as never]) {
+  const futureDashboard = dashboardWith({ ...original, weddingIntro });
+  const future = buildManageFormFromDashboard(futureDashboard);
+  assert.equal(future.weddingIntro, null, 'An unsupported version is read-only');
+  assert.equal('weddingIntro' in buildConfigFromForm({ dashboard: futureDashboard, form: future }), false);
+}
 
-const previewUrl = new URL(buildInvitationIntroSamplePreviewUrl('https://example.com/', 'intro-01'));
+const previewUrl = new URL(buildInvitationIntroSamplePreviewUrl('https://example.com/', 'intro-01', 'birthday'));
 assert.equal(previewUrl.pathname, '/mobile-gif-intro-preview/');
 assert.equal(previewUrl.searchParams.get('preset'), 'intro-01');
-assert.equal(previewUrl.searchParams.get('event'), 'wedding');
+assert.equal(previewUrl.searchParams.get('event'), 'birthday');
 assert.throws(() => buildInvitationIntroSamplePreviewUrl('https://example.com/', 'intro-10', 'opening'));
-assert.equal(buildInvitationIntroSamplePreviewUrl('https://example.com/', 'intro-10', 'wedding').includes('intro-10'), true);
+assert.throws(() => buildInvitationIntroSamplePreviewUrl('https://example.com/', 'intro-10', 'wedding'));
+assert.throws(() => buildInvitationIntroSamplePreviewUrl('https://example.com/', 'intro-01', 'wedding'));
 assert.equal(previewUrl.searchParams.has('slug'), false, 'No private customer slug in preview');
 assert.equal(previewUrl.searchParams.has('token'), false, 'No customer session token in preview');
 
 const settings = readFileSync('apps/mobile/src/features/manage/components/steps/SettingsEditorStep.tsx', 'utf8');
+const wedding = readFileSync('apps/mobile/src/features/manage/components/steps/WeddingIntroEditor.tsx', 'utf8');
 const form = readFileSync('apps/mobile/src/features/manage/hooks/useInvitationForm.ts', 'utf8');
 const screen = readFileSync('apps/mobile/src/features/screens/manage.tsx', 'utf8');
 const webPreview = readFileSync('src/app/mobile-gif-intro-preview/MobileGifIntroPreviewClient.tsx', 'utf8');
 const webRoute = readFileSync('src/app/mobile-gif-intro-preview/page.tsx', 'utf8');
 
+const stepContent = readFileSync('apps/mobile/src/features/manage/components/ManageEditorStepContent.tsx', 'utf8');
+assert.match(stepContent, /case 'music':[\s\S]+eventType === 'wedding'[\s\S]+<WeddingIntroEditor[\s\S]+<MusicEditorStep/);
+assert.match(settings, /eventType === 'wedding'[\s\S]+<WeddingReview[\s\S]+<EventGifEditor/);
+assert.match(wedding, /첫 화면 연출/);
+assert.match(wedding, /예시 정보로 미리보기/);
+assert.match(wedding, /추천값으로 되돌리기/);
+assert.doesNotMatch(wedding, /GIF|posterSrc|setDefaultTheme|saveCurrentPageConfig/);
 assert.match(settings, /const options = listAvailableInvitationIntroPresets\(eventType\)/, 'Only event-permitted catalog entries in Android');
 assert.match(settings, /const visiblePresets = options\.filter/, 'Filter the available options by group');
 assert.match(settings, /visiblePresets\.map\(\(preset\)/, 'Render only filtered catalog entries');
@@ -130,4 +186,4 @@ assert.match(webRoute, /getInvitationIntroPreset\(preset, eventType\)/,
   'Reject presets unavailable for requested event');
 assert.doesNotMatch(webPreview, /setTimeout|router\.push|window\.location/, 'Preview never auto-enters or saves');
 
-console.log('INTRO_GIF_02C_ANDROID_OK legacy, PC roundtrip, unknown ID, explicit none, preview safety');
+console.log('ANDROID_INTRO_OK wedding settings, legacy preservation, 30 previews, non-wedding GIFs');

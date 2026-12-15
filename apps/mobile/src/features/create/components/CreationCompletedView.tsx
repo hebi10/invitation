@@ -42,7 +42,7 @@ export function CreationCompletedView({ onStartEditing }: CreationCompletedViewP
       <SectionCard title="새 청첩장 초안" badge="비공개" badgeTone="neutral">
         <View style={styles.summaryRow}>
           <AppText variant="muted">사용 가능한 디자인</AppText>
-          <AppText>기본형 청첩장</AppText>
+          <AppText>기본형 청첩장 포함 6종 · 한 번 작성하고 디자인별로 공유</AppText>
         </View>
         <View style={styles.summaryRow}>
           <AppText variant="muted">이용 기간</AppText>

@@ -1411,7 +1411,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page:not([data-design='simple']) .imageGrid { position: relative; gap: 10px; align-items: stretch; }
 .page:not([data-design='simple']) .imageWrapper { aspect-ratio: 1; border-radius: var(--radius); }
 .page .imageContainer { position: relative; }
-.page .imageItem { object-fit: cover !important; }
+.page .imageItem:not([data-photo-fit]) { object-fit: cover !important; }
 .page .photoUnavailable { display: block; padding: 6px; font-size: .75rem; color: #343434; }
 .page .overviewCard {
   position: absolute; z-index: 1; right: 0; bottom: 0; display: flex;
