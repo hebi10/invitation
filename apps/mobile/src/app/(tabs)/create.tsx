@@ -316,7 +316,7 @@ export default function CreateScreen() {
         <SectionCard compact title="프리미엄 청첩장" badge={`${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용`} badgeTone="neutral">
           <AppText variant="display" style={styles.productPrice}>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
           <View style={styles.summaryRow}>
-            <AppText variant="muted">기본형 청첩장</AppText>
+            <AppText variant="muted">기본형 청첩장으로 시작해 디자인 6종을 모두 확인하고 공유할 수 있습니다.</AppText>
             <AppText style={styles.summaryStrong}>추가 요금 없음</AppText>
           </View>
           {!hasRecovery ? (
@@ -527,7 +527,7 @@ export default function CreateScreen() {
         onRecover={() => void recoverPurchase()}
         palette={palette}
         serviceName="프리미엄 청첩장"
-        selectedThemeLabel="기본형 청첩장"
+        selectedThemeLabel="기본형 청첩장 · 디자인 6종 포함"
         estimatedEndLabel={estimatedEndLabel}
         slugPreview="결제 후 자동 생성"
         totalPrice={INVITATION_PREMIUM_PRICE_KRW}

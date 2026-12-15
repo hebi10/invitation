@@ -10,6 +10,8 @@ import { EditorPreparingModal } from '../manage/components/EditorPreparingModal'
 import { GuestbookModal } from '../manage/components/GuestbookModal';
 import { LinkedInvitationsSection } from '../manage/components/LinkedInvitationsSection';
 import { InvitationDesignModal, type DesignFeedback } from '../manage/components/InvitationThemeActionList';
+import { LiveDraftPreview } from '../manage/components/LiveDraftPreview';
+import { weddingReadiness } from '../manage/editorReadiness';
 import { ManageEditorStepContent } from '../manage/components/ManageEditorStepContent';
 import { OnboardingModal } from '../manage/components/OnboardingModal';
 import { PeriodExtensionModal } from '../manage/components/PeriodExtensionModal';
@@ -19,6 +21,7 @@ import { formatDisplayPeriod } from '../manage/linkedInvitationDisplay';
 import { getEditorFinalActionLabel } from '../manage/editorSavePolicy';
 import { useGuestbook } from '../manage/hooks/useGuestbook';
 import { useImageUpload } from '../manage/hooks/useImageUpload';
+import { useEditorRecovery } from '../manage/hooks/useEditorRecovery';
 import { useInvitationForm } from '../manage/hooks/useInvitationForm';
 import { useLinkedInvitationManager } from '../manage/hooks/useLinkedInvitationManager';
 import { useMusicLibrary } from '../manage/hooks/useMusicLibrary';
@@ -52,7 +55,7 @@ import {
 import { copyTextWithFallback } from '../../lib/textTransfer';
 import { createPrivatePreviewUrl } from '../../lib/apiPreview';
 import type { InvitationIntroPresetId } from '../../lib/invitationIntroCatalog';
-import { isWeddingIntroDesign, type WeddingIntroChoice, type WeddingIntroDesign } from '../../lib/weddingIntro';
+import { WEDDING_INTRO_DESIGNS, isWeddingIntroDesign, type WeddingIntroChoice, type WeddingIntroDesign } from '../../lib/weddingIntro';
 import { buildInvitationIntroSamplePreviewUrl, buildWeddingIntroSamplePreviewUrl } from '../../lib/weddingIntroPreview';
 import { normalizeEventTypeKey } from '../../../../../src/lib/eventTypes';
 import { getVerifiedMobileShareTarget, type MobileShareAction } from '../../lib/invitationSharing';
@@ -87,6 +90,7 @@ export default function ManageScreen() {
   } = useInvitationOps();
   const [notice, setNotice] = useState('');
   const [needsRefreshRetry, setNeedsRefreshRetry] = useState(false);
+  const [showDraftPreview, setShowDraftPreview] = useState(false);
   const [isEditorFinalizing, setIsEditorFinalizing] = useState(false);
   const [isIssuingAppLink, setIsIssuingAppLink] = useState(false);
   const [isRevokingAppLink, setIsRevokingAppLink] = useState(false);
@@ -112,7 +116,13 @@ export default function ManageScreen() {
     setNotice,
   });
 
-  const { openEditorModal } = invitationForm;
+  const { openEditorModal, closeEditorModal, editorModalVisible, formPageSlug } = invitationForm;
+  useEffect(() => {
+    if (!editorModalVisible || formPageSlug === session?.pageSlug) return;
+    closeEditorModal();
+    setConfirmDiscard(false);
+  }, [editorModalVisible, formPageSlug, session?.pageSlug, closeEditorModal]);
+  useEffect(() => { setShowDraftPreview(false); }, [invitationForm.editorModalVisible, session?.pageSlug]);
   useEffect(() => {
     if (!editSlug || !session?.pageSlug) return;
     if (session.pageSlug !== editSlug) {
@@ -170,6 +180,18 @@ export default function ManageScreen() {
   const selectedTheme = previewLinkTargetCard && getSelectedInvitationTheme(previewLinkTargetCard, selection);
   const editorTheme = selection && selection.slug === dashboard?.page.slug
     ? selection.theme : invitationForm.form.defaultTheme;
+  const isWedding = normalizeEventTypeKey(dashboard?.page.config.eventType) === 'wedding';
+  const editorDesign = isWeddingIntroDesign(editorTheme) ? editorTheme : 'simple';
+  const pageData = dashboard?.page.config.pageData;
+  const cover = pageData?.themeOverrides?.simple?.weddingCover ?? pageData?.weddingCover;
+  const matchingEditor = Boolean(dashboard?.permissions.canEditInvitation &&
+    invitationForm.formPageSlug === dashboard.page.slug && session?.pageSlug === dashboard.page.slug);
+  const chooseDesign = (theme: WeddingIntroDesign) => {
+    if (dashboard) setSelection({ slug: dashboard.page.slug, theme });
+  };
+  const readiness = isWedding ? weddingReadiness(invitationForm.form) : null;
+  const openDraft = isWedding && matchingEditor
+    ? () => { Keyboard.dismiss(); setShowDraftPreview(true); } : undefined;
 
   const addressSearch = useAddressSearch({
     apiBaseUrl,
@@ -190,6 +212,7 @@ export default function ManageScreen() {
   });
 
   const imageUpload = useImageUpload({
+    editorOpen: invitationForm.editorModalVisible,
     apiBaseUrl,
     dashboard,
     session,
@@ -198,6 +221,18 @@ export default function ManageScreen() {
     setNotice,
   });
 
+  const recovery = useEditorRecovery({
+    open: isWedding && invitationForm.editorModalVisible && matchingEditor,
+    apiBaseUrl,
+    slug: dashboard?.page.slug,
+    identity: customerSession?.uid ? 'account:' + customerSession.uid : session ? 'link:' + session.token : undefined,
+    baseline: invitationForm.formBaseline,
+    form: invitationForm.form,
+    dirty: invitationForm.isContentDirty,
+    version: invitationForm.formVersion,
+    step: invitationForm.editorStepIndex,
+  });
+  const recoveryPending = recovery.checking || Boolean(recovery.draft);
   const guestbook = useGuestbook({
     dashboard,
     dashboardLoading,
@@ -208,6 +243,10 @@ export default function ManageScreen() {
   });
 
   const handleCloseEditorModal = async (discard = false) => {
+    if (recoveryPending) {
+      invitationForm.closeEditorModal();
+      return;
+    }
     if (imageUpload.uploadProgress) {
       setNotice('이미지 업로드가 끝난 뒤 편집창을 닫아 주세요.');
       return;
@@ -217,13 +256,14 @@ export default function ManageScreen() {
       return;
     }
 
-    if (invitationForm.isFormDirty && !discard) {
+    if ((invitationForm.isFormDirty || imageUpload.failedUploads.length > 0) && !discard) {
       setConfirmDiscard(true);
       return;
     }
 
     setIsEditorFinalizing(true);
     try {
+      recovery.clear();
       const cleaned = await imageUpload.discardTrackedUploads();
       invitationForm.closeEditorModal();
       setConfirmDiscard(false);
@@ -245,6 +285,12 @@ export default function ManageScreen() {
       return false;
     }
 
+    if (close && imageUpload.failedUploads.length) {
+      setConfirmDiscard(false);
+      invitationForm.setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === 'images'));
+      setNotice('올리지 못한 사진이 있습니다. 해당 사진을 재시도하거나 건너뛰기를 눌러 주세요.');
+      return false;
+    }
     if (invitationForm.isSaving || isEditorFinalizing) {
       return false;
     }
@@ -253,7 +299,7 @@ export default function ManageScreen() {
     setIsEditorFinalizing(true);
     try {
       const saved = await invitationForm.persistForm({
-        notice: '운영 정보를 저장했습니다.',
+        notice: '청첩장 내용을 저장했습니다.',
         suppressNotice: true,
         applyPublicationChange,
       });
@@ -262,6 +308,7 @@ export default function ManageScreen() {
         return false;
       }
 
+      recovery.clear();
       const cleaned = await imageUpload.finalizeTrackedUploads(invitationForm.form);
       if (close) {
         invitationForm.closeEditorModal();
@@ -272,8 +319,8 @@ export default function ManageScreen() {
       }
       setNotice(
         cleaned
-          ? '운영 정보를 저장했습니다.'
-          : '운영 정보는 저장했지만 임시 업로드 이미지를 정리하지 못했습니다. 잠시 후 다시 확인해 주세요.'
+          ? '청첩장 내용을 저장했습니다.'
+          : '청첩장 내용은 저장했지만 임시 업로드 이미지를 정리하지 못했습니다. 잠시 후 다시 확인해 주세요.'
       );
       return true;
     } finally {
@@ -292,6 +339,7 @@ export default function ManageScreen() {
   const selectedMusicCategoryLabel =
     musicLibrary.selectedMusicCategory?.label ?? '선택해 주세요';
   const isEditorBusy =
+    recoveryPending ||
     invitationForm.isSaving ||
     isEditorFinalizing ||
     (invitationForm.hasSaveConflict && dashboardLoading) ||
@@ -765,15 +813,21 @@ export default function ManageScreen() {
       />
 
       <InvitationEditorWorkspace
-        visible={invitationForm.editorModalVisible}
+        visible={invitationForm.editorModalVisible && formPageSlug === session?.pageSlug}
         onClose={() => void handleCloseEditorModal()}
-        title={invitationForm.currentEditorStep.title}
-        description={invitationForm.currentEditorStep.description}
+        title={!isWedding && invitationForm.currentEditorStep.key === 'music' ? '배경음악' : invitationForm.currentEditorStep.title}
+        description={!isWedding && invitationForm.currentEditorStep.key === 'music'
+          ? '배경음악을 설정해 주세요.' : invitationForm.currentEditorStep.description}
         status={invitationForm.isSaving || isEditorFinalizing ? '저장 중' : invitationForm.saveFailed
-          ? '저장 실패 · 입력은 유지됩니다' : invitationForm.isFormDirty ? '변경사항 있음' : '저장됨'}
+          ? '저장 실패 · 입력은 유지됩니다' : invitationForm.isFormDirty
+            ? recovery.savedLocally ? '기기 임시 저장' : '변경사항 있음' : '저장됨'}
         statusTone={invitationForm.saveFailed ? 'danger' : isEditorBusy || invitationForm.isFormDirty ? 'notice' : 'success'}
         publicationLabel={`현재 저장 상태 · ${invitationForm.savedPublished ? '공개 설정' : '비공개 설정'}`}
-        steps={EDITOR_STEPS}
+        steps={isWedding ? EDITOR_STEPS : EDITOR_STEPS.map(step => step.key === 'music' ? { ...step, title: '배경음악' } : step)}
+        focusOnRowError={Boolean(invitationForm.rowError)}
+        completionLabel={readiness?.label}
+        published={invitationForm.savedPublished}
+        onPreviewDraft={openDraft}
         activeStepIndex={invitationForm.editorStepIndex}
         onSelectStep={invitationForm.setEditorStepIndex}
         onSaveCurrent={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}
@@ -806,9 +860,25 @@ export default function ManageScreen() {
             {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
           </ActionButton>
         </View>}
-        confirmation={confirmDiscard ? <View style={{ gap: 8 }}>
+        confirmation={recovery.checking ? <AppText>기기의 임시본을 확인하고 있습니다.</AppText> :
+          recovery.draft ? <View style={{ gap: 8 }}>
+            <AppText accessibilityRole="alert">이 기기에 저장하지 않은 편집 내용이 있습니다. 이어서 작성할까요?</AppText>
+            <AppText variant="caption" color={palette.textMuted}>
+              {new Date(recovery.draft.savedAt).toLocaleString('ko-KR')} · 7일 내 복구 가능 · 공개 설정은 현재 상태로 유지됩니다.
+            </AppText>
+            <ActionButton fullWidth onPress={() => {
+              if (!recovery.draft) return;
+              invitationForm.setForm(recovery.draft.form);
+              invitationForm.setEditorStepIndex(recovery.draft.step);
+              recovery.choose(true);
+              setNotice('기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
+            }}>이어서 작성</ActionButton>
+            <ActionButton fullWidth variant="secondary" onPress={() => recovery.choose(false)}>임시본 버리고 저장본 열기</ActionButton>
+          </View> : confirmDiscard ? <View style={{ gap: 8 }}>
           <ModalFeedback palette={palette} tone="notice">
-            저장하지 않은 변경사항이 있습니다. 공개 설정 변경은 최종 단계에서 적용합니다.
+            {imageUpload.failedUploads.length
+              ? '올리지 못한 사진이 있습니다. 닫으면 재시도 목록이 사라집니다.'
+              : '저장하지 않은 변경사항이 있습니다. 공개 설정 변경은 최종 단계에서 적용합니다.'}
           </ModalFeedback>
           <ActionButton onPress={() => void handleSaveEditor({ applyPublicationChange: false })} loading={isEditorBusy} fullWidth>
             내용 저장 후 닫기
@@ -842,10 +912,11 @@ export default function ManageScreen() {
           <AppText variant="caption" color={palette.textMuted}>
             {invitationForm.isLastEditorStep
               ? '공개 설정은 이 단계의 최종 저장에서만 적용됩니다.'
-              : '저장 후 다음은 저장 성공 후 이동합니다. 상단 저장은 현재 단계에 머물면서 저장합니다.'}
+              : '저장 없이 이동하려면 위의 목차를 눌러 주세요.'}
           </AppText>
         </>}
       >
+        {recovery.error ? <AppText accessibilityRole="alert" color={palette.notice}>{recovery.error}</AppText> : null}
         {notice ? <AppText accessibilityRole="alert" color={invitationForm.saveFailed ? palette.danger : palette.textMuted}>{notice}</AppText> : null}
         {authError ? <AppText accessibilityRole="alert" color={palette.danger}>{authError}</AppText> : null}
         {conflictRecovery}
@@ -858,8 +929,25 @@ export default function ManageScreen() {
           stepKey={invitationForm.currentEditorStep.key}
           form={invitationForm.form}
           eventType={normalizeEventTypeKey(dashboard?.page.config.eventType)}
+          rowError={invitationForm.rowError}
+          onReviewStep={key => invitationForm.setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === key))}
+          onPreviewDraft={openDraft}
+          previewOpen={showDraftPreview}
+          photoEditor={{
+            design: editorDesign,
+            availableDesigns: WEDDING_INTRO_DESIGNS,
+            onChangeDesign: chooseDesign,
+            onChangeLayout: photoLayout => invitationForm.setForm(current => ({ ...current, photoLayout })),
+            coverFallback: { x: cover?.focusX ?? 50, y: cover?.focusY ?? 50, zoom: 1, fit: 'cover' },
+            coverTextPosition: cover?.textPosition ?? 'theme',
+            failedUploads: imageUpload.failedUploads,
+            onRetryUpload: imageUpload.handleRetryUpload,
+            onDismissUpload: imageUpload.handleDismissUpload,
+            onReorderGallery: imageUpload.handleReorderGallery,
+          }}
           weddingIntroEditor={{
-            initialDesign: isWeddingIntroDesign(editorTheme) ? editorTheme : 'simple',
+            initialDesign: editorDesign,
+            onChangeDesign: chooseDesign,
             saved: invitationForm.savedWeddingIntro,
             onChange: invitationForm.setWeddingIntro,
             onPreview: handlePreviewWeddingIntro,
@@ -902,6 +990,12 @@ export default function ManageScreen() {
           onSelectMusicTrack={musicLibrary.handleSelectMusicTrack}
         />
 
+        {showDraftPreview && openDraft && invitationForm.editorModalVisible && dashboard ? (
+          <LiveDraftPreview
+            form={invitationForm.form} dashboard={dashboard} design={editorDesign}
+            availableDesigns={WEDDING_INTRO_DESIGNS} onClose={() => setShowDraftPreview(false)}
+          />
+        ) : null}
       </InvitationEditorWorkspace>
 
       <GuestbookModal

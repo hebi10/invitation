@@ -1,3 +1,4 @@
+import { normalizePhotoLayout } from '@/contracts/weddingPhoto';
 import type { InvitationPageSeed } from '@/types/invitationPage';
 import { sanitizeHeartIconPlaceholdersDeep } from '@/utils/textSanitizers';
 import { isRecord } from '@/lib/invitationPageNormalization';
@@ -17,13 +18,16 @@ export function buildServerTrustedMobileInvitationPageConfigForSave(
   const themeOverrides = themes.length || isRecord(requestedConfig.pageData?.themeOverrides) ? Object.fromEntries(themes.map((theme) => {
     const current = isRecord(currentOverrides[theme]) ? currentOverrides[theme] : {};
     const requested = isRecord(requestedOverrides[theme]) ? requestedOverrides[theme] : {};
-    const editableFields = Object.fromEntries(Object.entries(requested).filter(([key]) => key !== 'weddingCover'));
+    const editableFields = Object.fromEntries(Object.entries(requested).filter(([key]) => key !== 'weddingCover' && key !== 'photoLayout'));
     return [theme, {
       ...editableFields,
       ...(current.weddingCover !== undefined ? { weddingCover: current.weddingCover } : {}),
     }];
   })) : undefined;
 
+  const layout = (currentConfig.eventType ?? 'wedding') === 'wedding'
+    ? requestedConfig.pageData?.photoLayout ?? currentConfig.pageData?.photoLayout
+    : undefined;
   const trusted: InvitationPageSeed = {
     ...requestedConfig,
     weddingDesignAccess: currentConfig.weddingDesignAccess,
@@ -40,6 +44,7 @@ export function buildServerTrustedMobileInvitationPageConfigForSave(
       ? {
           ...requestedConfig.pageData,
           weddingCover: currentConfig.pageData?.weddingCover,
+          photoLayout: layout === undefined ? undefined : normalizePhotoLayout(layout, currentConfig.features?.maxGalleryImages),
           themeOverrides,
           birthdayTheme: currentConfig.pageData?.birthdayTheme,
           generalEventTheme: currentConfig.pageData?.generalEventTheme,

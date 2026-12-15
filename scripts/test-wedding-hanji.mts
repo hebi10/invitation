@@ -5,7 +5,7 @@ const read = (file: string) => readFileSync('src/app/_components/public-invitati
 const base = read('WeddingBase.tsx');
 const styles = read('WeddingBase.module.css');
 const cover = read('WeddingCover.tsx');
-assert.match(cover, /className=\{styles.seal\} aria-hidden="true">혼인/);
+assert.match(cover, /className=\{styles.seal\} data-wedding-cover-seal aria-hidden="true">혼인/);
 assert.match(cover, /theme === 'hanji' \? page.date/);
 assert.match(base, /hanji \? null : \(/, 'Hanji headings are in Korean');
 assert.match(base, /hasParentNumber \? '혼주에게 전화하기' : '전화하기'/);

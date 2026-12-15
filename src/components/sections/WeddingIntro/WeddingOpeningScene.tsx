@@ -1,5 +1,6 @@
 'use client';
 
+import { photoStyle, resolvePhotoCrop } from '@/contracts/weddingPhoto';
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { normalizeWeddingCoverSettings, resolveWeddingCoverTextPosition } from '@/lib/weddingCover';
 import { resolveCeremonyScheduleDetail, resolveInvitationPageDataByTheme } from '@/lib/invitationThemePageData';
@@ -96,7 +97,9 @@ export default function WeddingOpeningScene(props: SceneProps) {
   const time = resolveCeremonyScheduleDetail(data, page.venue)?.time?.trim();
   const joint = theme === 'magazine' ? '&' : theme === 'garden' ? '그리고' : theme === 'swiss' ? '/' : '·';
   // The portrait strip starts above centre, with room for the chosen vertical focal point.
-  const framing = { '--strip-shift': Math.min(33, 13 + (50 - cover.focusY) * .8) + '%' } as CSSProperties;
+  const crop = resolvePhotoCrop(data?.photoLayout?.cover, theme,
+    { x: cover.focusX, y: cover.focusY, zoom: 1, fit: 'cover' });
+  const framing = { '--strip-shift': Math.min(33, 13 + (50 - crop.y) * .8) + '%' } as CSSProperties;
   const envelope = kind === 'envelope';
   const issue = theme === 'magazine' && !envelope;
   const garden = theme === 'garden' && !envelope;
@@ -109,7 +112,7 @@ export default function WeddingOpeningScene(props: SceneProps) {
     </div>
   );
   const image = photo
-    ? <img src={photo} alt="" className={styles.photo} style={{ objectPosition: cover.focusX + '% ' + cover.focusY + '%' }} />
+    ? <img src={photo} alt="" className={styles.photo} style={photoStyle(crop, kind === 'garden' ? (position === 'top' ? 'bottom' : 'top') : undefined)} />
     : null;
   const letter = (
     <span className={styles.envelope} aria-hidden="true">
@@ -134,7 +137,9 @@ export default function WeddingOpeningScene(props: SceneProps) {
         {title ? <div data-opening-script><div className={styles.script} lang="en">We’re Getting<br />Married</div></div> : null}
         {kind === 'magazine' || kind === 'garden' ? (
           <div className={styles.window}>
-            <div className={styles.frame} style={framing} data-opening-frame>{image}</div>
+            <div className={styles.frame} style={framing} data-opening-frame>
+              {kind === 'garden' ? <span className={styles.cropMask}>{image}</span> : image}
+            </div>
           </div>
         ) : null}
         {garden && kind === 'type' ? <span className={styles.sprig} aria-hidden="true" /> : null}

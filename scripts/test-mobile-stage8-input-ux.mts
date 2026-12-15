@@ -28,6 +28,26 @@ assert.match(input, /const resolvedHint = \[accessibilityHint \?\? helperText, e
 assert.match(input, /accessibilityHint=\{resolvedHint \|\| undefined\}/);
 assert.match(input, /accessibilityRole="alert"/);
 assert.match(input, /minHeight: APP_CONTROL_MIN_HEIGHT/);
+assert.match(input, /ref=\{inputRef\}/);
+
+const rows = read('apps/mobile/src/features/manage/components/DelimitedRowsEditor.tsx');
+const form = read('apps/mobile/src/features/manage/hooks/useInvitationForm.ts');
+const steps = read('apps/mobile/src/features/manage/components/ManageEditorStepContent.tsx');
+assert.match(rows, /'계좌번호' \? 'number-pad'/);
+assert.match(rows, /if \(error\) onExpandedChange\(true\)/);
+assert.match(rows, /error\?\.row === row && error\.column === column/);
+assert.match(rows, /invalidInput\.current\?\.focus\(\)/);
+assert.match(form, /setRowError\(\{ field, row, column \}\)/);
+assert.match(steps, /<LocationEditorStep\s+rowError=\{rowError\}/);
+assert.match(steps, /<GreetingEditorStep\s+rowError=\{rowError\}/);
+for (const [step, fields] of [
+  ['LocationEditorStep', ['venueGuideText', 'wreathGuideText']],
+  ['GreetingEditorStep', ['groomAccountsText', 'brideAccountsText']],
+] as const) {
+  const source = read(`apps/mobile/src/features/manage/components/steps/${step}.tsx`);
+  assert.match(source, /useRowsDisclosure\(/);
+  for (const field of fields) assert.ok(source.includes(`error={rowError?.field === '${field}'`));
+}
 
 assert.match(modal, /useWindowDimensions/);
 assert.match(modal, /const compactLayout = width < 360/);

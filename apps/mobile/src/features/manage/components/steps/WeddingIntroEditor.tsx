@@ -22,6 +22,7 @@ import { InvitationThemeActionList } from '../InvitationThemeActionList';
 
 export type WeddingIntroEditorProps = {
   initialDesign: WeddingIntroDesign;
+  onChangeDesign?: (design: WeddingIntroDesign) => void;
   draft?: WeddingIntroSettings | null;
   saved?: WeddingIntroSettings | null;
   onChange: (settings: WeddingIntroSettings) => void;
@@ -29,7 +30,7 @@ export type WeddingIntroEditorProps = {
 };
 
 export function WeddingIntroEditor({
-  initialDesign, draft, saved, onChange, onPreview,
+  initialDesign, onChangeDesign, draft, saved, onChange, onPreview,
 }: WeddingIntroEditorProps) {
   const { palette } = useVisualPreferences();
   const [design, setDesign] = useState(initialDesign);
@@ -110,7 +111,10 @@ export function WeddingIntroEditor({
           currentTheme={design}
           busy={previewing}
           onSelect={theme => {
-            if (isWeddingIntroDesign(theme)) setDesign(theme);
+            if (isWeddingIntroDesign(theme)) {
+              setDesign(theme);
+              onChangeDesign?.(theme);
+            }
             setPanel(null);
           }}
         />

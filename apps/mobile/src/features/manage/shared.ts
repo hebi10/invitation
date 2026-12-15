@@ -1,3 +1,4 @@
+import type { WeddingPhotoLayout } from '../../lib/weddingPhoto';
 import type {
   MobileInvitationAccountItem,
   MobileInvitationDashboard,
@@ -52,6 +53,7 @@ export type ManageFormState = WeddingDateTimeInputs & {
   kakaoMarkerTitle: string;
   greetingMessage: string;
   greetingAuthor: string;
+  photoLayout?: WeddingPhotoLayout;
   coverImageUrl: string;
   coverImageThumbnailUrl: string;
   sharePreviewImageUrl: string;
@@ -143,27 +145,27 @@ export const EDITOR_STEPS: EditorStep[] = [
   },
   {
     key: 'location',
-    title: '지도와 위치',
-    description: '예식장 주소를 검색하고 실제 연결되는 지도를 앱 안에서 확인합니다.',
+    title: '오시는 길',
+    description: '주소와 지도, 교통·주차 및 화환 안내를 확인해 주세요.',
   },
   {
     key: 'greeting',
-    title: '인사말과 안내',
-    description: '인사말, 축의금 계좌, 교통·화환 안내 문구를 정리합니다.',
+    title: '인사말과 계좌',
+    description: '초대 문구를 적고, 계좌를 안내할 분을 선택해 주세요.',
   },
   {
     key: 'images',
     title: '이미지',
-    description: '대표 이미지와 갤러리를 실제 미리보기 기준으로 정렬합니다.',
+    description: '대표 사진과 갤러리의 순서와 구도를 확인해 주세요.',
   },
   {
     key: 'music',
-    title: '배경음악',
-    description: '배경음악 사용 여부와 곡 선택, 볼륨을 따로 관리합니다.',
+    title: '인트로와 음악',
+    description: '첫 화면 연출과 배경음악을 설정해 주세요.',
   },
   {
     key: 'settings',
-    title: '공유와 공개 설정',
+    title: '최종 확인과 공개',
     description: '공유 문구와 공개 상태를 마지막으로 확인합니다.',
   },
 ];
@@ -574,6 +576,7 @@ export function buildManageFormFromDashboard(
     kakaoMarkerTitle: readString(kakaoMap.markerTitle),
     greetingMessage: readString(pageData.greetingMessage),
     greetingAuthor: readString(pageData.greetingAuthor),
+    ...(config.pageData?.photoLayout && { photoLayout: config.pageData.photoLayout }),
     coverImageUrl,
     coverImageThumbnailUrl,
     sharePreviewImageUrl,

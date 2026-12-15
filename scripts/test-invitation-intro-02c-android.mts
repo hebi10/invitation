@@ -153,7 +153,9 @@ const screen = readFileSync('apps/mobile/src/features/screens/manage.tsx', 'utf8
 const webPreview = readFileSync('src/app/mobile-gif-intro-preview/MobileGifIntroPreviewClient.tsx', 'utf8');
 const webRoute = readFileSync('src/app/mobile-gif-intro-preview/page.tsx', 'utf8');
 
-assert.match(settings, /eventType === 'wedding'[\s\S]+<WeddingIntroEditor[\s\S]+<EventGifEditor/);
+const stepContent = readFileSync('apps/mobile/src/features/manage/components/ManageEditorStepContent.tsx', 'utf8');
+assert.match(stepContent, /case 'music':[\s\S]+eventType === 'wedding'[\s\S]+<WeddingIntroEditor[\s\S]+<MusicEditorStep/);
+assert.match(settings, /eventType === 'wedding'[\s\S]+<WeddingReview[\s\S]+<EventGifEditor/);
 assert.match(wedding, /첫 화면 연출/);
 assert.match(wedding, /예시 정보로 미리보기/);
 assert.match(wedding, /추천값으로 되돌리기/);

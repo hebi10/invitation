@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import type { EditorRowError } from './DelimitedRowsEditor';
 import type { InvitationIntroChoice, InvitationIntroPresetId } from '../../../lib/invitationIntroCatalog';
 import type { MobileMusicCategory } from '../../../types/mobileInvitation';
 import type { EventTypeKey } from '../../../../../../src/lib/eventTypes';
@@ -18,10 +20,17 @@ import { LocationEditorStep } from './steps/LocationEditorStep';
 import { MusicEditorStep } from './steps/MusicEditorStep';
 import { ScheduleEditorStep } from './steps/ScheduleEditorStep';
 import { SettingsEditorStep } from './steps/SettingsEditorStep';
-import type { WeddingIntroEditorProps } from './steps/WeddingIntroEditor';
+import { WeddingIntroEditor, type WeddingIntroEditorProps } from './steps/WeddingIntroEditor';
 
 type ManageEditorStepContentProps = {
   stepKey: EditorStepKey;
+  rowError?: EditorRowError;
+  photoEditor?: Pick<ComponentProps<typeof ImagesEditorStep>,
+    'design' | 'availableDesigns' | 'onChangeDesign' | 'onChangeLayout' | 'coverFallback' | 'coverTextPosition'
+    | 'failedUploads' | 'onRetryUpload' | 'onDismissUpload' | 'onReorderGallery'>;
+  previewOpen?: boolean;
+  onReviewStep?: (key: EditorStepKey) => void;
+  onPreviewDraft?: () => void;
   form: ManageFormState;
   eventType: EventTypeKey;
   weddingIntroEditor: Omit<WeddingIntroEditorProps, 'draft'>;
@@ -76,6 +85,11 @@ type ManageEditorStepContentProps = {
 
 export function ManageEditorStepContent({
   stepKey,
+  rowError,
+  photoEditor,
+  previewOpen,
+  onReviewStep,
+  onPreviewDraft,
   form,
   eventType,
   weddingIntroEditor,
@@ -131,6 +145,7 @@ export function ManageEditorStepContent({
     case 'location':
       return (
         <LocationEditorStep
+          rowError={rowError}
           form={form}
           mapPreviewUrl={mapPreviewUrl}
           mapLatitude={mapLatitude}
@@ -143,10 +158,12 @@ export function ManageEditorStepContent({
         />
       );
     case 'greeting':
-      return <GreetingEditorStep form={form} onUpdateField={onUpdateField} />;
+      return <GreetingEditorStep rowError={rowError} form={form} onUpdateField={onUpdateField} />;
     case 'images':
       return (
         <ImagesEditorStep
+          {...photoEditor}
+          form={eventType === 'wedding' ? form : undefined}
           coverPreviewUrl={form.coverImageThumbnailUrl.trim() || form.coverImageUrl.trim()}
           sharePreviewUrl={
             form.sharePreviewImageThumbnailUrl.trim() || form.sharePreviewImageUrl.trim()
@@ -166,21 +183,27 @@ export function ManageEditorStepContent({
       );
     case 'music':
       return (
-        <MusicEditorStep
-          form={form}
-          supportsMusicFeature={supportsMusicFeature}
-          musicLibraryLoading={musicLibraryLoading}
-          musicCategories={musicCategories}
-          openMusicDropdown={openMusicDropdown}
-          selectedMusicCategoryLabel={selectedMusicCategoryLabel}
-          selectedMusicTrackLabel={selectedMusicTrackLabel}
-          availableMusicTracks={availableMusicTracks}
-          onUpdateField={onUpdateField}
-          onSetMusicEnabled={onSetMusicEnabled}
-          onToggleMusicDropdown={onToggleMusicDropdown}
-          onSelectMusicCategory={onSelectMusicCategory}
-          onSelectMusicTrack={onSelectMusicTrack}
-        />
+        <>
+          {eventType === 'wedding' && weddingIntroEditor ? (
+            <WeddingIntroEditor {...weddingIntroEditor} draft={form.weddingIntro} />
+          ) : null}
+          <MusicEditorStep
+            previewOpen={previewOpen}
+            form={form}
+            supportsMusicFeature={supportsMusicFeature}
+            musicLibraryLoading={musicLibraryLoading}
+            musicCategories={musicCategories}
+            openMusicDropdown={openMusicDropdown}
+            selectedMusicCategoryLabel={selectedMusicCategoryLabel}
+            selectedMusicTrackLabel={selectedMusicTrackLabel}
+            availableMusicTracks={availableMusicTracks}
+            onUpdateField={onUpdateField}
+            onSetMusicEnabled={onSetMusicEnabled}
+            onToggleMusicDropdown={onToggleMusicDropdown}
+            onSelectMusicCategory={onSelectMusicCategory}
+            onSelectMusicTrack={onSelectMusicTrack}
+          />
+        </>
       );
     case 'settings':
     default:
@@ -188,7 +211,8 @@ export function ManageEditorStepContent({
         <SettingsEditorStep
           form={form}
           eventType={eventType}
-          weddingIntroEditor={weddingIntroEditor}
+          onReviewStep={onReviewStep}
+          onPreviewDraft={onPreviewDraft}
           savedPublished={savedPublished}
           savedIntroPresetId={savedIntroPresetId}
           hasUnknownSavedIntroPreset={hasUnknownSavedIntroPreset}

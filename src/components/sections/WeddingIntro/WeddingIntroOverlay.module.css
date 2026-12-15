@@ -281,7 +281,8 @@
 .layer[data-intro-design='magazine'] .date { font-size: min(3.9cqi,1.1rem); color: var(--accent); letter-spacing: .12em; }
 .layer[data-opening='garden'] .window { margin: min(12cqi,6cqb) auto 0; width: min(70cqi,42cqb); }
 .layer[data-opening='garden'] .frame { width: 100%; aspect-ratio: .81; }
-.layer[data-opening='garden'] .photo, .layer[data-opening='garden'] .frame::before {
+.cropMask { overflow: hidden; }
+.layer[data-opening='garden'] .cropMask, .layer[data-opening='garden'] .frame::before {
   position: absolute;
   inset: 0;
   border-radius: 50% 50% 0 0 / 40% 40% 0 0;
@@ -291,7 +292,7 @@
   inset: -1.8cqi;
   border: 1px solid #4d6553;
 }
-.layer[data-opening='garden'] [data-position='top'] :is(.photo, .frame::before) {
+.layer[data-opening='garden'] [data-position='top'] :is(.cropMask, .frame::before) {
   border-radius: 0 0 50% 50% / 0 0 40% 40%;
 }
 .layer[data-opening='garden'] .frame::after {
@@ -386,6 +387,7 @@
   box-shadow: 0 .5cqi 1.6cqi #62433440;
   overflow: hidden;
 }
+.cropMask .photo { position: absolute; inset: 0; }
 .card .photo { position: absolute; inset: 4%; height: 92%; width: 92%; }
 .pocket {
   inset: 0;

@@ -13,14 +13,15 @@ import { getInvitationIntroPreset, listAvailableInvitationIntroPresets, listAvai
   parseInvitationIntroChoice, type InvitationIntroChoice, type InvitationIntroGroup,
   type InvitationIntroPresetId } from '../../../../lib/invitationIntroCatalog';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
-import type { ManageFormState, ManageStringFieldKey } from '../../shared';
+import { ShareCardPreview, WeddingReview } from '../WeddingReview';
+import type { EditorStepKey, ManageFormState, ManageStringFieldKey } from '../../shared';
 import { manageStyles } from '../../manageStyles';
-import { WeddingIntroEditor, type WeddingIntroEditorProps } from './WeddingIntroEditor';
 
 type SettingsEditorStepProps = {
+  onReviewStep?: (key: EditorStepKey) => void;
+  onPreviewDraft?: () => void;
   form: ManageFormState;
   eventType: EventTypeKey;
-  weddingIntroEditor: Omit<WeddingIntroEditorProps, 'draft'>;
   savedPublished?: boolean;
   savedIntroPresetId: InvitationIntroChoice | null;
   hasUnknownSavedIntroPreset: boolean;
@@ -203,11 +204,9 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
   const { form, eventType, savedPublished = form.published, onUpdateField, onSetPublished } = props;
   return (
     <>
-      {eventType === 'wedding' ? (
-        <WeddingIntroEditor {...props.weddingIntroEditor} draft={form.weddingIntro} />
-      ) : (
-        <EventGifEditor {...props} />
-      )}
+      {eventType === 'wedding'
+        ? <WeddingReview form={form} onReviewStep={props.onReviewStep} onPreviewDraft={props.onPreviewDraft} />
+        : <EventGifEditor {...props} />}
       <SectionCard
         title="공유 제목과 설명"
         description="청첩장 링크를 전달할 때 보이는 글을 확인해 주세요."
@@ -225,6 +224,9 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
           placeholder="미리보기 카드에서 보일 설명을 입력해 주세요."
           multiline
         />
+        {eventType === 'wedding' ? (
+          <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images')} />
+        ) : null}
       </SectionCard>
 
       <SectionCard

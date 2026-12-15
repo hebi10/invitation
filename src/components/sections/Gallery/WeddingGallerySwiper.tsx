@@ -13,6 +13,7 @@ export type WeddingGalleryVariant = 'simple';
 interface Props {
   images: string[];
   previewImages?: string[];
+  photoStyles?: (React.CSSProperties | undefined)[];
   variant: WeddingGalleryVariant;
   showThumbnails?: boolean;
   reducedMotion: boolean;
@@ -20,7 +21,7 @@ interface Props {
   onOpen: (index: number, trigger: HTMLButtonElement) => void;
 }
 
-export default function WeddingGallerySwiper({ images, previewImages, variant, showThumbnails = false, reducedMotion, altPrefix, onOpen }: Props) {
+export default function WeddingGallerySwiper({ images, previewImages, photoStyles, variant, showThumbnails = false, reducedMotion, altPrefix, onOpen }: Props) {
   const swiperRef = useRef<SwiperInstance | null>(null);
   const [index, setIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
@@ -89,6 +90,7 @@ export default function WeddingGallerySwiper({ images, previewImages, variant, s
                   key={src}
                   unoptimized
                   className={styles.photo}
+                  style={photoStyles?.[imageIndex]}
                   src={src}
                   width={1200}
                   height={1600}
@@ -132,7 +134,7 @@ export default function WeddingGallerySwiper({ images, previewImages, variant, s
             key={src}
             unoptimized
             width={600} height={400} sizes={showThumbnails ? '(max-width: 480px) 30vw, 144px' : '(max-width: 700px) 45vw, 300px'}
-            className={styles.photo} src={src} alt="" loading="lazy" decoding="async"
+            className={styles.photo} style={photoStyles?.[imageIndex]} src={src} alt="" loading="lazy" decoding="async"
             onError={() => setFailedImages((current) => new Set([...current, src]))}
           />}
         </button>;

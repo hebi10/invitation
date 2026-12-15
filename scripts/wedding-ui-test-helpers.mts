@@ -8,9 +8,11 @@ import type { EventInvitationRouteOptions } from '../src/app/_components/eventPa
 
 Object.assign(globalThis, { React });
 register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
-const { default: SampleInvitationPage } = await import('../src/app/sample-invitation/page.tsx');
-const { default: SampleInvitation } = await import('../src/app/sample-invitation/SampleInvitation.tsx');
-const { QueryClient, QueryClientProvider } = createRequire(import.meta.url)('@tanstack/react-query') as typeof import('@tanstack/react-query');
+// Keep component identities and React contexts on the same loader as their TSX imports.
+const requireApp = createRequire(import.meta.url);
+const { default: SampleInvitationPage } = requireApp('../src/app/sample-invitation/page.tsx') as typeof import('../src/app/sample-invitation/page.tsx');
+const { default: SampleInvitation } = requireApp('../src/app/sample-invitation/SampleInvitation.tsx') as typeof import('../src/app/sample-invitation/SampleInvitation.tsx');
+const { QueryClient, QueryClientProvider } = requireApp('@tanstack/react-query') as typeof import('@tanstack/react-query');
 
 export const themes = WEDDING_INVITATION_THEME_KEYS;
 
@@ -24,8 +26,8 @@ function renderWithQueryClient(children: React.ReactNode) {
 }
 
 export async function renderWeddingRoute(options: EventInvitationRouteOptions) {
-  const { EventInvitationRoutePage } = await import('../src/app/_components/EventInvitationPage.tsx');
-  const { AnonymousAdminProvider } = await import('../src/contexts/AdminContext.tsx');
+  const { EventInvitationRoutePage } = requireApp('../src/app/_components/EventInvitationPage.tsx');
+  const { AnonymousAdminProvider } = requireApp('../src/contexts/AdminContext.tsx');
   return renderWithQueryClient(React.createElement(AnonymousAdminProvider, null,
     React.createElement(EventInvitationRoutePage, options)
   ));

@@ -1,5 +1,7 @@
 import { View } from 'react-native';
 
+import { AppText } from '../../../../components/AppText';
+import { Disclosure } from '../../../../components/Disclosure';
 import { SectionCard } from '../../../../components/SectionCard';
 import { TextField } from '../../../../components/TextField';
 import type { ManageFormState, ManageStringFieldKey } from '../../shared';
@@ -15,34 +17,33 @@ export function ScheduleEditorStep({
   form,
   onUpdateField,
 }: ScheduleEditorStepProps) {
+  const venue = [form.venue.trim(), form.ceremonyLocation.trim()].filter(Boolean).join(' · ');
+
   return (
     <>
-      <SectionCard
-        title="예식 날짜와 시간"
-        description="예식 날짜·시간은 하객이 가장 먼저 확인하는 정보입니다."
-      >
+      <SectionCard title="예식 날짜와 시간" description="한국 시간 기준으로 선택해 주세요." compact>
         <WeddingDateTimeFields form={form} onUpdateField={onUpdateField} />
+      </SectionCard>
+      <SectionCard title="예식 장소" description="도로명 주소는 ‘오시는 길’에서 입력해 주세요." compact>
         <TextField
-          label="예식장 이름"
+          label={form.weddingIntro !== undefined ? '예식장 이름 (공개 필수)' : '예식장 이름'}
           value={form.venue}
           onChangeText={(value) => onUpdateField('venue', value)}
           placeholder="예: 소풍컨벤션 서울"
         />
-      </SectionCard>
-      <SectionCard
-        title="본식 안내"
-        description="홀 이름이나 층수가 있다면 추가해 주세요."
-      >
         <TextField
-          label="본식 장소"
+          label="층·홀 이름 (선택)"
           value={form.ceremonyLocation}
           onChangeText={(value) => onUpdateField('ceremonyLocation', value)}
           placeholder="예: 3층 그랜드홀"
         />
+        {venue ? <AppText variant="muted">{venue}</AppText> : null}
       </SectionCard>
-      <SectionCard
+      <Disclosure
         title="피로연 안내 (선택)"
         description="식사·피로연이 별도로 진행될 때만 입력해 주세요."
+        defaultExpanded={Boolean(form.receptionTime.trim() || form.receptionLocation.trim())}
+        expandWhenPopulated
       >
         <View style={manageStyles.twoColumnRow}>
           <View style={manageStyles.halfField}>
@@ -62,7 +63,7 @@ export function ScheduleEditorStep({
             />
           </View>
         </View>
-      </SectionCard>
+      </Disclosure>
     </>
   );
 }

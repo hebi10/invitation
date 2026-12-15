@@ -1,5 +1,6 @@
 'use client';
 
+import { isPhotoDesign, photoStyle, resolvePhotoCrop } from '@/contracts/weddingPhoto';
 import { useState } from 'react';
 import type { InvitationPage } from '@/types/invitationPage';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
@@ -24,6 +25,8 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
   const hasPhoto = Boolean(imageUrl && !(imageState.url === imageUrl && imageState.failed));
   const cover = normalizeWeddingCoverSettings(settings ?? page.pageData?.weddingCover);
   const position = hasPhoto ? resolveWeddingCoverTextPosition(theme, cover.textPosition) : 'below';
+  const framing = resolvePhotoCrop(page.pageData?.photoLayout?.cover, isPhotoDesign(theme) ? theme : 'simple',
+    { x: cover.focusX, y: cover.focusY, fit: 'cover', zoom: 1 });
   const overlay = position !== 'below';
   const { year, month, day } = page.weddingDateTime;
   const monthLabel = String(month + 1).padStart(2, '0');
@@ -64,7 +67,7 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
   const photo = hasPhoto ? (
     <div className={styles.photoFrame} data-wedding-cover-frame>
       <img src={imageUrl} alt={page.displayName + ' 대표 사진'} className={styles.photo}
-        style={{ objectPosition: cover.focusX + '% ' + cover.focusY + '%' }}
+        style={photoStyle(framing, theme === 'garden' ? (position === 'top' ? 'bottom' : 'top') : undefined)}
         data-wedding-cover-photo loading="eager" decoding="async"
         onError={() => setImageState({ url: imageUrl, failed: true })} />
       {magazine && position !== 'top' ? masthead : null}

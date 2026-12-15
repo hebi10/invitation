@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import {
   useCallback,
   useEffect,
@@ -42,6 +42,7 @@ function getReducedMotionSnapshot() {
 export interface GalleryGridSharedProps {
   images: string[];
   previewImages?: string[];
+  photoStyles?: (CSSProperties | undefined)[];
   overviewIndices?: number[];
   imagesLoading?: boolean;
   title?: string;
@@ -91,6 +92,7 @@ function renderLoadingPlaceholder(
 export default function GalleryGridShared({
   images,
   previewImages,
+  photoStyles,
   overviewIndices,
   imagesLoading = false,
   title = '소중한 순간들',
@@ -316,6 +318,7 @@ export default function GalleryGridShared({
           <WeddingGallerySwiper
             images={images}
             previewImages={previewImages}
+            photoStyles={photoStyles}
             variant={swiperVariant}
             showThumbnails={showSwiperThumbnails}
             reducedMotion={prefersReducedMotion}
@@ -348,6 +351,7 @@ export default function GalleryGridShared({
                     {thumbnailFailed ? <span className={styles.photoUnavailable}>사진을 불러오지 못했습니다.<br />눌러서 원본 보기</span> : <Image
                       key={thumbnailImage}
                       className={styles.imageItem}
+                      data-photo-fit={photoStyles?.[index]?.objectFit}
                       src={thumbnailImage}
                       alt={getImageAlt(index)}
                       fill
@@ -360,6 +364,7 @@ export default function GalleryGridShared({
                       onError={supportsThumbnailFallback ? () => setFailedThumbnailImages(current => new Set([...current, thumbnailImage])) : undefined}
                       style={{
                         objectFit: isCarousel || isGridOverview ? 'contain' : 'cover',
+                        ...photoStyles?.[index],
                         opacity: supportsThumbnailFallback || loadedImages.has(previewImage) ? 1 : 0,
                         transition: resolveGalleryOpacityTransition(
                           prefersReducedMotion,
@@ -511,7 +516,7 @@ export default function GalleryGridShared({
                           ) : (
                             <Image src={thumbnail} alt={getImageAlt(index)} fill sizes="(max-width: 700px) 30vw, 210px" quality={60} loading="lazy"
                               onError={() => setFailedThumbnailImages((current) => new Set([...current, thumbnail]))}
-                              style={{ objectFit: 'cover' }} />
+                              style={{ objectFit: 'cover', ...photoStyles?.[index] }} />
                           )}
                         </button>
                       </li>

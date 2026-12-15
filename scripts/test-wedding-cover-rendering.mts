@@ -6,6 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
+import * as weddingPhoto from '../src/contracts/weddingPhoto.ts';
 import * as coverSettings from '../src/lib/weddingCover.ts';
 import { createInvitationPageFromSeed, getRequiredWeddingPageBySlug } from '../src/config/weddingPages.ts';
 import { getWeddingPreviewThemeKeys } from '../src/lib/eventPreviewLinks.ts';
@@ -69,6 +70,7 @@ const dependencies: Record<string, unknown> = {
   } },
   'react/jsx-runtime': jsxRuntime,
   '@/lib/weddingCover': coverSettings,
+  '@/contracts/weddingPhoto': weddingPhoto,
   './WeddingCover.module.css': { default: {} },
   './WeddingFonts.css': {},
 };

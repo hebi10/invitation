@@ -49,7 +49,7 @@ includesAll(map, ['data-map-status={showViewport ? status : undefined}', 'aria-p
   "event.key === 'Escape'", 'WEDDING_MAP_PROVIDER_LABELS', '지도에서 위치 보기'], 'map');
 includesAll(intro, ['data-intro-design={theme}', 'data-opening={scene?.kind}', 'useDialogLayer(',
   'data-wedding-cover-photo', 'sessionStorage', '건너뛰기'], 'intro');
-includesAll(scene, ['useCoverTransition', 'data-opening-frame', 'objectPosition', 'onClick={onOpen}'], 'intro and cover alignment');
+includesAll(scene, ['useCoverTransition', 'data-opening-frame', 'resolvePhotoCrop', 'photoStyle', 'onClick={onOpen}'], 'intro and cover alignment');
 includesAll(gallery, ['role="dialog"', 'aria-modal="true"',
   '갤러리 크게 보기 닫기', 'triggerRef.current.focus()'], 'gallery');
 includesAll(guestbook, ['isDemo = demoComments !== undefined',

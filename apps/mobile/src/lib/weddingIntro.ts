@@ -9,6 +9,7 @@ import type { MobileInvitationSeed } from '../types/mobileInvitation';
 
 export { WEDDING_INTRO_OPTIONS, normalizeWeddingIntroStyle } from '../../../../src/lib/weddingIntro';
 export type { WeddingIntroStyle } from '../../../../src/lib/weddingIntro';
+export { createWeddingIntroSettings } from '../../../../src/lib/weddingIntroSettings';
 export * from '../../../../src/lib/weddingIntroSettings';
 
 // An undefined draft belongs to another event. Null protects a newer, unsupported format.

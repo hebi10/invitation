@@ -13,8 +13,9 @@ import { AppText } from './AppText';
 
 type LoadedImage = { uri: string; session: MobileSessionSummary; baseUrl: string; dataUri: string; failed: boolean };
 
-export function ProtectedEditorImage({ uri, alt, style, fit = 'cover' }: {
+export function ProtectedEditorImage({ uri, alt, style, fit = 'cover', onSize }: {
   uri: string; alt: string; style: StyleProp<ImageStyle>; fit?: 'cover' | 'contain';
+  onSize?: (size: { width: number; height: number }) => void;
 }) {
   const { session } = useAuth();
   const { apiBaseUrl } = usePreferences();
@@ -45,6 +46,7 @@ export function ProtectedEditorImage({ uri, alt, style, fit = 'cover' }: {
 
   if (current?.dataUri && !current.failed) {
     return <Image source={{ uri: current.dataUri }} alt={alt} accessibilityLabel={alt} style={style}
+      onLoad={event => onSize?.(event.source)}
       contentFit={fit} cachePolicy="none" onError={() => setLoaded(value => value === current ? { ...value, dataUri: '', failed: true } : value)} />;
   }
   return <View style={style}><AppText variant="muted" accessibilityLiveRegion="polite">

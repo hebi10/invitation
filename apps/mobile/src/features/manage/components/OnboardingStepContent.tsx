@@ -23,29 +23,29 @@ export function OnboardingStepContent({
       return (
         <>
           <TextField
-            label="페이지 제목"
-            value={form.displayName}
-            onChangeText={(value) => onUpdateField('displayName', value)}
-            placeholder="예: 박준호 김소민 결혼합니다"
-          />
-          <TextField
-            label="소개 문구"
-            value={form.description}
-            onChangeText={(value) => onUpdateField('description', value)}
-            placeholder="페이지 첫 화면에 보여질 짧은 소개 문구"
-            multiline
-          />
-          <TextField
-            label="신랑 이름"
+            label="신랑 이름 (필수)"
             value={form.groom.name}
             onChangeText={(value) => onUpdatePersonName('groom', value)}
             placeholder="예: 박준호"
           />
           <TextField
-            label="신부 이름"
+            label="신부 이름 (필수)"
             value={form.bride.name}
             onChangeText={(value) => onUpdatePersonName('bride', value)}
             placeholder="예: 김소민"
+          />
+          <TextField
+            label="청첩장 제목"
+            value={form.displayName}
+            onChangeText={(value) => onUpdateField('displayName', value)}
+            placeholder="예: 박준호 김소민 결혼합니다"
+          />
+          <TextField
+            label="소개 글 (선택)"
+            value={form.description}
+            onChangeText={(value) => onUpdateField('description', value)}
+            placeholder="공유 링크에 사용할 수 있는 소개 글"
+            multiline
           />
         </>
       );
@@ -54,13 +54,13 @@ export function OnboardingStepContent({
         <>
           <WeddingDateTimeFields form={form} onUpdateField={onUpdateField} />
           <TextField
-            label="예식 장소"
+            label="예식장 이름 (공개 필수)"
             value={form.venue}
             onChangeText={(value) => onUpdateField('venue', value)}
             placeholder="예: 소풍컨벤션 서울"
           />
           <TextField
-            label="상세 주소"
+            label="도로명·지번 주소 (공개 필수)"
             value={form.ceremonyAddress}
             onChangeText={(value) => onUpdateField('ceremonyAddress', value)}
             placeholder="예: 서울시 강남구 ..."
@@ -71,6 +71,7 @@ export function OnboardingStepContent({
             value={form.ceremonyContact}
             onChangeText={(value) => onUpdateField('ceremonyContact', value)}
             placeholder="예: 02-1234-5678"
+            keyboardType="phone-pad"
             autoCapitalize="none"
           />
         </>

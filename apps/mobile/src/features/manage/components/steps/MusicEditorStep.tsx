@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { ActionButton } from '../../../../components/ActionButton';
 import { AppText } from '../../../../components/AppText';
 import { SectionCard } from '../../../../components/SectionCard';
-import { TextField } from '../../../../components/TextField';
+import { MusicAudition } from '../MusicAudition';
 import { usePreferences } from '../../../../contexts/PreferencesContext';
 import type { MobileMusicCategory } from '../../../../types/mobileInvitation';
 import type {
@@ -14,6 +14,7 @@ import type {
 import { manageStyles } from '../../manageStyles';
 
 type MusicEditorStepProps = {
+  previewOpen?: boolean;
   form: ManageFormState;
   supportsMusicFeature: boolean;
   musicLibraryLoading: boolean;
@@ -30,6 +31,7 @@ type MusicEditorStepProps = {
 };
 
 export function MusicEditorStep({
+  previewOpen,
   form,
   supportsMusicFeature,
   musicLibraryLoading,
@@ -236,16 +238,12 @@ export function MusicEditorStep({
             ) : null}
           </View>
 
-              <TextField
-                label="음악 음량 (0~1)"
-                value={form.musicVolume}
-                onChangeText={(value) => onUpdateField('musicVolume', value)}
-                placeholder="예: 0.35"
-                helperText="0은 무음, 1은 최대 음량입니다. 숫자로 입력해 주세요."
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="decimal-pad"
-              />
+              {!previewOpen ? (
+                <MusicAudition key={form.musicTrackId}
+                  value={form.musicVolume}
+                  url={availableMusicTracks.find(track => track.id === form.musicTrackId)?.previewUrl}
+                  onChange={value => onUpdateField('musicVolume', value)} />
+              ) : null}
             </>
           ) : (
             <AppText variant="caption" color={palette.textMuted}>

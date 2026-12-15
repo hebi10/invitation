@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 
 import {
   StyleSheet,
@@ -39,6 +39,7 @@ type TextFieldProps = SupportedTextFieldProps & {
   labelVariant?: AppTextVariant;
   containerStyle?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
+  inputRef?: Ref<TextInput>;
 };
 
 export function TextField({
@@ -62,6 +63,7 @@ export function TextField({
   labelVariant = 'caption',
   containerStyle,
   inputStyle,
+  inputRef,
 }: TextFieldProps) {
   const { palette, fontScale } = useVisualPreferences();
   const [focused, setFocused] = useState(false);
@@ -73,6 +75,7 @@ export function TextField({
         {label}
       </AppText>
       <TextInput
+        ref={inputRef}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

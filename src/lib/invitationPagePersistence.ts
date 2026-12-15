@@ -1,3 +1,4 @@
+import { normalizePhotoLayout } from '@/contracts/weddingPhoto';
 import {
   clampInvitationMusicVolume,
   DEFAULT_INVITATION_MUSIC_VOLUME,
@@ -512,6 +513,7 @@ export function mergeInvitationPageSeed(
     metadata,
     pageData: pageData ? {
       ...pageData,
+      ...(pageData.photoLayout !== undefined && { photoLayout: normalizePhotoLayout(pageData.photoLayout, features.maxGalleryImages) }),
       weddingCover: mergeWeddingCoverSettings(base?.pageData?.weddingCover, pageDataInput?.weddingCover),
       themeOverrides: mergeThemeOverrides(base?.pageData?.themeOverrides, pageDataInput?.themeOverrides),
     } : undefined,

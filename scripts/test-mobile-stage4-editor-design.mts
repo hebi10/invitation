@@ -83,6 +83,22 @@ const savedDashboard = asStored(saved);
 const reopenedForm = buildManageFormFromDashboard(savedDashboard);
 assert.equal(reopenedForm.weddingDateInput, '20280229');
 assert.equal(reopenedForm.weddingTimeInput, '1430');
+const visitAndGreeting = {
+  ceremonyLocation: '3층 그랜드홀',
+  ceremonyAddress: '서울특별시 강남구 테헤란로 123',
+  venueGuideText: '지하철|3번 출구 도보 2분\n주차|2시간 무료',
+  wreathGuideText: '화환|1층 접수',
+  greetingMessage: '두 사람의 앞날을\n축복해 주세요.',
+  groomAccountsText: '은행|001-002|김도윤',
+  brideAccountsText: '은행|003004|이서연',
+};
+const savedContent = buildConfigFromForm({
+  dashboard: savedDashboard, form: { ...reopenedForm, ...visitAndGreeting },
+});
+const restoredContent = buildManageFormFromDashboard(asStored(savedContent));
+for (const key of Object.keys(visitAndGreeting) as (keyof typeof visitAndGreeting)[]) {
+  assert.equal(restoredContent[key], visitAndGreeting[key], `Reopening must preserve ${key}`);
+}
 const clearedForm = { ...reopenedForm, weddingDateInput: '', weddingTimeInput: '' };
 assert.ok(getWeddingDateTimeInputError(clearedForm, true));
 assert.deepEqual(buildConfigFromForm({ dashboard: savedDashboard, form: clearedForm }).weddingDateTime, saved.weddingDateTime);
@@ -161,7 +177,8 @@ assert.match(editor, /confirmation \?\? \(keyboardVisible \? compactFooter : com
 assert.match(editor, /compactNavigationFooter \?\? footer/);
 assert.match(editor, /pointerEvents=\{busy \? 'none' : 'auto'\}/);
 assert.match(editor, /onSaveCurrent/);
-assert.match(editor, /다른 단계로 이동해도 입력값은 남지만 자동 저장되지 않습니다/);
+assert.match(editor, /단계를 옮겨도 입력값은 유지됩니다/);
+assert.match(editor, /기기 임시본은 이 청첩장에 반영되지 않습니다/);
 assert.match(editor, /statusTone === 'danger'/);
 
 assert.match(basic, /onUpdatePersonField/);
@@ -169,8 +186,14 @@ assert.match(basic, /onUpdateParentField/);
 assert.match(basic, /label="신랑 이름 \(필수\)"/);
 assert.match(basic, /label="신부 이름 \(필수\)"/);
 assert.match(basic, /title="연락처·가족 정보 \(선택\)"/);
+assert.ok(basic.indexOf('label="신부 이름') < basic.indexOf('label="청첩장 제목"'));
+assert.match(basic, /공개할 연락처/);
+assert.doesNotMatch(basic, /초대장 상단에 표시|청첩장 첫 화면에 전할/);
 assert.match(schedule, /<WeddingDateTimeFields/);
 assert.match(onboarding, /<WeddingDateTimeFields/);
+assert.match(dateTimeFields, /<WeddingCalendarPicker/);
+assert.match(dateTimeFields, /<WeddingTimePicker/);
+assert.match(dateTimeFields, /숫자로 직접 입력/);
 assert.match(dateTimeFields, /label="예식 날짜"[\s\S]*keyboardType="number-pad"/);
 assert.match(dateTimeFields, /label="예식 시간"[\s\S]*keyboardType="number-pad"/);
 assert.match(schedule, /피로연 안내/);
@@ -182,15 +205,18 @@ assert.match(location, /hasValidCoordinates\(mapLatitude, mapLongitude\)/);
 assert.match(location, /onOpenMapUrl\(\)/);
 assert.match(location, /title="지도 연결 확인"/);
 assert.match(location, /입력한 주소로 위치 검색/);
+assert.match(location, /form\.ceremonyLocation/);
+assert.match(greeting, /줄바꿈 미리보기/);
 assert.match(greeting, /DelimitedRowsEditor label="신랑측 계좌"/);
 assert.match(greeting, /DelimitedRowsEditor label="신부측 계좌"/);
-assert.match(greeting, /DelimitedRowsEditor label="교통 안내"/);
-assert.match(greeting, /DelimitedRowsEditor label="화환 안내"/);
+assert.match(location, /DelimitedRowsEditor label="교통 안내"/);
+assert.match(location, /DelimitedRowsEditor label="화환 안내"/);
+assert.doesNotMatch(greeting, /venueGuideText|wreathGuideText/);
 assert.match(rows, /updateEditorCell\(value, row, column, next, fields.length\)/);
 assert.match(rows, /removeEditorRow\(value, row\)/);
 assert.match(rows, /appendEditorRow\(value, fields.length\)/);
 assert.match(greeting, /title="축의금·계좌 정보 \(선택\)"/);
-assert.match(greeting, /title="교통·화환 안내 \(선택\)"/);
+assert.match(location, /title="교통·화환 안내 \(선택\)"/);
 assert.match(rows, /이 항목 삭제/);
 
 assert.match(images, /assetKind === 'cover' \? manageStyles.coverPreviewFrame : manageStyles.sharePreviewFrame/);
@@ -215,7 +241,16 @@ assert.match(music, /onUpdateField\('musicVolume', value\)/);
 assert.match(music, /선택됨/);
 assert.match(music, /form.musicEnabled \? \(/);
 assert.match(music, /음악이 꺼져 있습니다/);
-assert.match(music, /음악 음량 \(0~1\)/);
+const audition = read('apps/mobile/src/features/manage/components/MusicAudition.tsx');
+assert.match(music, /!previewOpen[\s\S]*<MusicAudition key=\{form.musicTrackId\}/);
+assert.match(audition, /maximumValue=\{100\}/);
+assert.match(audition, /onChange\(String\(next \/ 100\)\)/);
+assert.match(audition, /status.currentTime >= 15/);
+assert.match(audition, /state !== 'active'/);
+assert.match(editor, /편집본 미리보기/);
+assert.match(editor, /저장본 미리보기/);
+assert.match(settings, /<ShareCardPreview/);
+assert.match(settings, /<WeddingReview/);
 assert.match(settings, /listAvailableInvitationIntroPresets\(eventType\)/);
 assert.match(settings, /visiblePresets\.map\(\(preset\)/);
 assert.doesNotMatch(settings, /WEDDING_INTRO_OPTIONS\.map/);
@@ -241,7 +276,9 @@ assert.match(capture, /'editor-save-error'/);
 
 assert.match(fixture, /resolveCaptureStepIndex/);
 assert.match(fixture, /onSetIntroPresetId=/);
-assert.match(fixture, /eventType="wedding"/);
+assert.match(fixture, /eventType=\{legacyEvent \? 'birthday' : 'wedding'\}/);
+assert.match(fixture, /weddingIntroEditor=\{\{ initialDesign: 'simple'/);
+assert.match(capture, /'editor-review', 'settings'/);
 assert.ok(capture.includes("'인트로 GIF (선택)'"));
 assert.match(fixture, /EDITOR_STEPS.findIndex/);
 for (const step of ['schedule', 'location', 'greeting', 'images', 'music']) {

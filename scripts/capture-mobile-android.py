@@ -513,7 +513,8 @@ def main():
                 ('editor-location', 'location', ['청첩장 편집', '예식장 주소', '입력한 주소로 위치 검색']),
                 ('editor-greeting', 'greeting', ['청첩장 편집', '인사말']),
                 ('editor-images', 'images', ['청첩장 편집', '대표 이미지']),
-                ('editor-music', 'music', ['청첩장 편집', '배경음악 설정']),
+                ('editor-music', 'music', ['청첩장 편집', '첫 화면 연출', '배경음악 설정']),
+                ('editor-review', 'settings', ['청첩장 편집', '공개 필수', '두 분의 이름']),
             ]:
                 wait_screen(name, f'design-check?step={step}', expected)
             intro_tree = wait_screen(
@@ -540,7 +541,7 @@ def main():
                     ['인트로 GIF (선택)', f'저장된 설정: 기존 연출: {intro_label}'],
                     timeout=60,
                 )
-            for choice, label in [('intro-01', '미니멀 라인'), ('intro-06', '페이지 넘김'), ('intro-10', '신랑신부 손잡기'), ('none', '사용 안 함')]:
+            for choice, label in [('intro-01', '미니멀 라인'), ('intro-06', '페이지 넘김'), ('intro-04', '봉투 열림'), ('none', '사용 안 함')]:
                 wait_screen(f'editor-intro-{choice}-saved', f'design-check?step=intro-{choice}',
                             ['인트로 GIF (선택)', f'저장된 설정: {label}'], timeout=60)
             for name, kind, expected in [

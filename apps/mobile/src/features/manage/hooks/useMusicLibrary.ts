@@ -66,46 +66,8 @@ export function useMusicLibrary({
           return;
         }
 
+        // Loading the catalogue must never edit a saved track or mark a clean form dirty.
         setMusicCategories(response.categories);
-
-        setForm((current) => {
-          if (response.categories.length === 0) {
-            return {
-              ...current,
-              musicCategoryId: '',
-              musicTrackId: '',
-              musicStoragePath: '',
-            };
-          }
-
-          const fallbackCategory = response.categories[0];
-          const nextCategory =
-            response.categories.find((category) => category.id === current.musicCategoryId) ??
-            fallbackCategory;
-          const nextTrack =
-            nextCategory.tracks.find((track) => track.id === current.musicTrackId) ??
-            nextCategory.tracks[0] ??
-            null;
-
-          const nextCategoryId = nextCategory?.id ?? '';
-          const nextTrackId = nextTrack?.id ?? '';
-          const nextStoragePath = nextTrack?.storagePath ?? '';
-
-          if (
-            current.musicCategoryId === nextCategoryId &&
-            current.musicTrackId === nextTrackId &&
-            current.musicStoragePath === nextStoragePath
-          ) {
-            return current;
-          }
-
-          return {
-            ...current,
-            musicCategoryId: nextCategoryId,
-            musicTrackId: nextTrackId,
-            musicStoragePath: nextStoragePath,
-          };
-        });
       } catch (error) {
         if (!mounted) {
           return;
@@ -129,7 +91,7 @@ export function useMusicLibrary({
     return () => {
       mounted = false;
     };
-  }, [apiBaseUrl, setForm, setNotice, supportsMusicFeature]);
+  }, [apiBaseUrl, setNotice, supportsMusicFeature]);
 
   useEffect(() => {
     if (!form.musicEnabled) {

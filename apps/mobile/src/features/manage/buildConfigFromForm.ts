@@ -42,6 +42,10 @@ export function buildConfigFromForm({
     const baseline = serializeForm({ dashboard, form: buildManageFormFromDashboard(dashboard) });
     next.pageData = applyWeddingPageEdits(stored, baseline.pageData ?? {}, next.pageData);
   }
+  // Photo settings are one value. Merging nested fields would resurrect cleared overrides.
+  if (next.pageData && form.photoLayout && (dashboard.page.config.eventType ?? 'wedding') === 'wedding') {
+    next.pageData.photoLayout = form.photoLayout;
+  }
   return next;
 }
 

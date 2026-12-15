@@ -1,3 +1,4 @@
+import type { WeddingPhotoLayout } from '../lib/weddingPhoto';
 import type { MobileInvitationThemeKey as SharedMobileInvitationThemeKey } from '../lib/invitationThemes';
 import type { MobileClientEditorPermissions } from '../../../../src/types/mobileClientEditor';
 import type { WeddingDateTime } from '../../../../src/contracts/weddingDateTime';
@@ -50,6 +51,7 @@ export interface MobileMusicTrack {
   title: string;
   artist: string;
   storagePath: string;
+  previewUrl?: string;
   active: boolean;
 }
 
@@ -114,6 +116,8 @@ export interface MobileInvitationKakaoMapData {
 export type MobileInvitationMapProvider = 'naver' | 'kakao' | 'google';
 
 export interface MobileInvitationPageFields {
+  weddingCover?: { focusX: number; focusY: number; textPosition: 'theme' | 'below' | 'top' | 'bottom' };
+  photoLayout?: WeddingPhotoLayout;
   subtitle?: string;
   venueName?: string;
   ceremonyAddress?: string;

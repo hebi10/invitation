@@ -1,3 +1,4 @@
+import type { WeddingPhotoLayout } from '@/contracts/weddingPhoto';
 import type { InvitationThemeKey as RegisteredInvitationThemeKey, WeddingDesignAccess } from '@/lib/invitationThemes';
 import type { EventTypeKey } from '@/lib/eventTypes';
 import type { WeddingIntroStyle } from '@/lib/weddingIntro';
@@ -89,6 +90,7 @@ export interface InvitationScheduleDetail {
 export interface InvitationPageDataBase {
   subtitle?: string;
   weddingCover?: WeddingCoverSettings;
+  photoLayout?: WeddingPhotoLayout;
   birthdayTheme?: string;
   generalEventTheme?: string;
   ceremonyTime?: string;

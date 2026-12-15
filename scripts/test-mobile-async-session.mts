@@ -4,7 +4,8 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { rebaseEditorDraft, resolveEditorSavePolicy } from '../apps/mobile/src/features/manage/editorSavePolicy';
 import { MobileApiError } from '../apps/mobile/src/lib/apiErrors';
-import { validateEditorRows } from '../apps/mobile/src/features/manage/editorDelimitedRows';
+import * as editorReadiness from '../apps/mobile/src/features/manage/editorReadiness';
+import { readEditorRows, validateEditorRows } from '../apps/mobile/src/features/manage/editorDelimitedRows';
 import { parseInvitationIntroChoice } from '../apps/mobile/src/lib/invitationIntroCatalog';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
 
@@ -117,7 +118,8 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
     if (id === '@react-navigation/native') return { useIsFocused: () => false };
     if (id === '../../../lib/invitationIntroCatalog') return { parseInvitationIntroChoice };
     if (id === '../editorSavePolicy') return { rebaseEditorDraft, resolveEditorSavePolicy };
-    if (id === '../editorDelimitedRows') return { validateEditorRows };
+    if (id === '../editorReadiness') return editorReadiness;
+    if (id === '../editorDelimitedRows') return { readEditorRows, validateEditorRows };
     if (id === '../editorWeddingDateTime') return { getWeddingDateTimeInputError, readWeddingDateTimeInputs };
     if (id === '../buildConfigFromForm') return { buildConfigFromForm: ({ dashboard }: { dashboard: { page: { slug: string } } }) => ({ ...form, slug: dashboard.page.slug }) };
     if (id === '../shared') return { EMPTY_FORM: form, EDITOR_STEPS: ['basic'], ONBOARDING_STEPS: ['basic'],

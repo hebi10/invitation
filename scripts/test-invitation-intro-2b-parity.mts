@@ -77,7 +77,9 @@ const pcSettings = readFileSync('src/app/page-wizard/steps/IntroSettings.tsx', '
 const pcPreview = readFileSync('src/app/page-wizard/WeddingWizardPreview.tsx', 'utf8');
 const pcPreviewChild = readFileSync('src/app/wizard-preview/WizardPreviewClient.tsx', 'utf8');
 
-assert.match(androidSettings, /<WeddingIntroEditor/);
+const androidSteps = readFileSync('apps/mobile/src/features/manage/components/ManageEditorStepContent.tsx', 'utf8');
+assert.match(androidSteps, /case 'music':[\s\S]*<WeddingIntroEditor[\s\S]*draft=\{form.weddingIntro\}/);
+assert.doesNotMatch(androidSettings, /<WeddingIntroEditor/);
 assert.match(androidSettings, /listAvailableInvitationIntroPresets\(eventType\)/);
 assert.match(androidSettings, /visiblePresets\.map\(\(preset\)/);
 assert.doesNotMatch(androidSettings, /WEDDING_INTRO_OPTIONS\.map/);
