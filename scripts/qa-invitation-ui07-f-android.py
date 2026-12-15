@@ -141,6 +141,10 @@ def visit(theme, scale, intro=False):
                 tree, raw = hierarchy()
                 last = text(tree)
                 if intro:
+                    # Chrome's transient translation prompt can cover the replay control.
+                    # Never tap Translate instead of the invitation.
+                    if "translate page?" in last.lower():
+                        continue
                     buttons = [node for node in tree.iter("node")
                                if (node.get("text") or node.get("content-desc") or "").strip() == "다시 보기"
                                and node.get("enabled") == "true"
@@ -178,46 +182,39 @@ def visit(theme, scale, intro=False):
             time.sleep(0.35)
             record["screens"].append(screen(f"{theme}-intro-envelope.png"))
             time.sleep(3)
-            opened = False
-            for _ in range(9):
+            accessible_cover = False
+            for _ in range(3):
                 time.sleep(1)
-                tree, _ = hierarchy()
+                tree, raw = hierarchy()
                 visible_button = any(
                     (n.get("text") or n.get("content-desc") or "").strip() in ("봉투를 눌러 열어 주세요", "건너뛰기")
                     and n.get("bounds") not in ("", "[0,0][0,0]")
                     for n in tree.iter("node")
                 )
-                if not visible_button and "다시 보기" in text(tree) and "이서준" in text(tree):
-                    opened = True
+                if not visible_button and all(label in text(tree) for label in ("다시 보기", "이서준", "김하은")):
+                    accessible_cover = True
                     break
+            (OUT / f"{theme}-intro-after-open-accessibility.xml").write_text(raw, encoding="utf-8")
             record["screens"].append(screen(f"{theme}-intro-after-open.png"))
-            if not opened:
-                # Chrome can retain a stale UIAutomator tree even after the
-                # React dialog has unmounted. Verify the real rendered screen
-                # instead of treating a stale accessibility snapshot as an
-                # application failure.
-                before = Image.open(OUT / record["screens"][-2]["file"]).convert("RGB")
-                after = Image.open(OUT / record["screens"][-1]["file"]).convert("RGB")
-                width, height = before.size
-                assert after.size == before.size, "Emulator viewport changed mid-test"
-                region = (int(width * 0.10), int(height * 0.20),
-                          int(width * 0.90), int(height * 0.85))
-                difference = ImageChops.difference(before.crop(region), after.crop(region))
-                mean_difference = round(sum(ImageStat.Stat(difference).mean) / 3, 2)
-                record["intro_to_cover_screenshot_mean_difference"] = mean_difference
-                before_bytes = record["screens"][-2]["bytes"]
-                after_bytes = record["screens"][-1]["bytes"]
-                record["intro_to_cover_screen_bytes"] = [before_bytes, after_bytes]
-                opened = mean_difference >= 25 and after_bytes > before_bytes * 3
-                record["intro_to_cover_verified_by"] = (
-                    "rendered screenshot pixel change + photo complexity"
-                    if opened else "not confirmed"
-                )
-            else:
-                record["intro_to_cover_verified_by"] = "Android accessibility hierarchy"
+            # A textured envelope may compress as poorly as a photograph. Compare
+            # rendered pixels against this theme's actual cover on both sides of replay.
+            cover, envelope, after = [
+                Image.open(OUT / item["file"]).convert("RGB") for item in record["screens"]
+            ]
+            assert cover.size == envelope.size == after.size, "Emulator viewport changed mid-test"
+            width, height = cover.size
+            region = (int(width * 0.10), int(height * 0.20), int(width * 0.90), int(height * 0.85))
+            def difference(frame):
+                delta = ImageChops.difference(cover.crop(region), frame.crop(region))
+                return round(sum(ImageStat.Stat(delta).mean) / 3, 2)
+            changed, restored = difference(envelope), difference(after)
+            record["cover_to_envelope_mae"] = changed
+            record["cover_after_replay_mae"] = restored
+            record["accessible_cover_after_replay"] = accessible_cover
+            opened = changed >= 25 and restored <= 6
             record["envelope_opened_to_cover"] = opened
             if not opened:
-                raise RuntimeError("Envelope did not transition to visible cover")
+                raise RuntimeError(f"Envelope replay did not restore the cover: {changed=}, {restored=}")
         else:
             adb("shell", "input", "swipe", "520", "1650", "520", "560", "520")
             time.sleep(1)

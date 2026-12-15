@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get("INVITATION_INTRO_QA_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/intro-gif-02b-pc")
@@ -26,6 +26,102 @@ def screenshot(page, name):
     })
 
 
+def check_values(page, draft, saved, count):
+    expect(page.locator("[data-qa-summary]")).to_have_text(
+        f"입력값 · {draft} 저장값 · {saved} 저장 성공 {count}회", use_inner_text=True
+    )
+
+
+def check_wedding(page):
+    editor = page.locator("[data-wedding-intro-editor]")
+    assert page.locator("[data-intro-preset-editor], [data-intro-preset]").count() == 0
+    # This sample's legacy cinema setting opts into the simple design's recommended opening.
+    initial = "이름과 날짜 · 1.8초"
+    tap = "봉투 터치 우선 · 최대 3초"
+    check_values(page, initial, initial, 0)
+    editor.get_by_role("button", name="변경", exact=True).click()
+    expect(editor.get_by_role("radio", name="디자인에 맞춤")).to_be_checked()
+    editor.get_by_role("button", name="디자인별 설정", exact=True).click()
+    expect(editor.get_by_role("radio", name="추천대로")).to_be_checked()
+    envelope = editor.get_by_role("radio", name="봉투 열기")
+    touch = editor.get_by_role("radio", name="터치 우선")
+    envelope.check()
+    expect(editor.get_by_role("radio", name="자동", exact=True)).to_be_checked()
+    touch.check()
+    check_values(page, tap, initial, 0)
+    expect(page.get_by_role("button", name="연출 다시 보기")).to_be_enabled(timeout=45000)
+    editor.get_by_role("button", name="미리보기").click()
+    frame = page.frame_locator('iframe[src="/wizard-preview/"]')
+    opening = frame.locator('[data-intro-design="simple"][data-opening="envelope"][data-preview="true"]')
+    opening.get_by_role("button", name="건너뛰기").click()
+    expect(opening).to_have_count(0)
+    check_values(page, tap, initial, 0)
+    page.locator("[data-qa-reset]").click()
+    check_values(page, initial, initial, 0)
+    expect(editor.get_by_role("radio", name="추천대로")).to_be_checked()
+
+    envelope.check()
+    touch.check()
+    page.locator("[data-qa-save]").click()
+    check_values(page, tap, tap, 1)
+    expect(editor.get_by_text("적용 중", exact=True)).to_be_visible()
+    disable = editor.get_by_role("radio", name="사용 안 함")
+    disable.check()
+    check_values(page, "사용 안 함", tap, 1)
+    page.locator("[data-qa-reset]").click()
+    check_values(page, tap, tap, 1)
+    expect(touch).to_be_checked()
+    disable.check()
+    page.locator("[data-qa-save]").click()
+    check_values(page, "사용 안 함", "사용 안 함", 2)
+    expect(disable).to_be_checked()
+    expect(page.get_by_role("button", name="처음부터 보기")).to_be_enabled()
+    editor.get_by_role("radio", name="디자인에 맞춤").check()
+    check_values(page, tap, "사용 안 함", 2)
+    expect(touch).to_be_checked()
+    page.locator("[data-qa-reset]").click()
+    check_values(page, "사용 안 함", "사용 안 함", 2)
+
+
+def check_shared_gif(page):
+    picker = page.locator("[data-intro-preset-editor]")
+    assert page.locator("[data-wedding-intro-editor]").count() == 0
+    assert picker.locator('input[type="radio"]').count() == 7
+    assert picker.locator('input[type="radio"]:checked').count() == 0
+    assert picker.locator('[data-intro-preset="intro-02"]').count() == 1
+    assert picker.locator('[data-intro-preset="intro-10"]').count() == 0
+    check_values(page, "미선택", "미선택", 0)
+    picker.locator('[data-intro-preset="intro-01"]').get_by_role("button", name="GIF 미리보기").click()
+    modal = page.locator("dialog[open]")
+    modal.wait_for(state="visible")
+    assert modal.locator("img").get_attribute("src") == "/assets/invitation-intro/universal-2s.gif"
+    check_values(page, "미선택", "미선택", 0)
+    page.keyboard.press("Escape")
+    modal.wait_for(state="hidden")
+
+    first = picker.locator('input[value="intro-01"]')
+    none = picker.locator('input[value="none"]')
+    first.check()
+    check_values(page, "intro-01", "미선택", 0)
+    page.locator("[data-qa-reset]").click()
+    check_values(page, "미선택", "미선택", 0)
+    first.check()
+    page.locator("[data-qa-save]").click()
+    check_values(page, "intro-01", "intro-01", 1)
+    assert picker.get_by_text("현재 적용 중").count() == 1
+    assert not picker.get_by_text("선택이 변경되었습니다.", exact=False).count()
+    none.check()
+    check_values(page, "none", "intro-01", 1)
+    page.locator("[data-qa-reset]").click()
+    check_values(page, "intro-01", "intro-01", 1)
+    expect(first).to_be_checked()
+    none.check()
+    page.locator("[data-qa-save]").click()
+    check_values(page, "none", "none", 2)
+    expect(none).to_be_checked()
+    assert picker.get_by_text("현재 적용 중").count() == 1
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
     try:
@@ -40,54 +136,20 @@ with sync_playwright() as playwright:
             page.goto(BASE + "/intro-catalog-editor-qa/", wait_until="domcontentloaded", timeout=90000)
             page.locator('[data-intro-editor-qa][data-ready="true"]').wait_for(state="attached", timeout=20000)
             for event in events:
-                page.locator("[data-qa-event-type]").select_option(event)
-                assert page.locator("[data-qa-summary]").inner_text().find("이벤트: " + event) >= 0
-                picker = page.locator("[data-intro-preset-editor]")
-                assert picker.locator('input[type="radio"]').count() == (13 if event == 'wedding' else 7), (event, "twelve wedding/six shared + none")
-                assert not picker.locator('input[value="intro-01"]').is_checked()
-                assert not picker.locator('input[value="none"]').is_checked()
-                assert "저장값: 기존 설정" in page.locator("[data-qa-summary]").inner_text()
-                assert page.locator('[data-intro-preset="intro-02"]').count() == 1
-                assert page.locator('[data-intro-preset="intro-10"]').count() == (1 if event == 'wedding' else 0)
+                selector = page.locator("[data-qa-event-type]")
+                selector.select_option(event)
+                expect(selector).to_have_value(event)
                 if event == "wedding":
-                    assert picker.locator("[data-intro-legacy-status]").count() == 1
-                    assert "웨딩 화보형" in picker.locator("[data-intro-legacy-status]").inner_text()
-
-                picker.locator('[data-intro-preset="intro-01"]').get_by_role("button", name="GIF 미리보기").click()
-                modal = page.locator("dialog[open]")
-                modal.wait_for(state="visible")
-                assert modal.locator("img").get_attribute("src") == "/assets/invitation-intro/universal-2s.gif"
-                assert "저장값: 기존 설정" in page.locator("[data-qa-summary]").inner_text()
-                page.keyboard.press("Escape")
-                modal.wait_for(state="hidden")
-
-                picker.locator('input[value="intro-01"]').check()
-                assert "미저장 선택: intro-01" in page.locator("[data-qa-summary]").inner_text()
-                assert "저장값: 기존 설정" in page.locator("[data-qa-summary]").inner_text()
-                page.locator("[data-qa-reset]").click()
-                assert "미저장 선택: 미선택" in page.locator("[data-qa-summary]").inner_text(), "Cancel must restore saved state"
-
-                picker.locator('input[value="intro-01"]').check()
-                page.locator("[data-qa-save]").click()
-                assert "저장값: intro-01" in page.locator("[data-qa-summary]").inner_text()
-                assert picker.get_by_text("현재 적용 중").count() == 1
-                assert not picker.get_by_text("선택이 변경되었습니다.", exact=False).count()
-
-                picker.locator('input[value="none"]').check()
-                assert "미저장 선택: none" in page.locator("[data-qa-summary]").inner_text()
-                assert "저장값: intro-01" in page.locator("[data-qa-summary]").inner_text()
-                page.locator("[data-qa-reset]").click()
-                assert "미저장 선택: intro-01" in page.locator("[data-qa-summary]").inner_text()
-                picker.locator('input[value="none"]').check()
-                page.locator("[data-qa-save]").click()
-                assert "저장값: none" in page.locator("[data-qa-summary]").inner_text()
-                assert picker.get_by_text("현재 적용 중").count() == 1
+                    check_wedding(page)
+                else:
+                    check_shared_gif(page)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), (
                     width, event, "unexpected horizontal overflow")
                 assert not failures, (width, event, failures)
                 screenshot(page, f"pc-intro-{event}-{width}.png")
                 report["cases"].append({"event": event, "viewport": width, "pass": True,
-                    "checks": ["preview-does-not-save", "legacy-preserved", "cancel", "save-reload", "none", "responsive"]})
+                    "checks": ["preview-does-not-save", "cancel", "save-reload", "none", "responsive",
+                               "legacy-opt-in-and-restore" if event == "wedding" else "shared-gif-only"]})
             context.close()
     finally:
         browser.close()

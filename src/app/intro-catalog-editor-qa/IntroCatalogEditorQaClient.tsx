@@ -6,6 +6,7 @@ import WeddingWizardPreview from '../page-wizard/WeddingWizardPreview';
 import { normalizeFormConfig } from '../page-wizard/pageWizardEditorUtils';
 import { prepareWizardConfigForSave } from '../page-wizard/pageWizardData';
 import { getRequiredWeddingPageBySlug } from '@/config/weddingPages';
+import { SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
 import { listEnabledEventTypes, getEventTypeMeta, type EventTypeKey } from '@/lib/eventTypes';
 import { mergeInvitationPageSeed } from '@/lib/invitationPagePersistence';
 import { parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
@@ -17,6 +18,10 @@ const initialPage = getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna');
 function fixture(eventType: EventTypeKey): InvitationPageSeed {
   return normalizeFormConfig({
     ...structuredClone(initialPage),
+    metadata: {
+      ...initialPage.metadata,
+      images: { ...initialPage.metadata.images, wedding: SAMPLE_WEDDING_COVER },
+    },
     eventType,
     introStyle: eventType === 'wedding' ? 'cinema' : 'none',
     displayName: initialPage.displayName || '초대장 테스트',

@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
+import { createRequire } from 'node:module';
+import { listEnabledEventTypes } from '../src/lib/eventTypes.ts';
+import { mergeInvitationPageSeed } from '../src/lib/invitationPagePersistence.ts';
+import { createWeddingIntroSettings, getWeddingIntroSettings } from '../src/lib/weddingIntroSettings.ts';
+import { buildDraftConfigFromSeed } from '../src/services/invitationPageSeedDrafts.ts';
+import { resolvePublicInvitationIntro } from '../src/lib/publicInvitationIntro.ts';
+import { createInvitationPageFromSeed, getRequiredWeddingPageBySlug } from '../src/config/weddingPages.ts';
+import { buildServerTrustedMobileInvitationPageConfigForSave } from '../src/server/invitationContentSavePolicy.ts';
+import { buildInvitationIntroSamplePreviewUrl } from '../apps/mobile/src/lib/weddingIntroPreview.ts';
+
+// Keep the policy and its error constructor in the same tsx module cache for instanceof.
+const requireApp = createRequire(import.meta.url);
+const {
   INVITATION_INTRO_PRESETS,
   listAvailableInvitationIntroGroups,
   listAvailableInvitationIntroPresets,
@@ -8,16 +20,9 @@ import {
   parseInvitationIntroChoice,
   assertInvitationIntroChoiceForEvent,
   InvitationIntroEventError,
-} from '../src/lib/invitationIntroCatalog.ts';
-import { listEnabledEventTypes } from '../src/lib/eventTypes.ts';
-import { mergeInvitationPageSeed } from '../src/lib/invitationPagePersistence.ts';
-import { prepareInvitationIntroForSave } from '../src/lib/invitationIntroSavePolicy.ts';
-import { createWeddingIntroSettings, getWeddingIntroSettings } from '../src/lib/weddingIntroSettings.ts';
-import { buildDraftConfigFromSeed } from '../src/services/invitationPageSeedDrafts.ts';
-import { resolvePublicInvitationIntro } from '../src/lib/publicInvitationIntro.ts';
-import { createInvitationPageFromSeed, getRequiredWeddingPageBySlug } from '../src/config/weddingPages.ts';
-import { buildServerTrustedMobileInvitationPageConfigForSave } from '../src/server/invitationContentSavePolicy.ts';
-import { buildInvitationIntroSamplePreviewUrl } from '../apps/mobile/src/lib/weddingIntroPreview.ts';
+} = requireApp('@/lib/invitationIntroCatalog') as typeof import('../src/lib/invitationIntroCatalog.ts');
+const { prepareInvitationIntroForSave } = requireApp('@/lib/invitationIntroSavePolicy') as
+  typeof import('../src/lib/invitationIntroSavePolicy.ts');
 
 const ids = Array.from({ length: 12 }, (_, i) => `intro-${String(i+1).padStart(2,'0')}`);
 const events = listEnabledEventTypes();
