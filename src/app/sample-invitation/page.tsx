@@ -1,23 +1,30 @@
 import type { Metadata } from 'next';
+import { sampleWeddingPage } from '@/config/homeWeddingSample';
 import { isWeddingInvitationThemeKey } from '@/lib/invitationThemes';
 import { isWeddingIntroChoice } from '@/lib/weddingIntroSettings';
 import SampleInvitation from './SampleInvitation';
 
-export const metadata: Metadata = {
-  title: '모바일 청첩장 디자인 6종',
-  description: '사진과 예시 방명록이 담긴 청첩장 디자인 6종을 둘러보세요.',
-  robots: { index: false, follow: false },
+type SamplePageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function SampleInvitationPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ theme?: string | string[]; embed?: string | string[]; intro?: string | string[]; qaTheme?: string | string[]; qaMusic?: string | string[]; qaUI07?: string | string[]; qaUI07Case?: string | string[]; qaUI07Map?: string | string[]; qaMapProviders?: string | string[]; qaR08GalleryCount?: string | string[]; qaR08NoCover?: string | string[] }>;
-}) {
+export async function generateMetadata({ searchParams }: SamplePageProps): Promise<Metadata> {
+  const guestView = (await searchParams).view === 'guest';
+  return {
+    title: guestView ? `${sampleWeddingPage.displayName} 결혼식에 초대합니다` : '모바일 청첩장 디자인 6종',
+    description: guestView ? '가상 인물과 예식 정보로 구성한 예시 청첩장입니다.' : '사진과 예시 방명록이 담긴 청첩장 디자인 6종을 둘러보세요.',
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function SampleInvitationPage({ searchParams }: SamplePageProps) {
   const query = await searchParams;
   const intro = isWeddingIntroChoice(query.intro) ? query.intro : undefined;
   const selection = query.theme ?? query.qaTheme;
   const theme = isWeddingInvitationThemeKey(selection) ? selection : 'simple';
+  if (query.view === 'guest') {
+    return <SampleInvitation guestView theme={theme} intro={intro} />;
+  }
   const qaUI07 = process.env.NODE_ENV !== 'production' && query.qaUI07 === '1';
   const qaUI07Case = qaUI07 && (query.qaUI07Case === 'reference' || query.qaUI07Case === 'groom' || query.qaUI07Case === 'bride' || query.qaUI07Case === 'empty' || query.qaUI07Case === 'long')
     ? query.qaUI07Case
