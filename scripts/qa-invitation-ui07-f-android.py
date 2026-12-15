@@ -175,12 +175,33 @@ def visit(theme, scale, intro=False):
             raise RuntimeError("Chrome native hierarchy does not expose both fictional names")
 
         if intro:
+            # A textured envelope may compress as poorly as a photograph. Compare
+            # rendered pixels against this theme's actual cover on both sides of replay.
+            cover = Image.open(OUT / record["screens"][-1]["file"]).convert("RGB")
+            width, height = cover.size
+            region = (int(width * 0.10), int(height * 0.20), int(width * 0.90), int(height * 0.85))
+
+            def capture_transition(filename):
+                item = screen(filename)
+                record["screens"].append(item)
+                with Image.open(OUT / item["file"]) as frame:
+                    assert cover.size == frame.size, "Emulator viewport changed mid-test"
+                    delta = ImageChops.difference(cover.crop(region), frame.crop(region).convert("RGB"))
+                    return round(sum(ImageStat.Stat(delta).mean) / 3, 2)
+
             # Accessibility polling can outlast the whole three-second opening.
             # Start a second run from its visible, keyboard-accessible replay control.
             if invite_button is None or not tap(invite_button):
                 raise RuntimeError("Envelope replay inaccessible on emulator")
-            time.sleep(0.35)
-            record["screens"].append(screen(f"{theme}-intro-envelope.png"))
+            # Slow emulators can still show the last cover frame at 350ms.
+            # Sample during the same replay, without tapping the button again.
+            started = time.monotonic()
+            time.sleep(0.75)
+            changed = capture_transition(f"{theme}-intro-envelope.png")
+            for attempt in (2, 3):
+                if changed >= 25 or time.monotonic() - started >= 2.25:
+                    break
+                changed = capture_transition(f"{theme}-intro-envelope-{attempt}.png")
             time.sleep(3)
             accessible_cover = False
             for _ in range(3):
@@ -195,19 +216,7 @@ def visit(theme, scale, intro=False):
                     accessible_cover = True
                     break
             (OUT / f"{theme}-intro-after-open-accessibility.xml").write_text(raw, encoding="utf-8")
-            record["screens"].append(screen(f"{theme}-intro-after-open.png"))
-            # A textured envelope may compress as poorly as a photograph. Compare
-            # rendered pixels against this theme's actual cover on both sides of replay.
-            cover, envelope, after = [
-                Image.open(OUT / item["file"]).convert("RGB") for item in record["screens"]
-            ]
-            assert cover.size == envelope.size == after.size, "Emulator viewport changed mid-test"
-            width, height = cover.size
-            region = (int(width * 0.10), int(height * 0.20), int(width * 0.90), int(height * 0.85))
-            def difference(frame):
-                delta = ImageChops.difference(cover.crop(region), frame.crop(region))
-                return round(sum(ImageStat.Stat(delta).mean) / 3, 2)
-            changed, restored = difference(envelope), difference(after)
+            restored = capture_transition(f"{theme}-intro-after-open.png")
             record["cover_to_envelope_mae"] = changed
             record["cover_after_replay_mae"] = restored
             record["accessible_cover_after_replay"] = accessible_cover

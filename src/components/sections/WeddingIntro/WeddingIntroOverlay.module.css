@@ -237,13 +237,19 @@
   word-spacing: -.02em;
 }
 .masthead span { display: block; font-size: min(3.2cqi,.78rem); margin-top: min(2.05cqi,8px); letter-spacing: .035em; color: var(--accent); }
-.layer[data-opening='magazine'] .window { height: min(54.4cqi,32cqb); display: grid; align-items: center; }
+.layer[data-opening='magazine'] .window {
+  --strip-height: min(54.4cqi,32cqb);
+  height: var(--strip-height);
+  display: grid;
+  align-items: center;
+}
 .layer[data-opening='magazine'] .frame {
+  --strip-inset: calc((100% - var(--strip-height)) / 2);
   position: absolute;
   width: 100%;
   aspect-ratio: 5 / 8;
   translate: 0 var(--strip-shift);
-  clip-path: inset(calc(33% - var(--strip-shift)) 0 calc(33% + var(--strip-shift)));
+  clip-path: inset(calc(var(--strip-inset) - var(--strip-shift)) 0 calc(var(--strip-inset) + var(--strip-shift)));
 }
 .layer[data-opening='magazine'] .photo { position: absolute; inset: 0; filter: grayscale(1) contrast(1.22) brightness(.79); }
 .layer[data-opening='magazine'] .frame::after {
@@ -458,11 +464,13 @@
 }
 @keyframes shade { from { opacity: 0; } to { opacity: 1; } }
 
-@container (height < 560px) and (aspect-ratio > 7/10) {
+/* In previews shorter than a 9:16 portrait, reserve the skip control's
+   space outside the measured invitation copy. */
+@container (aspect-ratio > 9/16) {
   .scene .tassel, .scene .sprig { display: none; }
-  .scene .content { padding-top: 6cqb; }
+  .scene { padding-block-start: calc(max(8cqi, env(safe-area-inset-top)) + 52px); }
   .scene .content .masthead { margin-bottom: 4cqb; }
-  .layer[data-opening='magazine'] .window { height: 28cqb; }
+  .layer[data-opening='magazine'] .window { --strip-height: 28cqb; }
 
   .layer[data-opening='magazine'] .details { margin-top: 5cqb; }
   .layer[data-opening='garden'] .window { width: 36cqb; }
