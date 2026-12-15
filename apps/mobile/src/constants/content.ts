@@ -9,7 +9,7 @@ import {
   getInvitationThemePreviewDescription,
   getInvitationThemePreviewSampleUrl,
   getSelectableInvitationThemeKeys,
-  isLegacyWeddingThemeKey,
+  isWeddingInvitationThemeKey,
   WEDDING_INVITATION_THEME_KEYS,
 } from '../lib/invitationThemes';
 
@@ -121,7 +121,7 @@ export const guideSamplePages = WEDDING_INVITATION_THEME_KEYS.map((themeKey) => 
   title: getInvitationThemeLabel(themeKey),
   themeKey,
   items: GUIDE_SAMPLE_PRODUCT_TIERS.flatMap((tier) => {
-    const url = getInvitationThemePreviewSampleUrl(themeKey, tier);
+    const url = findGuideSamplePageUrl(themeKey, tier);
     if (!url) {
       return [];
     }
@@ -148,9 +148,9 @@ export function findGuideSamplePageUrl(
   themeKey: MobileInvitationThemeKey,
   tier: MobileInvitationProductTier
 ) {
-  if (isLegacyWeddingThemeKey(themeKey)) return null;
+  if (!isWeddingInvitationThemeKey(themeKey)) return null;
   const sampleUrl = getInvitationThemePreviewSampleUrl(themeKey, tier);
-  return sampleUrl ? `${sampleUrl.split('#', 1)[0]}#theme-preview` : null;
+  return sampleUrl ? `${sampleUrl}&view=guest` : null;
 }
 
 export const sampleInvitations = [

@@ -12,9 +12,11 @@ if (!['127.0.0.1', 'localhost'].includes(new URL(origin).hostname)) throw new Er
 const reference = process.argv.includes('--reference');
 const themes = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']
   .filter(theme => !reference || theme !== 'simple');
-const output = path.resolve(process.env.CAPTURE_DIR || 'artifacts/theme-previews');
+const output = path.resolve(process.env.CAPTURE_DIR || 'artifacts/theme-previews', reference ? 'reference' : '');
 const fullPage = process.argv.includes('--full');
 const mobile = process.argv.includes('--mobile');
+const appCard = !fullPage && !reference;
+if (mobile && !appCard) throw new Error('Only guest preview cards can be bundled in the app.');
 const widths = fullPage ? [375, 390, 430] : [390];
 const height = fullPage ? 844 : 720;
 const deviceScaleFactor = fullPage ? 1 : 2;
@@ -37,7 +39,14 @@ async function capture(theme, width) {
     return route.continue();
   });
   try {
-    const url = new URL('/sample-invitation/?embed=1&qaUI07=1&theme=' + theme, origin);
+    const url = new URL('/sample-invitation/?theme=' + theme, origin);
+    if (appCard) {
+      url.searchParams.set('view', 'guest');
+      url.searchParams.set('intro', 'none');
+    } else {
+      url.searchParams.set('embed', '1');
+      url.searchParams.set('qaUI07', '1');
+    }
     if (reference) url.searchParams.set('qaUI07Case', 'reference');
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 90000 });
     if (!response?.ok()) throw new Error('Could not load ' + theme);
@@ -45,8 +54,12 @@ async function capture(theme, width) {
     await main.waitFor();
     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
     const photo = main.locator('[data-wedding-cover-photo]');
-    if (await photo.getAttribute('src') !== '/images/home-wedding/portrait.webp') {
+    const expectedCover = appCard ? '/images/home-wedding/archway.webp' : '/images/home-wedding/portrait.webp';
+    if (await photo.getAttribute('src') !== expectedCover) {
       throw new Error('Only the fictional sample cover can be captured.');
+    }
+    if (appCard && await page.locator('a[href^="/sample-invitation/"]').count()) {
+      throw new Error(theme + ': unexpected design navigation in the guest preview');
     }
     if (!fullPage) await page.setViewportSize({ width, height: height + 100 });
     if (fullPage) {
@@ -95,7 +108,6 @@ async function capture(theme, width) {
       throw new Error(theme + ': incomplete screenshot ' + metadata.width + 'x' + metadata.height);
     }
     await fs.writeFile(path.join(output, filename), data);
-    if (mobile && !fullPage) await fs.writeFile(path.resolve('apps/mobile/assets/theme-previews', filename), data);
     report.push({ theme, width, height: metadata.height, file: filename, sha256: crypto.createHash('sha256').update(data).digest('hex') });
     console.log(filename, metadata.width, metadata.height);
   } finally {
@@ -112,6 +124,11 @@ try {
   }
   if (new Set(report.map(({ sha256 }) => sha256)).size !== themes.length * widths.length) {
     throw new Error('Duplicate captures');
+  }
+  if (mobile) {
+    for (const { file } of report) {
+      await fs.copyFile(path.join(output, file), path.resolve('apps/mobile/assets/theme-previews', file));
+    }
   }
   await fs.writeFile(path.join(output, fullPage ? 'full-report.json' : 'capture-report.json'), JSON.stringify(report, null, 2) + '\n');
 } finally {

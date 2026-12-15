@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { CENTER_CROP } from '@/contracts/weddingPhoto';
 import AppQueryProvider from '../AppQueryProvider';
 import WeddingBase from '../_components/public-invitations/wedding/WeddingBase';
 import BackgroundMusic from '@/components/media/BackgroundMusic';
@@ -11,7 +12,7 @@ import { WeddingClosing } from '../_components/WeddingClosing';
 import { getClosingImage } from '../_components/weddingPageRenderers';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
-import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
+import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER, GUEST_SAMPLE_COVER } from '@/config/homeWeddingSample';
 import { getHomeLinkRenderProps } from '../_components/homeInteractionPolicy';
 import styles from './page.module.css';
 
@@ -23,19 +24,46 @@ const sampleState: WeddingPageReadyState = {
   weddingDate: new Date('2027-04-17T14:00:00+09:00'), hasGiftAccounts: false, giftInfo: undefined,
 };
 
+const sampleDirections = {
+  ceremonyAddress: '가상시 가든구 봄길 17 · 2층',
+  mapDescription: '',
+  venueGuide: [
+    { title: '지하철', content: '정원역 4번 출구에서 도보 3분' },
+    { title: '주차 안내', content: '건물 내 지하 주차장 2시간 무료' },
+  ],
+};
+const guestVenue = '메종 가든 · 그랜드홀';
+const guestPhotos = SAMPLE_WEDDING_IMAGES.filter(image => image !== GUEST_SAMPLE_COVER);
+const guestState: WeddingPageReadyState = {
+  ...sampleState,
+  heroImageUrl: GUEST_SAMPLE_COVER,
+  mainImageUrl: GUEST_SAMPLE_COVER,
+  galleryImageUrls: guestPhotos,
+  galleryPreviewImageUrls: guestPhotos,
+  pageConfig: {
+    ...sampleWeddingPage,
+    venue: guestVenue,
+    metadata: {
+      ...sampleWeddingPage.metadata,
+      images: { ...sampleWeddingPage.metadata.images, wedding: GUEST_SAMPLE_COVER },
+    },
+    pageData: {
+      ...sampleWeddingPage.pageData,
+      ...sampleDirections,
+      venueName: guestVenue,
+      galleryImages: guestPhotos,
+      photoLayout: {
+        cover: { byDesign: { hanji: { ...CENTER_CROP, y: 34 }, swiss: { ...CENTER_CROP, y: 36 } } },
+      },
+    },
+  },
+};
+
 const qaState: WeddingPageReadyState = {
   ...sampleState,
   pageConfig: {
     ...sampleWeddingPage,
-    pageData: {
-      ...sampleWeddingPage.pageData,
-      ceremonyAddress: '가상시 가든구 봄길 17 · 2층',
-      mapDescription: '',
-      venueGuide: [
-        { title: '지하철', content: '정원역 4번 출구에서 도보 3분' },
-        { title: '주차 안내', content: '건물 내 지하 주차장 2시간 무료' },
-      ],
-    },
+    pageData: { ...sampleWeddingPage.pageData, ...sampleDirections },
     couple: {
       groom: { ...sampleWeddingPage.couple.groom, phone: '000-0000-0000', father: { name: '이정호', relation: '아버지', phone: '000-0000-0000' } },
       bride: { ...sampleWeddingPage.couple.bride, phone: '000-0000-0000' },
@@ -156,6 +184,7 @@ const QA_MAP_PROVIDER_VARIANTS: Record<QAUI07MapProviders, Array<'naver' | 'kaka
 
 type SampleProps = {
   embedded?: boolean;
+  guestView?: boolean;
   mobilePreview?: boolean;
   intro?: WeddingIntroChoice;
   theme?: WeddingThemeKey;
@@ -172,7 +201,11 @@ export default function SampleInvitation(props: SampleProps) {
   return <AppQueryProvider><SampleContent {...props} /></AppQueryProvider>;
 }
 
-function SampleContent({ embedded = false, mobilePreview = false, intro, theme = 'simple', qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off', qaMapProviders = 'default', qaR08GalleryCount = null, qaR08NoCover = false }: SampleProps) {
+function SampleContent({
+  embedded = false, guestView = false, mobilePreview = false, intro, theme = 'simple',
+  qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off',
+  qaMapProviders = 'default', qaR08GalleryCount = null, qaR08NoCover = false,
+}: SampleProps) {
   const [replay, setReplay] = useState(0);
   const choice = intro ?? (qaUI07 ? 'none' : 'auto');
   const canReplay = resolveWeddingOpening(theme, choice).kind !== 'none';
@@ -182,7 +215,7 @@ function SampleContent({ embedded = false, mobilePreview = false, intro, theme =
       setReplay(value => value + 1);
     }}>다시 보기</button>
   ) : null;
-  const weddingState = qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
+  const weddingState = guestView ? guestState : qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
   const galleryFixture = (images: string[]) => qaR08GalleryCount === null || !images.length
     ? images
     : Array.from({ length: qaR08GalleryCount }, (_, index) => images[index % images.length]);
@@ -227,22 +260,31 @@ function SampleContent({ embedded = false, mobilePreview = false, intro, theme =
     : baseMapState;
   const closingImageUrl = getClosingImage(mapState, theme);
   const sampleThemeName = getInvitationThemeLabel(theme);
-  const invitation = <WeddingBase state={mapState} options={{ slug: sampleWeddingPage.slug, theme }} theme={theme} demoComments={sampleWeddingComments} showMap={qaUI07 && qaUI07Map !== 'off'} sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference')} />;
+  const invitation = (
+    <WeddingBase
+      state={mapState}
+      options={{ slug: sampleWeddingPage.slug, theme }}
+      theme={theme}
+      demoComments={sampleWeddingComments}
+      showMap={qaUI07 && qaUI07Map !== 'off'}
+      sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView}
+    />
+  );
   return <div className={styles.sample} data-sample-design={theme} id="theme-preview">
-    {!embedded && (intro || mobilePreview) ? (
+    {!guestView && !embedded && (intro || mobilePreview) ? (
       <nav className={styles.previewBar} aria-label="첫 화면 미리보기">
         {!mobilePreview && <Link href="/sample-invitation/intro-comparison/" prefetch={false}>‹ 인트로 6종</Link>}
         <span>{sampleThemeName} 예시</span>
         {replayButton}
       </nav>
-    ) : !embedded ? <nav className={styles.themeList} aria-label="청첩장 디자인 선택">
+    ) : !guestView && !embedded ? <nav className={styles.themeList} aria-label="청첩장 디자인 선택">
       {WEDDING_INVITATION_THEME_KEYS.map(key => (
         <Link key={key} href={'/sample-invitation/?theme=' + key} aria-current={key === theme ? 'page' : undefined} prefetch={false}>
           {getInvitationThemeLabel(key)}
         </Link>
       ))}
     </nav> : null}
-    {!intro && !mobilePreview && <p className={styles.notice}>
+    {!guestView && !intro && !mobilePreview && <p className={styles.notice}>
       {sampleThemeName} 샘플 · AI 생성 사진과 예시 메시지
       {!embedded && !qaUI07 && (theme === 'hanji'
         ? <Link href="/sample-invitation/?theme=hanji&intro=type" prefetch={false}>낙관 보기</Link>
@@ -254,7 +296,7 @@ function SampleContent({ embedded = false, mobilePreview = false, intro, theme =
     {!embedded && <WeddingIntroOverlay key={theme + ':' + choice + ':' + replay} preview
       page={mapState.pageConfig} imageUrl={mapState.mainImageUrl} theme={theme} choice={choice} />}
     {qaMusic ? <BackgroundMusic alignToInvitation autoPlay={false} musicUrl="data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==" /> : null}
-    {!embedded && !mobilePreview ? (
+    {!guestView && !embedded && !mobilePreview ? (
       <footer className={styles.serviceLinks} aria-label="청첩장 서비스 안내">
         <p>이런 청첩장을 만들고 싶으신가요?</p>
         <nav aria-label="샘플 다음 단계">

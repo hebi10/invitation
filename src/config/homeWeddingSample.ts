@@ -4,11 +4,12 @@ import type { Comment } from '@/services/commentService';
 
 export const SAMPLE_INVITATION_PATH = '/sample-invitation/';
 export const SAMPLE_WEDDING_COVER = '/images/home-wedding/portrait.webp';
+export const GUEST_SAMPLE_COVER = '/images/home-wedding/archway.webp';
 export const SAMPLE_WEDDING_IMAGES = [
   '/images/home-wedding/steps.webp',
   '/images/home-wedding/walk.webp',
   '/images/home-wedding/bouquet.webp',
-  '/images/home-wedding/archway.webp',
+  GUEST_SAMPLE_COVER,
   '/images/home-wedding/closeup.webp',
 ];
 

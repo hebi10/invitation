@@ -58,7 +58,7 @@ assert.match(sampleCard, /onPress=\{[^\n]*openPreview\(/,
 assert.match(gallery, /WebBrowser\.openBrowserAsync\(url,/);
 const sampleCapture = source('scripts/capture-clean-wedding-previews.mjs');
 assert.match(sampleCapture, /\/sample-invitation\/\?/);
-assert.match(sampleCapture, /\/images\/home-wedding\/portrait\.webp/);
+assert.match(sampleCapture, /\/images\/home-wedding\/archway\.webp/);
 assert.doesNotMatch(sampleCapture, /firebasestorage\.googleapis\.com/);
 
 assert.match(login, /RecentLinkedInvitationsSection/);
@@ -94,8 +94,9 @@ const samples = new Set<string>();
 for (const theme of weddingKeys) {
   const url = new URL(findGuideSamplePageUrl(theme, 'premium')!);
   assert.equal(url.pathname.replace(/\/$/, ''), '/sample-invitation');
-  assert.equal(url.searchParams.get('theme'), theme);
-  assert.equal(url.hash, '#theme-preview', '앱에서 예시를 열면 인트로를 건너뛰고 표지를 바로 볼 수 있어야 합니다.');
+  assert.deepEqual(url.searchParams.getAll('theme'), [theme]);
+  assert.equal(url.searchParams.get('view'), 'guest', '앱에서는 선택한 디자인의 하객용 예시만 열어야 합니다.');
+  assert.equal(guideSamplePages.find(page => page.themeKey === theme)?.items[0].url, url.href);
   assert.ok(previewImages.includes('theme-previews/' + theme + '.jpg'));
   const image = readFileSync('apps/mobile/assets/theme-previews/' + theme + '.jpg');
   assert.equal(image.readUInt16BE(0), 0xffd8);
