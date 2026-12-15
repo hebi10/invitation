@@ -1,17 +1,18 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import AppQueryProvider from '../AppQueryProvider';
 import WeddingBase from '../_components/public-invitations/wedding/WeddingBase';
 import BackgroundMusic from '@/components/media/BackgroundMusic';
-import WeddingIntro from '@/components/sections/WeddingIntro/WeddingIntro';
+import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
+import { resolveWeddingOpening, type WeddingIntroChoice } from '@/lib/weddingIntroSettings';
 import { WeddingClosing } from '../_components/WeddingClosing';
 import { getClosingImage } from '../_components/weddingPageRenderers';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
 import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
 import { getHomeLinkRenderProps } from '../_components/homeInteractionPolicy';
-import AutomaticIntro, { type IntroVariant } from './intro-comparison/AutomaticIntro';
 import styles from './page.module.css';
 
 const sampleState: WeddingPageReadyState = {
@@ -145,7 +146,6 @@ function makeQAUI07State(variant: QAUI07Case): WeddingPageReadyState {
 }
 
 type QAUI07Map = 'off' | 'coordinates' | 'geocode';
-type QAUI07Intro = 'none' | 'light' | 'cinema' | 'envelope';
 type QAUI07MapProviders = 'default' | 'none' | 'naver' | 'naver-kakao';
 const QA_MAP_PROVIDER_VARIANTS: Record<QAUI07MapProviders, Array<'naver' | 'kakao' | 'google'> | undefined> = {
   default: undefined,
@@ -154,7 +154,34 @@ const QA_MAP_PROVIDER_VARIANTS: Record<QAUI07MapProviders, Array<'naver' | 'kaka
   'naver-kakao': ['naver', 'kakao'],
 };
 
-export default function SampleInvitation({ embedded = false, intro, theme = 'simple', qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off', qaMapProviders = 'default', qaUI07Intro = 'none', qaR08GalleryCount = null, qaR08NoCover = false }: { embedded?: boolean; intro?: IntroVariant; theme?: WeddingThemeKey; qaMusic?: boolean; qaUI07?: boolean; qaUI07Case?: QAUI07Case; qaUI07Map?: QAUI07Map; qaMapProviders?: QAUI07MapProviders; qaUI07Intro?: QAUI07Intro; qaR08GalleryCount?: number | null; qaR08NoCover?: boolean }) {
+type SampleProps = {
+  embedded?: boolean;
+  mobilePreview?: boolean;
+  intro?: WeddingIntroChoice;
+  theme?: WeddingThemeKey;
+  qaMusic?: boolean;
+  qaUI07?: boolean;
+  qaUI07Case?: QAUI07Case;
+  qaUI07Map?: QAUI07Map;
+  qaMapProviders?: QAUI07MapProviders;
+  qaR08GalleryCount?: number | null;
+  qaR08NoCover?: boolean;
+};
+
+export default function SampleInvitation(props: SampleProps) {
+  return <AppQueryProvider><SampleContent {...props} /></AppQueryProvider>;
+}
+
+function SampleContent({ embedded = false, mobilePreview = false, intro, theme = 'simple', qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off', qaMapProviders = 'default', qaR08GalleryCount = null, qaR08NoCover = false }: SampleProps) {
+  const [replay, setReplay] = useState(0);
+  const choice = intro ?? (qaUI07 ? 'none' : 'auto');
+  const canReplay = resolveWeddingOpening(theme, choice).kind !== 'none';
+  const replayButton = canReplay ? (
+    <button type="button" onClick={() => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setReplay(value => value + 1);
+    }}>다시 보기</button>
+  ) : null;
   const weddingState = qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
   const galleryFixture = (images: string[]) => qaR08GalleryCount === null || !images.length
     ? images
@@ -201,52 +228,41 @@ export default function SampleInvitation({ embedded = false, intro, theme = 'sim
   const closingImageUrl = getClosingImage(mapState, theme);
   const sampleThemeName = getInvitationThemeLabel(theme);
   const invitation = <WeddingBase state={mapState} options={{ slug: sampleWeddingPage.slug, theme }} theme={theme} demoComments={sampleWeddingComments} showMap={qaUI07 && qaUI07Map !== 'off'} sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference')} />;
-  return <AppQueryProvider><div className={styles.sample} data-sample-design={theme} id="theme-preview">
-    {!embedded ? <nav className={styles.themeList} aria-label="청첩장 디자인 선택">
+  return <div className={styles.sample} data-sample-design={theme} id="theme-preview">
+    {!embedded && (intro || mobilePreview) ? (
+      <nav className={styles.previewBar} aria-label="첫 화면 미리보기">
+        {!mobilePreview && <Link href="/sample-invitation/intro-comparison/" prefetch={false}>‹ 인트로 6종</Link>}
+        <span>{sampleThemeName} 예시</span>
+        {replayButton}
+      </nav>
+    ) : !embedded ? <nav className={styles.themeList} aria-label="청첩장 디자인 선택">
       {WEDDING_INVITATION_THEME_KEYS.map(key => (
         <Link key={key} href={'/sample-invitation/?theme=' + key} aria-current={key === theme ? 'page' : undefined} prefetch={false}>
           {getInvitationThemeLabel(key)}
         </Link>
       ))}
     </nav> : null}
-    <p className={styles.notice}>{sampleThemeName} 샘플 · AI 생성 사진과 예시 메시지</p>
-    {intro && !embedded && qaUI07Intro === 'none' ? (
-      <AutomaticIntro
-        key={intro}
-        variant={intro}
-        names={`${mapState.pageConfig.groomName} · ${mapState.pageConfig.brideName}`}
-        date={mapState.pageConfig.date}
-        photoSrc={mapState.heroImageUrl}
-        presentation="page"
-      >
-        {invitation}
-      </AutomaticIntro>
-    ) : invitation}
+    {!intro && !mobilePreview && <p className={styles.notice}>
+      {sampleThemeName} 샘플 · AI 생성 사진과 예시 메시지
+      {!embedded && !qaUI07 && (theme === 'hanji'
+        ? <Link href="/sample-invitation/?theme=hanji&intro=type" prefetch={false}>낙관 보기</Link>
+        : replayButton)}
+    </p>}
+    {invitation}
     <WeddingClosing groomName={mapState.pageConfig.groomName} brideName={mapState.pageConfig.brideName} theme={theme}
       weddingDateTime={mapState.pageConfig.weddingDateTime} imageUrl={closingImageUrl} />
-    {qaUI07 && qaUI07Intro !== 'none' ? (
-      <WeddingIntro
-        style={qaUI07Intro}
-        slug="ui07-f-fictional-sample"
-        groomName={sampleWeddingPage.groomName}
-        brideName={sampleWeddingPage.brideName}
-        date={sampleWeddingPage.date}
-        imageUrl={SAMPLE_WEDDING_COVER}
-        theme={theme}
-        preview
-        connectToCover
-      />
-    ) : null}
+    {!embedded && <WeddingIntroOverlay key={theme + ':' + choice + ':' + replay} preview
+      page={mapState.pageConfig} imageUrl={mapState.mainImageUrl} theme={theme} choice={choice} />}
     {qaMusic ? <BackgroundMusic alignToInvitation autoPlay={false} musicUrl="data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==" /> : null}
-    {!embedded ? (
+    {!embedded && !mobilePreview ? (
       <footer className={styles.serviceLinks} aria-label="청첩장 서비스 안내">
         <p>이런 청첩장을 만들고 싶으신가요?</p>
         <nav aria-label="샘플 다음 단계">
           <Link href="/">홈으로 돌아가기</Link>
-          <Link href="/sample-invitation/intro-comparison/" prefetch={false}>인트로 3종 비교</Link>
+          <Link href="/sample-invitation/intro-comparison/" prefetch={false}>인트로 6종 비교</Link>
           <a href="https://kmong.com/gig/686626" {...getHomeLinkRenderProps(true)}>제작 문의 <span>새 창</span></a>
         </nav>
       </footer>
     ) : null}
-  </div></AppQueryProvider>;
+  </div>;
 }

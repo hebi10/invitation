@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 
 import * as editorSavePolicy from '../src/features/manage/editorSavePolicy';
 
-const { resolveEditorSavePolicy, getEditorFinalActionLabel, rebaseEditorDraft } = editorSavePolicy;
+import { EMPTY_FORM } from '../src/features/manage/shared';
+import { createWeddingIntroSettings } from '../src/lib/weddingIntro';
+
+const { resolveEditorSavePolicy, getEditorFinalActionLabel, rebaseEditorDraft, rebaseWeddingEditorDraft } = editorSavePolicy;
 
 assert.equal(typeof getEditorFinalActionLabel, 'function', '작은 화면에서도 최종 저장의 공개 변경 결과를 표시해야 합니다.');
 assert.equal(getEditorFinalActionLabel(false, true), '저장 후 공개');
@@ -22,6 +25,27 @@ assert.deepEqual(rebaseEditorDraft(initial, draft, { ...initial, greeting: lates
   form: { ...draft, greeting: latest.greeting },
   hasOverlappingChanges: false,
 });
+
+const intro = createWeddingIntroSettings();
+const wedding = { ...EMPTY_FORM, weddingIntro: intro };
+const local = { ...wedding, weddingIntro: createWeddingIntroSettings(), shareTitle: '내 제목' };
+local.weddingIntro.byDesign.garden = 'envelope-tap';
+const remote = { ...wedding, weddingIntro: createWeddingIntroSettings(false), venue: '새 장소' };
+remote.weddingIntro.byDesign.swiss = 'type';
+const combined = rebaseWeddingEditorDraft(wedding, local, remote);
+assert.equal(combined.hasOverlappingChanges, false, '서로 다른 디자인의 수정은 충돌 없이 합칩니다.');
+assert.equal(combined.form.shareTitle, local.shareTitle);
+assert.equal(combined.form.venue, remote.venue);
+assert.deepEqual(combined.form.weddingIntro, {
+  version: 1,
+  enabled: false,
+  byDesign: { ...intro.byDesign, garden: 'envelope-tap', swiss: 'type' },
+});
+remote.weddingIntro.byDesign.garden = 'none';
+const conflict = rebaseWeddingEditorDraft(wedding, local, remote);
+assert.equal(conflict.hasOverlappingChanges, true, '같은 디자인 충돌은 저장 전에 알립니다.');
+assert.equal(conflict.form.weddingIntro?.byDesign.garden, 'envelope-tap');
+assert.equal(rebaseWeddingEditorDraft(wedding, local, { ...remote, weddingIntro: null }).form.weddingIntro, null);
 
 for (const savedPublished of [false, true]) {
   for (const requestedPublished of [false, true]) {

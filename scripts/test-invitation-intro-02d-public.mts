@@ -14,7 +14,7 @@ import { getRequiredWeddingPageBySlug, createInvitationPageFromSeed } from '../s
 const events = listEnabledEventTypes();
 assert.deepEqual([...events].sort(), ['birthday', 'first-birthday', 'general-event', 'opening', 'wedding'].sort());
 
-for (const eventType of events) {
+for (const eventType of events.filter(event => event !== 'wedding')) {
   const selected = resolvePublicInvitationIntro('intro-01', 'cinema', eventType);
   assert.equal(selected.kind, 'gif', `${eventType} must display customer-selected GIF`);
   if (selected.kind === 'gif') {
@@ -28,18 +28,16 @@ for (const eventType of events) {
   assert.equal(resolvePublicInvitationIntro(undefined, 'none', eventType).kind, 'none',
     `${eventType} missing preference must not apply GIF automatically`);
 }
-assert.deepEqual(resolvePublicInvitationIntro(undefined, 'cinema', 'wedding'), {
-  kind: 'legacy-wedding', style: 'cinema',
-});
-assert.deepEqual(resolvePublicInvitationIntro('future-intro', 'envelope', 'wedding'), {
-  kind: 'legacy-wedding', style: 'envelope',
-}, 'unknown future ID preserves old working wedding intro');
+for (const legacy of [undefined, 'future-intro', 'none', 'intro-01', 'intro-12']) {
+  assert.equal(resolvePublicInvitationIntro(legacy, 'cinema', 'wedding').kind, 'none',
+    'wedding playback is owned exclusively by WeddingIntroOverlay');
+}
 assert.equal(resolvePublicInvitationIntro(undefined, 'cinema', 'opening').kind, 'none',
   'wedding-only legacy animation must never leak into a nonwedding event');
 assert.equal(getInvitationIntroPreset('intro-99'), null, 'Do not expose unproduced GIF cards');
 assert.equal(resolvePublicInvitationIntro('intro-10', 'none', 'opening').kind, 'none',
   'Never display wedding characters on non-wedding public pages');
-assert.equal(resolvePublicInvitationIntro('intro-10', 'none', 'wedding').kind, 'gif');
+assert.equal(resolvePublicInvitationIntro('intro-10', 'none', 'wedding').kind, 'none');
 
 const seed = getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna');
 const stored = mergeInvitationPageSeed(seed, { introStyle: 'cinema', introPresetId: 'intro-01' });
@@ -62,7 +60,6 @@ assert.notEqual(publicInvitationGifIntroSessionKey('sample', 'intro-01'),
   publicInvitationGifIntroSessionKey('sample', 'intro-02'), 'each saved preset has a distinct session key');
 
 const routes = [
-  ['src/app/_components/EventInvitationPage.tsx', 'wedding'],
   ['src/app/_components/firstBirthday/FirstBirthdayInvitationPage.tsx', 'first-birthday'],
   ['src/app/_components/birthday/BirthdayInvitationPage.tsx', 'birthday'],
   ['src/app/_components/opening/OpeningInvitationPage.tsx', 'opening'],
@@ -81,9 +78,9 @@ for (const [file, eventType] of routes) {
 }
 
 const wedding = readFileSync('src/app/_components/EventInvitationPage.tsx', 'utf8');
-assert.match(wedding, /introDecision\.kind === 'legacy-wedding'/, 'Legacy wedding intro is conditional');
-assert.doesNotMatch(wedding, /normalizeWeddingIntroStyle\(readyState\.pageConfig\.introStyle\) !== 'none'/,
-  'Do not display both legacy and new selected GIF');
+assert.doesNotMatch(wedding, /PublicInvitationGifIntro|legacy-wedding/);
+assert.ok(wedding.indexOf("if (state.status !== 'ready')") < wedding.indexOf('<WeddingIntroOverlay'));
+assert.match(wedding, /<WeddingIntroOverlay[\s\S]+page=\{readyState\.pageConfig\}[\s\S]+isWeddingIntroDesign\(weddingTheme\)[\s\S]+preview=\{options\.queryScope === 'experience'\}/);
 for (const file of [
   'src/app/_components/public-invitations/opening/studio-opening/Page.tsx',
   'src/app/_components/public-invitations/opening/opening-poster/Page.tsx',
@@ -108,4 +105,4 @@ assert.doesNotMatch(ui, /setTimeout|setInterval|location\.assign|router\.push/,
 assert.match(readFileSync('src/app/intro-public-qa/page.tsx', 'utf8'), /NODE_ENV !== 'development'/,
   'QA fixture must never be served in production');
 
-console.log('INTRO_GIF_02D_PUBLIC_OK five event types, legacy, none, storage, modal, reduced motion, no timed entry');
+console.log('INTRO_GIF_02D_PUBLIC_OK four GIF events, wedding isolation, none, storage, modal, reduced motion');

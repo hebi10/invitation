@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { WEDDING_INTRO_OPTIONS, normalizeWeddingIntroStyle } from '../src/lib/weddingIntro.ts';
 import { canOpenOwnedWeddingPage } from '../src/lib/mobileAccountOwnership.ts';
-import { EMPTY_FORM, buildManageFormFromDashboard } from '../apps/mobile/src/features/manage/shared.ts';
+import { buildManageFormFromDashboard } from '../apps/mobile/src/features/manage/shared.ts';
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm.ts';
 import type { MobileInvitationDashboard } from '../apps/mobile/src/types/mobileInvitation.ts';
 
@@ -35,21 +35,24 @@ const dashboard = {
 } as unknown as MobileInvitationDashboard;
 
 for (const introStyle of styles) {
-  const draft = {
-    ...EMPTY_FORM,
-    introStyle,
-    groom: { ...EMPTY_FORM.groom, name: '김도윤' },
-    bride: { ...EMPTY_FORM.bride, name: '이서연' },
+  const legacyDashboard = {
+    ...dashboard,
+    page: { ...dashboard.page, config: { ...pageConfig, introStyle } },
   };
-  const saved = buildConfigFromForm({ dashboard, form: draft });
-  assert.equal(saved.introStyle, introStyle, 'Android editor must submit selected PC animation');
+  const draft = buildManageFormFromDashboard(legacyDashboard);
+  assert.equal(draft.weddingIntro?.enabled, introStyle !== 'none');
+  assert.equal(draft.weddingIntro?.byDesign.hanji, introStyle === 'none' ? 'auto' : 'type');
+  const saved = buildConfigFromForm({ dashboard: legacyDashboard, form: { ...draft, description: '내용 수정' } });
+  assert.equal(saved.introStyle, introStyle, 'Do not rewrite legacy choices during content edits');
+  assert.equal('weddingIntro' in saved, false, 'Do not persist the read-time migration');
   const readBack = buildManageFormFromDashboard({
     ...dashboard,
     page: { ...dashboard.page, config: saved },
   });
-  assert.equal(readBack.introStyle, introStyle, 'Reload must restore persisted animation');
+  assert.deepEqual(readBack.weddingIntro, draft.weddingIntro, 'Reload must restore the same opening');
 }
 assert.equal(buildManageFormFromDashboard(dashboard).introStyle, 'none');
+assert.equal(buildManageFormFromDashboard(dashboard).weddingIntro?.enabled, false);
 
 const owned = { status: 'owner', summary: { slug: 'my-wedding', eventType: 'wedding' } };
 assert.equal(canOpenOwnedWeddingPage(owned, 'my-wedding'), true);

@@ -52,7 +52,8 @@ import {
 import { copyTextWithFallback } from '../../lib/textTransfer';
 import { createPrivatePreviewUrl } from '../../lib/apiPreview';
 import type { InvitationIntroPresetId } from '../../lib/invitationIntroCatalog';
-import { buildInvitationIntroSamplePreviewUrl } from '../../lib/weddingIntroPreview';
+import { isWeddingIntroDesign, type WeddingIntroChoice, type WeddingIntroDesign } from '../../lib/weddingIntro';
+import { buildInvitationIntroSamplePreviewUrl, buildWeddingIntroSamplePreviewUrl } from '../../lib/weddingIntroPreview';
 import { normalizeEventTypeKey } from '../../../../../src/lib/eventTypes';
 import { getVerifiedMobileShareTarget, type MobileShareAction } from '../../lib/invitationSharing';
 import type {
@@ -167,6 +168,8 @@ export default function ManageScreen() {
   }, [dashboard?.page.slug, dashboardLoading, designSlug, editSlug, openPreviewLinkModal, session?.pageSlug]);
 
   const selectedTheme = previewLinkTargetCard && getSelectedInvitationTheme(previewLinkTargetCard, selection);
+  const editorTheme = selection && selection.slug === dashboard?.page.slug
+    ? selection.theme : invitationForm.form.defaultTheme;
 
   const addressSearch = useAddressSearch({
     apiBaseUrl,
@@ -310,6 +313,15 @@ export default function ManageScreen() {
     refreshDashboard,
     setNotice,
   });
+
+  const handlePreviewWeddingIntro = async (theme: WeddingIntroDesign, choice: WeddingIntroChoice) => {
+    try {
+      const url = buildWeddingIntroSamplePreviewUrl(apiBaseUrl, theme, choice);
+      await WebBrowser.openBrowserAsync(url, { controlsColor: palette.accent });
+    } catch {
+      setNotice('첫 화면 미리보기를 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
+    }
+  };
 
   const handlePreviewIntroPreset = async (presetId: InvitationIntroPresetId) => {
     try {
@@ -846,6 +858,12 @@ export default function ManageScreen() {
           stepKey={invitationForm.currentEditorStep.key}
           form={invitationForm.form}
           eventType={normalizeEventTypeKey(dashboard?.page.config.eventType)}
+          weddingIntroEditor={{
+            initialDesign: isWeddingIntroDesign(editorTheme) ? editorTheme : 'simple',
+            saved: invitationForm.savedWeddingIntro,
+            onChange: invitationForm.setWeddingIntro,
+            onPreview: handlePreviewWeddingIntro,
+          }}
           savedPublished={invitationForm.savedPublished}
           savedIntroPresetId={invitationForm.savedIntroPresetId}
           hasUnknownSavedIntroPreset={invitationForm.hasUnknownSavedIntroPreset}

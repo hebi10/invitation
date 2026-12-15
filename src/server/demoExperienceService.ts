@@ -12,6 +12,7 @@ import {
   createInvitationVariantAvailability,
 } from '@/lib/invitationVariants';
 import { mergeInvitationPageSeed } from '@/lib/invitationPagePersistence';
+import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import {
   DEFAULT_INVITATION_PRODUCT_TIER,
   normalizeInvitationProductTier,
@@ -260,6 +261,7 @@ function buildCustomerAccounts(
 
 function buildDailyDraft(seed: DemoExperienceStoredEvent): DemoExperienceStoredEvent {
   const config = structuredClone(seed.config) as InvitationPageSeed;
+  initializeDraftIntro(config);
   config.weddingDesignAccess = 'six-designs';
   config.slug = DEMO_EXPERIENCE_DAILY_SLUG;
   config.displayName = '금일 체험 청첩장';
@@ -515,6 +517,7 @@ export async function saveDemoDailyWorkspace(
     dateKey,
     slug: DEMO_EXPERIENCE_DAILY_SLUG,
     config: normalizedConfig,
+    requestedConfig: input.config,
   });
   return { dateKey, ...toEditableEvent(saved) };
 }

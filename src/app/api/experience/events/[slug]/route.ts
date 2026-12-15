@@ -19,10 +19,14 @@ import {
   buildRateLimitHeaders,
 } from '@/server/requestRateLimit';
 import type { InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
+import { InvitationIntroEventError } from '@/lib/invitationIntroCatalog';
 
 const MUTATION_RATE_LIMIT = { limit: 30, windowMs: 10 * 60 * 1000 } as const;
 
 function toRouteError(error: unknown) {
+  if (error instanceof InvitationIntroEventError) {
+    return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+  }
   if (error instanceof DemoExperienceRequestError) {
     return toDemoExperienceErrorResponse(error);
   }

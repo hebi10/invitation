@@ -51,6 +51,8 @@ export default function InvitationIntroPicker({ value, onChange, savedValue, dis
     }
   }, [preview]);
 
+  if (eventType === 'wedding') return null;
+
   const openPreview = (id: InvitationIntroPresetId, trigger: HTMLButtonElement) => {
     previewTriggerRef.current = trigger;
     setImageError(false);

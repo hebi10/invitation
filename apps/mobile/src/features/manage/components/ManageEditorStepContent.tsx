@@ -18,11 +18,13 @@ import { LocationEditorStep } from './steps/LocationEditorStep';
 import { MusicEditorStep } from './steps/MusicEditorStep';
 import { ScheduleEditorStep } from './steps/ScheduleEditorStep';
 import { SettingsEditorStep } from './steps/SettingsEditorStep';
+import type { WeddingIntroEditorProps } from './steps/WeddingIntroEditor';
 
 type ManageEditorStepContentProps = {
   stepKey: EditorStepKey;
   form: ManageFormState;
   eventType: EventTypeKey;
+  weddingIntroEditor: Omit<WeddingIntroEditorProps, 'draft'>;
   savedPublished?: boolean;
   savedIntroPresetId: InvitationIntroChoice | null;
   hasUnknownSavedIntroPreset: boolean;
@@ -76,6 +78,7 @@ export function ManageEditorStepContent({
   stepKey,
   form,
   eventType,
+  weddingIntroEditor,
   savedPublished,
   savedIntroPresetId,
   hasUnknownSavedIntroPreset,
@@ -185,6 +188,7 @@ export function ManageEditorStepContent({
         <SettingsEditorStep
           form={form}
           eventType={eventType}
+          weddingIntroEditor={weddingIntroEditor}
           savedPublished={savedPublished}
           savedIntroPresetId={savedIntroPresetId}
           hasUnknownSavedIntroPreset={hasUnknownSavedIntroPreset}

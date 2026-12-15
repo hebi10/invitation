@@ -3,6 +3,7 @@ import type { WizardStepKey, SlugStepState } from './pageWizardData';
 import { buildWeddingDateObject, formatDateLabel, formatTimeLabel } from './pageWizardData';
 import type { BankAccount, InvitationPageSeed } from '@/types/invitationPage';
 import { normalizeWeddingIntroStyle, WEDDING_INTRO_OPTIONS } from '@/lib/weddingIntro';
+import { getWeddingIntroSettings } from '@/lib/weddingIntroSettings';
 import { getInvitationIntroPreset, parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import { normalizeEventTypeKey } from '@/lib/eventTypes';
 import type { InvitationPublicAccessState } from '@/lib/invitationPublicAccess';
@@ -108,6 +109,9 @@ export function hasMeaningfulInputForWizardStep(
         hasAccountInput(formState?.pageData?.giftInfo?.brideAccounts) ||
         hasText(formState?.pageData?.giftInfo?.message);
     case 'intro':
+      if (formState && (formState.eventType ?? 'wedding') === 'wedding') {
+        return hasStepInteraction || Boolean(formState.weddingIntro) || getWeddingIntroSettings(formState).enabled;
+      }
       return hasStepInteraction || Boolean(formState?.introPresetId) ||
         normalizeWeddingIntroStyle(formState?.introStyle) !== 'none';
     case 'music':
@@ -157,13 +161,17 @@ export function buildWizardReviewFacts(config: InvitationPageSeed, imagesValid: 
   } else {
     facts.push({ label: eventType === 'first-birthday' ? '아기 이름' : eventType === 'opening' ? '상호명' : '행사명', value: valueOrMissing(config.displayName) });
   }
-  const introChoice = parseInvitationIntroChoice(config.introPresetId);
-  const introLabel = introChoice === 'none'
-    ? '사용 안 함'
-    : introChoice
-      ? (getInvitationIntroPreset(introChoice, normalizeEventTypeKey(eventType))?.label ?? '현재 행사에서 사용 불가')
-      : (WEDDING_INTRO_OPTIONS.find(option => option.value === normalizeWeddingIntroStyle(config.introStyle))?.label ?? '사용 안 함');
-  facts.push({ label: '첫 화면 연출', value: introLabel });
+  if (eventType === 'wedding') {
+    facts.push({ label: '첫 화면 연출', value: getWeddingIntroSettings(config).enabled ? '디자인에 맞춤' : '사용 안 함' });
+  } else {
+    const introChoice = parseInvitationIntroChoice(config.introPresetId);
+    const introLabel = introChoice === 'none'
+      ? '사용 안 함'
+      : introChoice
+        ? (getInvitationIntroPreset(introChoice, normalizeEventTypeKey(eventType))?.label ?? '현재 행사에서 사용 불가')
+        : (WEDDING_INTRO_OPTIONS.find(option => option.value === normalizeWeddingIntroStyle(config.introStyle))?.label ?? '사용 안 함');
+    facts.push({ label: '첫 화면 연출', value: introLabel });
+  }
   if ((eventType === 'wedding' || eventType === 'birthday') && config.displayName.trim()) {
     facts.push({ label: '표지 제목', value: config.displayName.trim() });
   }

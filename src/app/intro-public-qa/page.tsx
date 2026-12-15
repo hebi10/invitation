@@ -3,6 +3,10 @@ import { notFound } from 'next/navigation';
 
 import { normalizeEventTypeKey, DEFAULT_EVENT_TYPE } from '@/lib/eventTypes';
 import { resolvePublicInvitationIntro } from '@/lib/publicInvitationIntro';
+import { sampleWeddingPage, SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
+import { isWeddingIntroDesign } from '@/lib/weddingIntroSettings';
+import { parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
+import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
 import PublicInvitationGifIntro from '@/components/sections/InvitationIntro/PublicInvitationGifIntro';
 
 export const metadata: Metadata = {
@@ -13,7 +17,7 @@ export const metadata: Metadata = {
 export default async function PublicIntroQaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ event?: string; intro?: string; slug?: string }>;
+  searchParams: Promise<{ event?: string; intro?: string; slug?: string; theme?: string }>;
 }) {
   if (process.env.NODE_ENV !== 'development') notFound();
 
@@ -36,6 +40,9 @@ export default async function PublicIntroQaPage({
           <p>테스트 전용 가상 초대장입니다.</p>
         </section>
       </main>
+      {eventType === 'wedding' && <WeddingIntroOverlay
+        theme={isWeddingIntroDesign(params.theme) ? params.theme : 'simple'} imageUrl={SAMPLE_WEDDING_COVER}
+        page={{ ...sampleWeddingPage, slug, introPresetId: parseInvitationIntroChoice(params.intro, 'wedding') ?? undefined }} />}
       {decision.kind === 'gif' ? (
         <PublicInvitationGifIntro slug={slug} preset={decision.preset} />
       ) : null}

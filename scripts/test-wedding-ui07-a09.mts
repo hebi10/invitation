@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const base = read('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
 const css = read('src/app/_components/public-invitations/wedding/WeddingBase.module.css');
 const event = read('src/app/_components/EventInvitationPage.tsx');
-const intro = read('src/components/sections/WeddingIntro/WeddingIntro.tsx');
+const intro = read('src/components/sections/WeddingIntro/WeddingIntroOverlay.tsx');
 const cover = read('src/app/_components/public-invitations/wedding/WeddingCover.tsx');
 const reveal = read('src/app/_components/public-invitations/wedding/useImmediateWeddingPageReveal.ts');
 const calendarDownload = read('src/app/_components/public-invitations/wedding/WeddingCalendarDownload.tsx');
@@ -100,18 +100,17 @@ expectAll(css, [
 assert.match(css, /:global\(html\):has\(\.page\)\s*\{[^}]*--wedding-invitation-width: 430px;/);
 
 const contentIndex = event.indexOf('<ThemeRenderer');
-const gifIntroIndex = event.indexOf('<PublicInvitationGifIntro');
-const legacyIntroIndex = event.indexOf('<WeddingIntro');
+const introIndex = event.indexOf('<WeddingIntroOverlay');
 const musicIndex = event.indexOf('<BackgroundMusic');
-assert.ok(contentIndex >= 0 && contentIndex < gifIntroIndex && gifIntroIndex < musicIndex &&
-  contentIndex < legacyIntroIndex && legacyIntroIndex < musicIndex,
-  'Both intros and music must remain external to the public section renderer');
-expectAll(event, ['const introDecision = resolvePublicInvitationIntro(',
-  "introDecision.kind === 'gif'", "introDecision.kind === 'legacy-wedding'", 'shouldRenderMusic',
+assert.ok(contentIndex >= 0 && contentIndex < introIndex && introIndex < musicIndex,
+  'The wedding opening and music must remain external to the public section renderer');
+assert.doesNotMatch(event, /<PublicInvitationGifIntro|<WeddingIntro\s|resolvePublicInvitationIntro/);
+expectAll(event, ['page={readyState.pageConfig}', 'imageUrl={readyState.mainImageUrl}',
+  'isWeddingIntroDesign(weddingTheme)', 'shouldRenderMusic',
   'alignToInvitation', 'autoPlay'], 'EventInvitationPage');
-expectAll(intro, ['role="dialog"', 'aria-modal="true"', 'useDialogLayer(',
-  'completeRef.current?.()', '[data-wedding-cover-photo]', 'sessionStorage',
-  'prefers-reduced-motion: reduce'], 'WeddingIntro');
+expectAll(intro, ["role={active ? 'dialog' : undefined}", 'aria-modal={active || undefined}', 'useDialogLayer(',
+  'onClose: close', 'data-dialog-initial-focus', '[data-wedding-cover-photo]', 'sessionStorage',
+  'prefers-reduced-motion: reduce', '<WeddingOpeningScene'], 'WeddingIntroOverlay');
 expectAll(cover, ['data-wedding-cover-photo', 'data-wedding-cover-frame'], 'WeddingCover');
 expectAll(reveal, ['[role="dialog"][aria-modal="true"]', 'overflow'], 'Scroll lock');
 

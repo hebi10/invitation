@@ -7,8 +7,10 @@ on:
       - scripts/qa-wedding-intro-comparison.py
       - src/app/sample-invitation/**
       - src/config/homeWeddingSample.ts
-      - public/images/wedding-intro/bouquet-ribbon.*
-      - public/images/wedding-intro/seal-*.webp
+      - src/components/sections/WeddingIntro/**
+      - src/lib/weddingIntroSettings.ts
+      - public/images/wedding-intro/ivory-paper.webp
+      - public/images/wedding-concepts/**
       - public/images/home-wedding/portrait.webp
 
 permissions:
@@ -42,7 +44,7 @@ jobs:
           npx --no-install next dev --hostname 127.0.0.1 > "$RUNNER_TEMP/intro-comparison-next.log" 2>&1 &
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 --max-time 45 \
             http://127.0.0.1:3000/mobile-intro-preview/?style=none > /dev/null
-      - name: Compare three intro previews in Chromium
+      - name: Compare six wedding intros in Chromium
         timeout-minutes: 5
         run: python -u scripts/qa-wedding-intro-comparison.py
       - uses: actions/upload-artifact@v4

@@ -5,6 +5,7 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey } from '@/lib/eventTypes';
 import { assertInvitationReadyForPublication } from '@/lib/invitationPublication';
 import { normalizeInvitationPageSlugInput, stripUndefinedDeep } from '@/lib/invitationPagePersistence';
+import { prepareInvitationIntroForSave } from '@/lib/invitationIntroSavePolicy';
 import { DEFAULT_INVITATION_THEME, WEDDING_INVITATION_THEME_KEYS, type InvitationThemeKey } from '@/lib/invitationThemes';
 import { preserveWeddingDesignAccess, resolveContentDefaultTheme } from '@/lib/weddingThemePolicy';
 import { preserveWeddingThemeOverrides } from '@/lib/invitationThemePageData';
@@ -1144,7 +1145,14 @@ export const firestoreEventRepository: EventRepository = {
         ? buildServerTrustedMobileInvitationPageConfigForSave(input.config, currentContent.config)
         : input.config;
       const storedFields = readEventContentFields(stored);
-      const eventConfig = current ? { ...trustedConfig, eventType: current.eventType } : trustedConfig;
+      const eventType = current?.eventType ?? normalizeEventTypeKey(
+        storedFields.eventType ?? stored.eventType, trustedConfig.eventType
+      );
+      const eventConfig = prepareInvitationIntroForSave(
+        { ...trustedConfig, eventType },
+        input.publicationConfig ?? input.config,
+        current || contentSnapshot.exists ? storedFields : null
+      );
       const contentConfig = preserveWeddingDesignAccess(
         preserveWeddingThemeOverrides(eventConfig, storedFields.pageData as InvitationPageSeed['pageData']),
         contentSnapshot.exists ? storedFields.weddingDesignAccess : 'six-designs'

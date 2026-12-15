@@ -6,7 +6,7 @@ import type {
   GuestbookCommentStatus as SharedGuestbookCommentStatus,
 } from '../../../../src/lib/guestbookComments';
 
-import type { WeddingIntroStyle } from '../lib/weddingIntro';
+import type { WeddingIntroSettings, WeddingIntroStyle } from '../lib/weddingIntro';
 import type { InvitationIntroChoice } from '../lib/invitationIntroCatalog';
 import type { EventTypeKey } from '../../../../src/lib/eventTypes';
 
@@ -177,6 +177,7 @@ export interface MobileInvitationSeed {
   musicEnabled?: boolean;
   introStyle?: WeddingIntroStyle;
   introPresetId?: InvitationIntroChoice;
+  weddingIntro?: WeddingIntroSettings | null;
   musicVolume?: number;
   musicCategoryId?: string;
   musicTrackId?: string;

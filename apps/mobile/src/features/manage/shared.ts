@@ -9,7 +9,7 @@ import type {
   MobileInvitationPageData,
   MobileInvitationThemeKey,
 } from '../../types/mobileInvitation';
-import { normalizeWeddingIntroStyle, type WeddingIntroStyle } from '../../lib/weddingIntro';
+import { normalizeWeddingIntroStyle, readWeddingIntroDraft, type WeddingIntroSettings, type WeddingIntroStyle } from '../../lib/weddingIntro';
 import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../lib/invitationIntroCatalog';
 import { DEFAULT_INVITATION_THEME } from '../../lib/invitationThemes';
 import { createRandomSuffix } from '../../lib/id';
@@ -71,6 +71,7 @@ export type ManageFormState = WeddingDateTimeInputs & {
   musicEnabled: boolean;
   introStyle: WeddingIntroStyle;
   introPresetId?: InvitationIntroChoice;
+  weddingIntro?: WeddingIntroSettings | null;
   musicCategoryId: string;
   musicTrackId: string;
   musicStoragePath: string;
@@ -592,6 +593,7 @@ export function buildManageFormFromDashboard(
     musicEnabled: dashboard.page.features.showMusic ? config.musicEnabled === true : false,
     introStyle: normalizeWeddingIntroStyle(config.introStyle),
     introPresetId: parseInvitationIntroChoice(config.introPresetId) ?? undefined,
+    weddingIntro: readWeddingIntroDraft(config),
     musicCategoryId: readString(config.musicCategoryId),
     musicTrackId: readString(config.musicTrackId),
     musicStoragePath: readString(config.musicStoragePath),

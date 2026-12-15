@@ -5,6 +5,7 @@ import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey, type EventTypeKey } from '@/
 import { DEFAULT_INVITATION_THEME, WEDDING_INVITATION_THEME_KEYS, type InvitationThemeKey } from '@/lib/invitationThemes';
 import { preserveWeddingThemeOverrides } from '@/lib/invitationThemePageData';
 import { preserveWeddingDesignAccess, resolveContentDefaultTheme } from '@/lib/weddingThemePolicy';
+import { prepareInvitationIntroForSave } from '@/lib/invitationIntroSavePolicy';
 import { isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
 import type { InvitationPageSeed } from '@/types/invitationPage';
 import type { DocumentData, UpdateData } from 'firebase/firestore';
@@ -757,6 +758,7 @@ export async function upsertClientEventSummary(
 }
 
 export async function saveClientEventContentBySlug(input: {
+  requestedConfig?: InvitationPageSeed;
   slug: string;
   config: InvitationPageSeed;
   expectedVersion: number;
@@ -797,10 +799,17 @@ export async function saveClientEventContentBySlug(input: {
       ? eventData.visibility.published
       : eventData.published !== false;
     const published = input.published ?? currentPublished;
-    const eventType = normalizeEventTypeKey(eventData.eventType, input.config.eventType ?? DEFAULT_EVENT_TYPE);
     const stored = contentData.content ?? contentData;
+    const eventType = normalizeEventTypeKey(
+      eventData.eventType ?? stored.eventType ?? contentData.eventType, input.config.eventType ?? DEFAULT_EVENT_TYPE
+    );
+    const eventConfig = prepareInvitationIntroForSave(
+      { ...input.config, eventType },
+      input.requestedConfig ?? input.config,
+      eventSnapshot.exists() || contentSnapshot.exists() ? stored : null
+    );
     const config = preserveWeddingDesignAccess(
-      preserveWeddingThemeOverrides({ ...input.config, eventType }, stored.pageData),
+      preserveWeddingThemeOverrides(eventConfig, stored.pageData),
       contentSnapshot.exists() ? stored.weddingDesignAccess : 'six-designs'
     );
     const defaultTheme = resolveContentDefaultTheme(config, input.defaultTheme, eventData.defaultTheme);

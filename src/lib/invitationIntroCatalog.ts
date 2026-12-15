@@ -241,8 +241,8 @@ export class InvitationIntroEventError extends Error {
   readonly status = 400;
   readonly code = 'INTRO_PRESET_EVENT_NOT_ALLOWED';
 
-  constructor() {
-    super('선택한 인트로는 이 행사 유형에서 사용할 수 없습니다. 다른 인트로를 선택해 주세요.');
+  constructor(message = '선택한 인트로는 이 행사 유형에서 사용할 수 없습니다. 다른 인트로를 선택해 주세요.') {
+    super(message);
     this.name = 'InvitationIntroEventError';
   }
 }

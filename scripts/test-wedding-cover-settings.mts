@@ -117,7 +117,7 @@ function loadPreviewBuilder() {
     '../AppQueryProvider': {},
     '../_components/public-invitations/wedding/WeddingBase': {},
     '../_components/weddingPageRenderers': { withWeddingClosing: () => () => null },
-    '@/components/sections/WeddingIntro/WeddingIntro': {},
+    '@/components/sections/WeddingIntro/WeddingIntroOverlay': {},
   };
   runInNewContext(ts.transpileModule(readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },

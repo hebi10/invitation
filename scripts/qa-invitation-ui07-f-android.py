@@ -116,7 +116,7 @@ def dismiss_onboarding(tree):
 def visit(theme, scale, intro=False):
     if intro:
         query = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
-                 "qaUI07Intro": "envelope", "embed": "1"}
+                 "intro": "envelope-tap", "embed": "0"}
     else:
         query = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
                  "qaMusic": "1", "embed": "1"}
@@ -142,7 +142,7 @@ def visit(theme, scale, intro=False):
                 last = text(tree)
                 if intro:
                     buttons = [node for node in tree.iter("node")
-                               if (node.get("text") or node.get("content-desc") or "").strip() == "초대장 열기"
+                               if (node.get("text") or node.get("content-desc") or "").strip() == "다시 보기"
                                and node.get("enabled") == "true"
                                and node.get("bounds") not in ("", "[0,0][0,0]")]
                     loaded = "이서준" in last and "김하은" in last and len(buttons) > 0
@@ -171,18 +171,23 @@ def visit(theme, scale, intro=False):
             raise RuntimeError("Chrome native hierarchy does not expose both fictional names")
 
         if intro:
+            # Accessibility polling can outlast the whole three-second opening.
+            # Start a second run from its visible, keyboard-accessible replay control.
             if invite_button is None or not tap(invite_button):
-                raise RuntimeError("Envelope open button inaccessible on emulator")
+                raise RuntimeError("Envelope replay inaccessible on emulator")
+            time.sleep(0.35)
+            record["screens"].append(screen(f"{theme}-intro-envelope.png"))
+            time.sleep(3)
             opened = False
             for _ in range(9):
                 time.sleep(1)
                 tree, _ = hierarchy()
                 visible_button = any(
-                    (n.get("text") or n.get("content-desc") or "").strip() == "초대장 열기"
+                    (n.get("text") or n.get("content-desc") or "").strip() in ("봉투를 눌러 열어 주세요", "건너뛰기")
                     and n.get("bounds") not in ("", "[0,0][0,0]")
                     for n in tree.iter("node")
                 )
-                if not visible_button and "이서준" in text(tree):
+                if not visible_button and "다시 보기" in text(tree) and "이서준" in text(tree):
                     opened = True
                     break
             record["screens"].append(screen(f"{theme}-intro-after-open.png"))
@@ -191,7 +196,7 @@ def visit(theme, scale, intro=False):
                 # React dialog has unmounted. Verify the real rendered screen
                 # instead of treating a stale accessibility snapshot as an
                 # application failure.
-                before = Image.open(OUT / record["screens"][0]["file"]).convert("RGB")
+                before = Image.open(OUT / record["screens"][-2]["file"]).convert("RGB")
                 after = Image.open(OUT / record["screens"][-1]["file"]).convert("RGB")
                 width, height = before.size
                 assert after.size == before.size, "Emulator viewport changed mid-test"
@@ -200,7 +205,7 @@ def visit(theme, scale, intro=False):
                 difference = ImageChops.difference(before.crop(region), after.crop(region))
                 mean_difference = round(sum(ImageStat.Stat(difference).mean) / 3, 2)
                 record["intro_to_cover_screenshot_mean_difference"] = mean_difference
-                before_bytes = record["screens"][0]["bytes"]
+                before_bytes = record["screens"][-2]["bytes"]
                 after_bytes = record["screens"][-1]["bytes"]
                 record["intro_to_cover_screen_bytes"] = [before_bytes, after_bytes]
                 opened = mean_difference >= 25 and after_bytes > before_bytes * 3

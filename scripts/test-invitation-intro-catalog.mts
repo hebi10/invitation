@@ -105,26 +105,24 @@ function markup(eventType: typeof types[number], value: null | 'none' | 'intro-0
 }
 const wedding = markup('wedding');
 const opening = markup('opening');
-assert.equal((wedding.match(/type="radio"/g) ?? []).length, 13);
+assert.equal(wedding, '', 'Wedding editor must not display GIFs');
 assert.equal((opening.match(/type="radio"/g) ?? []).length, 7);
-assert.equal((wedding.match(/data-intro-preset=/g) ?? []).length, 12);
 assert.equal((opening.match(/data-intro-preset=/g) ?? []).length, 6);
-assert.match(wedding, /data-intro-group="character"/);
 assert.doesNotMatch(opening, /data-intro-group="character"/);
 assert.doesNotMatch(opening, /intro-07|intro-08|intro-09|intro-10|intro-11|intro-12/);
-assert.match(wedding, /심플/);
-assert.match(wedding, /화려/);
+assert.match(opening, /심플/);
+assert.doesNotMatch(opening, /data-intro-group="luxury"/);
 assert.match(opening, /감성/);
-assert.ok(wedding.includes('사용 안 함'));
-assert.equal((wedding.match(/checked=""/g) ?? []).length, 0, 'No forced selection');
-assert.ok(wedding.includes(presets[0].posterSrc), 'List uses static posters');
-for (const p of presets) assert.ok(!wedding.includes(p.gifSrc), 'No eager GIF downloads');
-assert.ok(wedding.includes('GIF 미리보기'));
-assert.ok(!wedding.includes('현재 적용 중'));
-const none = markup('wedding','none','none');
+assert.ok(opening.includes('사용 안 함'));
+assert.equal((opening.match(/checked=""/g) ?? []).length, 0, 'No forced selection');
+assert.ok(opening.includes(presets[0].posterSrc), 'List uses static posters');
+for (const p of presets) assert.ok(!opening.includes(p.gifSrc), 'No eager GIF downloads');
+assert.ok(opening.includes('GIF 미리보기'));
+assert.ok(!opening.includes('현재 적용 중'));
+const none = markup('opening','none','none');
 assert.ok(none.includes('현재 적용 중') && none.includes('checked=""'));
-const pending = markup('wedding','intro-10','intro-01');
+const pending = markup('opening','none','intro-01');
 assert.ok(pending.includes('선택이 변경되었습니다'));
 assert.ok(pending.includes('현재 적용 중'));
 
-console.log('INTRO_GIF_03D_CATALOG_OK 12 verified presets, event filters 12/6, SHA256 11+legacy, SSR poster-only, preserved customer selection');
+console.log('INTRO_GIF_03D_CATALOG_OK 12 verified presets, legacy parsing 12/6, wedding picker disabled, SHA256 11+legacy, SSR poster-only, preserved customer selection');

@@ -52,7 +52,7 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
   );
   const masthead = magazine ? (
     <div className={styles.masthead} aria-hidden="true" lang="en">
-      <strong>THE WEDDING</strong>
+      <strong data-wedding-cover-masthead>THE WEDDING</strong>
       <span>ISSUE NO. {monthLabel} · {weddingDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</span>
     </div>
   ) : null;
@@ -100,8 +100,8 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
   return (
     <section className={styles.cover + ' ' + styles[theme]} data-cover-position={position}
       data-cover-has-photo={hasPhoto} aria-labelledby={titleId}>
-      {theme === 'hanji' ? <span className={styles.seal} aria-hidden="true">혼인</span> : null}
-      {theme === 'postcard' ? <p className={styles.script} lang="en">We’re Getting<br />Married</p> : null}
+      {theme === 'hanji' ? <span className={styles.seal} data-wedding-cover-seal aria-hidden="true">혼인</span> : null}
+      {theme === 'postcard' ? <p className={styles.script} data-wedding-cover-script lang="en">We’re Getting<br />Married</p> : null}
       {magazine && (!photo || position === 'top') ? masthead : null}
       {swiss && !overlay ? details : null}
       {theme === 'postcard' && photo ? (

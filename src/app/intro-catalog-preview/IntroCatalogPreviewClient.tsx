@@ -17,7 +17,7 @@ export default function IntroCatalogPreviewClient() {
       <p style={{ fontSize: 14, lineHeight: 1.7 }}>
         개발용 UI 검증 화면입니다. 이곳에서 선택하거나 미리 보는 동작은 저장되지 않습니다.
       </p>
-      <InvitationIntroPicker value={selected} onChange={setSelected} savedValue={null} />
+      <InvitationIntroPicker eventType="birthday" value={selected} onChange={setSelected} savedValue={null} />
       <p role="status" data-intro-catalog-choice style={{ fontSize: 14 }}>
         미저장 선택: {selected ?? '없음'}
       </p>

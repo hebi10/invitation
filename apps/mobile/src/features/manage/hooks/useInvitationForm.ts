@@ -12,6 +12,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import type { RefreshInvitationDashboardOptions, SaveInvitationConfigResult } from '../../../contexts/InvitationOpsContext';
 import { useIsFocused } from '@react-navigation/native';
 import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
+import type { WeddingIntroSettings } from '../../../lib/weddingIntro';
 import type {
   MobileInvitationDashboard,
   MobileInvitationSeed,
@@ -19,7 +20,7 @@ import type {
   PendingManageOnboarding,
 } from '../../../types/mobileInvitation';
 import { buildConfigFromForm } from '../buildConfigFromForm';
-import { rebaseEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
+import { rebaseEditorDraft, rebaseWeddingEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
 import { validateEditorRows } from '../editorDelimitedRows';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../editorWeddingDateTime';
 import {
@@ -48,6 +49,10 @@ const RELATED_EDITOR_FIELDS: readonly (readonly (keyof ManageFormState)[])[] = [
   ['galleryImages', 'galleryImageThumbnailUrls', 'galleryImagesText'],
   ['musicCategoryId', 'musicTrackId', 'musicStoragePath'],
 ];
+
+function hasContentChanges(draft: ManageFormState, baseline: ManageFormState) {
+  return JSON.stringify({ ...draft, published: baseline.published }) !== JSON.stringify(baseline);
+}
 
 type UseInvitationFormOptions = {
   dashboard: MobileInvitationDashboard | null;
@@ -82,7 +87,7 @@ export function useInvitationForm({
   const { runHighRiskAction } = useAuth();
   const isFocused = useIsFocused();
   const [form, setFormState] = useState<ManageFormState>(EMPTY_FORM);
-  const formBaselineRef = useRef(EMPTY_FORM);
+  const [formBaseline, setFormBaseline] = useState(EMPTY_FORM);
   const formPageSlugRef = useRef<string | null>(null);
   const formVersionRef = useRef<number | undefined>(undefined);
   const [editorModalVisible, setEditorModalVisible] = useState(false);
@@ -122,7 +127,7 @@ export function useInvitationForm({
     setHasSaveConflict(false);
     setConflictDashboard(null);
     const savedForm = nextDashboard ? buildManageFormFromDashboard(nextDashboard) : EMPTY_FORM;
-    formBaselineRef.current = savedForm;
+    setFormBaseline(savedForm);
     setFormState(savedForm);
     setIsContentDirty(false);
   }, [updateSavedIntroPreset]);
@@ -252,17 +257,19 @@ export function useInvitationForm({
     [markFormDirty]
   );
 
-  const setIntroStyle = useCallback((introStyle: ManageFormState['introStyle']) => {
-    if (form.introStyle === introStyle) return;
-    markFormDirty();
-    setFormState((current) => ({ ...current, introStyle }));
-  }, [form.introStyle, markFormDirty]);
+  const setWeddingIntro = useCallback((weddingIntro: WeddingIntroSettings) => {
+    if (!isEditingForm || !form.weddingIntro) return;
+    setSaveFailed(false);
+    setIsContentDirty(hasContentChanges({ ...form, weddingIntro }, formBaseline));
+    setFormState((current) => ({ ...current, weddingIntro }));
+  }, [form, formBaseline, isEditingForm]);
 
   const setIntroPresetId = useCallback((introPresetId: InvitationIntroChoice) => {
+    if (form.weddingIntro !== undefined) return;
     if (form.introPresetId === introPresetId) return;
     markFormDirty();
     setFormState((current) => ({ ...current, introPresetId }));
-  }, [form.introPresetId, markFormDirty]);
+  }, [form.introPresetId, form.weddingIntro, markFormDirty]);
 
   const setMusicEnabled = useCallback(
     (musicEnabled: boolean) => {
@@ -496,7 +503,7 @@ export function useInvitationForm({
         setFormState(current => ({ ...current, legacyWeddingDateTimeLabel }));
         savedForm = { ...savedForm, legacyWeddingDateTimeLabel };
       }
-      formBaselineRef.current = savedForm;
+      setFormBaseline(savedForm);
       setSavedPublished(savePolicy.published);
       updateSavedIntroPreset(nextConfig.introPresetId);
       setIsContentDirty(false);
@@ -539,20 +546,22 @@ export function useInvitationForm({
   const conflictChanges = useMemo(() => {
     if (!conflictDashboard) return null;
     const latest = buildManageFormFromDashboard(conflictDashboard);
-    const changes = rebaseEditorDraft(formBaselineRef.current, form, latest, RELATED_EDITOR_FIELDS);
+    const changes = formBaseline.weddingIntro
+      ? rebaseWeddingEditorDraft(formBaseline, form, latest, RELATED_EDITOR_FIELDS)
+      : rebaseEditorDraft(formBaseline, form, latest, RELATED_EDITOR_FIELDS);
     return { ...changes, latest };
-  }, [conflictDashboard, form]);
+  }, [conflictDashboard, form, formBaseline]);
 
   const applySaveConflict = useCallback(() => {
     if (!conflictDashboard || !conflictChanges || formPageSlugRef.current !== conflictDashboard.page.slug) return;
     const { form: rebased, latest } = conflictChanges;
-    formBaselineRef.current = latest;
+    setFormBaseline(latest);
     formVersionRef.current = conflictDashboard.page.version;
     setFormState(rebased);
     setSavedPublished(latest.published);
     updateSavedIntroPreset(conflictDashboard.page.config.introPresetId);
     setLastSavedAt(conflictDashboard.page.lastSavedAt ?? null);
-    setIsContentDirty(JSON.stringify({ ...rebased, published: latest.published }) !== JSON.stringify(latest));
+    setIsContentDirty(hasContentChanges(rebased, latest));
     setHasSaveConflict(false);
     setConflictDashboard(null);
     setSaveFailed(false);
@@ -630,6 +639,7 @@ export function useInvitationForm({
     isContentDirty,
     isFormDirty,
     savedPublished,
+    savedWeddingIntro: formBaseline.weddingIntro,
     savedIntroPresetId,
     hasUnknownSavedIntroPreset,
     lastSavedAt,
@@ -654,7 +664,7 @@ export function useInvitationForm({
     setPublished,
     setDefaultTheme,
     setMusicEnabled,
-    setIntroStyle,
+    setWeddingIntro,
     setIntroPresetId,
     updatePersonField,
     updateParentField,

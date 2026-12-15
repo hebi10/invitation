@@ -2,26 +2,65 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { normalizeWeddingIntroStyle, shouldShowWeddingIntro, weddingIntroSessionKey } from '../src/lib/weddingIntro.ts';
+import { sampleWeddingPage } from '../src/config/homeWeddingSample.ts';
+import { INVITATION_INTRO_PRESETS } from '../src/lib/invitationIntroCatalog.ts';
+import { WEDDING_INVITATION_THEME_KEYS } from '../src/lib/invitationThemes.ts';
+import {
+  WEDDING_INTRO_DESIGNS, WEDDING_INTRO_CHOICES, createWeddingIntroSettings, getWeddingIntroSettings,
+  parseWeddingIntroSettings, resolveWeddingOpening, weddingOpeningKey, shouldPlayWeddingOpening,
+} from '../src/lib/weddingIntroSettings.ts';
 
-assert.equal(normalizeWeddingIntroStyle(undefined), 'none');
-assert.equal(normalizeWeddingIntroStyle('unknown'), 'none');
-for (const style of ['light', 'cinema', 'envelope'] as const) {
-  assert.equal(shouldShowWeddingIntro({ style, preview: false, hash: '', seen: false }), true);
-  assert.equal(shouldShowWeddingIntro({ style, preview: false, hash: '#wedding-location', seen: false }), false);
-  assert.equal(shouldShowWeddingIntro({ style, preview: false, hash: '', seen: true }), false);
-  assert.equal(shouldShowWeddingIntro({ style, preview: true, hash: '#wedding-location', seen: true }), true);
+assert.deepEqual(WEDDING_INTRO_DESIGNS, WEDDING_INVITATION_THEME_KEYS);
+assert.deepEqual(WEDDING_INTRO_DESIGNS.map(theme => resolveWeddingOpening(theme, 'auto').duration),
+  [1800, 0, 1300, 2100, 2000, 2400]);
+const fresh = createWeddingIntroSettings();
+assert.deepEqual(parseWeddingIntroSettings(fresh), fresh);
+for (const value of [undefined, {}, null, { ...fresh, version: 2 }, { ...fresh, enabled: 1 },
+  { ...fresh, byDesign: {} }, { ...fresh, byDesign: { ...fresh.byDesign, garden: 'intro-01' } },
+  { ...fresh, byDesign: { ...fresh.byDesign, fake: 'none' } }]) {
+  assert.equal(parseWeddingIntroSettings(value), null);
 }
-assert.equal(shouldShowWeddingIntro({ style: 'none', preview: true, hash: '', seen: false }), false);
-assert.notEqual(weddingIntroSessionKey('a'), weddingIntroSessionKey('b'));
+assert.equal(getWeddingIntroSettings({}).enabled, false);
+assert.equal(getWeddingIntroSettings({ introStyle: 'none' }).enabled, false);
+assert.equal(getWeddingIntroSettings({ introPresetId: 'none', introStyle: 'light' }).enabled, false);
+assert.equal(getWeddingIntroSettings({ introPresetId: 'unknown' }).enabled, false);
+assert.equal(getWeddingIntroSettings({ weddingIntro: { version: 2 }, introStyle:'light' }).enabled, false);
+assert.equal(getWeddingIntroSettings({ weddingIntro: fresh, introPresetId: 'none' }).enabled, true);
+assert.equal(getWeddingIntroSettings({ weddingIntro: createWeddingIntroSettings(false), introStyle:'light' }).enabled, false);
+for (const legacy of [...INVITATION_INTRO_PRESETS.map(p => ({ introPresetId: p.id })),
+  ...['light','cinema','envelope'].map(introStyle => ({ introStyle }))]) {
+  const settings = getWeddingIntroSettings(legacy);
+  assert.equal(settings.enabled, true);
+  assert.deepEqual(WEDDING_INTRO_DESIGNS.map(theme => resolveWeddingOpening(theme, settings.byDesign[theme]).kind),
+    ['simple','hanji','swiss','magazine','garden','envelope']);
+}
+for (const theme of WEDDING_INTRO_DESIGNS) {
+  assert.equal(resolveWeddingOpening(theme, 'none').kind, 'none');
+  assert.equal(resolveWeddingOpening(theme, 'envelope-tap').duration, 3000);
+  assert.equal(resolveWeddingOpening(theme, 'envelope-auto').duration, 2400);
+  assert.equal(shouldPlayWeddingOpening({ preview:false, hash:'#wedding-location', seen:false, scrollY:0 }),false);
+}
+assert.equal(shouldPlayWeddingOpening({preview:false, hash:'', seen:true, scrollY:0}),false);
+assert.equal(shouldPlayWeddingOpening({preview:false, hash:'', seen:false, scrollY:90}),false);
+assert.equal(shouldPlayWeddingOpening({preview:false, hash:'', seen:false, scrollY:0}),true);
+assert.equal(shouldPlayWeddingOpening({preview:true, hash:'#abc', seen:true, scrollY:90}),true);
+assert.notEqual(weddingOpeningKey('sample','garden'), weddingOpeningKey('sample','simple'));
+assert.notEqual(weddingOpeningKey('sample','garden'), weddingOpeningKey('other','garden'));
+
 Object.assign(globalThis, { React });
 register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
-const { default: WeddingIntro } = await import('../src/components/sections/WeddingIntro/WeddingIntro.tsx');
-for (const style of ['none', 'light', 'cinema', 'envelope'] as const) {
-  const html = renderToStaticMarkup(React.createElement(WeddingIntro, {
-    style, slug: 'intro-test', groomName: '신랑', brideName: '신부', date: '', imageUrl: '',
-  }));
-  assert.equal(html.includes('data-wedding-intro-pending="true"'), style !== 'none', '서버 첫 응답부터 인트로 배경이 본문을 가려야 합니다');
-  if (style !== 'none') assert.ok(html.includes('<noscript>'), 'JavaScript를 사용할 수 없으면 본문을 가리지 않아야 합니다');
+const { default: Overlay } = await import('../src/components/sections/WeddingIntro/WeddingIntroOverlay.tsx');
+for (const theme of WEDDING_INTRO_DESIGNS) {
+  for (const choice of WEDDING_INTRO_CHOICES) {
+    const html = renderToStaticMarkup(React.createElement(Overlay, {
+      theme, page:sampleWeddingPage, imageUrl:'/images/home-wedding/portrait.webp', choice, preview:true
+    }));
+    assert.doesNotMatch(html, /\.gif|legacy-wedding/);
+    if (resolveWeddingOpening(theme,choice).kind === 'none') assert.equal(html, '');
+    else {
+      assert.match(html,/data-wedding-intro-pending/);
+      assert.match(html, /<noscript>/);
+    }
+  }
 }
-console.log('Wedding intro session, preview and deep link policy passed');
+console.log('웨딩 6종 전환, 저장값, 예전 연출, 바로가기, 세션 및 첫 화면 검사 통과');

@@ -1,77 +1,54 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { SAMPLE_INVITATION_PATH, SAMPLE_WEDDING_COVER, sampleWeddingPage } from '@/config/homeWeddingSample';
-import '../../_components/public-invitations/wedding/WeddingFonts.css';
-import AutomaticIntro from './AutomaticIntro';
+import { getInvitationThemeLabel } from '@/lib/invitationThemes';
+import { WEDDING_INTRO_DESIGNS, resolveWeddingOpening } from '@/lib/weddingIntroSettings';
+import WeddingOpeningScene from '@/components/sections/WeddingIntro/WeddingOpeningScene';
+import opening from '@/components/sections/WeddingIntro/WeddingIntroOverlay.module.css';
 import styles from './IntroComparison.module.css';
 
 export const metadata: Metadata = {
-  title: '청첩장 인트로 비교',
-  description: '같은 샘플 청첩장으로 부케 리본, 봉인된 초대장, 웨딩 사진 인화의 자동 연출을 비교합니다.',
+  title: '청첩장 인트로 6종 비교',
+  description: '여섯 디자인의 첫 장면이 청첩장 표지로 이어지는 모습을 확인하세요.',
   robots: { index: false, follow: false },
 };
-
-const sample = {
-  names: `${sampleWeddingPage.groomName} · ${sampleWeddingPage.brideName}`,
-  date: sampleWeddingPage.date,
-  photoSrc: SAMPLE_WEDDING_COVER,
-};
-
-const previews = [
-  { variant: 'bouquet', title: '부케 리본', method: 'GIF' },
-  { variant: 'seal', title: '봉인된 초대장', method: 'GSAP' },
-  { variant: 'portrait', title: '웨딩 사진 인화', method: 'CSS' },
-] as const;
 
 export default function IntroComparisonPage() {
   return (
     <main className={styles.page}>
-      <div className={styles.shell}>
-        <nav className={styles.navigation} aria-label="샘플 보기">
-          <Link className={styles.textLink} href={SAMPLE_INVITATION_PATH} prefetch={false}>샘플 청첩장으로</Link>
-          <a className={styles.textLink} href={`${SAMPLE_INVITATION_PATH}intro-comparison/`}>처음부터 다시 보기</a>
-        </nav>
-        <header className={styles.header}>
-          <h1>청첩장 인트로 비교</h1>
-          <p>각 연출은 화면에 들어오면 시작되고, 잠시 후 같은 청첩장 표지로 이어집니다.</p>
-        </header>
-
-        <div className={styles.previews}>
-          {previews.map(({ variant, title, method }) => (
-            <section key={variant} className={styles.preview} data-intro-preview={variant} aria-labelledby={`${variant}-title`}>
-              <div className={styles.previewTitle}>
-                <h2 id={`${variant}-title`}>{title}</h2>
-                <span>{method}</span>
-              </div>
-              <AutomaticIntro variant={variant} {...sample}>
-                <div className={styles.cover}>
-                  <Image
-                    src={sample.photoSrc}
-                    alt={`${sample.names} 웨딩 사진`}
-                    fill
-                    loading="eager"
-                    sizes="(min-width: 960px) 32vw, (min-width: 500px) 440px, 92vw"
-                    data-intro-cover
-                  />
+      <header className={styles.header}>
+        <h1>청첩장 인트로</h1>
+        <p>첫 장면을 선택하면 예시 청첩장이 열립니다.</p>
+      </header>
+      <div className={styles.list}>
+        {WEDDING_INTRO_DESIGNS.map(theme => {
+          const choice = theme === 'hanji' ? 'type' : 'auto';
+          const { kind, label, duration } = resolveWeddingOpening(theme, choice);
+          const title = getInvitationThemeLabel(theme);
+          return (
+            <Link key={theme} className={styles.item} prefetch={false} data-intro-preview={theme}
+              href={SAMPLE_INVITATION_PATH + '?theme=' + theme + '&intro=' + choice}
+              aria-label={title + ' ' + label + ' 재생'}>
+              <div className={opening.layer} data-still data-intro-design={theme} data-opening={kind} aria-hidden="true">
+                <div className={opening.stage}>
+                  <WeddingOpeningScene still page={sampleWeddingPage} theme={theme} kind={kind}
+                    photo={kind === 'garden' || kind === 'magazine' ? SAMPLE_WEDDING_COVER : ''} />
                 </div>
-              </AutomaticIntro>
-              <div className={styles.details}>
-                <p className={styles.names}>{sample.names}</p>
-                <p className={styles.date}>{sample.date}</p>
-                <Link
-                  className={styles.textLink}
-                  href={`${SAMPLE_INVITATION_PATH}?intro=${variant}`}
-                  prefetch={false}
-                  aria-label={`${title}로 샘플 청첩장 전체 보기`}
-                >
-                  샘플 청첩장 전체 보기
-                </Link>
               </div>
-            </section>
-          ))}
-        </div>
+              <div className={styles.caption}>
+                <div><h2>{title}</h2><p>{label} · {duration / 1000}초</p></div>
+                <span aria-hidden="true">재생</span>
+              </div>
+            </Link>
+          );
+        })}
       </div>
+      <footer className={styles.footer}>
+        <p>전통 한지는 새 청첩장에서 본문이 바로 열립니다. 여기서는 낙관 연출을 볼 수 있습니다.</p>
+        <Link href={SAMPLE_INVITATION_PATH + '?theme=postcard&intro=envelope-tap'} prefetch={false}>
+          봉투를 직접 눌러 열어 보기
+        </Link>
+      </footer>
     </main>
   );
 }

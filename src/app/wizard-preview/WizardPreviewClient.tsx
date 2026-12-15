@@ -14,8 +14,7 @@ import { getWeddingPreviewThemeKeys } from '@/lib/eventPreviewLinks';
 import type { WeddingThemeKey } from '@/lib/invitationThemes';
 import { applyDerivedWizardDefaults, buildWeddingDateObject } from '../page-wizard/pageWizardData';
 import styles from '../page-wizard/WeddingWizardPreview.module.css';
-import WeddingIntro from '@/components/sections/WeddingIntro/WeddingIntro';
-import { normalizeWeddingIntroStyle } from '@/lib/weddingIntro';
+import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
 import { isPreviewStep, previewSections, type PreviewStep } from './previewSections';
 
 const themes = getWeddingPreviewThemeKeys();
@@ -95,8 +94,7 @@ export default function WizardPreviewClient() {
       if (message?.type === 'wedding-wizard-preview:section') {
         if (!isPreviewStep(message.step)) return;
         const step = message.step;
-        setShowIntro(step === 'music');
-        if (step === 'music') setIntroRun(run => run + 1);
+        setShowIntro(false);
         setFocus(previous => ({ step, revision: (previous?.revision ?? 0) + 1 }));
         return;
       }
@@ -114,6 +112,7 @@ export default function WizardPreviewClient() {
       // Ignore malformed messages without replacing the last usable preview.
       try {
         buildPreview(seed, message.theme, showSampleCover);
+        setShowIntro(false);
         setDraft({ seed, theme: message.theme, showSampleCover });
       } catch { return; }
     };
@@ -154,17 +153,12 @@ export default function WizardPreviewClient() {
       <div className={styles.canvas}>
       <WeddingPreviewContent state={state} theme={draft.theme} />
       </div>
-      {showIntro && draft.seed.introPresetId === undefined && <WeddingIntro
-        key={`${normalizeWeddingIntroStyle(draft.seed.introStyle)}:${introRun}`}
-        style={normalizeWeddingIntroStyle(draft.seed.introStyle)}
-        slug={state.pageConfig.slug}
-        groomName={state.pageConfig.groomName}
-        brideName={state.pageConfig.brideName}
-        date={state.pageConfig.date}
+      {showIntro && <WeddingIntroOverlay
+        key={introRun}
+        page={state.pageConfig}
         imageUrl={state.mainImageUrl}
         theme={draft.theme}
         preview
-        connectToCover
       />}
     </AppQueryProvider>
   );

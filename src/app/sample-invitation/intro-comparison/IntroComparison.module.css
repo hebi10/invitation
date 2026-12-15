@@ -1,147 +1,32 @@
 .page {
-  --intro-ink: #392d23;
-  --intro-muted: #6c5c4c;
-  --intro-accent: #644533;
-  --intro-display: 'Wedding Myeongjo', serif;
-  min-height: 100svh;
-  padding: 20px max(16px, env(safe-area-inset-right)) 72px max(16px, env(safe-area-inset-left));
-  background: #f8f4ec;
-  color: var(--intro-ink);
-  font-family: 'Wedding SUIT', system-ui, sans-serif;
-}
-
-.shell {
-  width: min(100%, 1144px);
-  margin-inline: auto;
-}
-
-.navigation {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 12px;
-}
-
-.textLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  color: var(--intro-accent);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.page a:focus-visible {
-  outline: 2px solid var(--intro-accent);
-  outline-offset: 4px;
-}
-
-.header {
-  margin-block: 20px 32px;
-  text-align: center;
+  margin: 0 auto;
+  max-width: 920px;
+  padding: clamp(28px,6vw,60px) clamp(16px,4vw,36px);
+  color: #282520;
+  font: 500 1rem/1.55 'Wedding SUIT', system-ui, sans-serif;
   word-break: keep-all;
 }
-
-.header h1 {
-  margin: 0;
-  font-family: var(--intro-display);
-  font-size: clamp(1.625rem, 4vw, 2.125rem);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  line-height: 1.4;
-}
-
-.header p {
-  margin: 10px 0 0;
-  color: var(--intro-muted);
-  font-size: 0.9375rem;
-  line-height: 1.6;
-}
-
-.previews {
-  display: grid;
-  gap: 38px;
-  width: min(100%, 440px);
-  margin-inline: auto;
-}
-
-.preview {
-  min-width: 0;
-}
-
-.previewTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 14px;
-}
-
-.previewTitle h2 {
-  margin: 0;
-  font-family: var(--intro-display);
-  font-size: 1.25rem;
-  font-weight: 400;
-  line-height: 1.5;
-}
-
-.previewTitle span {
-  color: var(--intro-muted);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.cover {
-  position: relative;
-  aspect-ratio: 1;
-  background: #ede5d8;
-}
-
-.cover img {
-  object-fit: cover;
-  object-position: center 43%;
-}
-
-.details {
-  display: grid;
-  gap: 4px;
-  margin-top: 16px;
-  text-align: center;
-}
-
-.names,
-.date {
-  margin: 0;
-}
-
-.names {
-  font-family: var(--intro-display);
-  font-size: 1.25rem;
-  line-height: 1.5;
-  word-break: keep-all;
-}
-
-.date {
-  color: var(--intro-muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.details .textLink {
-  justify-self: center;
-}
-
-@media (min-width: 960px) {
-  .header {
-    margin-bottom: 40px;
-  }
-
-  .previews {
-    width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(24px, 3vw, 40px);
-  }
+.page :is(h1,h2,p) { margin: 0; }
+.header { margin-bottom: clamp(22px,3.8vw,36px); }
+.header h1 { font: 700 clamp(1.625rem,4vw,2rem)/1.35 'Wedding Myeongjo', serif; letter-spacing: -.05em; }
+.header p { color: #645d54; font-size: .95rem; margin-top: .55rem; }
+.list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 30px 24px; }
+.item { display: block; text-decoration: none; color: inherit; }
+.item > [data-still] { outline: 1px solid #2c211718; outline-offset: -1px; }
+.caption { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.caption h2 { font-weight: 700; font-size: 1.0625rem; letter-spacing: -.03em; }
+.caption p { color: #70675e; font-size: .84375rem; }
+.caption span { font-size: .8125rem; color: #675749; }
+.caption span::before { content: '▶'; font-size: .7em; margin-right: 5px; }
+.item:is(:focus-visible,:hover) .caption span { text-decoration: underline; text-underline-offset: 4px; }
+.page a:focus-visible { outline: 2px solid #695943; outline-offset: 5px; }
+.footer { margin-top: 32px; color: #665e55; font-size: .875rem; }
+.footer a { display: inline-flex; align-items: center; min-height: 44px; color: #41382f; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 680px) {
+  .list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 14px; }
+  .caption { margin-top: 9px; }
+  .caption h2 { font-size: .95rem; }
+  .caption p { font-size: .78rem; }
+  .caption span { font-size: 0; }
+  .caption span::before { font-size: .65rem; margin-right: 2px; }
 }

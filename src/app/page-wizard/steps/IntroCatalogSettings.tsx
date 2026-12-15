@@ -5,14 +5,20 @@ import { parseInvitationIntroChoice, type InvitationIntroChoice } from '@/lib/in
 import { normalizeEventTypeKey } from '@/lib/eventTypes';
 import { normalizeWeddingIntroStyle, WEDDING_INTRO_OPTIONS } from '@/lib/weddingIntro';
 import type { WizardStepProps } from '../pageWizardShared';
+import IntroSettings, { type SavedWeddingIntro, type WeddingIntroControls } from './IntroSettings';
 import styles from './IntroSettings.module.css';
 
 type Props = WizardStepProps & {
   savedValue: InvitationIntroChoice | null;
+  savedWeddingIntro: SavedWeddingIntro | null;
+  controls?: WeddingIntroControls;
 };
 
-export default function IntroCatalogSettings({ formState, updateForm, savedValue }: Props) {
+export default function IntroCatalogSettings({ formState, updateForm, savedValue, savedWeddingIntro, controls }: Props) {
   const eventType = normalizeEventTypeKey(formState.eventType);
+  if (eventType === 'wedding') {
+    return <IntroSettings formState={formState} updateForm={updateForm} saved={savedWeddingIntro} controls={controls} />;
+  }
   const selected = parseInvitationIntroChoice(formState.introPresetId, eventType);
   const storedChoice = parseInvitationIntroChoice(formState.introPresetId);
   const unavailableStoredChoice = storedChoice !== null && selected === null;

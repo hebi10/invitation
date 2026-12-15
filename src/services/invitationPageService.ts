@@ -598,6 +598,7 @@ export async function saveInvitationPageConfig(
   const version = await clientInvitationPageRepository.saveConfig({
     slug: normalizedConfig.slug,
     config: normalizedConfig,
+    requestedConfig: config,
     createdAt: now,
     updatedAt: now,
     expectedVersion: requireInvitationContentVersion(options.expectedVersion),

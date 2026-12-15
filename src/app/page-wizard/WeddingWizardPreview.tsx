@@ -4,11 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
 import { getInvitationThemeLabel } from '@/lib/invitationThemes';
 import { getWeddingPreviewThemeKeys, isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
-import { normalizeWeddingIntroStyle, WEDDING_INTRO_OPTIONS, type WeddingIntroStyle } from '@/lib/weddingIntro';
+import { describeWeddingIntro, getWeddingIntroSettings, resolveWeddingOpening, type WeddingIntroDesign } from '@/lib/weddingIntroSettings';
 import { isPreviewStep, previewSections, type PreviewStep } from '../wizard-preview/previewSections';
 import styles from './WeddingWizardPreview.module.css';
-
-export type WeddingIntroPreview = { style: Exclude<WeddingIntroStyle, 'none'> };
 
 const availableThemes = getWeddingPreviewThemeKeys();
 
@@ -16,18 +14,21 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
   formState: InvitationPageSeed;
   theme?: InvitationThemeKey;
   activeStepKey?: PreviewStep;
-  introPreview?: WeddingIntroPreview | null;
+  introPreview?: number | null;
   showSampleCover?: boolean;
-  onThemeChange?: (theme: InvitationThemeKey) => void;
+  onThemeChange?: (theme: WeddingIntroDesign) => void;
 }) {
   const theme = isWeddingPreviewThemeKey(selectedTheme) ? selectedTheme : availableThemes[0];
+  const settings = getWeddingIntroSettings(formState);
+  const choice = settings.enabled ? settings.byDesign[theme] : 'none';
+  const hasIntro = resolveWeddingOpening(theme, choice).kind !== 'none';
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [frameVersion, setFrameVersion] = useState(0);
   const [focusedStep, setFocusedStep] = useState(activeStepKey);
   const [viewingTop, setViewingTop] = useState(false);
-  const lastIntroPreview = useRef<WeddingIntroPreview | null>(null);
+  const lastIntroPreview = useRef<number | null>(null);
   const hasRetriedStartup = useRef(false);
   const reload = useCallback(() => {
     lastIntroPreview.current = null;
@@ -37,10 +38,10 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
   }, []);
   const sendPreview = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(
-      { type: 'wedding-wizard-preview:update', formState: introPreview ? { ...formState, introStyle: introPreview.style } : formState, theme, showSampleCover },
+      { type: 'wedding-wizard-preview:update', formState, theme, showSampleCover },
       window.location.origin,
     );
-  }, [formState, theme, introPreview, showSampleCover]);
+  }, [formState, theme, showSampleCover]);
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {
@@ -91,6 +92,10 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
     return () => window.removeEventListener('wizard-preview-focus', focus);
   }, [focusSection]);
 
+  const playFromTop = useCallback(() => {
+    setViewingTop(true);
+    frameRef.current?.contentWindow?.postMessage({ type: 'wedding-wizard-preview:top' }, window.location.origin);
+  }, []);
   useEffect(() => {
     if (!introPreview) {
       lastIntroPreview.current = null;
@@ -98,10 +103,8 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
     }
     if (!ready || lastIntroPreview.current === introPreview) return;
     lastIntroPreview.current = introPreview;
-    sendPreview();
-    setViewingTop(true);
-    frameRef.current?.contentWindow?.postMessage({ type: 'wedding-wizard-preview:top' }, window.location.origin);
-  }, [ready, introPreview, sendPreview]);
+    playFromTop();
+  }, [ready, introPreview, playFromTop]);
 
   return (
     <div className={styles.preview}>
@@ -117,10 +120,9 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
         </label> : <span>{getInvitationThemeLabel(theme)}</span>}
         <div className={styles.positionActions} role="group" aria-label="미리보기 위치">
           <button type="button" disabled={!ready} aria-pressed={!viewingTop} onClick={() => focusSection()}>편집 위치 보기</button>
-          <button type="button" disabled={!ready} aria-pressed={viewingTop} onClick={() => {
-            setViewingTop(true);
-            frameRef.current?.contentWindow?.postMessage({ type: 'wedding-wizard-preview:top' }, window.location.origin);
-          }}>{formState.introPresetId !== undefined || normalizeWeddingIntroStyle(introPreview?.style ?? formState.introStyle) === 'none' ? '처음부터 보기' : '기존 인트로부터 다시 보기'}</button>
+          <button type="button" disabled={!ready} aria-pressed={viewingTop} onClick={playFromTop}>
+            {hasIntro ? '연출 다시 보기' : '처음부터 보기'}
+          </button>
         </div>
       </div>
       <div className={styles.phone}>
@@ -131,7 +133,7 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
           src="/wizard-preview/"
           title={`${getInvitationThemeLabel(theme)} 청첩장 미리보기`}
           tabIndex={0}
-          onLoad={sendPreview}
+          onLoad={() => { if (!ready) sendPreview(); }}
         />
       </div>
       <div className={styles.previewMeta}>
@@ -139,7 +141,7 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
           ? timedOut || frameVersion > 0
             ? <>{timedOut ? '미리보기를 불러오지 못했습니다.' : '미리보기를 다시 준비하고 있습니다.'} <button type="button" onClick={reload}>다시 불러오기</button></>
             : '초대장 미리보기를 준비하고 있습니다.'
-          : introPreview ? `${WEDDING_INTRO_OPTIONS.find(option => option.value === introPreview.style)?.label} 미리보기 · 저장되지 않습니다.` : viewingTop ? '청첩장을 처음부터 보고 있습니다.' : `편집 위치 · ${previewSections[focusedStep].label}`}</p>
+          : viewingTop ? describeWeddingIntro(theme, choice) : `편집 위치 · ${previewSections[focusedStep].label}`}</p>
         <details className={styles.previewHelp}>
           <summary>미리보기 안내</summary>
           <p className={styles.hint}>저장 전 내용이 반영됩니다. {showSampleCover ? '예시 문구와 사진은' : '예시 문구는'} 저장되지 않습니다. 지도는 실제 페이지에서 확인할 수 있고, 미리보기 방명록은 연습용입니다.{onThemeChange ? ' 디자인 선택은 미리보기에만 적용됩니다.' : ''}</p>

@@ -1,6 +1,7 @@
 import type { InvitationThemeKey as RegisteredInvitationThemeKey, WeddingDesignAccess } from '@/lib/invitationThemes';
 import type { EventTypeKey } from '@/lib/eventTypes';
 import type { WeddingIntroStyle } from '@/lib/weddingIntro';
+import type { WeddingIntroSettings } from '@/lib/weddingIntroSettings';
 import type { InvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import type { WeddingCoverSettings } from '@/lib/weddingCover';
 import type { WeddingMapProvider } from '@/lib/weddingMapProviders';
@@ -177,6 +178,8 @@ export interface InvitationPage {
   musicEnabled?: boolean;
   introStyle?: WeddingIntroStyle;
   introPresetId?: InvitationIntroChoice;
+  /** Omitted on legacy pages. Null is the read-only view of an unsupported saved version. */
+  weddingIntro?: WeddingIntroSettings | null;
   musicVolume?: number;
   musicCategoryId?: string;
   musicTrackId?: string;

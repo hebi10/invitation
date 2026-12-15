@@ -12,6 +12,7 @@ import { mergeInvitationPageSeed } from '../src/lib/invitationPagePersistence.ts
 import { buildServerTrustedMobileInvitationPageConfigForSave } from '../src/server/invitationContentSavePolicy.ts';
 import { listEnabledEventTypes } from '../src/lib/eventTypes.ts';
 import type { InvitationIntroChoice } from '../src/lib/invitationIntroCatalog.ts';
+import { createWeddingIntroSettings } from '../src/lib/weddingIntroSettings.ts';
 
 for (const eventType of listEnabledEventTypes()) {
   const steps = getWizardSteps({ eventType, includeSetupSteps: false, includeMusic: false });
@@ -51,37 +52,57 @@ for (const value of ['none', 'intro-01'] as const satisfies readonly InvitationI
     'A missing/unverified future preset must not overwrite a verified saved ID');
   assert.equal(mergeInvitationPageSeed(serverStored, { description: '다른 문구' })?.introPresetId, value);
   const introFact = buildWizardReviewFacts(serverStored, true).find((fact) => fact.label === '첫 화면 연출');
-  assert.equal(introFact?.value, value === 'none' ? '사용 안 함' : '미니멀 라인');
+  assert.equal(introFact?.value, value === 'none' ? '사용 안 함' : '디자인에 맞춤');
 }
 assert.equal(mergeInvitationPageSeed(oldStyle, {})?.introPresetId, undefined,
   'Legacy users must not silently receive a new GIF');
 assert.equal(mergeInvitationPageSeed(oldStyle, { introPresetId: 'intro-unknown' })?.introPresetId, undefined);
 assert.equal(buildWizardReviewFacts(oldStyle, true).find((fact) => fact.label === '첫 화면 연출')?.value,
-  '웨딩 화보형', 'Legacy display remains correct');
+  '디자인에 맞춤', 'Existing opt-in resolves to the new design without showing a legacy picker');
 
 const client = readFileSync('src/app/page-wizard/PageWizardClient.tsx', 'utf8');
 assert.match(client, /case 'intro':/);
-assert.match(client, /IntroCatalogSettings \{\.\.\.sharedProps\} savedValue=\{savedIntroPresetId\}/);
+assert.match(client, /savedValue=\{savedIntroPresetId\}/);
+assert.match(client, /savedWeddingIntro=\{savedWeddingIntro\}/);
 assert.match(client, /setSavedIntroPresetId\(parseInvitationIntroChoice\(config\.introPresetId\)\)/);
 assert.match(client, /setSavedIntroPresetId\(parseInvitationIntroChoice\(nextConfig\.introPresetId\)\)/);
 assert.doesNotMatch(client, /case 'music':[\s\S]{0,140}<IntroSettings/,
   'Do not expose legacy 3-option picker alongside the new GIF selector');
-const shared = readFileSync('src/server/invitationContentSavePolicy.ts', 'utf8');
-assert.match(shared, /requestedConfig\.introPresetId \?\? currentConfig\.introPresetId/);
+const existingIntro = createWeddingIntroSettings();
+existingIntro.byDesign.garden = 'envelope-tap';
+const omitted = buildServerTrustedMobileInvitationPageConfigForSave(oldStyle, { ...oldStyle, weddingIntro: existingIntro });
+assert.deepEqual(omitted.weddingIntro, existingIntro, 'An older app saving another field must retain the PC settings');
 
 Object.assign(globalThis, { React });
 register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
 const { default: IntroCatalogSettings } = await import('../src/app/page-wizard/steps/IntroCatalogSettings.tsx');
 const noop = () => {};
-const markup = renderToStaticMarkup(React.createElement(IntroCatalogSettings, {
-  formState: normalizeFormConfig(oldStyle),
-  previewFormState: normalizeFormConfig(oldStyle),
+const renderIntroEditor = (formState: typeof original) => renderToStaticMarkup(React.createElement(IntroCatalogSettings, {
+  formState: normalizeFormConfig(formState),
+  previewFormState: normalizeFormConfig(formState),
   updateForm: noop,
   savedValue: null,
+  savedWeddingIntro: oldStyle,
+  controls: { theme: 'garden', onThemeChange: noop, onPreview: noop },
 }));
-assert.match(markup, /기존 인트로 설정/);
-assert.match(markup, /웨딩 화보형/);
-assert.match(markup, /GIF 미리보기/);
-assert.doesNotMatch(markup, /checked=""/, 'No implicit preset chosen for legacy customer');
-assert.doesNotMatch(markup, /universal-2s\.gif/, 'SSR lists poster only');
-console.log('INTRO_GIF_02B_PC_OK five event types, optional UI, PC save/reload, Android omission protection, legacy compatibility, SSR');
+const markup = renderIntroEditor(oldStyle);
+assert.match(markup, /디자인에 맞춤/);
+assert.match(markup, /아치 열림 · 2초/);
+assert.match(markup, /적용 중/);
+assert.match(markup, /aria-expanded="false"/);
+assert.doesNotMatch(markup, /GIF|웨딩 화보형|기존 인트로 설정/);
+const unsaved = createWeddingIntroSettings();
+unsaved.byDesign.garden = 'envelope-tap';
+const pending = renderIntroEditor({ ...oldStyle, weddingIntro: unsaved });
+assert.match(pending, /저장 전/);
+assert.match(pending, /봉투 터치 우선 · 최대 3초/);
+assert.match(pending, /아치 열림 · 2초/);
+const disabled = renderIntroEditor({ ...oldStyle, weddingIntro: { ...unsaved, enabled: false } });
+assert.match(disabled, /사용 안 함/);
+assert.doesNotMatch(disabled, /봉투 터치 우선 · 최대 3초/);
+for (const eventType of listEnabledEventTypes().filter(type => type !== 'wedding')) {
+  const other = renderIntroEditor(createInitialWizardConfig(eventType));
+  assert.match(other, /GIF 미리보기/);
+  assert.doesNotMatch(other, /디자인에 맞춤|universal-2s\.gif/);
+}
+console.log('INTRO_PC_OK wedding editor, non-wedding GIFs, PC save/reload, Android omission protection, SSR');

@@ -1,4 +1,5 @@
 import { getAllWeddingPageSeeds } from '@/config/weddingPages';
+import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import { findInvitationMusicTrackById } from '@/lib/musicLibrary';
 import {
   DEFAULT_INVITATION_PRODUCT_TIER,
@@ -517,6 +518,14 @@ const WIZARD_STEP_CONFIGS: Record<WizardStepConfigKey, WizardStepConfigDefinitio
 };
 
 function getWizardStepTemplate(stepKey: WizardStepKey, eventType?: EventTypeKey) {
+  if (stepKey === 'intro' && (eventType ?? DEFAULT_EVENT_TYPE) === 'wedding') {
+    return {
+      ...INTRO_STEP_TEMPLATE,
+      title: '첫 화면 연출',
+      description: '공유한 디자인에 맞춰 청첩장이 열리는 모습을 확인해 보세요.',
+      highlights: ['디자인별 설정', '미리보기', '사용 여부'],
+    };
+  }
   if (eventType === 'birthday') {
     return BIRTHDAY_WIZARD_STEP_TEMPLATE_MAP[stepKey] ?? WIZARD_STEP_TEMPLATE_MAP[stepKey];
   }
@@ -1018,6 +1027,7 @@ export function createInitialWizardConfig(eventType: EventTypeKey = DEFAULT_EVEN
   const nextConfig = normalizeFormConfig(cloneConfig(seed));
 
   nextConfig.eventType = normalizeEventTypeKey(eventType, DEFAULT_EVENT_TYPE);
+  initializeDraftIntro(nextConfig);
   nextConfig.slug = 'new-page';
   nextConfig.displayName = '';
   nextConfig.description = '';

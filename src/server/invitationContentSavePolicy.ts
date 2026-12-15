@@ -29,10 +29,13 @@ export function buildServerTrustedMobileInvitationPageConfigForSave(
     weddingDesignAccess: currentConfig.weddingDesignAccess,
     slug: currentConfig.slug,
     eventType: currentConfig.eventType,
-    // Preserve a PC-saved preset when an older Android client omits this field.
-    ...(requestedConfig.introPresetId !== undefined || currentConfig.introPresetId !== undefined
-      ? { introPresetId: requestedConfig.introPresetId ?? currentConfig.introPresetId }
-      : {}),
+    // Omission is not an edit. Keep explicit invalid values for validation in the transaction.
+    ...(requestedConfig.introPresetId === undefined && currentConfig.introPresetId !== undefined
+      ? { introPresetId: currentConfig.introPresetId } : {}),
+    ...(requestedConfig.introStyle === undefined && currentConfig.introStyle !== undefined
+      ? { introStyle: currentConfig.introStyle } : {}),
+    ...(requestedConfig.weddingIntro === undefined && currentConfig.weddingIntro !== undefined
+      ? { weddingIntro: currentConfig.weddingIntro } : {}),
     pageData: requestedConfig.pageData || currentConfig.pageData
       ? {
           ...requestedConfig.pageData,

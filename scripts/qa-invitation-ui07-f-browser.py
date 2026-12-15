@@ -365,7 +365,10 @@ def full_case(page, theme, width, scenario, row):
 def intro_case(page, theme, style, row):
     main = page.locator(f'main[data-design="{theme}"]')
     main.wait_for(state="visible", timeout=30000)
-    intro = page.locator(f'[data-wedding-intro="{style}"]')
+    kind = "envelope" if style == "envelope-tap" or (style == "auto" and theme == "postcard") else (
+        "type" if style == "type" and theme in ("magazine", "garden", "postcard") else theme
+    )
+    intro = page.locator(f'[data-intro-design="{theme}"][data-opening="{kind}"]')
     intro.wait_for(state="visible", timeout=16000)
     assert intro.get_attribute("role") == "dialog"
     assert intro.get_attribute("aria-modal") == "true"
@@ -376,19 +379,19 @@ def intro_case(page, theme, style, row):
         if point:
             assert page.evaluate("""args => {
               const node = document.elementFromPoint(args.x, args.y);
-              return !!node?.closest('[data-wedding-intro]');
+              return !!node?.closest('[data-intro-design]');
             }""", {"x": point["x"] + 20, "y": point["y"] + 20}), "Intro should cover music button"
 
-    if style == "cinema":
-        photo = intro.locator("[data-intro-photo]")
+    if kind in ("garden", "magazine"):
+        photo = intro.locator("[data-opening-frame] img")
         assert photo.count() == 1
         photo_object = photo.evaluate("(el) => getComputedStyle(el).objectPosition")
         cover_object = page.locator("[data-wedding-cover-photo]").first.evaluate(
             "(el) => getComputedStyle(el).objectPosition"
         )
         assert photo_object == cover_object, ("Intro/cover photo crop drift", theme)
-    if style == "envelope":
-        open_button = intro.get_by_role("button", name="초대장 열기")
+    if style == "envelope-tap":
+        open_button = intro.get_by_role("button", name="봉투를 눌러 열어 주세요")
         assert open_button.is_visible()
         open_button.click()
     else:
@@ -413,7 +416,8 @@ with sync_playwright() as pw:
                   for theme in THEMES for scenario in ("groom", "bride", "empty", "long")]
         cases += [(theme, 390, 844, "text200", "none") for theme in THEMES]
         cases += [(theme, 390, 844, "intro", style)
-                  for theme in THEMES for style in ("light", "cinema", "envelope")]
+                  for theme in THEMES for style in ("type", "auto", "envelope-tap")
+                  if not (theme == "hanji" and style == "auto")]
         limit = int(os.environ.get("INVITATION_UI07F_LIMIT", "0"))
         if limit > 0:
             cases = cases[:limit]
@@ -442,7 +446,7 @@ with sync_playwright() as pw:
                     "qaUI07Map": "coordinates", "qaMusic": "1", "embed": "1",
                 }
                 if intro_style != "none":
-                    query["qaUI07Intro"] = intro_style
+                    query.update({"intro": intro_style, "embed": "0"})
                 response = page.goto(
                     BASE + "/sample-invitation/?" + urlencode(query),
                     wait_until="domcontentloaded", timeout=90000

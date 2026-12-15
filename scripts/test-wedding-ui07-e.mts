@@ -7,7 +7,7 @@ const music = source('src/components/media/BackgroundMusic.tsx');
 const css = source('src/components/media/BackgroundMusic.module.css');
 const wedding = source('src/app/_components/EventInvitationPage.tsx');
 const sample = source('src/app/sample-invitation/SampleInvitation.tsx');
-const introCss = source('src/components/sections/WeddingIntro/WeddingIntro.module.css');
+const introCss = source('src/components/sections/WeddingIntro/WeddingIntroOverlay.module.css');
 const pageCss = source('src/app/_components/public-invitations/wedding/WeddingBase.module.css');
 const qa = source('scripts/qa-invitation-ui07-e.py');
 const workflow = source('.github/workflows/invitation-ui07-e-music-qa.yml');
@@ -48,7 +48,7 @@ assert.match(css, /z-index: 30;/);
 assert.match(introCss, /z-index: 12000;/);
 assert.match(pageCss, /z-index: 1000;/);
 
-assert.match(wedding, /<BackgroundMusic\s+alignToInvitation\s+autoPlay/s);
+assert.match(wedding, /<BackgroundMusic\s+alignToInvitation\s+autoPlay=\{options\.queryScope !== 'experience'\}/s);
 assert.match(sample, /<BackgroundMusic alignToInvitation autoPlay=\{false\} musicUrl=/);
 assert.match(qa, /"error"/);
 assert.match(qa, /"playing"/);

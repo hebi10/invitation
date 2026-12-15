@@ -8,7 +8,8 @@ const sample = read('src/app/sample-invitation/SampleInvitation.tsx');
 const base = read('src/app/_components/public-invitations/wedding/WeddingBase.tsx');
 const music = read('src/components/media/BackgroundMusic.tsx');
 const map = read('src/app/_components/public-invitations/wedding/LocationMap.tsx');
-const intro = read('src/components/sections/WeddingIntro/WeddingIntro.tsx');
+const intro = read('src/components/sections/WeddingIntro/WeddingIntroOverlay.tsx');
+const scene = read('src/components/sections/WeddingIntro/WeddingOpeningScene.tsx');
 const gallery = read('src/components/sections/Gallery/GalleryGridShared.tsx');
 const guestbook = read('src/components/sections/Guestbook/GuestbookThemed.tsx');
 const browser = read('scripts/qa-invitation-ui07-f-browser.py');
@@ -23,16 +24,13 @@ const includesAll = (source: string, names: string[], context: string) => {
 
 includesAll(route, [
   "process.env.NODE_ENV !== 'production' && query.qaUI07 === '1'",
-  "const qaUI07Intro = qaUI07 &&",
-  "query.qaUI07Intro === 'light'",
-  "query.qaUI07Intro === 'cinema'",
-  "query.qaUI07Intro === 'envelope'",
-  'qaUI07Intro={qaUI07Intro}',
-], 'development-only intro route');
+  'isWeddingIntroChoice(query.intro)', 'isWeddingInvitationThemeKey(selection)',
+  'intro={intro}', 'theme={theme}',
+], 'validated sample opening and development-only QA route');
 includesAll(sample, [
-  "type QAUI07Intro = 'none' | 'light' | 'cinema' | 'envelope'",
-  "qaUI07 && qaUI07Intro !== 'none'",
-  '<WeddingIntro', 'connectToCover', 'preview',
+  'resolveWeddingOpening(theme, choice)', '<WeddingIntroOverlay', 'preview',
+  'page={mapState.pageConfig}', 'imageUrl={mapState.mainImageUrl}', 'theme={theme}', 'choice={choice}',
+  '다시 보기',
   "showMap={qaUI07 && qaUI07Map !== 'off'}",
   '<BackgroundMusic alignToInvitation autoPlay={false}',
 ], 'fictional sample and integration fixture');
@@ -49,8 +47,9 @@ includesAll(music, ['data-wedding-music-state', 'aria-pressed={isPlaying}',
   '<WeddingMusicGlyph', 'onRetryLoad?.()', 'controlRef.current?.focus()'], 'music');
 includesAll(map, ['data-map-status={showViewport ? status : undefined}', 'aria-pressed={controlsEnabled}',
   "event.key === 'Escape'", 'WEDDING_MAP_PROVIDER_LABELS', '지도에서 위치 보기'], 'map');
-includesAll(intro, ['data-wedding-intro={style}', 'connectToCover',
-  'data-wedding-cover-photo', 'sessionStorage'], 'intro');
+includesAll(intro, ['data-intro-design={theme}', 'data-opening={scene?.kind}', 'useDialogLayer(',
+  'data-wedding-cover-photo', 'sessionStorage', '건너뛰기'], 'intro');
+includesAll(scene, ['useCoverTransition', 'data-opening-frame', 'objectPosition', 'onClick={onOpen}'], 'intro and cover alignment');
 includesAll(gallery, ['role="dialog"', 'aria-modal="true"',
   '갤러리 크게 보기 닫기', 'triggerRef.current.focus()'], 'gallery');
 includesAll(guestbook, ['isDemo = demoComments !== undefined',
@@ -59,7 +58,7 @@ includesAll(browser, [
   ...WEDDING_INVITATION_THEME_KEYS.map(theme => '"' + theme + '"'),
   'FAKE_KAKAO_SDK', 'FAKE_AUDIO',
   'BEGIN:VCALENDAR', 'guestbook_submissions',
-  '("light", "cinema", "envelope")',
+  'intro_case(', '건너뛰기',
   'UI07F_BROWSER_SUMMARY',
 ], 'browser QA');
 includesAll(android, [

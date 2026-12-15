@@ -5,7 +5,9 @@ import { DEMO_EXPERIENCE_IMAGE_OPTIONS } from '@/config/demoExperienceSeeds';
 import WeddingWizardPreview from './WeddingWizardPreview';
 import WizardCustomerConnection from './WizardCustomerConnection';
 import IntroCatalogSettings from './steps/IntroCatalogSettings';
+import type { SavedWeddingIntro, WeddingIntroControls } from './steps/IntroSettings';
 import { parseInvitationIntroChoice, type InvitationIntroChoice } from '@/lib/invitationIntroCatalog';
+import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import { createWizardMutationGuard } from './wizardImageUploadState';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -186,7 +188,10 @@ export default function PageWizardClient({
 
   const [sourceForm, setFormState] = useState<InvitationPageSeed | null>(null);
   const [storedConfig, setStoredConfig] = useState<InvitationPageSeed | null>(null);
+  const [savedWeddingIntro, setSavedWeddingIntro] = useState<SavedWeddingIntro | null>(null);
   const normalizeStoredConfig = useCallback((config: InvitationPageSeed) => {
+    const { weddingIntro, introPresetId, introStyle } = config;
+    setSavedWeddingIntro((config.eventType ?? 'wedding') === 'wedding' ? { weddingIntro, introPresetId, introStyle } : null);
     setStoredConfig((config.eventType ?? 'wedding') === 'wedding' && config.pageData?.themeOverrides?.simple ? config : null);
     return normalizeFormConfig(config);
   }, []);
@@ -784,6 +789,7 @@ export default function PageWizardClient({
       setStoredConfig(null);
       setFormState(nextConfig);
       setSavedIntroPresetId(null);
+      setSavedWeddingIntro(null);
       setEventType(normalizeEventTypeKey(nextConfig.eventType, DEFAULT_EVENT_TYPE));
       setInteractedStepKeys(new Set());
       setPersistedSlug(null);
@@ -915,15 +921,10 @@ export default function PageWizardClient({
         return current;
       }
 
-      const nextEventType = normalizeEventTypeKey(current.eventType, eventType);
-      if (nextEventType === current.eventType) {
-        return current;
-      }
-
-      return {
-        ...current,
-        eventType,
-      };
+      if (eventType === current.eventType) return current;
+      const next = { ...current, eventType };
+      initializeDraftIntro(next);
+      return next;
     });
   }, [eventType, initialSlug]);
 
@@ -1234,7 +1235,7 @@ export default function PageWizardClient({
     if (slug && !experience) window.history.replaceState(null, '', `/page-wizard/edit?slug=${encodeURIComponent(slug)}`);
   };
 
-  const renderStepContent = (stepKey: WizardStepKey, imageMode: 'photos' | 'sharing' = 'photos'): ReactNode => {
+  const renderStepContent = (stepKey: WizardStepKey, imageMode: 'photos' | 'sharing' = 'photos', controls?: WeddingIntroControls): ReactNode => {
     if (!formState || !previewFormState) {
       return null;
     }
@@ -1466,7 +1467,8 @@ export default function PageWizardClient({
           />
         );
       case 'intro':
-        return <IntroCatalogSettings {...sharedProps} savedValue={savedIntroPresetId} />;
+        return <IntroCatalogSettings {...sharedProps} savedValue={savedIntroPresetId}
+          savedWeddingIntro={savedWeddingIntro} controls={controls} />;
       case 'music':
         return <MusicStep {...sharedProps} musicPreviewState={musicPreviewState} />;
       case 'final':
@@ -1713,7 +1715,8 @@ export default function PageWizardClient({
       busyLabel={isReloading ? '다시 불러오는 중' : uploadingField ? '이미지 업로드 중' : isConnectingCustomer ? '고객 연결 중' : '저장 중'}
       published={published}
       previewStepKey={previewStepKey}
-      renderStepContent={renderStepContent}
+      initialPreviewTheme={defaultTheme}
+      renderStepContent={(stepKey, controls) => renderStepContent(stepKey, 'photos', controls)}
       renderStepPreview={(stepKey) => (
         <PageWizardStepPreview
           stepKey={stepKey}

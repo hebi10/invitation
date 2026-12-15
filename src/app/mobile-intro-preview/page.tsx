@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { isWeddingIntroChoice, isWeddingIntroDesign } from '@/lib/weddingIntroSettings';
 import { normalizeWeddingIntroStyle } from '@/lib/weddingIntro';
 import IntroPreviewClient from './IntroPreviewClient';
 
@@ -10,8 +11,10 @@ export const metadata: Metadata = {
 export default async function MobileIntroPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ style?: string }>;
+  searchParams: Promise<{ style?: string; theme?: string; choice?: string }>;
 }) {
-  const { style } = await searchParams;
-  return <IntroPreviewClient style={normalizeWeddingIntroStyle(style)} />;
+  const { style, theme, choice } = await searchParams;
+  const legacy = normalizeWeddingIntroStyle(style);
+  return <IntroPreviewClient theme={isWeddingIntroDesign(theme) ? theme : 'simple'}
+    choice={isWeddingIntroChoice(choice) ? choice : legacy === 'none' ? 'none' : 'auto'} />;
 }

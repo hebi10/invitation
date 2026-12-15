@@ -421,4 +421,51 @@ for (const save of [repository.saveContentBySlug, clientRepository.saveClientEve
     assert.equal((await repository.findContentBySlug(config.slug))?.config.weddingDesignAccess, access);
   }
 }
+// Both editors must decide against the saved event and the original fields, not normalized defaults.
+const { createWeddingIntroSettings } = load('src/lib/weddingIntroSettings.ts') as typeof import('../src/lib/weddingIntroSettings');
+const opening = createWeddingIntroSettings();
+opening.byDesign.garden = 'envelope-tap';
+const savedFields = () => records.get(contentPath)!.content as InvitationPageSeed;
+const omitted = { ...config, eventType: 'wedding' as const, introStyle: undefined, introPresetId: undefined, weddingIntro: undefined };
+const legacy = { ...omitted, introPresetId: 'intro-12' as const, introStyle: 'cinema' as const };
+const unsupportedIntro = (error: { status?: number; code?: string }) =>
+  error.status === 400 && error.code === 'INTRO_PRESET_EVENT_NOT_ALLOWED';
+for (const save of [service.saveServerInvitationPageConfig, clientService.saveInvitationPageConfig]) {
+  records.set(eventPath, { ...records.get(eventPath), eventType: 'wedding', ownerUid: 'owner' });
+  records.set(contentPath, { version: 17, content: legacy });
+  await save(omitted, { expectedVersion: 17 });
+  assert.equal(savedFields().weddingIntro, undefined);
+  assert.equal(savedFields().introStyle, 'cinema');
+  assert.equal(savedFields().introPresetId, 'intro-12');
+  await assert.rejects(save({ ...omitted, introPresetId: 'intro-02' }, { expectedVersion: 17 }),
+    (error: { status?: number }) => error.status === 409);
+  await assert.rejects(save({ ...omitted, eventType: 'birthday', introPresetId: 'intro-02' }, { expectedVersion: 18 }),
+    unsupportedIntro);
+  await save({ ...legacy, weddingIntro: opening }, { expectedVersion: 18 });
+  await assert.rejects(save({ ...omitted, introPresetId: 'none' }, { expectedVersion: 19 }), unsupportedIntro);
+  await assert.rejects(save({ ...omitted, weddingIntro: { ...opening, version: 2 } }, { expectedVersion: 19 }), unsupportedIntro);
+  await save(omitted, { expectedVersion: 19 });
+  assert.equal(savedFields().weddingIntro?.byDesign.garden, 'envelope-tap');
+  await save({ ...omitted, weddingIntro: createWeddingIntroSettings() }, { expectedVersion: 20 });
+  assert.equal(savedFields().weddingIntro?.byDesign.garden, 'auto');
+
+  const futureOpening = { version: 3, enabled: true, animation: 'future' };
+  records.set(contentPath, { version: 21, content: { ...legacy, weddingIntro: futureOpening } });
+  const futureView = await service.getServerEditableInvitationPageConfig(config.slug);
+  assert.equal(futureView.config.weddingIntro, null);
+  await save(futureView.config, { expectedVersion: 21 });
+  assert.deepEqual(savedFields().weddingIntro, futureOpening);
+  await assert.rejects(save({ ...omitted, weddingIntro: opening }, { expectedVersion: 22 }), unsupportedIntro);
+
+  records.set(eventPath, { ...records.get(eventPath), eventType: 'birthday' });
+  records.set(contentPath, { version: 23, content: { ...omitted, eventType: 'birthday' } });
+  await assert.rejects(save({ ...omitted, weddingIntro: opening }, { expectedVersion: 23 }), unsupportedIntro);
+  await assert.rejects(save({ ...omitted, introPresetId: 'intro-10' }, { expectedVersion: 23 }), unsupportedIntro);
+  await save({ ...omitted, eventType: 'birthday', introPresetId: 'intro-06' }, { expectedVersion: 23 });
+  assert.equal(savedFields().introPresetId, 'intro-06');
+  assert.equal(savedFields().weddingIntro, undefined);
+}
+await assert.rejects(service.saveServerInvitationPageConfig({ ...omitted, weddingIntro: opening },
+  { expectedVersion: 24, customerOwnerUid: 'other-owner' }), (error: { status?: number }) => error.status === 403);
+assert.equal(records.get(contentPath)?.version, 24);
 console.log('invitation content concurrency checks passed');
