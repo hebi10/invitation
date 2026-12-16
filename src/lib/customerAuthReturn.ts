@@ -25,11 +25,13 @@ export function buildConnectReturnTo(slug: string, token: string): string | null
 
 export function buildCustomerAuthPath(
   pathname: '/forgot-password' | '/login',
-  returnTo?: string | null
+  returnTo?: string | null,
+  mobileReturn = false
 ): string {
   const safeReturnTo = validateCustomerReturnTo(returnTo);
+  const path = mobileReturn ? `${pathname}?from=mobile` : pathname;
   // Fragments stay in the browser and are excluded from requests and referrers.
-  return safeReturnTo ? `${pathname}#returnTo=${encodeURIComponent(safeReturnTo)}` : pathname;
+  return safeReturnTo ? `${path}#returnTo=${encodeURIComponent(safeReturnTo)}` : path;
 }
 
 export function readCustomerAuthReturnTo(hash: string): string | null {

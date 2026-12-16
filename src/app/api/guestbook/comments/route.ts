@@ -38,16 +38,12 @@ function normalizeCommentDate(value: unknown) {
   return date ? date.toISOString() : new Date(0).toISOString();
 }
 
-function normalizeText(value: unknown) {
-  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
-}
-
 function validateCommentInput(body: GuestbookCommentRequestBody | null) {
   const pageSlug = normalizeInvitationPageSlugInput(
     typeof body?.pageSlug === 'string' ? body.pageSlug : ''
   );
-  const author = normalizeText(body?.author);
-  const message = normalizeText(body?.message);
+  const author = typeof body?.author === 'string' ? body.author.replace(/\s+/g, ' ').trim() : '';
+  const message = typeof body?.message === 'string' ? body.message.replace(/\r\n?/g, '\n').trim() : '';
 
   if (!pageSlug) {
     return { error: '청첩장 주소를 확인해 주세요.', status: 400 } as const;
@@ -65,7 +61,7 @@ function validateCommentInput(body: GuestbookCommentRequestBody | null) {
     return { error: '메시지는 500자 이하로 입력해 주세요.', status: 400 } as const;
   }
 
-  if (/(.)\1{9,}/u.test(`${author} ${message}`)) {
+  if (/([\s\S])\1{9,}/u.test(`${author} ${message}`)) {
     return { error: '반복 문자가 너무 많습니다.', status: 400 } as const;
   }
 

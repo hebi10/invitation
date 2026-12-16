@@ -8,6 +8,8 @@ import { buildCustomerAuthPath } from '@/lib/customerAuthReturn';
 
 import styles from './FirebaseAuthLoginCard.module.css';
 
+type AuthMode = 'login' | 'register';
+
 interface FirebaseAuthLoginCardProps {
   title: string;
   description: string;
@@ -15,7 +17,8 @@ interface FirebaseAuthLoginCardProps {
   allowSignUp?: boolean;
   compact?: boolean;
   helperText?: string | null;
-  initialMode?: 'login' | 'register';
+  mode?: AuthMode;
+  onModeChange?: (mode: AuthMode) => void;
   hideTitle?: boolean;
   returnTo?: string | null;
   mobileSignup?: boolean;
@@ -28,7 +31,8 @@ export default function FirebaseAuthLoginCard({
   allowSignUp = true,
   compact = false,
   helperText = null,
-  initialMode = 'login',
+  mode: controlledMode,
+  onModeChange,
   hideTitle = false,
   returnTo = null,
   mobileSignup = false,
@@ -41,7 +45,8 @@ export default function FirebaseAuthLoginCard({
     register,
     sendVerificationEmail,
   } = useAdmin();
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [localMode, setLocalMode] = useState<AuthMode>('login');
+  const mode = controlledMode ?? localMode;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState<
@@ -53,8 +58,16 @@ export default function FirebaseAuthLoginCard({
 
   const isRegisterMode = allowSignUp && mode === 'register';
 
+  const changeMode = (nextMode: AuthMode) => {
+    if (mode === nextMode) return;
+    (onModeChange ?? setLocalMode)(nextMode);
+    setErrorMessage('');
+    setNoticeMessage('');
+    setCanResendVerification(false);
+  };
+
   useEffect(() => {
-    if (!isRegisterMode || !authUser || authUser.emailVerified) {
+    if ((!isRegisterMode && !mobileSignup) || !authUser || authUser.emailVerified) {
       return;
     }
 
@@ -188,24 +201,16 @@ export default function FirebaseAuthLoginCard({
           <button
             type="button"
             className={`${styles.modeButton} ${mode === 'login' ? styles.modeButtonActive : ''}`}
-            onClick={() => {
-              setMode('login');
-              setErrorMessage('');
-              setNoticeMessage('');
-              setCanResendVerification(false);
-            }}
+            onClick={() => changeMode('login')}
+            disabled={loading !== null}
           >
             로그인
           </button>
           <button
             type="button"
             className={`${styles.modeButton} ${mode === 'register' ? styles.modeButtonActive : ''}`}
-            onClick={() => {
-              setMode('register');
-              setErrorMessage('');
-              setNoticeMessage('');
-              setCanResendVerification(false);
-            }}
+            onClick={() => changeMode('register')}
+            disabled={loading !== null}
           >
             회원가입
           </button>
@@ -272,7 +277,11 @@ export default function FirebaseAuthLoginCard({
         </button>
       </form>
 
-      {!isRegisterMode ? <Link className={styles.helper} href={buildCustomerAuthPath('/forgot-password', returnTo)}>비밀번호를 잊으셨나요?</Link> : null}
+      {!isRegisterMode ? (
+        <Link className={styles.helper} href={buildCustomerAuthPath('/forgot-password', returnTo, mobileSignup)}>
+          비밀번호를 잊으셨나요?
+        </Link>
+      ) : null}
 
       {mobileSignup ? null : (
         <>

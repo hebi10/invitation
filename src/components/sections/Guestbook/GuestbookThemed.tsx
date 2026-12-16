@@ -158,6 +158,7 @@ export default function GuestbookThemed({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
 
     if (!name.trim() || !message.trim()) {
       showStatus('이름과 메시지를 입력해 주세요.', 'error');
@@ -318,6 +319,7 @@ export default function GuestbookThemed({
               placeholder="이름"
               value={name}
               onChange={(event) => setName(event.target.value)}
+              disabled={isSubmitting}
               maxLength={20}
               required
             />
@@ -338,6 +340,7 @@ export default function GuestbookThemed({
               placeholder="축하 메시지를 남겨 주세요."
               value={message}
               onChange={(event) => setMessage(event.target.value)}
+              disabled={isSubmitting}
               maxLength={500}
               rows={4}
               required
@@ -429,19 +432,20 @@ export default function GuestbookThemed({
   );
 
   const renderCommentContent = (comment: Comment) => {
+    const messageContent = (
+      <p className={styles.commentMessage} style={{ whiteSpace: 'pre-wrap' }}>{comment.message}</p>
+    );
     const body = hasClass(styles, 'commentContent') ? (
       <div className={styles.commentContent}>
         {hasClass(styles, 'commentQuote') ? (
           <span className={styles.commentQuote}>"</span>
         ) : null}
-        <p className={styles.commentMessage}>{comment.message}</p>
+        {messageContent}
         {hasClass(styles, 'commentQuote') ? (
           <span className={styles.commentQuote}>"</span>
         ) : null}
       </div>
-    ) : (
-      <p className={styles.commentMessage}>{comment.message}</p>
-    );
+    ) : messageContent;
 
     const header = (
       <div className={styles.commentHeader}>
