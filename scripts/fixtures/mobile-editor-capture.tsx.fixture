@@ -60,7 +60,7 @@ export default function DesignCheck() {
         disabled={step === 0} onPress={() => setStep(Math.max(0, step - 1))}>이전</ActionButton>
       <ActionButton style={manageStyles.actionHalfButton}
         onPress={() => setStep(Math.min(EDITOR_STEPS.length - 1, step + 1))}>
-        {isLastStep ? '저장 완료' : '저장 후 다음'}
+        {isLastStep ? '저장 완료' : '다음'}
       </ActionButton>
     </View>}
     footer={<>
@@ -69,7 +69,7 @@ export default function DesignCheck() {
           disabled={step === 0} onPress={() => setStep(Math.max(0, step - 1))}>이전</ActionButton>
         <ActionButton style={manageStyles.actionHalfButton}
           onPress={() => setStep(Math.min(EDITOR_STEPS.length - 1, step + 1))}>
-          {isLastStep ? form.published ? '저장 후 공개' : '저장 완료' : '저장 후 다음'}
+          {isLastStep ? form.published ? '저장 후 공개' : '저장 완료' : '다음'}
         </ActionButton>
       </View>
       <AppText variant="caption" color={palette.textMuted}>내용 저장은 현재 공개 상태를 유지합니다.</AppText>

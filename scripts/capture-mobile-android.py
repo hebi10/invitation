@@ -345,7 +345,7 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '5,000원 결제하기')
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
-                    audit_visible_action(name, screen_tree, '저장 후 다음')
+                    audit_visible_action(name, screen_tree, '다음')
                 elif label == 'renew':
                     audit_visible_action(name, screen_tree, '이전 결제 이어서 처리')
                 if label in {'editor', 'checkout', 'preview', 'renew'}:
@@ -487,8 +487,9 @@ def main():
                 raise RuntimeError('editor-family-filled: 저장된 혼주 이름을 펼쳐진 입력창에서 확인하지 못했습니다.')
             keyboard_tree = wait_screen(
                 'editor-keyboard-ready', 'design-check-keyboard',
-                ['청첩장 편집', '키보드 확인 입력', '저장 후 다음'],
+                ['청첩장 편집', '키보드 확인 입력', '다음'],
             )
+            audit_visible_action('editor-keyboard-ready', keyboard_tree, '다음')
             keyboard_input = next(
                 (node for node in keyboard_tree.iter('node')
                  if node.get('class') == 'android.widget.EditText'

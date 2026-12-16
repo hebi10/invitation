@@ -347,7 +347,9 @@ export default function ManageScreen() {
   const displayPeriod = dashboard?.displayPeriod ?? pageSummary?.displayPeriod;
   const schedule = getWeddingSchedulePreview(invitationForm.form, displayPeriod);
   const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
-  const finalSaveLabel = getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published);
+  const stepActionLabel = invitationForm.isLastEditorStep
+    ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published)
+    : '다음';
 
   const {
     extensionModalVisible,
@@ -857,7 +859,7 @@ export default function ManageScreen() {
             onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
               ? {} : { close: false, advance: true, applyPublicationChange: false })}
           >
-            {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
+            {stepActionLabel}
           </ActionButton>
         </View>}
         confirmation={recovery.checking ? <AppText>기기의 임시본을 확인하고 있습니다.</AppText> :
@@ -906,7 +908,7 @@ export default function ManageScreen() {
               onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
                 ? {} : { close: false, advance: true, applyPublicationChange: false })}
             >
-              {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
+              {stepActionLabel}
             </ActionButton>
           </View>
           <AppText variant="caption" color={palette.textMuted}>
