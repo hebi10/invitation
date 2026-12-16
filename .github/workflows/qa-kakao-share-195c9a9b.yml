@@ -1,0 +1,140 @@
+name: Isolated mobile share browser check
+on:
+  push:
+    branches: ['qa/kakao-share-195c9a9b']
+    paths: ['.github/workflows/qa-kakao-share-195c9a9b.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/qa/kakao-share-195c9a9b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare isolated Chromium
+        run: |
+          git diff --exit-code 195c9a9b3caa858d6dcb2a2e86331ccb11ebdc92 -- src next.config.ts
+          npm ci
+          python -m pip install --disable-pip-version-check playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Supply fictional invitation in this runner only
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          target = Path('src/app/mobile-share/[slug]/[theme]/page.tsx')
+          page = target.read_text()
+          query = next(l for l in page.splitlines() if 'const page = await getServerInvitationPageBySlug(' in l)
+          stub = """  const { sampleWeddingPage: s } = await import('@/config/homeWeddingSample');
+            const page = {...s, slug, features: {...s.features, shareMode: 'card' as const},
+              metadata: {...s.metadata, title: '이서준 ♥ 김하은 결혼식에 초대합니다', description: '소중한 분들과 함께하고 싶은 날입니다. 저희의 새로운 시작을 축복해 주세요.',
+              images: {...s.metadata.images, kakaoCard: '/images/home-wedding/archway.webp'}}};"""
+          target.write_text(page.replace(query, stub))
+          PY
+          git show 56a137a810bbfb501ab4208b1f2d6f7d3f74995e:next.config.ts > "$RUNNER_TEMP/before.ts"
+          NODE_ENV=production node - <<'NODE'
+          const ts=require('typescript'), fs=require('node:fs'), vm=require('node:vm');
+          (async()=>{const rules=[];for (const file of [process.env.RUNNER_TEMP+'/before.ts','next.config.ts']) {
+            const mod={}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022}}).outputText, {exports:mod,process});
+            const headers=(await mod.default.headers()).find(r=>r.source==='/:path*').headers;
+            const policy=headers.find(x=>x.key==='Content-Security-Policy').value;
+            rules.push(policy.split('; ').find(x=>x.startsWith('connect-src ')));
+          }fs.writeFileSync(process.env.RUNNER_TEMP+'/connect.json',JSON.stringify(rules))})()
+          NODE
+      - name: Observe mobile SDK validation locally with no recipients or Kakao API traffic
+        env:
+          NEXT_PUBLIC_USE_FIREBASE: 'false'
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+        run: |
+          export NEXT_PUBLIC_KAKAO_JAVASCRIPT_KEY="$(openssl rand -hex 16)"
+          nohup ./node_modules/.bin/next dev --hostname 127.0.0.1 > "$RUNNER_TEMP/next.log" 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          from urllib.parse import urlparse, parse_qs
+          from urllib.request import urlopen
+          import os, time, hashlib, base64, json, re
+          base='http://127.0.0.1:3000'
+          target=base+'/mobile-share/fixture-share/postcard/'
+          out=Path('evidence')
+          out.mkdir(exist_ok=True)
+          before,after=json.loads(Path(os.environ['RUNNER_TEMP'],'connect.json').read_text())
+          sdk=Path('src/app/_components/WeddingKakaoShareButton.tsx').read_text()
+          cdn=re.search("https://t1.kakaocdn.net/kakao_js_sdk/[^']+",sdk)[0]
+          raw=urlopen(cdn,timeout=20).read()
+          assert 'sha384-'+base64.b64encode(hashlib.sha384(raw).digest()).decode() in sdk
+          for n in range(45):
+              try:
+                  if urlopen(target,timeout=30).status==200: break
+              except Exception as e:
+                  if n%6==1: print('warmup',type(e).__name__,getattr(e,'code',0),flush=True)
+                  time.sleep(2)
+          else: raise Exception('fixture not ready')
+          endpoint='/v2/api/kakaolink/talk/template/default'
+          result=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch()
+              for width,policy,kind in [(390,before,'before'),(390,after,'after'),(320,after,'after'),(430,after,'after'),(1024,after,'after')]:
+                  context=browser.new_context(viewport=dict(width=width,height=844),device_scale_factor=1.5,locale='ko-KR',is_mobile=True,has_touch=True,user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36')
+                  page=context.new_page()
+                  calls=[]
+                  blocked=[]
+                  def intercept(route):
+                      req=route.request
+                      url=urlparse(req.url)
+                      if req.url==cdn:
+                          return route.fulfill(status=200,body=raw,content_type='application/javascript',headers={'Access-Control-Allow-Origin':'*'})
+                      if url.hostname=='127.0.0.1':
+                          if req.resource_type=='document':
+                              response=route.fetch()
+                              return route.fulfill(response=response,headers={**response.headers,'content-security-policy':policy})
+                          return route.continue_()
+                      if url.hostname=='kapi.kakao.com':
+                          if req.method=='GET':
+                              q=parse_qs(url.query)
+                              obj=json.loads(q['template_object'][0]) if 'template_object' in q else {}
+                              calls.append({'path':url.path,'type':obj.get('object_type'),'link':obj.get('content',{}).get('link',{}).get('web_url'),'bytes':len(req.url.encode())})
+                          if req.method=='OPTIONS':
+                              return route.fulfill(status=200,headers={'Access-Control-Allow-Headers':'*','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET'})
+                          return route.abort()
+                      if url.hostname=='sharer.kakao.com':
+                          return route.fulfill(status=200,body='Intercepted without sending')
+                      route.abort()
+                  context.route('**/*',intercept)
+                  page.on('console',lambda msg: blocked.append('blocked') if 'kapi.kakao.com' in msg.text and ('Content Security Policy' in msg.text or 'connect-src' in msg.text) and 'report-only' not in msg.text.lower() else None)
+                  page.goto(target,wait_until='domcontentloaded',timeout=75000)
+                  page.add_style_tag(content='nextjs-portal{display:none!important}')
+                  page.wait_for_function('window.Kakao && Kakao.isInitialized()')
+                  page.evaluate('document.fonts.ready')
+                  page.locator('section img').first.evaluate('async el=>await el.decode()')
+                  pos=page.evaluate("""()=>[...document.querySelectorAll("main, main section,main img,main button,main h2,main section p")].map(el=>{const b=el.getBoundingClientRect();return [el.tagName,b.left,innerWidth-b.right,el.scrollWidth-el.clientWidth]})""")
+                  assert len(pos)>=6 and all(min(row[1:3])>=-1 and abs(row[1]-row[2])<=2 and row[3]<2 for row in pos),pos
+                  if kind=='after':
+                      page.screenshot(path=out/f'share-{width}.png',full_page=True)
+                  if width==390:
+                      page.get_by_role('button',name='카카오톡 공유하기').click(timeout=8000,no_wait_after=True)
+                      page.wait_for_timeout(2000)
+                      print(kind,'intercepted GET',calls,'CSP events',len(blocked),flush=True)
+                      if kind=='before':
+                          assert not calls and blocked, 'expected enforced CSP to block SDK'
+                      else:
+                          assert len(calls)==1 and calls[0]['path']==endpoint and calls[0]['type']=='feed' and calls[0]['link']==base+'/fixture-share/postcard',calls
+                  result.append(dict(kind=kind,width=width,geometry=pos,calls=calls,blocked=len(blocked)))
+                  context.close()
+              browser.close()
+          (out/'qa.json').write_text(json.dumps(result))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-share-check
+          path: evidence/
+          retention-days: 7
