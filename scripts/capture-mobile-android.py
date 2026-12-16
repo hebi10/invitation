@@ -46,7 +46,7 @@ APK_SIZE = 195851103
 APK_SHA256 = '6368eec8973ebb011c6f4f9d32afebe3fc64dd3125f2c0b529767e88dccf64ab'
 PACKAGE = 'host.exp.exponent'
 PORT = 8092
-TOOLS_BUTTON_DISABLED = False
+TOOLS_BUTTON_PENDING = False
 VERIFIED = {'environment': 'Android API 35 / Expo Go 55.0.7',
             'uses_live_account': False, 'api_fixture': 'loopback music-library connectivity and static intro poster',
             'captures': [], 'status': 'running'}
@@ -198,15 +198,38 @@ def dismiss_emulator_quickstep_anr(tree):
 
 
 def dismiss_expo_dialog(tree):
-    global TOOLS_BUTTON_DISABLED
-    # Expo Go의 부유 도구 버튼을 실제 설정에서 숨긴다.
-    if not TOOLS_BUTTON_DISABLED:
-        for parent in tree.iter('node'):
-            children = list(parent)
-            if any(child.get('text') == 'Tools button' for child in children):
-                if children and tap(children[-1]):
-                    TOOLS_BUTTON_DISABLED = True
+    global TOOLS_BUTTON_PENDING
+    nodes = [node for node in tree.iter('node') if node.get('package') == PACKAGE]
+    texts = {node.get('text', '') for node in nodes}
+    # 좁은 화면에서는 메뉴 하단의 스위치와 닫기 문구가 보이지 않을 수 있다.
+    if (any(text.startswith('SDK version:') for text in texts)
+            and ({'Reload', 'Go home', 'Toggle performance monitor'} <= texts
+                 or 'Tools button' in texts)):
+        if TOOLS_BUTTON_PENDING:
+            # 실제로 부유 버튼을 눌러 연 경우에만 스위치를 끈다.
+            switch = next((node for node in nodes if node.get('text') == 'Tools button'), None)
+            if switch is not None and tap(switch):
+                TOOLS_BUTTON_PENDING = False
+                return True
+            scroll = next((node for node in nodes if node.get('scrollable') == 'true'), None)
+            if scroll is not None:
+                bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', scroll.get('bounds', ''))
+                if bounds:
+                    left, top, right, bottom = map(int, bounds.groups())
+                    x, inset = str((left + right) // 2), (bottom - top) // 6
+                    adb('shell', 'input', 'swipe', x, str(bottom - inset), x, str(top + inset), '350')
                     return True
+        # Expo Go 55의 닫기 버튼은 접근성 문구가 없고 SDK 표기와 같은 헤더에 있다.
+        for parent in nodes:
+            if not any(child.get('text', '').startswith('SDK version:') for child in parent):
+                continue
+            buttons = [child for child in parent
+                       if child.get('clickable') == 'true' and child.get('enabled') == 'true'
+                       and child.find("node[@class='android.widget.Button']") is not None]
+            if len(buttons) == 1 and tap(buttons[0]):
+                return True
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        return True
     # 새 Expo Go 설치의 영문 온보딩과 Android 권한/링크 확인만 처리한다.
     labels = {'continue', 'get started', 'continue without signing in', 'got it',
               'allow', 'while using the app', 'only this time', 'open', 'just once',
@@ -221,6 +244,7 @@ def dismiss_expo_dialog(tree):
 
 
 def wait_screen(name, path, expected, timeout=180, launch=True):
+    global TOOLS_BUTTON_PENDING
     deadline = time.monotonic() + timeout
     last_xml = ''
     retries = 0
@@ -239,6 +263,7 @@ def wait_screen(name, path, expected, timeout=180, launch=True):
                                    if node.get('package') == PACKAGE
                                    and node.get('content-desc') == 'Tools'), None)
             if floating_tools is not None and tap(floating_tools):
+                TOOLS_BUTTON_PENDING = True
                 time.sleep(1)
                 continue
             if dismiss_emulator_quickstep_anr(tree):
