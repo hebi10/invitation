@@ -1,3 +1,5 @@
+import { isRunningInExpoGo } from 'expo';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -23,19 +25,6 @@ const UPDATE_GUIDE_ITEMS = [
   '새 기능이 보이지 않거나 오류가 계속되면 앱을 완전히 종료한 뒤 최신 버전으로 다시 실행해 주세요.',
 ] as const;
 
-function normalizeVersionLabel(value: unknown) {
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return String(value);
-  }
-
-  return null;
-}
-
 export default function SettingsScreen() {
   const { showToast } = useAppFeedback();
   const {
@@ -54,12 +43,13 @@ export default function SettingsScreen() {
     });
   };
 
+  // Expo Go reports its own native version and build number.
+  const inExpoGo = isRunningInExpoGo();
   const appVersion =
-    normalizeVersionLabel(Constants.expoConfig?.version) ||
-    normalizeVersionLabel(Constants.nativeAppVersion) ||
+    (!inExpoGo && Application.nativeApplicationVersion?.trim()) ||
+    Constants.expoConfig?.version?.trim() ||
     '확인 불가';
-  const buildVersion =
-    normalizeVersionLabel(Constants.nativeBuildVersion) || '개발 빌드';
+  const buildVersion = inExpoGo ? 'Expo Go' : Application.nativeBuildVersion?.trim() || '확인 불가';
 
   const themeLabel = themePreference === 'system'
     ? '시스템 설정에 맞춰 적용'
