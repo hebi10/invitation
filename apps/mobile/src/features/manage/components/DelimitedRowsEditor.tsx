@@ -4,10 +4,11 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { TextField } from '../../../components/TextField';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
+import type { MobileInvitationGuideItem } from '../../../types/mobileInvitation';
 import { appendEditorRow, readEditorRows, removeEditorRow, updateEditorCell } from '../editorDelimitedRows';
 
 export type EditorRowError = {
-  field: 'groomAccountsText' | 'brideAccountsText' | 'venueGuideText' | 'wreathGuideText';
+  field: 'groomAccountsText' | 'brideAccountsText' | 'venueGuide' | 'wreathGuide';
   row: number;
   column: number;
 };
@@ -20,18 +21,49 @@ export function useRowsDisclosure(hasEntries: boolean, error?: EditorRowError) {
   return { expanded, onExpandedChange };
 }
 
-type DelimitedRowsEditorProps = {
+type RowLabels = {
   label: string;
-  value: string;
-  fields: readonly string[];
   examples?: readonly string[];
   error?: EditorRowError;
+};
+
+type DelimitedRowsEditorProps = RowLabels & {
+  value: string;
+  fields: readonly string[];
   onChange: (value: string) => void;
 };
 
-export function DelimitedRowsEditor({ label, value, fields, examples, error, onChange }: DelimitedRowsEditorProps) {
+export function DelimitedRowsEditor({ value, fields, onChange, ...labels }: DelimitedRowsEditorProps) {
+  return <RowsEditor {...labels} fields={fields} rows={readEditorRows(value, fields.length)}
+    onCellChange={(row, column, next) => onChange(updateEditorCell(value, row, column, next, fields.length))}
+    onRemove={row => onChange(removeEditorRow(value, row))}
+    onAdd={() => onChange(appendEditorRow(value, fields.length))} />;
+}
+
+type GuideRowsEditorProps = RowLabels & {
+  value: MobileInvitationGuideItem[];
+  onChange: (items: MobileInvitationGuideItem[]) => void;
+};
+
+export function GuideRowsEditor({ value, onChange, ...labels }: GuideRowsEditorProps) {
+  return <RowsEditor {...labels} fields={['제목', '내용']} rows={readEditorRows(value, 2)} multilineColumn={1}
+    onCellChange={(row, column, next) => onChange(value.map((item, index) =>
+      index === row ? { ...item, [column === 0 ? 'title' : 'content']: next } : item))}
+    onRemove={row => onChange(value.filter((_, index) => index !== row))}
+    onAdd={() => onChange([...value, { title: '', content: '' }])} />;
+}
+
+type RowsEditorProps = RowLabels & {
+  rows: string[][];
+  fields: readonly string[];
+  multilineColumn?: number;
+  onCellChange: (row: number, column: number, text: string) => void;
+  onRemove: (row: number) => void;
+  onAdd: () => void;
+};
+
+function RowsEditor({ label, rows, fields, examples, error, multilineColumn, onCellChange, onRemove, onAdd }: RowsEditorProps) {
   const { palette } = useVisualPreferences();
-  const rows = readEditorRows(value, fields.length);
   const invalidInput = useRef<TextInput>(null);
   useEffect(() => {
     if (!error) return;
@@ -51,19 +83,20 @@ export function DelimitedRowsEditor({ label, value, fields, examples, error, onC
               label={field}
               accessibilityLabel={`${label} ${row + 1}번째 ${field}`}
               value={cells[column]}
+              multiline={column === multilineColumn}
               placeholder={examples?.[column]}
               autoCorrect={false}
               keyboardType={field === '계좌번호' ? 'number-pad' : 'default'}
               inputRef={error?.row === row && error.column === column ? invalidInput : undefined}
               errorText={error?.row === row && !cells[column].trim() ? `${field} 입력이 필요합니다.` : undefined}
-              onChangeText={next => onChange(updateEditorCell(value, row, column, next, fields.length))}
+              onChangeText={next => onCellChange(row, column, next)}
             />
           ))}
-          <ActionButton variant="secondary" onPress={() => onChange(removeEditorRow(value, row))}
+          <ActionButton variant="secondary" onPress={() => onRemove(row)}
             accessibilityLabel={`${label} ${row + 1}번째 항목 삭제`}>이 항목 삭제</ActionButton>
         </View>
       ))}
-      {rows.length < 3 ? <ActionButton variant="secondary" onPress={() => onChange(appendEditorRow(value, fields.length))}>
+      {rows.length < 3 ? <ActionButton variant="secondary" onPress={onAdd}>
         {label} 추가
       </ActionButton> : null}
     </View>

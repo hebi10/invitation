@@ -873,7 +873,9 @@ export default function ManageScreen() {
               invitationForm.setForm(recovery.draft.form);
               invitationForm.setEditorStepIndex(recovery.draft.step);
               recovery.choose(true);
-              setNotice('기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
+              setNotice(recovery.draft.needsGuideReview
+                ? '이전 임시본의 안내 원문을 불러왔습니다. 오시는 길에서 제목과 내용을 확인해 주세요.'
+                : '기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
             }}>이어서 작성</ActionButton>
             <ActionButton fullWidth variant="secondary" onPress={() => recovery.choose(false)}>임시본 버리고 저장본 열기</ActionButton>
           </View> : confirmDiscard ? <View style={{ gap: 8 }}>

@@ -102,7 +102,7 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   const attemptedVersions: number[] = [];
   const form = { published: false, displayName: 'Original title', greetingMessage: 'Original greeting', groom: { name: 'Groom A' }, bride: { name: 'Bride A' }, galleryImages: [],
     galleryImageThumbnailUrls: [], coverImageThumbnailUrl: '', coverImageUrl: '', kakaoMarkerTitle: '', venue: '', ceremonyAddress: '',
-    groomAccountsText: '', brideAccountsText: '', venueGuideText: '', wreathGuideText: '' };
+    groomAccountsText: '', brideAccountsText: '', venueGuide: [], wreathGuide: [] };
   const formExports: Record<string, unknown> = {};
   const formSource = ts.transpileModule(readFileSync('apps/mobile/src/features/manage/hooks/useInvitationForm.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -135,7 +135,8 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
       openEditorModal: () => Promise<void>; editorModalVisible: boolean; persistForm: (options: object) => Promise<boolean>;
       setPublished: (value: boolean) => void; isFormDirty: boolean; isContentDirty: boolean;
       savedPublished: boolean; saveFailed: boolean; form: typeof form; hasSaveConflict: boolean;
-      updateField: (field: string, value: string) => void;
+      updateField: (field: string, value: string | { title: string; content: string }[]) => void;
+      rowError?: { field: string; row: number; column: number };
       reviewSaveConflict: () => Promise<void>; applySaveConflict: () => void;
     })({
       dashboard, pendingManageOnboarding: null, dashboardLoading: false, clearAuthError() {}, clearPendingManageOnboarding() {},
@@ -155,7 +156,13 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   assert.equal(renderForm().editorModalVisible, false, 'Viewing an invitation cannot grant edit access.');
   dashboard = { ...dashboard, permissions: { canEditInvitation: true } };
   await renderForm().openEditorModal();
-  renderForm();
+  renderForm().updateField('wreathGuide', [{ title: '', content: '확인이 필요한 임시본' }]);
+  assert.equal(await renderForm().persistForm({}), false);
+  assert.equal(attemptedVersions.length, 0, 'An incomplete guide must not overwrite saved content.');
+  assert.equal(renderForm().rowError?.field, 'wreathGuide');
+  assert.equal(renderForm().rowError?.column, 0);
+  renderForm().updateField('wreathGuide', [{ title: '접수', content: '1층\n안내 데스크 | 로비' }]);
+  assert.equal(renderForm().rowError, undefined);
   dashboard = { ...dashboard, page: { slug: 'page-a', published: false, version: 8, config: pageConfig } };
   assert.equal(await renderForm().persistForm({}), false);
   assert.deepEqual(attemptedVersions, [7], 'A background dashboard refresh must not replace the version of the open draft.');

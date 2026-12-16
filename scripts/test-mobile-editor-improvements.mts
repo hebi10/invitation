@@ -46,6 +46,32 @@ assert.equal(restoreEditorDraft(payload, ready, 31, 9 * 86400000), null);
 assert.equal(restoreEditorDraft('bad json', ready, 31), null);
 assert.equal(encodeEditorDraft(ready, { ...ready, published: true }, 31, 0), null);
 assert.equal(restoreEditorDraft(payload.replace('greetingMessage','published'), ready, 31, 5100), null);
+const guideDraft = {
+  ...ready,
+  venueGuide: [{ title: '주차 | 안내', content: '지하 1층\n\n입구 | 출구' }, { title: '버스', content: '1번' }],
+  wreathGuide: [{ title: '화환', content: '지정 장소에만\r\n부탁드립니다.' }],
+};
+const guidePayload = encodeEditorDraft(ready, guideDraft, 31, 2, 5000)!;
+assert.deepEqual(restoreEditorDraft(guidePayload, ready, 31, 5100)?.form, guideDraft);
+const oldDraft = (fields: object) => JSON.stringify({ schema: 1, version: 31, step: 2, savedAt: 5000, fields });
+const legacy = restoreEditorDraft(oldDraft({
+  venueGuideText: '주차|지하 1층\n\n입구는 동쪽\n버스|1번 | 2번', wreathGuideText: '화환|1층\n안내 데스크',
+  greetingMessage: '다른 수정도 유지',
+}), ready, 31, 5100)!;
+assert.deepEqual(legacy.form.venueGuide, [{ title: '주차', content: '지하 1층\n\n입구는 동쪽' }, { title: '버스', content: '1번 | 2번' }]);
+assert.deepEqual(legacy.form.wreathGuide, [{ title: '화환', content: '1층\n안내 데스크' }]);
+assert.equal(legacy.form.greetingMessage, '다른 수정도 유지');
+assert.equal(legacy.needsGuideReview, false);
+const originalGuides = [{ title: '안내', content: '첫 줄\n입구 | 출구\n마지막 줄' }];
+const unchanged = restoreEditorDraft(oldDraft({ venueGuideText: '안내|' + originalGuides[0].content }),
+  { ...ready, venueGuide: originalGuides }, 31, 5100)!;
+assert.deepEqual(unchanged.form.venueGuide, originalGuides);
+const unclear = '화환|접수\n지정 장소|\n시간 준수|\n감사합니다.|';
+const review = restoreEditorDraft(oldDraft({ wreathGuideText: unclear }), ready, 31, 5100)!;
+assert.equal(review.needsGuideReview, true);
+assert.deepEqual(review.form.wreathGuide, [{ title: '', content: unclear }], '구분이 모호한 과거 임시본은 원문을 남깁니다.');
+assert.equal(restoreEditorDraft(oldDraft({ venueGuide: [{ title: '주차', content: 1 }] }), ready, 31, 5100), null);
+assert.equal(restoreEditorDraft(oldDraft({ wreathGuideText: '배송|1층', wreathGuide: [] }), ready, 31, 5100), null);
 const first = { ...ready, coverImageUrl: 'photo1', weddingIntro: createWeddingIntroSettings() };
 const local = { ...first, photoLayout: { cover: { byDesign: { magazine: CENTER_CROP } } } };
 const server = { ...first, photoLayout: { cover: { byDesign: { simple: CENTER_CROP } } } };

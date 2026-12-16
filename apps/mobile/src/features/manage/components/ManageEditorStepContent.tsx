@@ -10,7 +10,7 @@ import type {
   ManageFormState,
   ManageGalleryPreviewItem,
   ManageParentState,
-  ManageStringFieldKey,
+  ManageFieldUpdater,
   MusicDropdownPanel,
 } from '../shared';
 import { BasicEditorStep } from './steps/BasicEditorStep';
@@ -53,7 +53,7 @@ type ManageEditorStepContentProps = {
   uploadingImageKind: EditableImageAssetKind | null;
   uploadProgress: ImageUploadProgressState | null;
   isSearchingAddress: boolean;
-  onUpdateField: (field: ManageStringFieldKey, value: string) => void;
+  onUpdateField: ManageFieldUpdater;
   onSetMapProviders: (providers: ManageFormState['mapProviders']) => void;
   onUpdatePersonField: (
     role: 'groom' | 'bride',

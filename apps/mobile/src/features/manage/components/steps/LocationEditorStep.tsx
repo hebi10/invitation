@@ -11,9 +11,9 @@ import {
   MOBILE_MAP_PROVIDERS,
   MOBILE_MAP_PROVIDER_LABELS,
   type ManageFormState,
-  type ManageStringFieldKey,
+  type ManageFieldUpdater,
 } from '../../shared';
-import { DelimitedRowsEditor, useRowsDisclosure, type EditorRowError } from '../DelimitedRowsEditor';
+import { GuideRowsEditor, useRowsDisclosure, type EditorRowError } from '../DelimitedRowsEditor';
 
 type LocationEditorStepProps = {
   form: ManageFormState;
@@ -21,7 +21,7 @@ type LocationEditorStepProps = {
   mapPreviewUrl: string;
   mapLatitude: number | null;
   mapLongitude: number | null;
-  onUpdateField: (field: ManageStringFieldKey, value: string) => void;
+  onUpdateField: ManageFieldUpdater;
   onSetMapProviders: (providers: ManageFormState['mapProviders']) => void;
   onSearchAddress: () => void | Promise<void>;
   onOpenMapUrl: () => void | Promise<void>;
@@ -45,8 +45,8 @@ export function LocationEditorStep({
   const address = form.ceremonyAddress.trim();
   const hasPin = hasValidCoordinates(mapLatitude, mapLongitude);
   const guides = useRowsDisclosure(
-    Boolean(form.venueGuideText.trim() || form.wreathGuideText.trim()),
-    rowError?.field === 'venueGuideText' || rowError?.field === 'wreathGuideText' ? rowError : undefined
+    Boolean(form.venueGuide.length || form.wreathGuide.length),
+    rowError?.field === 'venueGuide' || rowError?.field === 'wreathGuide' ? rowError : undefined
   );
 
   return (
@@ -165,14 +165,14 @@ export function LocationEditorStep({
         description="지하철, 버스, 주차 안내를 각각 추가할 수 있습니다."
         {...guides}
       >
-        <DelimitedRowsEditor label="교통 안내" fields={['제목', '내용']}
+        <GuideRowsEditor label="교통 안내"
           examples={['예: 주차', '예: 지하 주차장 2시간 무료']}
-          error={rowError?.field === 'venueGuideText' ? rowError : undefined}
-          value={form.venueGuideText} onChange={value => onUpdateField('venueGuideText', value)} />
-        <DelimitedRowsEditor label="화환 안내" fields={['제목', '내용']}
+          error={rowError?.field === 'venueGuide' ? rowError : undefined}
+          value={form.venueGuide} onChange={value => onUpdateField('venueGuide', value)} />
+        <GuideRowsEditor label="화환 안내"
           examples={['예: 화환 배송', '예: 예식장 1층에서 접수합니다.']}
-          error={rowError?.field === 'wreathGuideText' ? rowError : undefined}
-          value={form.wreathGuideText} onChange={value => onUpdateField('wreathGuideText', value)} />
+          error={rowError?.field === 'wreathGuide' ? rowError : undefined}
+          value={form.wreathGuide} onChange={value => onUpdateField('wreathGuide', value)} />
       </Disclosure>
     </>
   );

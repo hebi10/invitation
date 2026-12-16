@@ -1,4 +1,9 @@
-export function readEditorRows(value: string, columns: number): string[][] {
+import type { MobileInvitationGuideItem } from '../../types/mobileInvitation';
+
+type EditorRows = string | MobileInvitationGuideItem[];
+
+export function readEditorRows(value: EditorRows, columns: number): string[][] {
+  if (Array.isArray(value)) return value.map(({ title, content }) => [title, content]);
   if (!value) return [];
   return value.split('\n').map(line => {
     const parts = line.split('|');
@@ -26,8 +31,11 @@ export function removeEditorRow(value: string, row: number) {
   return value.split('\n').filter((_, index) => index !== row).join('\n');
 }
 
-export function validateEditorRows(value: string, columns: number): number | null {
-  const index = readEditorRows(value, columns).findIndex(cells =>
-    cells.some(cell => cell.trim()) && cells.some(cell => !cell.trim()));
+export function validateEditorRows(value: EditorRows, columns: number, saved?: MobileInvitationGuideItem[]): number | null {
+  const index = readEditorRows(value, columns).findIndex(cells => {
+    if (!cells.some(cell => cell.trim()) || cells.every(cell => cell.trim())) return false;
+    // The web editor permits a title or body on its own. Preserve those existing items.
+    return !saved?.some(item => item.title === cells[0] && item.content === cells[1]);
+  });
   return index === -1 ? null : index + 1;
 }
