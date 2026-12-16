@@ -200,9 +200,9 @@ export function LinkedInvitationsSection({
               <ActionButton
                 variant="secondary"
                 onPress={() => onOpenDesign(activeLinkedInvitationCard)}
-                style={styles.action}
+                style={[styles.action, styles.sendAction]}
               >
-                디자인·공유
+                청첩장 보내기
               </ActionButton>
             </View>
             <ActionButton
@@ -255,9 +255,9 @@ export function LinkedInvitationsSection({
                 variant="secondary"
                 onPress={() => onOpenDesign(item)}
                 disabled={Boolean(activatingLinkedInvitationSlug)}
-                style={styles.action}
+                style={[styles.action, styles.sendAction]}
               >
-                디자인·공유
+                청첩장 보내기
               </ActionButton>
             </View>
           </View>
@@ -271,5 +271,6 @@ const styles = StyleSheet.create({
   group: { gap: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: { flexGrow: 1, flexBasis: 140, minWidth: 128 },
+  sendAction: { flexBasis: 144 },
   details: { gap: 20 },
 });

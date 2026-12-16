@@ -327,6 +327,7 @@ def capture_responsive_views():
     physical_width = int(physical_size.group(1))
     layouts = [
         (320, [
+            ('preview', 'design-check-modals?kind=preview', ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형']),
             ('editor', 'design-check', ['청첩장 편집', '기본 정보']),
             ('settings', 'settings', ['설정', '화면 설정']),
             ('checkout', 'design-check-modals?kind=payment', ['Google Play 결제', '결제 예정 금액']),
@@ -339,7 +340,7 @@ def capture_responsive_views():
         (390, [
             ('editor', 'design-check', ['청첩장 편집', '기본 정보']),
             ('account-list', 'design-check-accounts', ['계정별 전체 청첩장', '12개']),
-            ('preview', 'design-check-modals?kind=preview', ['청첩장 미리보기', '디자인 샘플']),
+            ('preview', 'design-check-modals?kind=preview', ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형']),
         ]),
         (430, [
             ('settings', 'settings', ['설정', '화면 설정']),
@@ -356,7 +357,7 @@ def capture_responsive_views():
             ('create', 'create', ['청첩장 만들기', '5,000원']),
             ('account-list', 'design-check-accounts', ['계정별 전체 청첩장', '12개']),
             ('home', 'design-check-home', HOME_EXPECTED),
-            ('preview', 'design-check-modals?kind=preview', ['청첩장 미리보기', '디자인 샘플']),
+            ('preview', 'design-check-modals?kind=preview', ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형']),
         ]),
     ]
     try:
@@ -372,6 +373,9 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
                     audit_visible_action(name, screen_tree, '다음')
+                elif label == 'preview':
+                    for action in ('미리보기', '이 디자인 링크 복사', '카카오톡 카드 공유'):
+                        audit_visible_action(name, screen_tree, action)
                 elif label == 'renew':
                     audit_visible_action(name, screen_tree, '이전 결제 이어서 처리')
                 if label in {'editor', 'checkout', 'preview', 'renew'}:
@@ -580,8 +584,8 @@ def main():
                 ('modal-renew-other', 'renew-other', ['이전 결제 복구', '현재 청첩장과 이전 결제 대상이 다릅니다']),
                 ('modal-renew-loading', 'renew-loading', ['이전 결제 복구', '기존 거래 확인']),
                 ('modal-renew-no-account', 'renew-no-account', ['이전 결제 복구', '이전에 결제한 고객 계정']),
-                ('modal-preview', 'preview', ['청첩장 미리보기', '디자인 샘플']),
-                ('modal-share', 'share', ['카카오톡 카드 공유', '디자인 샘플']),
+                ('modal-preview', 'preview', ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형']),
+                ('modal-share', 'share', ['청첩장 보내기', '카카오톡 카드 공유', '저장된 대표 사진이 없습니다.']),
                 ('modal-onboarding', 'onboarding', ['운영 시작 안내', '기본 문구와 이름']),
                 ('modal-onboarding-last', 'onboarding-last', ['인사말과 공개 상태', '저장하고 시작']),
                 ('modal-guestbook', 'guestbook', ['방명록 검색', '방명록 관리']),
@@ -592,6 +596,23 @@ def main():
                 ('modal-preparing', 'preparing', ['청첩장 편집 준비', '편집 정보를 불러오는 중입니다.']),
             ]:
                 screen_tree = wait_screen(name, f'design-check-modals?kind={kind}', expected)
+                if kind == 'preview':
+                    route = 'design-check-modals?kind=preview'
+                    choice = next((node for node in screen_tree.iter('node')
+                                   if node.get('content-desc', '').startswith('전통 한지 선택')
+                                   and node.get('clickable') == 'true' and node.get('enabled') == 'true'), None)
+                    if choice is None or not tap(choice):
+                        raise RuntimeError('보내기 모달에서 전통 한지를 선택하지 못했습니다.')
+                    selected = wait_screen('modal-design-selected', route, ['선택한 디자인, 전통 한지', '미리보기'],
+                                           timeout=45, launch=False)
+                    if any('미리보기 1회' in str(node.attrib) for node in selected.iter('node')):
+                        raise RuntimeError('디자인 선택으로 미리보기가 실행됐습니다.')
+                    audit_visible_action('modal-design-selected', selected, '미리보기')
+                    preview = next(node for node in selected.iter('node')
+                                   if node.get('content-desc') == '미리보기' and node.get('clickable') == 'true')
+                    if not tap(preview):
+                        raise RuntimeError('미리보기 버튼을 누르지 못했습니다.')
+                    wait_screen('modal-explicit-preview', route, ['전통 한지 미리보기 1회'], timeout=45, launch=False)
                 if kind.startswith('renew'):
                     screen_labels = ' '.join(
                         (node.get('text') or node.get('content-desc') or '')

@@ -6,6 +6,9 @@ import { previewPageUrl, isPreviewBridgeEvent, isPreviewMessageSource } from '..
 import { prepareLiveDraft, readPreviewPhoto } from '../apps/mobile/src/features/manage/liveDraftPreview';
 import { getWeddingDateTimeInputError } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
 import { editorSessionExpiryMs } from '../apps/mobile/src/lib/editorSession';
+import { buildManageFormFromDashboard } from '../apps/mobile/src/features/manage/shared';
+import { getEditorPageData } from '../apps/mobile/src/features/manage/weddingPageData';
+import { isLegacyWeddingThemeKey, isWeddingInvitationThemeKey } from '../src/lib/invitationThemes';
 import { createWeddingIntroSettings } from '../src/lib/weddingIntroSettings';
 import { CENTER_CROP } from '../src/contracts/weddingPhoto';
 import { buildMobileDraftState } from '../src/app/mobile-draft-preview/buildMobileDraftState';
@@ -97,6 +100,75 @@ for (const bad of ['file:///tmp/a', 'https://example.com/a.jpg', reference.repla
   await assert.rejects(() => readPreviewPhoto({...input, reference: bad}, fetchPhoto));
 }
 assert.equal(calls, 3);
+// The send sheet reads a saved cover once for all designs. Simulate a switch while a request is in flight.
+const coverHook = ts.transpileModule(readFileSync(
+  'apps/mobile/src/features/manage/hooks/useInvitationSendCover.ts', 'utf8',
+), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const saved = {
+  permissions: { canViewDashboard: true },
+  page: { slug: 'example', config: seed, features: { maxGalleryImages: 18 }, defaultTheme: 'simple' },
+};
+const card = { slug: 'example', defaultTheme: 'garden', session: {
+  pageSlug: 'example', token: 'fake', expiresAt: Math.floor(Date.now() / 1000) + 1200,
+} };
+let state: unknown = null;
+let effect: () => () => void;
+let dashboardReads = 0;
+const hooks: Record<string, (base: string, target: object | null, dashboard: object) => {
+  cover: { uri: string; form: { groom: { name: string } } } | null;
+}> = {};
+runInNewContext(coverHook, {
+  exports: hooks, __DEV__: false, AbortController, setTimeout, clearTimeout,
+  require(id: string) {
+    if (id === 'react') return {
+      useState: () => [state, (value: unknown) => { state = value; }],
+      useEffect: (callback: typeof effect) => { effect = callback; },
+    };
+    if (id.endsWith('/api')) return { fetchMobileInvitationDashboard: async (...args: string[]) => {
+      dashboardReads++;
+      assert.deepEqual(args, [baseUrl, 'example', 'fake']);
+      return saved;
+    } };
+    if (id.endsWith('/storage')) return { getOrCreateMobileDeviceId: async () => 'device' };
+    if (id === 'expo/fetch') return { fetch: fetchPhoto };
+    if (id.endsWith('/liveDraftPreview')) return { readPreviewPhoto };
+    if (id.endsWith('/editorSession')) return { editorSessionExpiryMs };
+    if (id.endsWith('/invitationThemes')) return { isLegacyWeddingThemeKey, isWeddingInvitationThemeKey };
+    if (id.endsWith('/shared')) return { buildManageFormFromDashboard };
+    if (id.endsWith('/weddingPageData')) return { getEditorPageData };
+    throw new Error(id);
+  },
+});
+const renderCover = (target: object | null, dashboard: object) => hooks.useInvitationSendCover(baseUrl, target, dashboard).cover;
+async function loadCover(target: object, dashboard: object) {
+  renderCover(target, dashboard);
+  const dispose = effect();
+  await new Promise(resolve => setImmediate(resolve));
+  const cover = renderCover(target, dashboard);
+  dispose();
+  return cover;
+}
+assert.equal((await loadCover(card, saved))?.uri, 'data:image/jpeg;base64,/9j/');
+assert.equal(dashboardReads, 0);
+assert.equal(calls, 4);
+assert.equal(renderCover(null, saved), null);
+assert.equal(renderCover({ ...card, session: { ...card.session, token: 'changed' } }, saved), null);
+const unrelated = { ...saved, page: { ...saved.page, slug: 'other' } };
+assert.equal((await loadCover(card, unrelated))?.form.groom.name, '민재');
+assert.equal(dashboardReads, 1);
+assert.equal(calls, 5);
+for (const dashboard of [
+  { ...saved, permissions: { canViewDashboard: false } },
+  { ...saved, page: { ...saved.page, config: { ...seed, slug: 'other' } } },
+  { ...saved, page: { ...saved.page, config: { ...seed, metadata: {} } } },
+]) assert.equal(await loadCover(card, dashboard), null);
+assert.equal(await loadCover({ ...card, session: { ...card.session, expiresAt: 1 } }, saved), null);
+assert.equal(calls, 5);
+renderCover(card, unrelated);
+effect()();
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(state, null, '닫힌 모달의 늦은 응답을 재사용할 수 없습니다.');
+
 const native = readFileSync('apps/mobile/src/features/manage/components/LiveDraftPreview.tsx','utf8');
 const web = readFileSync('src/app/mobile-draft-preview/MobileDraftPreviewClient.tsx','utf8');
 

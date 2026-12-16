@@ -381,11 +381,13 @@ export function getLinkedInvitationThemeKeys(card: LinkedInvitationCard) {
     : [card.defaultTheme];
 }
 
-export function getSelectedInvitationTheme(card: LinkedInvitationCard, selection: InvitationThemeSelection | null) {
+export function getSelectedInvitationTheme(
+  card: LinkedInvitationCard, selection: InvitationThemeSelection | null, preferred?: MobileInvitationThemeKey,
+) {
   const themes: MobileInvitationThemeKey[] = getLinkedInvitationThemeKeys(card);
-  return selection?.slug === card.slug && themes.includes(selection.theme)
-    ? selection.theme
-    : themes[0] ?? card.defaultTheme;
+  if (selection?.slug === card.slug && themes.includes(selection.theme)) return selection.theme;
+  if (preferred && themes.includes(preferred)) return preferred;
+  return themes[0] ?? card.defaultTheme;
 }
 
 export function getLinkedInvitationThemePreviewUrl(

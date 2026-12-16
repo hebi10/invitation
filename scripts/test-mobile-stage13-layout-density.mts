@@ -32,7 +32,8 @@ assert.match(summary, /coverCompact: \{ width: 64, height: 84 \}/);
 assert.doesNotMatch(gallery, /<ScrollView\b|snapToInterval=/,
   '기본형 미리보기 한 장은 스크롤 없이 열려야 합니다.');
 assert.match(preview, /getInvitationThemePreviewDescription\(theme\)/);
-assert.match(preview, /thumbnail: \{ width: 108, height: 156 \}/);
+assert.match(preview, /thumbnail: \{ width: 108 \}/, '표지 높이는 각 디자인의 사진 비율을 따릅니다.');
+assert.match(preview, /thumbnailCompact: \{ width: 84 \}/);
 assert.match(editor, /compactNavigationFooter \?\? footer/);
 assert.match(editor, /keyboardVisible \? compactFooter : compactLayout/);
 assert.match(manage, /compactNavigationFooter=\{<View/);

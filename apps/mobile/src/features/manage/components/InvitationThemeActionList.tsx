@@ -9,6 +9,9 @@ import { themePreviewImages } from '../../../constants/themePreviewImages';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
 import { getInvitationThemeLabel, getInvitationThemePreviewDescription, isWeddingInvitationThemeKey } from '../../../lib/invitationThemes';
 import type { MobileInvitationThemeKey } from '../../../types/mobileInvitation';
+import { isPhotoDesign, resolvePhotoCrop } from '../../../lib/weddingPhoto';
+import type { InvitationSendCover } from '../hooks/useInvitationSendCover';
+import { PhotoFrame } from './steps/PhotoFrame';
 
 type InvitationThemeActionListProps = {
   themes: readonly MobileInvitationThemeKey[];
@@ -16,9 +19,13 @@ type InvitationThemeActionListProps = {
   busy: boolean;
   onSelect: (theme: MobileInvitationThemeKey) => void;
   selectOnly?: boolean;
+  cover?: InvitationSendCover | null;
+  coverMessage?: string;
 };
 
-export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect, selectOnly = false }: InvitationThemeActionListProps) {
+export function InvitationThemeActionList({
+  themes, currentTheme, busy, onSelect, selectOnly = false, cover, coverMessage,
+}: InvitationThemeActionListProps) {
   const { palette, fontScale } = useVisualPreferences();
   const { width } = useWindowDimensions();
   const compactLayout = width < 360 || (width < 390 && fontScale > 1);
@@ -27,8 +34,11 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
       <AppText variant="muted">
         {selectOnly
           ? '첫 화면을 확인할 디자인을 선택해 주세요. 기본 주소는 바뀌지 않습니다.'
-          : '디자인 샘플을 누르면 저장된 사진과 내용으로 미리봅니다. 기본 주소는 바뀌지 않습니다.'}
+          : '디자인을 선택하고 미리보기를 눌러 저장한 청첩장을 확인하세요.'}
       </AppText>
+      {coverMessage ? <AppText variant="caption" color={palette.textMuted} accessibilityLiveRegion="polite">
+        {coverMessage}
+      </AppText> : null}
       {themes.length === 0 ? (
         <AppText variant="muted">사용 가능한 디자인이 없습니다. 청첩장 연결 정보를 확인해 주세요.</AppText>
       ) : null}
@@ -40,7 +50,7 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
           <Pressable
             key={theme}
             accessibilityRole="button"
-            accessibilityLabel={selectOnly ? `${label} 선택` : `${label} 미리보기`}
+            accessibilityLabel={`${label} 선택`}
             accessibilityHint={description}
             accessibilityState={{ selected: isCurrentTheme, disabled: busy }}
             disabled={busy}
@@ -55,33 +65,30 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
               },
             ]}
           >
-            {themePreviewImages[theme] ? (
+            {selectOnly && themePreviewImages[theme] ? (
               <Image
                 source={themePreviewImages[theme]}
                 cachePolicy="none"
-                style={[
-                  styles.thumbnail,
-                  compactLayout ? styles.thumbnailCompact : null,
-                  selectOnly && styles.thumbnailChoice,
-                  { backgroundColor: palette.surfaceMuted },
-                ]}
+                style={[styles.thumbnailChoice, { backgroundColor: palette.surfaceMuted }]}
                 contentFit="contain"
                 contentPosition="top"
                 alt=""
               />
+            ) : !selectOnly && cover && isPhotoDesign(theme) ? (
+              <View pointerEvents="none" style={[styles.thumbnail, compactLayout ? styles.thumbnailCompact : null]}>
+                <PhotoFrame
+                  uri={cover.uri}
+                  alt=""
+                  design={theme}
+                  crop={resolvePhotoCrop(cover.form.photoLayout?.cover, theme, cover.fallback)}
+                  cover={{ form: cover.form, textPosition: cover.textPosition }}
+                />
+              </View>
             ) : null}
             <View style={styles.details}>
               <AppText variant="cardTitle" style={styles.name}>{label}</AppText>
-              {selectOnly ? (
-                isCurrentTheme ? <AppText variant="caption" color={palette.accent}>선택됨</AppText> : null
-              ) : (
-                <>
-                  <AppText variant="caption" color={palette.textMuted}>{description}</AppText>
-                  <AppText color={palette.accent} style={styles.name}>
-                    {isCurrentTheme ? '선택됨 · 미리보기' : '미리보기'}
-                  </AppText>
-                </>
-              )}
+              {!selectOnly ? <AppText variant="caption" color={palette.textMuted}>{description}</AppText> : null}
+              {isCurrentTheme ? <AppText variant="caption" color={palette.accent}>선택됨</AppText> : null}
             </View>
           </Pressable>
         );
@@ -92,10 +99,11 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
 
 export type DesignFeedback = { tone: 'success' | 'error'; message: string };
 
-type InvitationDesignModalProps = Omit<InvitationThemeActionListProps, 'busy'> & {
+type InvitationDesignModalProps = Omit<InvitationThemeActionListProps, 'busy' | 'selectOnly'> & {
   name: string;
   pending: 'preview' | 'copy' | 'kakao' | null;
   feedback: DesignFeedback | null;
+  onPreview: () => void;
   onShare: (kind: 'copy' | 'kakao') => void;
   onClose: () => void;
 };
@@ -106,20 +114,23 @@ export function InvitationDesignModal({
   currentTheme,
   pending,
   feedback,
+  cover,
+  coverMessage,
   onSelect,
+  onPreview,
   onShare,
   onClose,
 }: InvitationDesignModalProps) {
   const { palette, fontScale } = useVisualPreferences();
-  const { width } = useWindowDimensions();
-  const compactLayout = width < 360 || (width < 390 && fontScale > 1);
   const busy = pending !== null;
-  const shareable = themes.includes(currentTheme) && isWeddingInvitationThemeKey(currentTheme);
+  const hasSelection = themes.includes(currentTheme);
+  const shareable = hasSelection && isWeddingInvitationThemeKey(currentTheme);
+  const selectedLabel = hasSelection ? getInvitationThemeLabel(currentTheme) : '없음';
   return (
     <InvitationEditorModalShell
       visible
       onClose={onClose}
-      title="디자인 · 청첩장 미리보기"
+      title="청첩장 보내기"
       description={name}
       palette={palette}
       fontScale={fontScale}
@@ -129,19 +140,27 @@ export function InvitationDesignModal({
         <View style={styles.footer}>
           {feedback ? <ModalFeedback palette={palette} tone={feedback.tone}>{feedback.message}</ModalFeedback> : null}
           <View style={styles.selection}>
-            <AppText style={styles.selectionLabel} accessibilityLiveRegion="polite">
-              {pending === 'preview' ? '미리보기 여는 중' : '선택한 디자인'} · {getInvitationThemeLabel(currentTheme)}
-            </AppText>
+            <View style={styles.selectionLabel} accessible accessibilityLiveRegion="polite"
+              accessibilityLabel={`선택한 디자인, ${selectedLabel}`}>
+              <AppText variant="caption" color={palette.textMuted}>선택한 디자인</AppText>
+              <AppText style={styles.name}>{selectedLabel}</AppText>
+            </View>
+            <ActionButton
+              variant="secondary" disabled={busy || !hasSelection}
+              accessibilityLabel="미리보기" loading={pending === 'preview'} onPress={onPreview}
+            >
+              미리보기
+            </ActionButton>
             <ActionButton variant="secondary" onPress={onClose} disabled={busy}>닫기</ActionButton>
           </View>
           {shareable ? (
             <View style={styles.actions}>
               <ActionButton
-                variant="secondary" style={[styles.action, !compactLayout && styles.copyAction]} disabled={busy}
+                variant="secondary" style={styles.action} disabled={busy}
                 accessibilityLabel="이 디자인 링크 복사"
                 loading={pending === 'copy'} onPress={() => onShare('copy')}
               >
-                {compactLayout ? '이 디자인\n링크 복사' : '이 디자인 링크 복사'}
+                링크 복사
               </ActionButton>
               <ActionButton
                 style={styles.action} disabled={busy} accessibilityLabel="카카오톡 카드 공유"
@@ -154,7 +173,10 @@ export function InvitationDesignModal({
         </View>
       )}
     >
-      <InvitationThemeActionList themes={themes} currentTheme={currentTheme} busy={busy} onSelect={onSelect} />
+      <InvitationThemeActionList
+        themes={themes} currentTheme={currentTheme} busy={busy} onSelect={onSelect}
+        cover={cover} coverMessage={coverMessage}
+      />
     </InvitationEditorModalShell>
   );
 }
@@ -169,16 +191,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  thumbnail: { width: 108, height: 156 },
+  thumbnail: { width: 108 },
   itemCompact: { padding: 10, gap: 10 },
-  thumbnailCompact: { width: 84, height: 120 },
+  thumbnailCompact: { width: 84 },
   thumbnailChoice: { width: 42, height: 56 },
   details: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 8 },
   name: { fontWeight: '700' },
   footer: { gap: 8 },
   selection: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
-  selectionLabel: { flexShrink: 1, fontWeight: '600' },
+  selectionLabel: { flex: 1, minWidth: 0, gap: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: { flexBasis: 0, flexGrow: 1, paddingHorizontal: 4, justifyContent: 'center' },
-  copyAction: { flexGrow: 1.35 },
 });

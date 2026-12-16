@@ -1,13 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { Image, Keyboard } from 'react-native';
+import weddingPortrait from '../../assets/editorial/wedding-portrait.webp';
 
 import { AppText } from '../components/AppText';
 import { AppModalFrame } from '../components/AppModalFrame';
 import { ActionButton } from '../components/ActionButton';
 import { TextField } from '../components/TextField';
 import { HighRiskActionModal } from '../components/manage/HighRiskActionModal';
-import { WEDDING_INVITATION_THEME_KEYS } from '../lib/invitationThemes';
+import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type MobileInvitationThemeKey } from '../lib/invitationThemes';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 import { PaymentConfirmModal } from '../features/create/components/PaymentConfirmModal';
 import { EditorPreparingModal } from '../features/manage/components/EditorPreparingModal';
@@ -83,6 +84,30 @@ function ModalKeyboardDesignCheck() {
   );
 }
 
+function SendInvitationCheck({ withPhoto }: { withPhoto: boolean }) {
+  const [theme, select] = useState<MobileInvitationThemeKey>(withPhoto ? 'simple' : 'hanji');
+  const [previews, setPreviews] = useState(0);
+  return (
+    <InvitationDesignModal
+      name="김도윤 · 이서연 결혼식"
+      themes={WEDDING_INVITATION_THEME_KEYS}
+      currentTheme={theme}
+      cover={withPhoto ? {
+        uri: Image.resolveAssetSource(weddingPortrait).uri,
+        form: { ...EMPTY_FORM, groom: { ...EMPTY_FORM.groom, name: '김도윤' }, bride: { ...EMPTY_FORM.bride, name: '이서연' } },
+        fallback: { x: 50, y: 50, zoom: 1, fit: 'cover' },
+      } : null}
+      coverMessage={withPhoto ? undefined : '저장된 대표 사진이 없습니다.'}
+      pending={null}
+      feedback={previews ? { tone: 'success', message: `${getInvitationThemeLabel(theme)} 미리보기 ${previews}회` } : null}
+      onSelect={select}
+      onPreview={() => setPreviews(value => value + 1)}
+      onShare={noop}
+      onClose={noop}
+    />
+  );
+}
+
 export default function ModalDesignCheck() {
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   const { palette, fontScale } = useVisualPreferences();
@@ -117,18 +142,7 @@ export default function ModalDesignCheck() {
   }
 
   if (kind === 'preview' || kind === 'share') {
-    return (
-      <InvitationDesignModal
-        name="김도윤 · 이서연 결혼식"
-        themes={WEDDING_INVITATION_THEME_KEYS}
-        currentTheme={kind === 'preview' ? 'simple' : 'hanji'}
-        pending={null}
-        feedback={null}
-        onSelect={noop}
-        onShare={noop}
-        onClose={noop}
-      />
-    );
+    return <SendInvitationCheck key={kind} withPhoto={kind === 'preview'} />;
   }
 
   if (kind === 'onboarding' || kind === 'onboarding-last' || kind === 'onboarding-error') {

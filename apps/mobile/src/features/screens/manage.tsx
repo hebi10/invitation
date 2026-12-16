@@ -22,6 +22,7 @@ import { getEditorFinalActionLabel } from '../manage/editorSavePolicy';
 import { useGuestbook } from '../manage/hooks/useGuestbook';
 import { useImageUpload } from '../manage/hooks/useImageUpload';
 import { useEditorRecovery } from '../manage/hooks/useEditorRecovery';
+import { useInvitationSendCover } from '../manage/hooks/useInvitationSendCover';
 import { useInvitationForm } from '../manage/hooks/useInvitationForm';
 import { useLinkedInvitationManager } from '../manage/hooks/useLinkedInvitationManager';
 import { useMusicLibrary } from '../manage/hooks/useMusicLibrary';
@@ -177,7 +178,9 @@ export default function ManageScreen() {
     openPreviewLinkModal(designSlug);
   }, [dashboard?.page.slug, dashboardLoading, designSlug, editSlug, openPreviewLinkModal, session?.pageSlug]);
 
-  const selectedTheme = previewLinkTargetCard && getSelectedInvitationTheme(previewLinkTargetCard, selection);
+  const sendCover = useInvitationSendCover(apiBaseUrl, previewLinkTargetCard, dashboard);
+  const selectedTheme = previewLinkTargetCard &&
+    getSelectedInvitationTheme(previewLinkTargetCard, selection, previewLinkTargetCard.defaultTheme);
   const editorTheme = selection && selection.slug === dashboard?.page.slug
     ? selection.theme : invitationForm.form.defaultTheme;
   const isWedding = normalizeEventTypeKey(dashboard?.page.config.eventType) === 'wedding';
@@ -1051,13 +1054,18 @@ export default function ManageScreen() {
         <InvitationDesignModal
           name={previewLinkTargetCard.displayName.trim() || '연동된 청첩장'}
           themes={previewLinkThemeKeys}
+          cover={sendCover.cover}
+          coverMessage={sendCover.message}
           currentTheme={selectedTheme}
           pending={pendingAction === 'base' ? null : pendingAction}
           feedback={designFeedback}
           onClose={closePreviewLinkModal}
           onSelect={(theme) => {
             setSelection({ slug: previewLinkTargetCard.slug, theme });
-            void handleOpenThemeLink(previewLinkTargetCard, theme, (message) => {
+            setDesignFeedback(null);
+          }}
+          onPreview={() => {
+            void handleOpenThemeLink(previewLinkTargetCard, selectedTheme, (message) => {
               setDesignFeedback(message ? { tone: 'error', message } : null);
             });
           }}

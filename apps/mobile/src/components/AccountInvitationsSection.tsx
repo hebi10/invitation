@@ -324,11 +324,11 @@ export function AccountOwnedWeddingCards({
               </ActionButton>
               <ActionButton
                 variant="secondary"
-                style={styles.cardAction}
+                style={[styles.cardAction, styles.sendAction]}
                 disabled={Boolean(openingSlug) || busy}
                 onPress={() => onOpen(item.slug, 'design')}
               >
-                디자인·공유
+                청첩장 보내기
               </ActionButton>
             </View>
           </InvitationSummaryCard>
@@ -342,6 +342,7 @@ const styles = StyleSheet.create({
   list: { gap: 12 },
   cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cardAction: { flexGrow: 1, flexBasis: 118, minWidth: 108 },
+  sendAction: { flexBasis: 144 },
   accountRow: { gap: 12 },
   accountHeading: { gap: 4 },
   accountActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
