@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { designThemes, findGuideSamplePageUrl, guideSamplePages } from '../apps/mobile/src/constants/content.ts';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+import { designThemes, findGuideSamplePageUrl, getDesignPreview, guideSamplePages } from '../apps/mobile/src/constants/content.ts';
+import { getInvitationThemeLabel, getInvitationThemePreviewDescription } from '../src/lib/invitationThemes.ts';
 
 const source = (filename: string) => readFileSync(path.join(process.cwd(), filename), 'utf8');
 
@@ -107,4 +110,47 @@ console.log('mobile stage 2 design contract tests passed');
 
 const themeActions = source('apps/mobile/src/features/manage/components/InvitationThemeActionList.tsx');
 assert.doesNotMatch(themeActions, /\?\? themePreviewImages\.romantic/);
+
+// Android can reuse numeric drawable IDs after an update. Check the props sent to expo-image.
+const themePreviewImages = { simple: 1, hanji: 2, swiss: 3, magazine: 4, garden: 5, postcard: 6 };
+for (const [name, component, props, keys] of [
+  ['ThemePreviewGallery', gallery, { variant: 'compact' }, weddingKeys],
+  ['ThemePreviewGallery', gallery, { variant: 'detailed' }, weddingKeys],
+  ['WeddingIntroHero', hero, {}, ['simple']],
+  ['InvitationThemeActionList', themeActions, { themes: weddingKeys, currentTheme: 'simple' }, weddingKeys],
+] as const) {
+  const Image = Symbol('expo-image');
+  type ImageProps = { source: number; cachePolicy?: string };
+  const images: ImageProps[] = [];
+  const jsx = (type: unknown, props: ImageProps) => {
+    if (type === Image) images.push(props);
+  };
+  const components: Record<string, (props: object) => void> = {};
+  const compiled = ts.transpileModule(component, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  });
+  runInNewContext(compiled.outputText, {
+    exports: components,
+    require(id: string) {
+      if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      if (id === 'expo-image') return { Image };
+      if (id === 'react-native') return {
+        StyleSheet: { create: (styles: unknown) => styles }, useWindowDimensions: () => ({ width: 390 }),
+      };
+      if (id.endsWith('/themePreviewImages')) return { themePreviewImages };
+      if (id.endsWith('/invitationThemes')) return { getInvitationThemeLabel, getInvitationThemePreviewDescription };
+      if (id.endsWith('/content')) return { findGuideSamplePageUrl, getDesignPreview, guideSamplePages };
+      if (id.endsWith('/uiTokens')) return { APP_SPACING: {} };
+      if (id.endsWith('/PreferencesContext')) return { useVisualPreferences: () => ({ palette: {}, fontScale: 1 }) };
+      if (id.endsWith('/AppFeedbackContext')) return { useAppFeedback: () => ({}) };
+      if (id === 'expo-web-browser' || id === '@expo/vector-icons' || id === './AppText' || id.startsWith('../../../components/')) return {};
+      throw new Error('Unexpected preview dependency: ' + id);
+    },
+  });
+  components[name](props);
+  assert.deepEqual(images.map(image => image.source), keys.map(key => themePreviewImages[key]), name);
+  for (const image of images) {
+    assert.equal(image.cachePolicy, 'none', `${name}: 업데이트 전의 예시 이미지 캐시를 재사용하지 않아야 합니다.`);
+  }
+}
 console.log('웨딩 디자인 여섯 종의 표지 및 샘플 경로 확인 통과');

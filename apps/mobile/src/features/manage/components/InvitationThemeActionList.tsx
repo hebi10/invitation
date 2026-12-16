@@ -58,6 +58,7 @@ export function InvitationThemeActionList({ themes, currentTheme, busy, onSelect
             {themePreviewImages[theme] ? (
               <Image
                 source={themePreviewImages[theme]}
+                cachePolicy="none"
                 style={[
                   styles.thumbnail,
                   compactLayout ? styles.thumbnailCompact : null,
