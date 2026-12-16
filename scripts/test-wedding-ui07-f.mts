@@ -72,6 +72,12 @@ includesAll(android, [
   'executor.submit(screen,', 'changed = max(frame_deltas)',
   'opened = changed >= 25 and restored <= 6',
 ], 'sample one replay independently of PNG transfer time and verify cover restoration');
+includesAll(android, [
+  'com.android.chrome:id/url_bar', 'android.webkit.WebView',
+  'not restarted and chrome_content_detached(tree, url)',
+  'am start -W -S -p com.android.chrome',
+  'loaded = "이서준" in last and "김하은" in last and len(buttons) > 0',
+], 'recover only a detached Chrome sample and still require native names and replay');
 includesAll(workflow, [
   'theme-chromium',
   'android-api35-chrome',

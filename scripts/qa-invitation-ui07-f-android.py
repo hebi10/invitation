@@ -73,6 +73,18 @@ def text(tree):
     )
 
 
+def chrome_content_detached(tree, url):
+    # Chrome sometimes exposes only its "Web View" container after switching tabs.
+    # Never relaunch another site, or a rendered document missing expected content.
+    nodes = [n for n in tree.iter("node") if n.get("package") == "com.android.chrome"]
+    return (
+        any(n.get("resource-id") == "com.android.chrome:id/url_bar"
+            and n.get("text") in (url, url.removeprefix("http://")) for n in nodes)
+        and any(n.get("content-desc") == "Web View" for n in nodes)
+        and not any(n.get("class") == "android.webkit.WebView" for n in nodes)
+    )
+
+
 def tap(node):
     bounds = re.fullmatch(
         r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
@@ -135,6 +147,7 @@ def visit(theme, scale, intro=False):
             timeout=65)
         loaded = False
         last = ""
+        restarted = False
         invite_button = None
         for attempt in range(23):
             time.sleep(2)
@@ -161,6 +174,13 @@ def visit(theme, scale, intro=False):
                     break
                 if dismiss_onboarding(tree):
                     time.sleep(1)
+                elif attempt >= 4 and not restarted and chrome_content_detached(tree, url):
+                    # Only the hosted emulator's Chrome, once, within the existing retry budget.
+                    restarted = True
+                    record["chrome_restarted_for_detached_tree"] = True
+                    print("UI07F_CHROME_RESTART", theme, scale, attempt, flush=True)
+                    adb("shell", "am start -W -S -p com.android.chrome -a android.intent.action.VIEW -d "
+                        + shlex.quote(url), timeout=65)
                 elif attempt in (4, 9, 15):
                     adb("shell",
                         "am start -a android.intent.action.VIEW -d " + shlex.quote(url),
