@@ -6,7 +6,8 @@ import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { designThemes, findGuideSamplePageUrl, getDesignPreview, guideSamplePages } from '../apps/mobile/src/constants/content.ts';
-import { getInvitationThemeLabel, getInvitationThemePreviewDescription } from '../src/lib/invitationThemes.ts';
+import { getInvitationThemeLabel, getInvitationThemePreviewDescription, isWeddingInvitationThemeKey } from '../src/lib/invitationThemes.ts';
+import { isPhotoDesign, resolvePhotoCrop } from '../src/contracts/weddingPhoto.ts';
 
 const source = (filename: string) => readFileSync(path.join(process.cwd(), filename), 'utf8');
 
@@ -124,13 +125,17 @@ for (const [name, component, props, keys] of [
   ['ThemePreviewGallery', gallery, { variant: 'compact' }, weddingKeys],
   ['ThemePreviewGallery', gallery, { variant: 'detailed' }, weddingKeys],
   ['WeddingIntroHero', hero, {}, ['simple']],
-  ['InvitationThemeActionList', themeActions, { themes: weddingKeys, currentTheme: 'simple' }, weddingKeys],
+  ['InvitationThemeActionList', themeActions, { themes: weddingKeys, currentTheme: 'simple', selectOnly: true }, weddingKeys],
 ] as const) {
   const Image = Symbol('expo-image');
   type ImageProps = { source: number; cachePolicy?: string };
   const images: ImageProps[] = [];
-  const jsx = (type: unknown, props: ImageProps) => {
+  const frames: { design: string; uri: string; crop: { x: number } }[] = [];
+  const controls = new Map<string, { onPress: () => void; disabled: boolean }>();
+  const jsx = (type: unknown, props: ImageProps & { accessibilityLabel?: string; onPress: () => void; disabled: boolean }) => {
     if (type === Image) images.push(props);
+    if (props.accessibilityLabel) controls.set(props.accessibilityLabel, props);
+    if (typeof type === 'function') type(props);
   };
   const components: Record<string, (props: object) => void> = {};
   const compiled = ts.transpileModule(component, {
@@ -145,7 +150,9 @@ for (const [name, component, props, keys] of [
         StyleSheet: { create: (styles: unknown) => styles }, useWindowDimensions: () => ({ width: 390 }),
       };
       if (id.endsWith('/themePreviewImages')) return { themePreviewImages };
-      if (id.endsWith('/invitationThemes')) return { getInvitationThemeLabel, getInvitationThemePreviewDescription };
+      if (id.endsWith('/invitationThemes')) return { getInvitationThemeLabel, getInvitationThemePreviewDescription, isWeddingInvitationThemeKey };
+      if (id.endsWith('/weddingPhoto')) return { isPhotoDesign, resolvePhotoCrop };
+      if (id.endsWith('/PhotoFrame')) return { PhotoFrame: (frame: typeof frames[number]) => frames.push(frame) };
       if (id.endsWith('/content')) return { findGuideSamplePageUrl, getDesignPreview, guideSamplePages };
       if (id.endsWith('/uiTokens')) return { APP_SPACING: {} };
       if (id.endsWith('/PreferencesContext')) return { useVisualPreferences: () => ({ palette: {}, fontScale: 1 }) };
@@ -158,6 +165,48 @@ for (const [name, component, props, keys] of [
   assert.deepEqual(images.map(image => image.source), keys.map(key => themePreviewImages[key]), name);
   for (const image of images) {
     assert.equal(image.cachePolicy, 'none', `${name}: 업데이트 전의 예시 이미지 캐시를 재사용하지 않아야 합니다.`);
+  }
+  if (name === 'InvitationThemeActionList') {
+    images.length = 0;
+    components[name]({ themes: weddingKeys, currentTheme: 'simple', cover: null });
+    assert.equal(images.length, 0, '사진이 없는 내 청첩장에 샘플을 대신 표시하면 안 됩니다.');
+    const events: string[] = [];
+    const cover = {
+      uri: 'saved-photo',
+      form: { photoLayout: { cover: { byDesign: { hanji: { x: 24, y: 46, zoom: 2, fit: 'cover' } } } } },
+      fallback: { x: 60, y: 50, zoom: 1, fit: 'cover' },
+    };
+    const render = (currentTheme: string, pending: string | null = null) => {
+      controls.clear();
+      frames.length = 0;
+      components.InvitationDesignModal({
+        themes: weddingKeys, currentTheme, cover, pending,
+        onSelect: (key: string) => events.push('select-' + key),
+        onPreview: () => events.push('preview-' + currentTheme),
+        onShare: (kind: string) => events.push(kind + '-' + currentTheme),
+      });
+    };
+    render('simple');
+    assert.deepEqual(frames.map(frame => frame.design), weddingKeys);
+    assert.ok(frames.every(frame => frame.uri === cover.uri));
+    assert.deepEqual(frames.slice(0, 2).map(frame => frame.crop.x), [60, 24]);
+    assert.equal(images.length, 0);
+    controls.get('기본형 선택')!.onPress();
+    controls.get('전통 한지 선택')!.onPress();
+    assert.deepEqual(events, ['select-simple', 'select-hanji']);
+    render('hanji');
+    controls.get('미리보기')!.onPress();
+    controls.get('이 디자인 링크 복사')!.onPress();
+    controls.get('카카오톡 카드 공유')!.onPress();
+    assert.deepEqual(events.slice(2), ['preview-hanji', 'copy-hanji', 'kakao-hanji']);
+    for (const pending of ['preview', 'copy', 'kakao']) {
+      render('hanji', pending);
+      assert.equal(controls.get('미리보기')!.disabled, true);
+      assert.equal(controls.get('기본형 선택')!.disabled, true);
+    }
+    render('unknown');
+    assert.equal(controls.get('미리보기')!.disabled, true);
+    assert.equal(controls.has('카카오톡 카드 공유'), false);
   }
 }
 console.log('웨딩 디자인 여섯 종의 표지 및 샘플 경로 확인 통과');

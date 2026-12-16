@@ -71,6 +71,15 @@ assert.match(renewal, /onPress=\{onClose\}/);
 assert.match(renewal, /label="결제 대상"/);
 assert.match(renewal, /현재 청첩장과 이전 결제 대상이 다릅니다/);
 assert.match(previewShare, /onSelect\(theme\)/);
+assert.match(previewShare, /title="청첩장 보내기"/);
+assert.doesNotMatch(previewShare, /디자인 샘플|선택됨 · 미리보기/);
+const sendModal = manage.slice(manage.indexOf('<InvitationDesignModal'), manage.indexOf('<OnboardingModal'));
+const selection = sendModal.split('onSelect=')[1]?.split('onPreview=')[0] ?? '';
+assert.match(selection, /setSelection\(\{ slug: previewLinkTargetCard\.slug, theme \}\)/);
+assert.match(selection, /setDesignFeedback\(null\)/);
+assert.doesNotMatch(selection, /handleOpenThemeLink|handleShare|Browser|openURL/);
+assert.match(sendModal, /onPreview=\{\(\) => [\s\S]*?handleOpenThemeLink\(previewLinkTargetCard, selectedTheme,/);
+assert.match(manage, /createPrivatePreviewUrl\(apiBaseUrl, card\.slug, previewSession\.token, themeKey\)/);
 assert.match(previewShare, /accessibilityState=\{\{ selected: isCurrentTheme/);
 assert.match(previewShare, /이 디자인 링크 복사/);
 assert.match(previewShare, /카카오톡 공유/);
@@ -139,4 +148,6 @@ for (const name of ['modal-onboarding-error-ready', 'modal-keyboard-ready', 'mod
 }
 assert.match(fixture, /Keyboard\.addListener\('keyboardDidShow'/);
 assert.match(capture, /VERIFIED\['modal_keyboard_capture'\]/);
+assert.match(capture, /'modal-design-selected'[\s\S]*?'modal-explicit-preview'/);
+assert.match(capture, /audit_visible_action\('modal-design-selected', selected, '미리보기'\)/);
 console.log('mobile stage 5 modal design, action safety and keyboard capture contracts passed');

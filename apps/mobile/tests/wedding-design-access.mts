@@ -78,6 +78,11 @@ for (const stored of [oldCard, legacyCard]) {
   });
   const merged = mergeLinkedInvitationCard(stored, updated);
   assert.equal(linkedCards.getSelectedInvitationTheme(merged, null), 'simple');
+  assert.equal(linkedCards.getSelectedInvitationTheme(merged, null, merged.defaultTheme), 'garden',
+    '보내기 모달에서는 청첩장의 현재 대표 디자인부터 확인합니다.');
+  assert.equal(linkedCards.getSelectedInvitationTheme(merged, selected, merged.defaultTheme), 'hanji');
+  assert.equal(linkedCards.getSelectedInvitationTheme(merged, { ...selected, slug: 'another' }, merged.defaultTheme), 'garden');
+  assert.equal(linkedCards.getSelectedInvitationTheme(merged, null, 'vow'), 'simple');
   assert.deepEqual(getLinkedInvitationThemeKeys(merged), themes);
   assert.equal(merged.defaultTheme, 'garden', '관리 화면의 첫 선택이 대표 주소를 바꾸면 안 됩니다.');
   assert.equal(merged.linkedThemes[0].previewUrl, null);
