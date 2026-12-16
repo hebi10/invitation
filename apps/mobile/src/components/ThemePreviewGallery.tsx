@@ -57,6 +57,7 @@ export function ThemePreviewGallery({ tier = 'premium', variant = 'detailed' }: 
             >
               <Image
                 source={themePreviewImages[theme.key]}
+                cachePolicy="none"
                 style={[isCompact ? styles.image : styles.thumbnail, { backgroundColor: palette.surfaceMuted }]}
                 contentFit="contain"
                 contentPosition="top"

@@ -13,6 +13,7 @@ export function WeddingIntroHero() {
       <View style={styles.previews}>
         <Image
           source={themePreviewImages.simple}
+          cachePolicy="none"
           style={[styles.preview, { backgroundColor: palette.surfaceMuted }]}
           contentFit="cover"
           contentPosition="center"

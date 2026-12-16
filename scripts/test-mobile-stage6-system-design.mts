@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -50,8 +52,44 @@ assert.match(settings, /setFontScalePreference\('normal'\)/);
 assert.match(settings, /setFontScalePreference\('large'\)/);
 assert.match(settings, /다크 모드 사용 중/);
 assert.match(settings, /큰 글자 크기 사용 중/);
-assert.match(settings, /Constants\.expoConfig\?\.version/);
-assert.match(settings, /Constants\.nativeBuildVersion/);
+// The installed build and Expo's project config can differ. Check the actual
+// values rendered beside each label, including when Expo Go hosts the app.
+const settingsCode = ts.transpileModule(settings, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+
+function readAppInfo(nativeBuildVersion: string | null, expoGo = false) {
+  const rows = new Map<string, string>();
+  function element(_type: unknown, { children }: { children?: unknown }) {
+    if (Array.isArray(children) && children.length === 2 && typeof children[0] === 'string') {
+      rows.set(children[0], children[1]);
+    }
+    return children;
+  }
+  const screen = {} as { default: () => unknown };
+  runInNewContext(settingsCode, {
+    exports: screen,
+    require(id: string) {
+      if (id === 'expo') return { isRunningInExpoGo: () => expoGo };
+      if (id === 'expo-application') return { nativeApplicationVersion: '1.0.5', nativeBuildVersion };
+      if (id === 'expo-constants') return { default: { expoConfig: { version: '1.0.4', android: { versionCode: 11 } } } };
+      if (id === 'react/jsx-runtime') return { jsx: element, jsxs: element };
+      if (id === 'react-native') return { StyleSheet: { create: (styles: unknown) => styles } };
+      if (id === '../../contexts/AppFeedbackContext') return { useAppFeedback: () => ({}) };
+      if (id === '../../contexts/PreferencesContext') return { usePreferences: () => ({ palette: {} }) };
+      if (id === '../../constants/content') return { guideSections: [] };
+      if (id === '../../constants/uiTokens') return { APP_SPACING: {} };
+      if (id.startsWith('../../components/') || id === '../../lib/invitationProductPolicy') return {};
+      throw new Error('Unexpected settings dependency: ' + id);
+    },
+  });
+  screen.default();
+  return [rows.get('현재 버전'), rows.get('빌드 번호')];
+}
+assert.deepEqual(readAppInfo('36611'), ['1.0.5', '36611']);
+assert.deepEqual(readAppInfo('36811'), ['1.0.5', '36811']);
+assert.deepEqual(readAppInfo(null), ['1.0.5', '확인 불가']);
+assert.deepEqual(readAppInfo('99999', true), ['1.0.4', 'Expo Go']);
 assert.match(settings, /UPDATE_GUIDE_ITEMS/);
 assert.doesNotMatch(settings, /borderTopWidth|borderBottomWidth/);
 assert.match(preferences, /PREFERENCES_STORAGE_KEY/);
