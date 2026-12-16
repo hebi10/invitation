@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm';
+import { prepareLiveDraft } from '../apps/mobile/src/features/manage/liveDraftPreview';
+import { buildMobileDraftState } from '../src/app/mobile-draft-preview/buildMobileDraftState';
 import { getWeddingDateTimeInputError } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
 import { buildManageFormFromDashboard, EDITOR_STEPS, getOnboardingValidationMessage } from '../apps/mobile/src/features/manage/shared';
 import type { MobileInvitationDashboard } from '../apps/mobile/src/types/mobileInvitation';
@@ -86,8 +88,8 @@ assert.equal(reopenedForm.weddingTimeInput, '1430');
 const visitAndGreeting = {
   ceremonyLocation: '3층 그랜드홀',
   ceremonyAddress: '서울특별시 강남구 테헤란로 123',
-  venueGuideText: '지하철|3번 출구 도보 2분\n주차|2시간 무료',
-  wreathGuideText: '화환|1층 접수',
+  venueGuide: [{ title: '지하철', content: '3번 출구 도보 2분' }, { title: '주차', content: '2시간 무료' }],
+  wreathGuide: [{ title: '화환', content: '1층 접수' }],
   greetingMessage: '두 사람의 앞날을\n축복해 주세요.',
   groomAccountsText: '은행|001-002|김도윤',
   brideAccountsText: '은행|003004|이서연',
@@ -97,7 +99,27 @@ const savedContent = buildConfigFromForm({
 });
 const restoredContent = buildManageFormFromDashboard(asStored(savedContent));
 for (const key of Object.keys(visitAndGreeting) as (keyof typeof visitAndGreeting)[]) {
-  assert.equal(restoredContent[key], visitAndGreeting[key], `Reopening must preserve ${key}`);
+  assert.deepEqual(restoredContent[key], visitAndGreeting[key], `Reopening must preserve ${key}`);
+}
+
+const fifteenLines = Array.from({ length: 15 }, (_, i) => i === 4 ? '' : '안내 ' + (i + 1)).join('\n');
+for (const field of ['venueGuide', 'wreathGuide'] as const) {
+  const guides = [{ title: '방문 | 안내', content: fifteenLines }];
+  const fromWeb = asStored({ ...saved, pageData: { ...saved.pageData, [field]: guides } });
+  const opened = buildManageFormFromDashboard(fromWeb);
+  assert.deepEqual(opened[field], guides, '웹에서 쓴 15줄은 하나의 안내여야 합니다.');
+  const edited = [{ ...guides[0], content: fifteenLines + '\n1층 | 2층' }, { title: '주차', content: '지하\r\n2시간 무료' }];
+  const config = buildConfigFromForm({ dashboard: fromWeb, form: { ...opened, [field]: edited } });
+  assert.deepEqual(config.pageData?.[field], edited);
+  const { content } = prepareLiveDraft(config, false);
+  const preview = buildMobileDraftState(content, new Map());
+  assert.deepEqual(preview.pageConfig.pageData?.[field], edited, '편집본에서도 내용, 줄바꿈과 항목 순서가 같아야 합니다.');
+  assert.deepEqual(fromWeb.page.config.pageData?.[field], guides, '미리보기에서 원본이 변경되면 안 됩니다.');
+  assert.deepEqual(buildManageFormFromDashboard(asStored(config))[field], edited);
+  const existing = [...edited, ...edited];
+  const older = asStored({ ...saved, pageData: { ...saved.pageData, [field]: existing } });
+  assert.deepEqual(buildConfigFromForm({ dashboard: older, form: buildManageFormFromDashboard(older) }).pageData?.[field],
+    existing, '추가 한도를 초과하는 기존 안내를 저장할 때 잘라내지 않습니다.');
 }
 const clearedForm = { ...reopenedForm, weddingDateInput: '', weddingTimeInput: '' };
 assert.ok(getWeddingDateTimeInputError(clearedForm, true));
@@ -209,9 +231,11 @@ assert.match(location, /form\.ceremonyLocation/);
 assert.match(greeting, /줄바꿈 미리보기/);
 assert.match(greeting, /DelimitedRowsEditor label="신랑측 계좌"/);
 assert.match(greeting, /DelimitedRowsEditor label="신부측 계좌"/);
-assert.match(location, /DelimitedRowsEditor label="교통 안내"/);
-assert.match(location, /DelimitedRowsEditor label="화환 안내"/);
-assert.doesNotMatch(greeting, /venueGuideText|wreathGuideText/);
+assert.match(location, /GuideRowsEditor label="교통 안내"/);
+assert.match(location, /GuideRowsEditor label="화환 안내"/);
+assert.doesNotMatch(greeting, /venueGuide|wreathGuide/);
+assert.match(rows, /multilineColumn=\{1\}/);
+assert.match(rows, /multiline=\{column === multilineColumn\}/);
 assert.match(rows, /updateEditorCell\(value, row, column, next, fields.length\)/);
 assert.match(rows, /removeEditorRow\(value, row\)/);
 assert.match(rows, /appendEditorRow\(value, fields.length\)/);

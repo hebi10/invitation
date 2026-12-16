@@ -8,6 +8,7 @@ import type {
   MobileInvitationSeed,
   MobileSessionSummary,
 } from '../types/mobileInvitation';
+import { editorSessionExpiryMs } from './editorSession';
 import {
   DEFAULT_INVITATION_THEME,
   INVITATION_THEME_KEYS,
@@ -499,6 +500,6 @@ export function canActivateLinkedInvitationCard(
   return Boolean(
     card.session &&
       card.session.pageSlug === card.slug &&
-      card.session.expiresAt > now + LINKED_INVITATION_SESSION_EXPIRY_BUFFER_MS
+      editorSessionExpiryMs(card.session.expiresAt) > now + LINKED_INVITATION_SESSION_EXPIRY_BUFFER_MS
   );
 }

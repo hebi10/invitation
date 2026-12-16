@@ -23,6 +23,8 @@ const dashboard = { page };
 const base = buildManageFormFromDashboard(dashboard);
 const form = {
   ...base, greetingMessage: '수정 중인 인사말', coverImageUrl: '/cover.jpg', coverImageThumbnailUrl: 'file://preview',
+  venueGuide: [{ title: '교통 안내', content: '지하철 1번 출구\n\n버스 | 셔틀 승강장' }],
+  wreathGuide: [{ title: '화환 접수', content: Array.from({ length: 15 }, (_, i) => '안내문 ' + (i + 1)).join('\n') }],
   galleryImages: ['/gallery.jpg'], galleryImageThumbnailUrls: ['/thumbnail.jpg'],
   photoLayout: {
     cover: { common: { ...CENTER_CROP, zoom: 1.6 }, byDesign: { garden: { ...CENTER_CROP, fit: 'contain' } } },
@@ -44,6 +46,8 @@ try {
         options: { slug: state.pageConfig.slug, theme } })));
     assert.ok(html.includes('data-design="' + theme + '"'), theme);
     assert.ok(html.includes('수정 중인 인사말'), theme);
+    assert.ok(html.includes(form.venueGuide[0].content), theme + ' 교통 안내 줄바꿈');
+    assert.ok(html.includes(form.wreathGuide[0].content), theme + ' 화환 안내 15줄');
     assert.ok(html.includes('blob:cover'), theme);
     assert.ok(html.includes(theme === 'garden' ? 'object-fit:contain' : 'scale(1.6)'), theme);
     assert.ok(html.includes('scale(1.3)') && html.includes('transform-origin:28% 50%'), theme + ' gallery');

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { editorSessionExpiryMs } from '../apps/mobile/src/lib/editorSession';
+import { canActivateLinkedInvitationCard, sanitizeLinkedInvitationCards } from '../apps/mobile/src/lib/linkedInvitationCardsModel';
 
 function compile(file: string) {
   return ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: {
@@ -16,14 +18,15 @@ runInNewContext(compile('apps/mobile/src/lib/apiCore.ts'), { exports: core, proc
 const readResponse = core.readJsonResponse as (response: object) => Promise<unknown>;
 const authSource = compile('apps/mobile/src/contexts/AuthContext.tsx');
 
-async function restore(error: unknown, failStorage = false) {
+const now = 1_800_000_000_000;
+async function restore(error: unknown, failStorage = false, editorExpiry = now + 600_000) {
   let cursor = 0;
-  let value: { isReady: boolean };
+  let value: { isReady: boolean; session: { pageSlug: string } | null };
   const slots: unknown[] = [];
   const effects: (() => void)[] = [];
   const removed: string[] = [];
   const exports: Record<string, unknown> = {};
-  runInNewContext(authSource, { exports, require(id: string) {
+  runInNewContext(authSource, { exports, Date: { now: () => now }, require(id: string) {
     if (id === 'react') return {
       createContext: () => ({ Provider: 'provider' }),
       useState(initial: unknown) { const index = cursor++; if (!(index in slots)) slots[index] = initial;
@@ -34,12 +37,19 @@ async function restore(error: unknown, failStorage = false) {
     if (id === 'react/jsx-runtime') return { jsx: () => null, jsxs: (_type: unknown, props: { value?: typeof value }) => { if (props.value) value = props.value; return props; } };
     if (id === './PreferencesContext') return { usePreferences: () => ({ apiBaseUrl: 'https://example.test', isReady: true }) };
     if (id === '../lib/apiErrors') return errors;
-    if (id === '../lib/api') return { validateMobileClientEditorSession: async () => { throw error; }, refreshMobileCustomerAuth: async () => { throw error; } };
+    if (id === '../lib/editorSession') return { editorSessionExpiryMs };
+    if (id === '../lib/api') return {
+      validateMobileClientEditorSession: async () => {
+        if (error) throw error;
+        return { authenticated: true, page: null };
+      },
+      refreshMobileCustomerAuth: async () => { throw error; },
+    };
     if (id === '../lib/storage') return {
       getStoredJson: async (key: string) => {
         if (failStorage) throw new Error('Keychain unavailable');
-        return key.endsWith(':session') ? { pageSlug: 'page', token: 'editor', expiresAt: Date.now() + 600000 }
-          : { uid: 'customer', idToken: 'expired', refreshToken: 'refresh', expiresAt: Date.now() - 1 };
+        if (key.endsWith(':session')) return { pageSlug: 'page', token: 'editor', expiresAt: editorExpiry };
+        return error ? { uid: 'customer', idToken: 'expired', refreshToken: 'refresh', expiresAt: now - 1 } : null;
       },
       setStoredString: async (key: string, next: string | null) => { if (next === null) removed.push(key); }, setStoredJson: async () => {},
     };
@@ -50,7 +60,22 @@ async function restore(error: unknown, failStorage = false) {
   for (const effect of effects.splice(0)) effect();
   await new Promise(resolve => setImmediate(resolve));
   render();
-  return { removed, isReady: value!.isReady };
+  return { removed, isReady: value!.isReady, editorSlug: value!.session?.pageSlug };
+}
+
+// Account activation returns Unix seconds. Both formats can be present on disk.
+for (const [expiresAt, expected] of [
+  [1_800_000_031, true], [now + 30_001, true],
+  [1_800_000_030, false], [now + 30_000, false],
+  [1_800_000_000, false], [now - 1, false],
+  [NaN, false], [Infinity, false], [now + 60_000.5, false],
+] as const) {
+  const [card] = sanitizeLinkedInvitationCards([
+    { slug: 'page', displayName: '편집 중', session: { pageSlug: 'page', expiresAt } },
+  ], { page: 'editor' });
+  assert.equal(canActivateLinkedInvitationCard(card, now), expected, `Recent card expiry ${expiresAt}`);
+  const restored = await restore(null, false, expiresAt);
+  assert.equal(restored.editorSlug, expected ? 'page' : undefined, `Restore expiry ${expiresAt}`);
 }
 
 for (const status of [429, 500, 503, 401, 403]) {

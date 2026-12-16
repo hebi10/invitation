@@ -66,8 +66,8 @@ export type ManageFormState = WeddingDateTimeInputs & {
   giftMessage: string;
   groomAccountsText: string;
   brideAccountsText: string;
-  venueGuideText: string;
-  wreathGuideText: string;
+  venueGuide: MobileInvitationGuideItem[];
+  wreathGuide: MobileInvitationGuideItem[];
   shareTitle: string;
   shareDescription: string;
   musicEnabled: boolean;
@@ -85,6 +85,10 @@ export type ManageFormState = WeddingDateTimeInputs & {
 export type ManageStringFieldKey = {
   [K in keyof ManageFormState]-?: ManageFormState[K] extends string ? K : never;
 }[keyof ManageFormState];
+
+export type ManageFieldUpdater = <K extends ManageStringFieldKey | 'venueGuide' | 'wreathGuide'>(
+  field: K, value: ManageFormState[K]
+) => void;
 
 export type GuestbookSortKey = 'latest' | 'oldest' | 'author-asc' | 'author-desc';
 export type MusicDropdownPanel = 'category' | 'track' | null;
@@ -243,8 +247,8 @@ export const EMPTY_FORM: ManageFormState = {
   giftMessage: '',
   groomAccountsText: '',
   brideAccountsText: '',
-  venueGuideText: '',
-  wreathGuideText: '',
+  venueGuide: [],
+  wreathGuide: [],
   shareTitle: '',
   shareDescription: '',
   musicEnabled: false,
@@ -346,44 +350,15 @@ export function parseAccountsText(value: string, maxCount = 3) {
     .slice(0, Math.max(0, maxCount));
 }
 
-export function formatGuidesText(value: unknown) {
-  if (!Array.isArray(value)) {
-    return '';
-  }
-
+// A guide's content can contain newlines and pipes. Keep the web editor's item boundaries.
+export function readGuideItems(value: unknown): MobileInvitationGuideItem[] {
+  if (!Array.isArray(value)) return [];
   return value
-    .map((item) => {
+    .map((item: unknown) => {
       const guide = readRecord<MobileInvitationGuideItem>(item);
-      const title = readString(guide.title).trim();
-      const content = readString(guide.content).trim();
-
-      if (!title && !content) {
-        return '';
-      }
-
-      return `${title}|${content}`;
+      return { title: readString(guide.title), content: readString(guide.content) };
     })
-    .filter(Boolean)
-    .join('\n');
-}
-
-export function parseGuidesText(value: string, maxCount = 3) {
-  return value
-    .split(/\r?\n/g)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const tokens = line.split('|').map((token) => token.trim());
-      const title = tokens[0] ?? '';
-      const content = tokens.slice(1).join('|').trim();
-
-      return {
-        title,
-        content,
-      };
-    })
-    .filter((guide) => guide.title.length > 0 || guide.content.length > 0)
-    .slice(0, Math.max(0, maxCount));
+    .filter(({ title, content }) => title.trim() || content.trim());
 }
 
 export function parseOptionalNumber(value: string) {
@@ -589,8 +564,8 @@ export function buildManageFormFromDashboard(
     giftMessage: readString(giftInfo.message),
     groomAccountsText: formatAccountsText(giftInfo.groomAccounts),
     brideAccountsText: formatAccountsText(giftInfo.brideAccounts),
-    venueGuideText: formatGuidesText(pageData.venueGuide),
-    wreathGuideText: formatGuidesText(pageData.wreathGuide),
+    venueGuide: readGuideItems(pageData.venueGuide),
+    wreathGuide: readGuideItems(pageData.wreathGuide),
     shareTitle: readString(metadata.title),
     shareDescription: readString(metadata.description),
     musicEnabled: dashboard.page.features.showMusic ? config.musicEnabled === true : false,

@@ -347,7 +347,9 @@ export default function ManageScreen() {
   const displayPeriod = dashboard?.displayPeriod ?? pageSummary?.displayPeriod;
   const schedule = getWeddingSchedulePreview(invitationForm.form, displayPeriod);
   const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
-  const finalSaveLabel = getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published);
+  const stepActionLabel = invitationForm.isLastEditorStep
+    ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published)
+    : '다음';
 
   const {
     extensionModalVisible,
@@ -857,7 +859,7 @@ export default function ManageScreen() {
             onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
               ? {} : { close: false, advance: true, applyPublicationChange: false })}
           >
-            {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
+            {stepActionLabel}
           </ActionButton>
         </View>}
         confirmation={recovery.checking ? <AppText>기기의 임시본을 확인하고 있습니다.</AppText> :
@@ -871,7 +873,9 @@ export default function ManageScreen() {
               invitationForm.setForm(recovery.draft.form);
               invitationForm.setEditorStepIndex(recovery.draft.step);
               recovery.choose(true);
-              setNotice('기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
+              setNotice(recovery.draft.needsGuideReview
+                ? '이전 임시본의 안내 원문을 불러왔습니다. 오시는 길에서 제목과 내용을 확인해 주세요.'
+                : '기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
             }}>이어서 작성</ActionButton>
             <ActionButton fullWidth variant="secondary" onPress={() => recovery.choose(false)}>임시본 버리고 저장본 열기</ActionButton>
           </View> : confirmDiscard ? <View style={{ gap: 8 }}>
@@ -906,7 +910,7 @@ export default function ManageScreen() {
               onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
                 ? {} : { close: false, advance: true, applyPublicationChange: false })}
             >
-              {invitationForm.isLastEditorStep ? finalSaveLabel : '저장 후 다음'}
+              {stepActionLabel}
             </ActionButton>
           </View>
           <AppText variant="caption" color={palette.textMuted}>

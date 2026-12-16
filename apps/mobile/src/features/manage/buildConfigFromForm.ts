@@ -21,8 +21,8 @@ import {
   isTemporaryImagePreviewUrl,
   normalizeMobileMapProviders,
   parseAccountsText,
-  parseGuidesText,
   parseOptionalNumber,
+  readGuideItems,
   readRecord,
   type ManageFormState,
 } from './shared';
@@ -62,8 +62,6 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
   );
   const nextGroomAccounts = parseAccountsText(form.groomAccountsText, 3);
   const nextBrideAccounts = parseAccountsText(form.brideAccountsText, 3);
-  const nextVenueGuide = parseGuidesText(form.venueGuideText, 3);
-  const nextWreathGuide = parseGuidesText(form.wreathGuideText, 3);
 
   const existingPageData = getEditorPageData(dashboard.page.config);
   const existingCeremony = readRecord<NonNullable<MobileInvitationPageData['ceremony']>>(
@@ -228,8 +226,8 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
         ? form.coverImageUrl.trim()
         : form.coverImageThumbnailUrl.trim(),
       galleryImageThumbnailUrls: nextGalleryThumbnailUrls,
-      venueGuide: nextVenueGuide,
-      wreathGuide: nextWreathGuide,
+      venueGuide: readGuideItems(form.venueGuide),
+      wreathGuide: readGuideItems(form.wreathGuide),
       giftInfo: {
         ...existingGiftInfo,
         message: form.giftMessage.trim(),

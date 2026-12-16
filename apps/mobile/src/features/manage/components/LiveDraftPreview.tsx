@@ -11,6 +11,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { APP_SPACING } from '../../../constants/uiTokens';
 import { useAuth } from '../../../contexts/AuthContext';
 import { usePreferences, useVisualPreferences } from '../../../contexts/PreferencesContext';
+import { editorSessionExpiryMs } from '../../../lib/editorSession';
 import { getInvitationThemeLabel } from '../../../lib/invitationThemes';
 import { getOrCreateMobileDeviceId } from '../../../lib/storage';
 import type { PhotoDesign } from '../../../lib/weddingPhoto';
@@ -37,23 +38,23 @@ export function LiveDraftPreview(props: Props) {
   const [attempt, setAttempt] = useState(0);
   const { dashboard, form, onClose } = props;
   const url = previewPageUrl(apiBaseUrl, __DEV__);
-  const authorized = session && owner === session && !expired && owner.expiresAt > Date.now()
+  const expiresAtMs = owner ? editorSessionExpiryMs(owner.expiresAt) : 0;
+  const authorized = session && owner === session && !expired && expiresAtMs > Date.now()
     && dashboard.permissions.canViewDashboard && session.pageSlug === dashboard.page.slug
     && session.pageSlug === dashboard.page.config.slug;
 
   useEffect(() => {
-    if (!owner) return;
+    if (!expiresAtMs) return;
     // Mobile sessions last up to 30 days, longer than a single 32-bit timer.
-    const expiry = owner.expiresAt;
     let timer: ReturnType<typeof setTimeout>;
     function checkExpiry() {
-      const remaining = expiry - Date.now();
+      const remaining = expiresAtMs - Date.now();
       if (remaining <= 0) setExpired(true);
       else timer = setTimeout(checkExpiry, Math.min(remaining, 86400000));
     }
     checkExpiry();
     return () => clearTimeout(timer);
-  }, [owner]);
+  }, [expiresAtMs]);
 
   const issue = !authorized ? '편집 권한을 다시 확인해 주세요.'
     : !url ? '미리보기를 지원하는 서버에 연결해 주세요.'

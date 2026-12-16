@@ -41,7 +41,7 @@ assert.match(form, /setRowError\(\{ field, row, column \}\)/);
 assert.match(steps, /<LocationEditorStep\s+rowError=\{rowError\}/);
 assert.match(steps, /<GreetingEditorStep\s+rowError=\{rowError\}/);
 for (const [step, fields] of [
-  ['LocationEditorStep', ['venueGuideText', 'wreathGuideText']],
+  ['LocationEditorStep', ['venueGuide', 'wreathGuide']],
   ['GreetingEditorStep', ['groomAccountsText', 'brideAccountsText']],
 ] as const) {
   const source = read(`apps/mobile/src/features/manage/components/steps/${step}.tsx`);
@@ -65,12 +65,15 @@ assert.match(fixture, /키보드 열기 대기/);
 assert.match(fixture, /키보드 표시 중/);
 assert.match(fixture, /compactFooter=/);
 assert.match(fixture, /내용 저장/);
+assert.match(fixture, /footer=\{<ActionButton.*>다음<\/ActionButton>/);
 
 assert.match(capture, /shutil\.copyfile\(KEYBOARD_FIXTURE, KEYBOARD_ROUTE\)/);
 assert.match(capture, /wait_screen\(\s*'editor-keyboard-ready', 'design-check-keyboard'/);
 assert.match(capture, /keyboard_input = next\(/);
 assert.match(capture, /tap\(keyboard_input\)/);
-assert.match(capture, /\['청첩장 편집', '키보드 확인 입력', '저장 후 다음'\]/);
+assert.match(capture, /\['청첩장 편집', '키보드 확인 입력', '다음'\]/);
+assert.match(capture, /audit_visible_action\(name, screen_tree, '다음'\)/);
+assert.match(capture, /audit_visible_action\('editor-keyboard-ready', keyboard_tree, '다음'\)/);
 assert.match(capture, /wait_screen\(\s*'editor-keyboard', 'design-check-keyboard'/);
 assert.match(capture, /timeout=45, launch=False/);
 assert.match(capture, /VERIFIED\['keyboard_capture'\]/);

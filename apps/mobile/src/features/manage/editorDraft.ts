@@ -1,6 +1,7 @@
 import { EDITOR_STEPS, isTemporaryImagePreviewUrl, type ManageFormState } from './shared';
 import { normalizePhotoLayout } from '../../lib/weddingPhoto';
 import { parseWeddingIntroSettings } from '../../lib/weddingIntro';
+import type { MobileInvitationGuideItem } from '../../types/mobileInvitation';
 
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 const excluded = new Set(['published', 'defaultTheme', 'introPresetId', 'introStyle', 'legacyWeddingDateTimeLabel']);
@@ -33,6 +34,21 @@ function sameShape(value: unknown, example: unknown): boolean {
     Object.entries(example).every(([key, v]) => sameShape((value as Record<string, unknown>)[key], v)));
 }
 
+// Older drafts stored title|content lines, including literal newlines from web content.
+// Only old drafts need this parser. New drafts keep the original item boundaries.
+function restoreLegacyGuides(text: string, saved: MobileInvitationGuideItem[]) {
+  if (!text) return [];
+  if (saved.map(item => item.title.trim() + '|' + item.content.trim()).join('\n') === text) return saved;
+
+  const items: MobileInvitationGuideItem[] = [];
+  for (const part of text.split(/\r?\n(?=[^|\n]*\|)/)) {
+    const separator = part.indexOf('|');
+    if (separator < 0 || items.length >= 3) return null;
+    items.push({ title: part.slice(0, separator), content: part.slice(separator + 1) });
+  }
+  return items;
+}
+
 export function restoreEditorDraft(raw: string, baseline: ManageFormState, version: number, now = Date.now()) {
   try {
     const data = JSON.parse(raw);
@@ -40,9 +56,20 @@ export function restoreEditorDraft(raw: string, baseline: ManageFormState, versi
       data.savedAt > now || now - data.savedAt > MAX_AGE || !Number.isInteger(data.step) || !EDITOR_STEPS[data.step] ||
       !data.fields || typeof data.fields !== 'object' || Array.isArray(data.fields)) return null;
     const form = { ...baseline };
+    let needsGuideReview = false;
     for (const [key, value] of Object.entries(data.fields)) {
       if (excluded.has(key)) return null;
-      if (key === 'photoLayout') form.photoLayout = normalizePhotoLayout(value, 18) ?? {};
+      if (key === 'venueGuideText' || key === 'wreathGuideText') {
+        const field = key === 'venueGuideText' ? 'venueGuide' : 'wreathGuide';
+        if (typeof value !== 'string' || Object.prototype.hasOwnProperty.call(data.fields, field)) return null;
+        const items = restoreLegacyGuides(value, baseline[field]);
+        // Keep ambiguous text intact for the owner to review before saving.
+        if (!items) needsGuideReview = true;
+        form[field] = items ?? [{ title: '', content: value }];
+      } else if (key === 'venueGuide' || key === 'wreathGuide') {
+        if (!Array.isArray(value) || !value.every(item => sameShape(item, { title: '', content: '' }))) return null;
+        form[key] = value;
+      } else if (key === 'photoLayout') form.photoLayout = normalizePhotoLayout(value, 18) ?? {};
       else if (key === 'weddingIntro') {
         const intro = parseWeddingIntroSettings(value);
         if (!baseline.weddingIntro || !intro) return null;
@@ -52,7 +79,7 @@ export function restoreEditorDraft(raw: string, baseline: ManageFormState, versi
         Object.assign(form, { [key]: value });
       }
     }
-    return { form, step: data.step as number, savedAt: data.savedAt as number };
+    return { form, step: data.step as number, savedAt: data.savedAt as number, needsGuideReview };
   } catch {
     return null;
   }

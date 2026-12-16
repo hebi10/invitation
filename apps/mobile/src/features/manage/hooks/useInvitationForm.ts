@@ -39,7 +39,7 @@ import {
   type ManageFormState,
   type ManageGalleryPreviewItem,
   type ManageParentState,
-  type ManageStringFieldKey,
+  type ManageFieldUpdater,
 } from '../shared';
 
 const RELATED_EDITOR_FIELDS: readonly (readonly (keyof ManageFormState)[])[] = [
@@ -219,8 +219,8 @@ export function useInvitationForm({
     [markFormDirty]
   );
 
-  const updateField = useCallback(
-    (field: ManageStringFieldKey, value: string) => {
+  const updateField = useCallback<ManageFieldUpdater>(
+    (field, value) => {
       markFormDirty();
       setRowError(current => current?.field === field ? undefined : current);
       setFormState((current) => ({
@@ -437,11 +437,11 @@ export function useInvitationForm({
       for (const [label, field, columns, stepKey] of [
         ['신랑측 계좌', 'groomAccountsText', 3, 'greeting'],
         ['신부측 계좌', 'brideAccountsText', 3, 'greeting'],
-        ['교통 안내', 'venueGuideText', 2, 'location'],
-        ['화환 안내', 'wreathGuideText', 2, 'location'],
+        ['교통 안내', 'venueGuide', 2, 'location'],
+        ['화환 안내', 'wreathGuide', 2, 'location'],
       ] as const) {
         const value = form[field];
-        const incomplete = validateEditorRows(value, columns);
+        const incomplete = validateEditorRows(value, columns, stepKey === 'location' ? formBaseline[field] : undefined);
         if (incomplete !== null) {
           const row = incomplete - 1;
           const column = readEditorRows(value, columns)[row].findIndex(cell => !cell.trim());
@@ -541,6 +541,7 @@ export function useInvitationForm({
       closeOnboarding,
       dashboard,
       form,
+      formBaseline,
       hasSaveConflict,
       onboardingVisible,
       runHighRiskAction,
