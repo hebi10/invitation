@@ -5,6 +5,13 @@ const shouldDisableWebpackBuildWorker =
   (process.platform === "win32" && process.env.CI !== "true");
 const isProduction = process.env.NODE_ENV === "production";
 
+// On mobile, Kakao.Share.sendDefault validates the card before opening KakaoTalk.
+const connectSrc = [
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firebasestorage.googleapis.com",
+  "https://api.revenuecat.com https://dapi.kakao.com",
+  "https://kapi.kakao.com/v2/api/kakaolink/talk/template/default",
+].join(" ");
+
 const contentSecurityPolicyReportOnly = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -15,7 +22,7 @@ const contentSecurityPolicyReportOnly = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://t1.kakaocdn.net https://dapi.kakao.com https://t1.daumcdn.net https://apis.google.com",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firebasestorage.googleapis.com https://api.revenuecat.com https://dapi.kakao.com",
+  connectSrc,
   "frame-src 'self' https://*.firebaseapp.com",
   "form-action 'self' https://sharer.kakao.com",
 ].join("; ");
@@ -30,7 +37,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "script-src 'self' 'unsafe-inline' https://t1.kakaocdn.net https://dapi.kakao.com https://t1.daumcdn.net https://apis.google.com",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firebasestorage.googleapis.com https://api.revenuecat.com https://dapi.kakao.com",
+  connectSrc,
   "frame-src 'self' https://*.firebaseapp.com",
   "form-action 'self' https://sharer.kakao.com",
   "upgrade-insecure-requests",

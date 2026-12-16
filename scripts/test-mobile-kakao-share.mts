@@ -184,6 +184,11 @@ const routeImage = (routeCardSection?.props.children as Array<{ props?: Record<s
 assert.ok(routeShareButton);
 assert.ok(routePublicLink);
 assert.ok(routeImage);
+// The global CSS reset omits main. Without border-box the page's side padding
+// pushes both the image and the action past the right edge on a phone.
+const shareCss = readFileSync('src/app/mobile-share/share.module.css', 'utf8');
+assert.match(shareCss, /\.page\s*\{[^}]*box-sizing:\s*border-box/);
+assert.match(shareCss, /\.image\s*\{[^}]*width:\s*100%[^}]*height:\s*auto[^}]*object-fit:\s*contain/);
 assert.equal(routeShareButton.props.shareUrl, `/couple-a/${themes[0]}`, '카카오 카드는 웹 공개 설정과 다른 현재 앱 서버의 공개 경로를 공유해야 합니다.');
 assert.equal(routePublicLink.props.href, routeShareButton.props.shareUrl, '하객 확인 링크와 카드 링크는 같은 상대 경로를 사용해야 합니다.');
 assert.equal(routeImage.props?.src, '/card.jpg', '대표 사진도 다른 공개 서버의 주소로 바꾸면 안 됩니다.');

@@ -185,7 +185,7 @@
 .card[data-calendar-design='postcard'] .eventDay { background: none; color: #8a423e; }
 .card[data-calendar-design='postcard'] .eventDay::after {
   position: absolute; content: '♡'; font-size: 2.15rem; color: #9a4c49; line-height: 1;
-  top: 42%; left: 50%; transform: translate(-50%,-50%) scale(1.18,.94); font-family: Georgia,serif; opacity: .8;
+  top: 56%; left: 50%; transform: translate(-50%,-50%) scaleX(1.18); font-family: Georgia,serif; opacity: .8;
 }
 .card[data-calendar-design='postcard'] .summary { border: none; padding-top: 1px; }
 .card[data-calendar-design='postcard'] .date { font-weight: 700; }

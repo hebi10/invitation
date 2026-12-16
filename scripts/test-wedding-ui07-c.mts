@@ -8,6 +8,7 @@ const weddingCSS = read('src/app/_components/public-invitations/wedding/WeddingB
 const exportButton = read('src/app/_components/public-invitations/wedding/WeddingCalendarDownload.tsx');
 const exportCSS = read('src/app/_components/public-invitations/wedding/WeddingCalendarDownload.module.css');
 const calendar = read('src/app/_components/public-invitations/shared/PublicInvitationDateFeature.tsx');
+const calendarCSS = read('src/app/_components/public-invitations/shared/PublicInvitationDateFeature.module.css');
 
 assert.match(wedding, /contacts\.map\(\(contact, index\) =>/);
 assert.match(wedding, /data-contact-group-start=\{index === 0 \|\| contacts\[index - 1\]\?\.side !== contact\.side/);
@@ -44,6 +45,9 @@ for (const theme of themes) {
 }
 assert.match(calendar, /mode = 'countdown'/);
 assert.match(calendar, /model\.mode === 'calendar-countdown'/);
+const postcardHeart = calendarCSS.match(/\.card\[data-calendar-design='postcard'\] \.eventDay::after\s*\{([^}]*)\}/)?.[1] ?? '';
+const heartTop = Number(postcardHeart.match(/\btop:\s*([\d.]+)%/)?.[1]);
+assert.ok(heartTop > 50 && heartTop < 60, '빈티지 엽서 하트가 두 자리 날짜 하단과 겹치거나 다음 주로 내려가지 않아야 합니다.');
 
 for (const token of ['contactSide', 'contactActions a', 'min-height: 48px', 'data-contact-group-start',
   "data-wedding-section='ceremony'", 'min-height: 72px', 'baseCalendar',
