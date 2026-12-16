@@ -14,6 +14,7 @@ import shlex
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -181,8 +182,7 @@ def visit(theme, scale, intro=False):
             width, height = cover.size
             region = (int(width * 0.10), int(height * 0.20), int(width * 0.90), int(height * 0.85))
 
-            def capture_transition(filename):
-                item = screen(filename)
+            def transition_mae(item):
                 record["screens"].append(item)
                 with Image.open(OUT / item["file"]) as frame:
                     assert cover.size == frame.size, "Emulator viewport changed mid-test"
@@ -193,15 +193,17 @@ def visit(theme, scale, intro=False):
             # Start a second run from its visible, keyboard-accessible replay control.
             if invite_button is None or not tap(invite_button):
                 raise RuntimeError("Envelope replay inaccessible on emulator")
-            # Slow emulators can still show the last cover frame at 350ms.
-            # Sample during the same replay, without tapping the button again.
+            # A full-resolution PNG transfer and comparison can outlast the opening.
+            # Schedule all three frames from one tap before waiting for any result.
             started = time.monotonic()
-            time.sleep(0.75)
-            changed = capture_transition(f"{theme}-intro-envelope.png")
-            for attempt in (2, 3):
-                if changed >= 25 or time.monotonic() - started >= 2.25:
-                    break
-                changed = capture_transition(f"{theme}-intro-envelope-{attempt}.png")
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                frames = []
+                for suffix, offset in (("", 0.5), ("-2", 1.1), ("-3", 1.8)):
+                    time.sleep(max(0, started + offset - time.monotonic()))
+                    frames.append(executor.submit(screen, f"{theme}-intro-envelope{suffix}.png"))
+                frame_deltas = [transition_mae(frame.result()) for frame in frames]
+            record["envelope_frame_mae"] = frame_deltas
+            changed = max(frame_deltas)
             time.sleep(3)
             accessible_cover = False
             for _ in range(3):
@@ -216,7 +218,7 @@ def visit(theme, scale, intro=False):
                     accessible_cover = True
                     break
             (OUT / f"{theme}-intro-after-open-accessibility.xml").write_text(raw, encoding="utf-8")
-            restored = capture_transition(f"{theme}-intro-after-open.png")
+            restored = transition_mae(screen(f"{theme}-intro-after-open.png"))
             record["cover_to_envelope_mae"] = changed
             record["cover_after_replay_mae"] = restored
             record["accessible_cover_after_replay"] = accessible_cover

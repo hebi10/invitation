@@ -67,6 +67,11 @@ includesAll(android, [
   'uiautomator', '1.6', '1.0',
   'UI07F_ANDROID_SUMMARY',
 ], 'Android emulator QA');
+assert.equal(android.match(/tap\(invite_button\)/g)?.length, 1, 'only one tap per replay');
+includesAll(android, [
+  'executor.submit(screen,', 'changed = max(frame_deltas)',
+  'opened = changed >= 25 and restored <= 6',
+], 'sample one replay independently of PNG transfer time and verify cover restoration');
 includesAll(workflow, [
   'theme-chromium',
   'android-api35-chrome',
