@@ -1,3 +1,5 @@
+import { invalidFamilyPhone, isValidPhone } from '@/contracts/weddingContact';
+import { weddingCopyForNames } from '@/contracts/weddingCopy';
 import { getAllWeddingPageSeeds } from '@/config/weddingPages';
 import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import { findInvitationMusicTrackById } from '@/lib/musicLibrary';
@@ -6,6 +8,7 @@ import {
   resolveInvitationFeatures,
 } from '@/lib/invitationProducts';
 import { isInvitationThemeKey } from '@/lib/invitationThemes';
+import { getStableInvitationImageFile, isStableInvitationImageReference } from '@/lib/invitationStableMedia';
 import {
   DEFAULT_EVENT_TYPE,
   getEventTypeMeta,
@@ -685,23 +688,15 @@ export function hasText(value?: string | null) {
 }
 
 export function composeDisplayName(groomName: string, brideName: string) {
-  const groom = groomName.trim() || PLACEHOLDER_GROOM;
-  const bride = brideName.trim() || PLACEHOLDER_BRIDE;
-  return `${groom} ♥ ${bride}`;
+  return weddingCopyForNames(groomName, brideName).webTitle;
 }
 
 export function composeDescription(groomName: string, brideName: string) {
-  if (hasText(groomName) && hasText(brideName)) {
-    return `${groomName.trim()}님과 ${brideName.trim()}님의 소중한 날에 초대합니다.`;
-  }
-
-  return '소중한 예식에 초대합니다.';
+  return weddingCopyForNames(groomName, brideName).webDescription;
 }
 
 export function composeGreetingAuthor(groomName: string, brideName: string) {
-  const groom = groomName.trim() || PLACEHOLDER_GROOM;
-  const bride = brideName.trim() || PLACEHOLDER_BRIDE;
-  return `${groom} · ${bride}`;
+  return weddingCopyForNames(groomName, brideName).title;
 }
 
 export function composeBirthdayDisplayName(name: string) {
@@ -798,15 +793,37 @@ export function parseWizardTimeInput(value: string): WizardTimeInputParts | null
   return { hour, minute };
 }
 
+// A new draft starts with all zeros, while a dated 00:00 is an explicit midnight.
+// Missing day/hour values exist only while editing and are rejected before saving.
+const MISSING_SCHEDULE_PART = -1;
+
+function isBlankSchedule({ year, month, day, hour, minute }: InvitationPageSeed['weddingDateTime']) {
+  return year === 0 && month === 0 && day === 0 && hour === 0 && minute === 0;
+}
+
+export function getWizardScheduleInputs(config: InvitationPageSeed) {
+  const { year, month, day, hour, minute } = config.weddingDateTime;
+  const pad = (part: number) => String(part).padStart(2, '0');
+  const date = `${year}-${pad(month + 1)}-${pad(day)}`;
+  const time = `${pad(hour)}:${pad(minute)}`;
+  return {
+    date: parseWizardDateInput(date) ? date : '',
+    time: !isBlankSchedule(config.weddingDateTime) && parseWizardTimeInput(time) ? time : '',
+  };
+}
+
 export function applyWizardDateInputToConfig(
   config: InvitationPageSeed,
   value: string
 ) {
-  const parsed = parseWizardDateInput(value);
+  const parsed = value === ''
+    ? { year: 0, month: 0, day: MISSING_SCHEDULE_PART }
+    : parseWizardDateInput(value);
   if (!parsed) {
     return false;
   }
 
+  if (isBlankSchedule(config.weddingDateTime)) config.weddingDateTime.hour = MISSING_SCHEDULE_PART;
   config.weddingDateTime.year = parsed.year;
   config.weddingDateTime.month = parsed.month;
   config.weddingDateTime.day = parsed.day;
@@ -817,11 +834,14 @@ export function applyWizardTimeInputToConfig(
   config: InvitationPageSeed,
   value: string
 ) {
-  const parsed = parseWizardTimeInput(value);
+  const parsed = value === ''
+    ? { hour: MISSING_SCHEDULE_PART, minute: 0 }
+    : parseWizardTimeInput(value);
   if (!parsed) {
     return false;
   }
 
+  if (isBlankSchedule(config.weddingDateTime)) config.weddingDateTime.day = MISSING_SCHEDULE_PART;
   config.weddingDateTime.hour = parsed.hour;
   config.weddingDateTime.minute = parsed.minute;
   return true;
@@ -877,14 +897,7 @@ export function isValidUrl(value?: string | null) {
   }
 }
 
-export function isValidPhone(value?: string | null) {
-  if (!hasText(value)) {
-    return true;
-  }
-
-  const digits = value!.replace(/\D/g, '');
-  return digits.length >= 9 && digits.length <= 12;
-}
+export { isValidPhone };
 
 type EventDefaultsContext = {
   groomName: string;
@@ -1002,6 +1015,12 @@ export function applyDerivedWizardDefaults(config: InvitationPageSeed) {
         ...nextConfig.pageData.ceremony,
         time: formatTimeLabel(weddingDate),
       };
+    }
+  } else if (nextConfig.weddingDateTime.day === MISSING_SCHEDULE_PART || nextConfig.weddingDateTime.hour === MISSING_SCHEDULE_PART) {
+    nextConfig.date = '';
+    if (nextConfig.pageData) {
+      nextConfig.pageData.ceremonyTime = '';
+      nextConfig.pageData.ceremony = { ...nextConfig.pageData.ceremony, time: '' };
     }
   }
 
@@ -1144,6 +1163,9 @@ export function createInitialWizardConfig(eventType: EventTypeKey = DEFAULT_EVEN
 }
 
 export function prepareWizardConfigForSave(config: InvitationPageSeed, slug: string, stored?: InvitationPageSeed | null) {
+  if (config.weddingDateTime.day === MISSING_SCHEDULE_PART || config.weddingDateTime.hour === MISSING_SCHEDULE_PART) {
+    throw new Error('일정과 장소에서 날짜와 시간을 모두 입력해 주세요.');
+  }
   const prepared = serializeWizardConfig(config, slug);
   if ((config.eventType ?? 'wedding') === 'wedding' && stored?.slug === slug &&
       stored.pageData?.themeOverrides?.simple && prepared.pageData) {
@@ -1333,6 +1355,8 @@ export function buildStepValidation(
       if (!hasText(formState?.couple.bride.name)) {
         messages.push('신부 이름을 입력해 주세요.');
       }
+      const badPhone = formState && invalidFamilyPhone(formState.couple);
+      if (badPhone) messages.push(badPhone + ' 연락처 형식을 확인해 주세요.');
       return { valid: messages.length === 0, messages };
     }
     case 'schedule': {
@@ -1411,8 +1435,13 @@ export function buildStepValidation(
       return { valid: true, messages: [] };
     case 'images': {
       const messages: string[] = [];
-      const validImage = (value: string | undefined) =>
-        Boolean(value && (allowedImagePaths.includes(value) || isValidUrl(value)));
+      const validImage = (value: string | undefined) => {
+        if (!value?.trim()) return false;
+        if (isStableInvitationImageReference(value)) {
+          return Boolean(getStableInvitationImageFile(value, formState?.slug ?? ''));
+        }
+        return allowedImagePaths.includes(value) || isValidUrl(value);
+      };
       const coverImage = formState?.metadata.images.wedding;
       const hasCoverImage = hasText(coverImage);
       if (!hasCoverImage && formState?.eventType !== 'wedding') {

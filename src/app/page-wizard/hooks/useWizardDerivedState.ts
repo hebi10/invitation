@@ -10,6 +10,7 @@ import {
   buildWeddingDateObject,
   formatDateLabel,
   formatTimeLabel,
+  getWizardScheduleInputs,
   getWizardSteps,
 } from '../pageWizardData';
 import {
@@ -96,29 +97,14 @@ export function useWizardDerivedState({
     ]
   );
   const currentWeddingSummary = useMemo(() => {
-    if (!previewFormState) {
-      return activeEventType === 'first-birthday'
-        ? '돌잔치 날짜를 아직 입력하지 않았습니다.'
-        : activeEventType === 'birthday'
-        ? '파티 날짜를 아직 입력하지 않았습니다.'
-        : activeEventType === 'opening'
-          ? '오픈 날짜를 아직 입력하지 않았습니다.'
-        : '예식 날짜를 아직 입력하지 않았습니다.';
-    }
-
+    if (!previewFormState) return '날짜와 시간을 입력해 주세요.';
     const weddingDate = buildWeddingDateObject(previewFormState);
-    if (!weddingDate) {
-      return activeEventType === 'first-birthday'
-        ? '돌잔치 날짜를 아직 입력하지 않았습니다.'
-        : activeEventType === 'birthday'
-        ? '파티 날짜를 아직 입력하지 않았습니다.'
-        : activeEventType === 'opening'
-          ? '오픈 날짜를 아직 입력하지 않았습니다.'
-        : '예식 날짜를 아직 입력하지 않았습니다.';
-    }
-
-    return `${formatDateLabel(weddingDate)} ${formatTimeLabel(weddingDate)}`;
-  }, [activeEventType, previewFormState]);
+    if (weddingDate) return `${formatDateLabel(weddingDate)} ${formatTimeLabel(weddingDate)}`;
+    const { date, time } = getWizardScheduleInputs(previewFormState);
+    if (date && !time) return '시간을 입력해 주세요.';
+    if (time && !date) return '날짜를 입력해 주세요.';
+    return '날짜와 시간을 입력해 주세요.';
+  }, [previewFormState]);
 
   return {
     wizardSteps,

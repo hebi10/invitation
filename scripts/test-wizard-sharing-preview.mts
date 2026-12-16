@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { applyWizardTimeInputToConfig, buildStepValidation, createInitialWizardConfig, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
+import { applyDerivedWizardDefaults, applyWizardDateInputToConfig, applyWizardTimeInputToConfig, buildStepValidation, createInitialWizardConfig, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
 import * as editor from '../src/app/page-wizard/pageWizardEditorUtils.ts';
 import { preserveWeddingThemeOverrides } from '../src/lib/invitationThemePageData.ts';
 
@@ -12,6 +12,8 @@ register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.u
 const { default: FinalStep } = await import('../src/app/page-wizard/steps/FinalStep.tsx');
 const { default: ImagesStep } = await import('../src/app/page-wizard/steps/ImagesStep.tsx');
 const { default: WeddingWizardPreview } = await import('../src/app/page-wizard/WeddingWizardPreview.tsx');
+const { default: ScheduleStep } = await import('../src/app/page-wizard/steps/ScheduleStep.tsx');
+const { default: PageWizardStepPreview } = await import('../src/app/page-wizard/PageWizardStepPreview.tsx');
 const { buildPreview } = await import('../src/app/wizard-preview/WizardPreviewClient.tsx');
 const { default: ExperiencePreview } = await import('../src/app/experience/preview/[slug]/[[...theme]]/page.tsx');
 const experience = (theme?: string[]) => ExperiencePreview({ params: Promise.resolve({ slug: 'today', theme }) });
@@ -144,6 +146,18 @@ const admin = renderFinal(true);
 assert.ok(admin.indexOf('최종 저장 시 공개 설정') > admin.indexOf('</details>'),
   'Administrator publication remains visible outside optional sharing controls');
 
+const protectedDraft = structuredClone(config);
+protectedDraft.slug = 'test-wedding';
+protectedDraft.metadata.images.social = '/api/public/media/test-wedding/social.webp/';
+const protectedCard = renderToStaticMarkup(React.createElement(FinalStep, {
+  formState: protectedDraft, previewFormState: protectedDraft, published: false,
+  setPublished: noop, updateForm: noop,
+  resolveImageDisplayUrl: value => value === protectedDraft.metadata.images.social ? 'blob:private-preview' : '',
+}));
+assert.match(protectedCard, /src="blob:private-preview"/, '비공개 공유 카드는 인증된 표시용 이미지를 사용합니다.');
+assert.doesNotMatch(protectedCard, /src="\/api\/public\/media\//);
+assert.equal(protectedDraft.metadata.images.social, '/api/public/media/test-wedding/social.webp/');
+
 config.metadata.images.social = '';
 const defaultCard = renderFinal().split('<details')[0];
 assert.match(defaultCard, /src="\/images\/cover.jpg"/,
@@ -158,6 +172,28 @@ const slugState = {
   slugInput: 'test-wedding', persistedSlug: 'test-wedding',
   groomKoreanName: '', brideKoreanName: '', groomEnglishName: '', brideEnglishName: '',
 };
+const schedule = createInitialWizardConfig('wedding');
+const renderSchedule = () => renderToStaticMarkup(React.createElement(ScheduleStep, {
+  formState: schedule, previewFormState: applyDerivedWizardDefaults(schedule),
+  updateForm: noop, currentWeddingSummary: '', onDateInputChange: noop, onTimeInputChange: noop,
+}));
+applyWizardTimeInputToConfig(schedule, '09:05');
+assert.match(renderSchedule(), /type="time"[^>]*value="09:05"/);
+assert.equal(buildStepValidation('schedule', 'simple', schedule, slugState).messages.some(message => message.includes('날짜와 시간')), true);
+applyWizardDateInputToConfig(schedule, '2027-07-10');
+schedule.pageData!.ceremonyTimeNote = '입장은 오전 8시 30분부터';
+assert.match(renderSchedule(), /value="입장은 오전 8시 30분부터"/);
+assert.match(renderToStaticMarkup(React.createElement(PageWizardStepPreview, {
+  stepKey: 'schedule', theme: 'simple', slug: 'test-wedding', published: false,
+  formState: applyDerivedWizardDefaults(schedule),
+})), /입장은 오전 8시 30분부터/);
+assert.equal(buildPreview(schedule, 'simple', false).pageConfig.pageData?.ceremonyTimeNote, '입장은 오전 8시 30분부터');
+applyWizardTimeInputToConfig(schedule, '');
+assert.match(renderSchedule(), /type="date"[^>]*value="2027-07-10"/);
+assert.match(renderSchedule(), /type="time"[^>]*value=""/);
+assert.match(renderToStaticMarkup(React.createElement(WeddingWizardPreview, {
+  formState: applyDerivedWizardDefaults(schedule), activeStepKey: 'schedule', showSampleCover: false,
+})), /예시 일정/);
 assert.equal(buildStepValidation('images', 'simple', config, slugState).valid, true,
   'Wedding editors can proceed to review without a cover photo');
 const invalidWeddingPhoto = createInitialWizardConfig('wedding');

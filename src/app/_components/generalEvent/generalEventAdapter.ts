@@ -101,7 +101,8 @@ export function buildGeneralEventViewModel(
       pageData.greetingMessage?.trim() ||
       `${page.displayName || '행사'}에 소중한 분들을 초대합니다.\n함께 자리해 주시면 더 뜻깊은 시간이 되겠습니다.`,
     dateLabel: formatEventDate(eventDate, page.date),
-    timeLabel: formatEventTime(eventDate, pageData.ceremonyTime),
+    timeLabel: [formatEventTime(eventDate, pageData.ceremonyTime), pageData.ceremonyTimeNote?.trim()]
+      .filter(Boolean).join(' · '),
     venueName: pageData.venueName?.trim() || page.venue || '장소 미정',
     address: pageData.ceremonyAddress?.trim() || '',
     mapDescription: pageData.mapDescription?.trim() || '',

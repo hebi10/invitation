@@ -57,11 +57,26 @@ export function updateWizardEditorConfig(source: InvitationPageSeed, update: (dr
   const draft = cloneConfig(before);
   update(draft);
   if (JSON.stringify(draft) === JSON.stringify(before)) return source;
+  // The mobile editor stores thumbnails separately. Keep each thumbnail paired
+  // with its original when the PC editor replaces, removes or reorders photos.
+  const previous = before.pageData;
+  if (previous && draft.pageData) {
+    if (previous.coverImageThumbnailUrl && before.metadata.images.wedding !== draft.metadata.images.wedding) {
+      draft.pageData.coverImageThumbnailUrl = draft.metadata.images.wedding;
+    }
+    const originals = previous.galleryImages ?? [];
+    const thumbnails = previous.galleryImageThumbnailUrls;
+    const gallery = draft.pageData.galleryImages ?? [];
+    if (thumbnails?.length && JSON.stringify(originals) !== JSON.stringify(gallery)) {
+      const byImage = new Map(originals.map((image, index) => [image, thumbnails[index] || image]));
+      draft.pageData.galleryImageThumbnailUrls = gallery.map(image => byImage.get(image) || image);
+    }
+  }
   if (before === source || !source.pageData || !before.pageData || !draft.pageData) return draft;
 
   const { hour, minute } = draft.weddingDateTime;
   if (hour !== before.weddingDateTime.hour || minute !== before.weddingDateTime.minute) {
-    const time = formatWeddingTimeLabel(draft.weddingDateTime);
+    const time = hour < 0 ? '' : formatWeddingTimeLabel(draft.weddingDateTime);
     draft.pageData.ceremonyTime = time;
     draft.pageData.ceremony = { ...draft.pageData.ceremony, time };
   } else {

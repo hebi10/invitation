@@ -1,7 +1,7 @@
 import { WizardField } from '../WizardFieldValidation';
 import styles from '../page.module.css';
 import blockStyles from './WizardVenueBlocks.module.css';
-import { buildWeddingDateObject } from '../pageWizardData';
+import { getWizardScheduleInputs } from '../pageWizardData';
 import { renderFieldMeta, type ScheduleStepProps } from '../pageWizardShared';
 
 export default function ScheduleStep({
@@ -12,9 +12,9 @@ export default function ScheduleStep({
   onTimeInputChange,
   mode = 'all',
 }: ScheduleStepProps & { mode?: 'primary' | 'details' | 'all' }) {
-  const weddingDate = buildWeddingDateObject(previewFormState);
+  const inputs = getWizardScheduleInputs(previewFormState);
   const detailSummary = [
-    previewFormState.pageData?.ceremony?.time ?? previewFormState.pageData?.ceremonyTime,
+    previewFormState.pageData?.ceremonyTimeNote,
     previewFormState.pageData?.ceremony?.location,
     previewFormState.pageData?.reception?.time,
     previewFormState.pageData?.reception?.location,
@@ -36,10 +36,6 @@ export default function ScheduleStep({
         ...currentDetail,
         [field]: value,
       };
-
-      if (kind === 'ceremony' && field === 'time') {
-        draft.pageData.ceremonyTime = value;
-      }
     });
   };
 
@@ -53,19 +49,7 @@ export default function ScheduleStep({
           <input
             className={styles.input}
             type="date"
-            value={
-              weddingDate
-                ? `${weddingDate.getFullYear()}-${String(
-                    weddingDate.getMonth() + 1
-                  ).padStart(2, '0')}-${String(weddingDate.getDate()).padStart(
-                    2,
-                    '0'
-                  )}`
-                : ''
-            }
-            onInput={(event) =>
-              onDateInputChange((event.currentTarget as HTMLInputElement).value)
-            }
+            value={inputs.date}
             onChange={(event) => onDateInputChange(event.target.value)}
           />
         </WizardField>
@@ -74,16 +58,7 @@ export default function ScheduleStep({
           <input
             className={styles.input}
             type="time"
-            value={
-              weddingDate
-                ? `${String(weddingDate.getHours()).padStart(2, '0')}:${String(
-                    weddingDate.getMinutes()
-                  ).padStart(2, '0')}`
-                : ''
-            }
-            onInput={(event) =>
-              onTimeInputChange((event.currentTarget as HTMLInputElement).value)
-            }
+            value={inputs.time}
             onChange={(event) => onTimeInputChange(event.target.value)}
           />
         </WizardField>
@@ -109,15 +84,14 @@ export default function ScheduleStep({
           )}
           <input
             className={styles.input}
-            value={
-              previewFormState.pageData?.ceremony?.time ??
-              previewFormState.pageData?.ceremonyTime ??
-              ''
-            }
+            value={previewFormState.pageData?.ceremonyTimeNote ?? ''}
             placeholder={isOpening ? '예: 오전 10시' : '예: 오후 2시 30분부터 입장'}
-            onChange={(event) =>
-              handleScheduleDetailChange('ceremony', 'time', event.target.value)
-            }
+            onChange={(event) => {
+              const value = event.target.value;
+              updateForm(draft => {
+                if (draft.pageData) draft.pageData.ceremonyTimeNote = value;
+              });
+            }}
           />
         </label>
         <label className={styles.field}>

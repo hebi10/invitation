@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { createInitialWizardConfig } from '../src/app/page-wizard/pageWizardData.ts';
+import { buildStepValidation, createInitialWizardConfig, isValidPhone, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
 import { createWizardFormActions } from '../src/app/page-wizard/pageWizardFormActions.ts';
 import type { EventTypeKey } from '../src/lib/eventTypes.ts';
 
@@ -27,6 +27,44 @@ assert.equal(wedding.draft.pageData!.greetingMessage, '두 사람이 함께 작�
 wedding.draft.displayName = '우리의 결혼식';
 wedding.actions.handlePersonFieldChange('bride', 'name', '수빈');
 assert.equal(wedding.draft.displayName, '우리의 결혼식');
+
+const imported = editor();
+const { draft: fromApp, actions } = imported;
+fromApp.couple.groom.name = '도윤';
+fromApp.couple.bride.name = '수빈';
+fromApp.displayName = '도윤 · 수빈';
+fromApp.description = '도윤님과 수빈님의 모바일 청첩장입니다.';
+for (const card of [fromApp.metadata, fromApp.metadata.openGraph, fromApp.metadata.twitter]) {
+  card.title = fromApp.displayName;
+  card.description = fromApp.description;
+}
+fromApp.metadata.twitter.description = '바꾸지 않을 설명';
+actions.handlePersonFieldChange('groom', 'name', '서준');
+const renamed = prepareWizardConfigForSave(fromApp, 'example');
+assert.equal(renamed.displayName, '서준 · 수빈');
+assert.equal(renamed.metadata.openGraph.title, '서준 · 수빈');
+assert.equal(renamed.metadata.description, '서준님과 수빈님의 모바일 청첩장입니다.');
+assert.equal(renamed.metadata.twitter.description, '바꾸지 않을 설명');
+assert.equal(renamed.metadata.twitter.title, '서준 · 수빈');
+fromApp.metadata.title = '우리만의 결혼식';
+fromApp.metadata.openGraph.title = '우리만의 결혼식';
+actions.handlePersonFieldChange('groom', 'name', '서진');
+assert.equal(fromApp.metadata.title, '우리만의 결혼식');
+assert.equal(fromApp.metadata.openGraph.title, '우리만의 결혼식');
+for (const number of ['', '1588-0000', '010-1234-5678', '02-123-4567', '+82 10 1234 5678']) {
+  assert.equal(isValidPhone(number), true, number);
+}
+for (const number of ['123', '02-1234-5678 내선 1', '1234+56789', '번호 01012345678']) {
+  assert.equal(isValidPhone(number), false, number);
+}
+const basic = () => buildStepValidation('basic', 'simple', fromApp, {} as Parameters<typeof buildStepValidation>[3]);
+actions.handlePersonFieldChange('bride', 'phone', '123');
+assert.equal(basic().valid, false);
+actions.handlePersonFieldChange('bride', 'phone', '');
+actions.handleParentFieldChange('groom', 'mother', 'phone', '123');
+assert.equal(basic().valid, false);
+actions.handleParentFieldChange('groom', 'mother', 'phone', '010-0000-0000');
+assert.equal(basic().valid, true);
 
 // Shared wizard actions must preserve the distinct identity of each event type.
 for (const eventType of ['first-birthday', 'birthday', 'opening', 'general-event'] as const) {
