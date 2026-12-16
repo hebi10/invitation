@@ -17,7 +17,7 @@ const tabs = read('apps/mobile/src/app/(tabs)/_layout.tsx');
 const status = read('apps/mobile/src/components/AppStatusScreen.tsx');
 const settings = read('apps/mobile/src/features/screens/settings.tsx');
 
-assert.match(home, /title="Invitation"[\s\S]*?compactHeader[\s\S]*?새 청첩장 만들기[\s\S]*?<ThemePreviewGallery\s+variant="compact"\s*\/>/,
+assert.match(home, /title="맞춤모청"[\s\S]*?compactHeader[\s\S]*?새 청첩장 만들기[\s\S]*?<ThemePreviewGallery\s+variant="compact"\s*\/>/,
   'HM-01: 홈은 간결한 제목과 제작 버튼 뒤에 작은 디자인 미리보기를 배치해야 합니다.');
 assert.match(hero, /previews: \{ flexDirection: 'row', aspectRatio: 1\.83 \}/);
 assert.match(hero, /preview: \{ flex: 1, minWidth: 0 \}/);

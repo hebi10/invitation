@@ -1,147 +1,148 @@
 {
   "project": "Invitation",
-  "date": "2026-11-08",
-  "purpose": "Google Play draft screenshots from captured Android QA and public wedding pages",
+  "title": "맞춤모청 - 모바일 청첩장 · 초대장 만들기",
+  "date": "2026-12-16",
+  "language": "ko-KR",
+  "feature_graphic": {
+    "file": "feature-graphic.png",
+    "sha256": "537cb4de9a02189b70390aabe78ac74bc4e02101c3a91a378fc0989fa0d35548",
+    "size_bytes": 912673
+  },
   "sources": {
-    "android": "PR#40 QA emulator API35 Expo Go 55.0.7",
-    "public": "Stage5 live public wedding pages Playwright desktop+mobile"
+    "source_sha": "451b57de3e242c4a03fe49105d80473fa825bb4d",
+    "android": "https://github.com/hebi10/invitation/actions/runs/49730863006",
+    "artifact_id": 16968197564,
+    "artifact_sha256": "3bf662b35c4731f10a4309c0865909fbafbc5431e2d9f75eca43ef581b577328",
+    "samples": "apps/mobile/assets/theme-previews",
+    "paper_sha256": "5b965fcd0fbb1a6dd71d0e2a820a944973c673c2b3804d53fdd4d556cfc8988d",
+    "prompts": "apps/mobile/store/image-generation-prompts.txt"
   },
   "assets": [
     {
       "index": 1,
       "file": "invitation-phone-01-overview-1080x1920.png",
-      "android": [
-        "my-invitations.png"
-      ],
-      "web": [
-        "01-basic-390.jpg"
-      ],
-      "heading": "우리의 이야기를 담는 청첩장",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "0a1fd2a809b3fa0cc07884defcf84258e6114ec6e1ce573c9934d61275ed9c8e",
-      "size_bytes": 739164
+      "headline": "우리 사진으로 만든 청첩장",
+      "source": "apps/mobile/assets/theme-previews/simple.jpg",
+      "source_sha256": "404e447604faabf305c1c38fdb2956f5b9dc76956dd5e4b3503d64dd7b65713d",
+      "crop": null,
+      "placed_width": 810,
+      "top": 307,
+      "sha256": "7c635239fde49913150a7e3845e3af1cbbd28002d4653edff7a080d5ea160fbd",
+      "size_bytes": 2632848
     },
     {
       "index": 2,
       "file": "invitation-phone-02-themes-1080x1920.png",
-      "android": [],
-      "web": [
-        "01-basic-390.jpg",
-        "02-modern-390.jpg",
-        "03-photo-390.jpg",
-        "04-classic-390.jpg",
-        "05-natural-390.jpg"
+      "headline": "여섯 가지 웨딩 디자인",
+      "source": "my-invitations.png",
+      "source_sha256": "762df4c4c27b4eefe85d3e8494d9d016b8c1f5e4bebea1ca9fb4197e1bd5bf0d",
+      "crop": [
+        0,
+        774,
+        1440,
+        1810
       ],
-      "heading": "취향에 맞게 고르는 다섯 가지 디자인",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "6ca506662225379cfe26d65217a7063a68416e3b72861da13c159e71701111ef",
-      "size_bytes": 898749
+      "placed_width": 996,
+      "top": 394,
+      "sha256": "12efcdd1e4d7a748807fb11d464731b46841a1d0f9716651a53249c088192ff3",
+      "size_bytes": 1921702
     },
     {
       "index": 3,
       "file": "invitation-phone-03-create-1080x1920.png",
-      "android": [
-        "editor-fixture.png",
-        "editor-schedule.png"
+      "headline": "두 사람의 이름부터 시작해요",
+      "source": "editor-fixture.png",
+      "source_sha256": "73e279b945243bbabb963901a250643a899ed84c2c6f80e6f6a709ef78f6987e",
+      "crop": [
+        0,
+        286,
+        1440,
+        2666
       ],
-      "web": [],
-      "heading": "순서대로 입력하는 간편한 청첩장 제작",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "005e97dd3b32a81a1c1e2507960ef4eef1215a63f5af1203b063f64855e3c0e6",
-      "size_bytes": 247721
+      "placed_width": 810,
+      "top": 307,
+      "sha256": "ef62ab36a2cf353673e8d290e1f8cfbd747d7014ccc50cd3730733a6b53f11d6",
+      "size_bytes": 1144204
     },
     {
       "index": 4,
       "file": "invitation-phone-04-media-1080x1920.png",
-      "android": [
-        "editor-images.png",
-        "editor-music.png"
+      "headline": "인트로와 배경음악 선택",
+      "source": "editor-music.png",
+      "source_sha256": "8808a26fe42cf774c73187bef040fc50b0fefa210f411a297613b00a64f75b79",
+      "crop": [
+        0,
+        286,
+        1440,
+        2666
       ],
-      "web": [],
-      "heading": "사진과 음악으로 우리만의 분위기",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "7f01136fd54ed5c0a58f83975b368a689bba76ba5e84671a908a957726dbed0f",
-      "size_bytes": 222134
+      "placed_width": 810,
+      "top": 307,
+      "sha256": "6d9c80be998bf2d19892a559229524cbc7da7b3c29d9e7e4305078cb25b6c926",
+      "size_bytes": 1146340
     },
     {
       "index": 5,
       "file": "invitation-phone-05-venue-1080x1920.png",
-      "android": [
-        "editor-schedule.png",
-        "editor-location.png"
+      "headline": "예식장과 오시는 길을 한눈에",
+      "source": "editor-location.png",
+      "source_sha256": "0e23f38b69c915930ab01b6a951002febb19d3a712b00ccab95795099cca3c61",
+      "crop": [
+        0,
+        286,
+        1440,
+        2666
       ],
-      "web": [],
-      "heading": "날짜와 장소를 한눈에 안내",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "4f7fee36fba8211d67654879460b8965a8f02309fc04c594dd2aedf6676351b6",
-      "size_bytes": 251753
+      "placed_width": 810,
+      "top": 307,
+      "sha256": "12ea2f60c6220ace286d0f8953ea502420a8c4e5ff3777ba47f0346babc20c7a",
+      "size_bytes": 1136242
     },
     {
       "index": 6,
       "file": "invitation-phone-06-preview-1080x1920.png",
-      "android": [
-        "modal-preview.png"
-      ],
-      "web": [
-        "02-modern-390.jpg"
-      ],
-      "heading": "완성 전에도 미리 보고 확인",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "a032206c12cc0834e42183954e17eaf72911560af8566b4d9cea313131fd081e",
-      "size_bytes": 543141
+      "headline": "하객 화면 그대로 미리보기",
+      "source": "apps/mobile/assets/theme-previews/garden.jpg",
+      "source_sha256": "a6d802838466a6e6a4a08f014f5a95ff22d40e215c0bd4e4f2b1bf4036b33b3f",
+      "crop": null,
+      "placed_width": 810,
+      "top": 307,
+      "sha256": "98aa1c540c3ecb824ae98144b9b674f671c71780c2eca920ec73d1b549de54a6",
+      "size_bytes": 2511342
     },
     {
       "index": 7,
       "file": "invitation-phone-07-share-1080x1920.png",
-      "android": [
-        "modal-share.png"
+      "headline": "카카오톡으로 전하는 초대",
+      "source": "layout-390-preview.png",
+      "source_sha256": "374784e4b3e74d50313231eba0142bd6ac5816ba2b4a11d665af4f1ec94aad53",
+      "crop": [
+        59,
+        422,
+        1322,
+        2521
       ],
-      "web": [
-        "01-basic-390.jpg"
-      ],
-      "heading": "카카오톡 카드로 청첩장 공유",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "5b0606a2ca8af30e466310dadaecded2527a771bbe19f9ed6b122063088c69ef",
-      "size_bytes": 561037
+      "placed_width": 790,
+      "top": 307,
+      "sha256": "0d31f6a714d66e57b209422434f4bb6baa085cd8acccbf9be92655df4b134019",
+      "size_bytes": 1359365
     },
     {
       "index": 8,
       "file": "invitation-phone-08-manage-1080x1920.png",
-      "android": [
-        "linked-list.png",
-        "modal-guestbook-filled.png"
+      "headline": "방명록에 모인 축하 글",
+      "source": "modal-guestbook-filled.png",
+      "source_sha256": "26b6333269cd9d117035d89d958971df89d52bf837b2c688018b3146681ebbed",
+      "crop": [
+        56,
+        420,
+        1328,
+        2532
       ],
-      "web": [],
-      "heading": "제작 이후에도 손쉬운 청첩장 관리",
-      "kind": "composite_actual_capture",
-      "width": 1080,
-      "height": 1920,
-      "mode": "RGB",
-      "sha256": "5cfdf9e028258a7283f9dc4de85834933e71d56b39aa90dd8f25184121c0fd2d",
-      "size_bytes": 301768
+      "placed_width": 790,
+      "top": 307,
+      "sha256": "3df0e3011d29127f39e065b93b397876190845667869db9d569ba7a91737c662",
+      "size_bytes": 1182188
     }
-  ],
-  "source_integrity": "all screenshots cropped/resized without changes to UI content; reference images are real captures",
-  "publication_status": "DRAFT - requires final native release capture / rights checks"
+  ]
 }

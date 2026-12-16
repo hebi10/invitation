@@ -12,7 +12,7 @@ const configuredApiBaseUrl =
   PRODUCTION_API_BASE_URL;
 
 const config: ExpoConfig = {
-  name: '모바일 청첩장',
+  name: '맞춤모청 - 모바일 청첩장 · 초대장 만들기',
   slug: 'mobile-invitation-app',
   version: '1.0.5',
   orientation: 'portrait',
