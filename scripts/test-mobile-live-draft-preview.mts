@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 import { previewPageUrl, isPreviewBridgeEvent, isPreviewMessageSource } from '../src/contracts/mobileDraftPreview';
 import { prepareLiveDraft, readPreviewPhoto } from '../apps/mobile/src/features/manage/liveDraftPreview';
+import { getWeddingDateTimeInputError } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
+import { editorSessionExpiryMs } from '../apps/mobile/src/lib/editorSession';
 import { createWeddingIntroSettings } from '../src/lib/weddingIntroSettings';
 import { CENTER_CROP } from '../src/contracts/weddingPhoto';
 import { buildMobileDraftState } from '../src/app/mobile-draft-preview/buildMobileDraftState';
@@ -95,6 +99,101 @@ for (const bad of ['file:///tmp/a', 'https://example.com/a.jpg', reference.repla
 assert.equal(calls, 3);
 const native = readFileSync('apps/mobile/src/features/manage/components/LiveDraftPreview.tsx','utf8');
 const web = readFileSync('src/app/mobile-draft-preview/MobileDraftPreviewClient.tsx','utf8');
+
+// Exercise the real modal's permission gate and timer, without mounting a native WebView.
+const modalSource = ts.transpileModule(native, { compilerOptions: {
+  module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+} }).outputText;
+function mountPreview(expiresAt: unknown) {
+  let now = 1_800_000_000_000;
+  const owner = { pageSlug: 'example', token: 'editor', expiresAt };
+  const auth = { session: owner as typeof owner | null };
+  const dashboard = { permissions: { canViewDashboard: true }, page: { slug: 'example', config: seed } };
+  const state: unknown[] = [];
+  let cursor = 0;
+  let needsRender = false;
+  let readerUrl: string | undefined;
+  let timer: { run: () => void; delay: number } | undefined;
+  const exports: Record<string, unknown> = {};
+  const jsx = (_type: unknown, props: { session?: unknown; url?: string }) => {
+    if (props.session) readerUrl = props.url;
+  };
+  runInNewContext(modalSource, {
+    exports, __DEV__: false, Date: { now: () => now },
+    setTimeout(run: () => void, delay: number) { timer = { run, delay }; },
+    require(id: string) {
+      if (id === 'react') return {
+        useState(initial: unknown) {
+          const index = cursor++;
+          if (!(index in state)) state[index] = initial;
+          return [state[index], (next: unknown) => { state[index] = next; needsRender = true; }];
+        },
+        useEffect(effect: () => void) { if (!timer) effect(); },
+      };
+      if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      if (id === 'react-native') return { StyleSheet: { create: (styles: unknown) => styles } };
+      if (id.endsWith('/uiTokens')) return { APP_SPACING: {} };
+      if (id.endsWith('/AuthContext')) return { useAuth: () => auth };
+      if (id.endsWith('/PreferencesContext')) return {
+        usePreferences: () => ({ apiBaseUrl: baseUrl }), useVisualPreferences: () => ({ palette: {} }),
+      };
+      if (id.endsWith('/mobileDraftPreview')) return { previewPageUrl };
+      if (id.endsWith('/editorSession')) return { editorSessionExpiryMs };
+      if (id === '../editorWeddingDateTime') return { getWeddingDateTimeInputError };
+      return {};
+    },
+  });
+  function render() {
+    cursor = 0;
+    needsRender = false;
+    readerUrl = undefined;
+    (exports.LiveDraftPreview as (props: object) => unknown)({
+      dashboard, design: 'simple', availableDesigns: ['simple'],
+      form: { weddingDateInput: '20270417', weddingTimeInput: '1330' },
+    });
+    return readerUrl;
+  }
+  function advanceToTimer() {
+    assert.ok(timer, 'An open preview must close on expiry');
+    now += timer.delay;
+    timer.run();
+    if (needsRender) render();
+    return { now, readerUrl };
+  }
+  return { render, auth, dashboard, owner, advanceToTimer };
+}
+for (const expiry of [1_800_000_001, 1_800_000_001_000]) {
+  const preview = mountPreview(expiry);
+  assert.equal(preview.render(), url, 'A valid editor session must open the draft reader');
+  assert.deepEqual(preview.advanceToTimer(), { now: 1_800_000_001_000, readerUrl: undefined },
+    'The reader closes at expiry even without a user interaction');
+}
+const longSession = mountPreview(1_800_000_000 + 86_401);
+assert.equal(longSession.render(), url);
+assert.deepEqual(longSession.advanceToTimer(), { now: 1_800_086_400_000, readerUrl: url });
+assert.deepEqual(longSession.advanceToTimer(), { now: 1_800_086_401_000, readerUrl: undefined });
+for (const expiry of [
+  1_800_000_000, 1_799_999_999_999, 0, NaN, Infinity, '1800000001000', null, undefined,
+  1_800_000_001_000.5, 1_800_000_001_000_000,
+]) {
+  assert.equal(mountPreview(expiry).render(), undefined, 'Malformed and expired sessions must stay blocked');
+}
+const preview = mountPreview(1_800_000_060);
+assert.equal(preview.render(), url);
+preview.dashboard.permissions.canViewDashboard = false;
+assert.equal(preview.render(), undefined);
+preview.dashboard.permissions.canViewDashboard = true;
+preview.dashboard.page.slug = 'other';
+assert.equal(preview.render(), undefined);
+preview.dashboard.page.slug = 'example';
+preview.dashboard.page.config = { ...seed, slug: 'other' };
+assert.equal(preview.render(), undefined);
+preview.dashboard.page.config = seed;
+preview.auth.session = { ...preview.owner };
+assert.equal(preview.render(), undefined, 'A replacement session cannot reuse an open draft');
+preview.auth.session = null;
+assert.equal(preview.render(), undefined);
+
 assert.match(native, /onShouldStartLoadWithRequest/);
 assert.match(native, /loaded\.current && bridgeReady\.current/);
 assert.match(native, /onOpenWindow/);

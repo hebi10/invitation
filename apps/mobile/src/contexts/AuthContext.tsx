@@ -27,6 +27,7 @@ import {
 } from '../lib/linkedInvitationCards';
 import { getStoredJson, setStoredJson, setStoredString } from '../lib/storage';
 import { isInvalidAuthError, MobileApiError } from '../lib/apiErrors';
+import { editorSessionExpiryMs } from '../lib/editorSession';
 import type { MobileClientEditorPermissions } from '../../../../src/types/mobileClientEditor';
 import type {
   MobileBillingPageCreationResponse,
@@ -189,7 +190,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [updateCustomerSession]);
 
   const hasSessionExpired = useCallback((candidateSession: MobileSessionSummary) => {
-    return candidateSession.expiresAt <= Date.now() + SESSION_EXPIRY_BUFFER_MS;
+    return editorSessionExpiryMs(candidateSession.expiresAt) <= Date.now() + SESSION_EXPIRY_BUFFER_MS;
   }, []);
 
   const hasCustomerSessionExpired = useCallback(
