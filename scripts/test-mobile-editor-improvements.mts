@@ -4,7 +4,7 @@ import { rebaseWeddingEditorDraft } from '../apps/mobile/src/features/manage/edi
 import { createWeddingIntroSettings } from '../apps/mobile/src/lib/weddingIntro';
 import { CENTER_CROP } from '../src/contracts/weddingPhoto';
 import { EMPTY_FORM } from '../apps/mobile/src/features/manage/shared';
-import { suggestWeddingCopy, weddingReadiness } from '../apps/mobile/src/features/manage/editorReadiness';
+import { getEditorContactError, suggestWeddingCopy, weddingReadiness } from '../apps/mobile/src/features/manage/editorReadiness';
 
 const blank = {
   ...EMPTY_FORM,
@@ -27,10 +27,22 @@ assert.equal(renamed.displayName, '우리의 봄');
 assert.equal(renamed.shareDescription, custom.shareDescription);
 assert.equal(renamed.shareTitle, '민준 · 현지');
 assert.equal(suggestWeddingCopy({ ...blank, weddingIntro: undefined }, blank).shareTitle, '');
+const webCopy = { ...names, displayName: '민재 ♥ 현지', shareTitle: '민재 ♥ 현지',
+  greetingAuthor: '민재 · 현지', shareDescription: '민재님과 현지님의 소중한 날에 초대합니다.' };
+const withNewName = suggestWeddingCopy({ ...webCopy, groom: { ...webCopy.groom, name: '시우' } }, webCopy);
+assert.equal(withNewName.shareTitle, '시우 ♥ 현지');
+assert.equal(withNewName.displayName, '시우 ♥ 현지');
+assert.equal(withNewName.shareDescription, '시우님과 현지님의 소중한 날에 초대합니다.');
+assert.equal(withNewName.greetingAuthor, '시우 · 현지');
 const ready = { ...names, venue: '로즈홀', ceremonyAddress: '상세 주소', weddingDateInput: '20270712', weddingTimeInput: '1130' };
 assert.deepEqual(weddingReadiness(ready).missing, []);
 assert.deepEqual(weddingReadiness({ ...ready, weddingTimeInput: '2561', ceremonyAddress: '' }).missing.map(row => row.step), ['schedule', 'location']);
 assert.equal(weddingReadiness({ ...ready, displayName: '신랑 ♥ 신부' }).missing[0].step, 'basic');
+assert.equal(getEditorContactError({ ...ready, ceremonyContact: '1588-0000' }), null);
+assert.equal(getEditorContactError({ ...ready, ceremonyContact: '123' })?.step, 'location');
+assert.equal(getEditorContactError({ ...ready, groom: { ...ready.groom, phone: '123' } })?.step, 'basic');
+assert.equal(getEditorContactError({ ...ready, bride: { ...ready.bride,
+  mother: { ...ready.bride.mother, phone: '12' } } })?.step, 'basic');
 const draft = { ...ready, published: true, coverImageUrl: '/uploads/main', coverImageThumbnailUrl: 'file://local',
   galleryImages: ['/uploads/extra'], galleryImageThumbnailUrls: ['content://local'], greetingMessage: '반갑습니다.' };
 const payload = encodeEditorDraft(ready, draft, 31, 4, 5000)!;
@@ -46,6 +58,10 @@ assert.equal(restoreEditorDraft(payload, ready, 31, 9 * 86400000), null);
 assert.equal(restoreEditorDraft('bad json', ready, 31), null);
 assert.equal(encodeEditorDraft(ready, { ...ready, published: true }, 31, 0), null);
 assert.equal(restoreEditorDraft(payload.replace('greetingMessage','published'), ready, 31, 5100), null);
+const account = { bank: '테스트|은행', accountNumber: '000-11', accountHolder: '예금주 | 혼주' };
+const accountDraft = { ...ready, groomAccounts: [account] };
+const accountPayload = encodeEditorDraft(ready, accountDraft, 31, 3, 5000)!;
+assert.deepEqual(restoreEditorDraft(accountPayload, ready, 31, 5100)?.form, accountDraft);
 const guideDraft = {
   ...ready,
   venueGuide: [{ title: '주차 | 안내', content: '지하 1층\n\n입구 | 출구' }, { title: '버스', content: '1번' }],
@@ -54,6 +70,15 @@ const guideDraft = {
 const guidePayload = encodeEditorDraft(ready, guideDraft, 31, 2, 5000)!;
 assert.deepEqual(restoreEditorDraft(guidePayload, ready, 31, 5100)?.form, guideDraft);
 const oldDraft = (fields: object) => JSON.stringify({ schema: 1, version: 31, step: 2, savedAt: 5000, fields });
+assert.deepEqual(restoreEditorDraft(oldDraft({ groomAccountsText: '은행|00-11|예금주' }), ready, 31, 5100)?.form.groomAccounts,
+  [{ bank: '은행', accountNumber: '00-11', accountHolder: '예금주' }]);
+const originalLine = '테스트|은행|000-11|예금주 | 혼주';
+assert.deepEqual(restoreEditorDraft(oldDraft({ groomAccountsText: originalLine }), accountDraft, 31, 5100)?.form.groomAccounts, [account]);
+const unclearAccount = restoreEditorDraft(oldDraft({ brideAccountsText: originalLine }), ready, 31, 5100)!;
+assert.equal(unclearAccount.needsAccountReview, true);
+assert.deepEqual(unclearAccount.form.brideAccounts, [{ bank: '', accountNumber: '', accountHolder: originalLine }]);
+assert.equal(restoreEditorDraft(oldDraft({ groomAccounts: [{ bank: 5 }] }), ready, 31, 5100), null);
+assert.equal(restoreEditorDraft(oldDraft({ groomAccountsText: '', groomAccounts: [] }), ready, 31, 5100), null);
 const legacy = restoreEditorDraft(oldDraft({
   venueGuideText: '주차|지하 1층\n\n입구는 동쪽\n버스|1번 | 2번', wreathGuideText: '화환|1층\n안내 데스크',
   greetingMessage: '다른 수정도 유지',

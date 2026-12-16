@@ -80,7 +80,11 @@ runInNewContext(ts.transpileModule(readFileSync('src/app/api/guestbook/comments/
   if (name.endsWith('/eventCommentRepository')) return { firestoreEventCommentRepository: {
     isAvailable: () => true,
     listByPageSlug: async () => { legacyReads++; return [comment]; },
-    createByPageSlug: async () => { createdComments++; return { id: 'new' }; },
+    createByPageSlug: async (_slug: string, input: Parameters<EventCommentRepository['createByPageSlug']>[1]) => {
+      createdComments++;
+      comment.data = { ...input, createdAt: new Date(0) };
+      return { id: comment.id };
+    },
     listPublicPageBySlug: async () => { paginatedReads++; return { comments: [comment], nextCursor: null, hasMore: false }; },
   } };
   return {};
@@ -99,9 +103,9 @@ published = false;
 assert.equal((await route.GET(new Request('https://example.test/api/guestbook/comments?pageSlug=sample&limit=5'))).status, 403);
 assert.equal(paginatedReads, 1, 'Private invitations must never read paginated messages');
 
-const post = () => route.POST(new Request('https://example.test/api/guestbook/comments', {
+const post = (message = '축하합니다', author = '하객') => route.POST(new Request('https://example.test/api/guestbook/comments', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ pageSlug: 'sample', author: '하객', message: '축하합니다' }),
+  body: JSON.stringify({ pageSlug: 'sample', author, message }),
 }));
 assert.equal((await post()).status, 403, 'Private events cannot accept comments');
 published = true;
@@ -135,6 +139,15 @@ period = { isActive: true, startDate: before, endDate: after };
 assert.equal((await post()).status, 200);
 assert.equal(createdComments, 2);
 
+assert.equal((await post('  진심으로  축하해요!\r\n\r\n행복하세요.  ', '  김\n 하객  ')).status, 200);
+assert.equal(comment.data.author, '김 하객', 'Names stay on a single line');
+assert.equal(comment.data.message, '진심으로  축하해요!\n\n행복하세요.', 'The stored guestbook message must retain paragraphs and spaces');
+const savedPage = await (await route.GET(new Request('https://example.test/api/guestbook/comments?pageSlug=sample&limit=5'))).json();
+assert.equal(savedPage.comments[0].message, '진심으로  축하해요!\n\n행복하세요.');
+for (const invalid of [' \n\t ', '축하\nhttps://example.test', '축하\n가'.repeat(170), '축하\n' + '하'.repeat(10), '축하' + '\n'.repeat(10) + '해요']) {
+  assert.equal((await post(invalid)).status, 400);
+}
+assert.equal(createdComments, 3, 'Invalid messages must not reach the repository');
 
 const source = ts.transpileModule(readFileSync('src/server/repositories/eventCommentRepository.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },

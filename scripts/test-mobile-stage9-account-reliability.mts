@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 
 import { createOwnedInvitationListRequestGate } from '../apps/mobile/src/lib/ownedInvitationListRequestGate';
 import { getInvitationVisibility } from '../apps/mobile/src/features/manage/invitationVisibility';
@@ -52,6 +54,112 @@ const login = read('apps/mobile/src/app/login.tsx');
 const capture = read('scripts/capture-mobile-android.py');
 const fixtureA = read('scripts/fixtures/mobile-account-login-capture.tsx.fixture');
 const fixtureB = read('scripts/fixtures/mobile-recent-status-capture.tsx.fixture');
+
+// Mount the real form callbacks with controlled login and account API responses.
+function mountScreen(source: string, signedIn = false) {
+  const slots: unknown[] = [];
+  let index = 0;
+  let focus: (() => () => void) | undefined;
+  let blur: (() => void) | undefined;
+  const login = deferred<boolean>();
+  const auth = {
+    customerSession: signedIn ? { uid: 'owner-a' } : null, clearAuthError() {},
+    loginCustomer: () => login.promise,
+    getCustomerIdToken: async ({ forceRefresh = false } = {}) => forceRefresh ? 'verified' : 'unverified',
+  };
+  let title = 'First title';
+  let verified = false;
+  let reads = 0;
+  type Field = { value: string; onChangeText: (value: string) => void; onSubmitEditing?: () => void };
+  type Element = Field & { label?: string; children?: string; onPress?: () => void; items?: { displayName: string }[] };
+  const nodes: Element[] = [];
+  const jsx = (_type: unknown, props: Element) => nodes.push(props);
+  const exports: Record<string, (props: object) => void> = {};
+  runInNewContext(ts.transpileModule(source, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText, { exports, require(id: string) {
+    if (id === 'react') return {
+      useState(initial: unknown) {
+        const slot = index++;
+        if (!(slot in slots)) slots[slot] = typeof initial === 'function' ? initial() : initial;
+        return [slots[slot], (next: unknown) => { slots[slot] = typeof next === 'function' ? next(slots[slot]) : next; }];
+      },
+      useRef(initial: unknown) { const slot = index++; return slots[slot] ??= { current: initial }; },
+      useCallback(fn: unknown, deps: unknown[]) {
+        const slot = index++;
+        const old = slots[slot] as { fn: unknown; deps: unknown[] } | undefined;
+        if (old && deps.every((dep, i) => Object.is(dep, old.deps[i]))) return old.fn;
+        slots[slot] = { fn, deps };
+        return fn;
+      },
+    };
+    if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+    if (id === 'react-native') return { StyleSheet: { create: (styles: object) => styles }, Platform: { OS: 'android' } };
+    if (id === 'expo-router') return { useRouter: () => ({}), useFocusEffect(fn: typeof focus) {
+      if (signedIn && fn !== focus) { blur?.(); focus = fn; blur = fn?.(); }
+    } };
+    if (id.endsWith('/AuthContext')) return { useAuth: () => auth };
+    if (id.endsWith('/PreferencesContext')) return { usePreferences: () => ({ palette: {}, apiBaseUrl: 'https://example.test' }) };
+    if (id.endsWith('/ownedInvitationListRequestGate')) return { createOwnedInvitationListRequestGate };
+    if (id.endsWith('/apiAccount')) return { listMobileCustomerInvitations: async (_base: string, token: string) => {
+      reads++;
+      verified ||= token === 'verified';
+      if (!verified) throw new Error('Verification required');
+      return [{ slug: 'page', displayName: title }];
+    } };
+    if (id.endsWith('/invitationProductPolicy')) return { getInvitationDisplayPeriodEnd: (date: Date) => date };
+    if (id.endsWith('/linkedInvitationDisplay')) return { formatPeriodEnd: () => '' };
+    return {};
+  } });
+  return {
+    login,
+    render(refreshKey?: string | null) {
+      index = 0;
+      nodes.length = 0;
+      (exports.AccountInvitationsSection ?? exports.default)({ refreshKey });
+    },
+    field: (label: string) => nodes.find(node => node.label?.endsWith(label))!,
+    retry: () => nodes.find(node => node.children === '목록 다시 불러오기')!.onPress!(),
+    displayedTitle: () => nodes.find(node => node.items)?.items?.[0]?.displayName,
+    saveTitle: (value: string) => { title = value; },
+    reads: () => reads,
+  };
+}
+
+const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+for (const source of [account, read('apps/mobile/src/app/(tabs)/create.tsx')]) {
+  const screen = mountScreen(source);
+  screen.render();
+  screen.field('이메일').onChangeText('test@example.test');
+  screen.field('비밀번호').onChangeText('first');
+  screen.render();
+  screen.field('비밀번호').onSubmitEditing!();
+  screen.field('비밀번호').onChangeText('corrected');
+  screen.login.resolve(false);
+  await settle();
+  screen.render();
+  assert.equal(screen.field('비밀번호').value === 'corrected', true,
+    'A failed login must not discard edits made while waiting');
+}
+{
+  const list = mountScreen(account, true);
+  list.render('page:1');
+  await settle();
+  list.render('page:1');
+  list.retry();
+  await settle();
+  list.render('page:1');
+  assert.equal(list.displayedTitle(), 'First title', 'Manual retry must pick up a verified email');
+  list.render(null);
+  list.saveTitle('Updated title');
+  list.render(null);
+  await settle();
+  assert.equal(list.reads(), 2, 'Do not reload the list through intermediate editor saves');
+  list.render('page:2');
+  await settle();
+  list.render('page:2');
+  assert.equal(list.displayedTitle(), 'Updated title', 'The saved account card must refresh without leaving the tab');
+}
 
 assert.match(account, /createOwnedInvitationListRequestGate/);
 assert.match(account, /loadGateRef\.current\.begin\(ownerUid\)/);

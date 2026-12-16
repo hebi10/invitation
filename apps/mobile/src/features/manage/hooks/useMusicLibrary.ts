@@ -101,6 +101,8 @@ export function useMusicLibrary({
 
   const handleSelectMusicCategory = useCallback(
     (categoryId: string) => {
+      setOpenMusicDropdown(null);
+      if (categoryId === form.musicCategoryId) return;
       const selectedCategory = musicCategories.find((category) => category.id === categoryId);
       const firstTrack = selectedCategory?.tracks[0] ?? null;
 
@@ -110,9 +112,8 @@ export function useMusicLibrary({
         musicTrackId: firstTrack?.id ?? '',
         musicStoragePath: firstTrack?.storagePath ?? '',
       }));
-      setOpenMusicDropdown(null);
     },
-    [musicCategories, setForm]
+    [form.musicCategoryId, musicCategories, setForm]
   );
 
   const handleSelectMusicTrack = useCallback(

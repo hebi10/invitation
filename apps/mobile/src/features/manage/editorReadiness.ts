@@ -1,3 +1,5 @@
+import { invalidFamilyPhone, isValidPhone } from '../../../../../src/contracts/weddingContact';
+import { weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
 import { getWeddingSchedulePreview } from './editorWeddingDateTime';
 import type { EditorStepKey, ManageFormState } from './shared';
 
@@ -9,8 +11,7 @@ function namesOf(form: ManageFormState) {
   const bride = form.bride.name.trim();
   return {
     complete: !['', '신랑', '신랑 입력 전'].includes(groom) && !['', '신부', '신부 입력 전'].includes(bride),
-    title: `${groom} · ${bride}`,
-    description: `${groom}님과 ${bride}님의 모바일 청첩장입니다.`,
+    ...weddingCopyForNames(groom, bride),
   };
 }
 
@@ -20,17 +21,28 @@ export function suggestWeddingCopy(form: ManageFormState, previous: ManageFormSt
   const old = namesOf(previous);
   const next = namesOf(form);
   if (!next.complete && !old.complete) return form;
-  const title = (text: string) => ['', old.title, ...placeholders].includes(text.trim())
-    ? next.complete ? next.title : '' : text;
-  const description = (text: string) => ['', old.description, ...defaultDescriptions].includes(text.trim())
-    ? next.complete ? next.description : '' : text;
+  const change = weddingCopyChanges(old, next);
+  const title = (text: string) => !text.trim() || placeholders.includes(text.trim())
+    ? next.complete ? next.title : '' : change.title(text);
+  const description = (text: string) => !text.trim() || defaultDescriptions.includes(text.trim())
+    ? next.complete ? next.description : '' : change.description(text);
   return {
     ...form,
     displayName: title(form.displayName),
     shareTitle: title(form.shareTitle),
+    greetingAuthor: change.title(form.greetingAuthor),
     description: description(form.description),
     shareDescription: description(form.shareDescription),
   };
+}
+
+export function getEditorContactError(form: ManageFormState) {
+  const contact = invalidFamilyPhone(form);
+  if (contact) return { step: 'basic', message: contact + ' 연락처 형식을 확인해 주세요.' };
+  if (!isValidPhone(form.ceremonyContact)) {
+    return { step: 'location', message: '예식장 연락처 형식을 확인해 주세요.' };
+  }
+  return null;
 }
 
 export function weddingReadiness(form: ManageFormState) {

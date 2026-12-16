@@ -87,7 +87,7 @@ assert.match(linked, /현재 관리 정보를 확인하고 있습니다/);
 assert.match(drafts, /borderWidth: 1/);
 assert.doesNotMatch(drafts, /borderTopWidth/);
 assert.match(manage, /이 기기에 연결된 청첩장이 없습니다/);
-assert.match(manage, /customerSession\?\.uid \? <AccountInvitationsSection \/>/);
+assert.match(manage, /customerSession\?\.uid \? <AccountInvitationsSection refreshKey=\{accountListRefreshKey\} \/>/);
 assert.match(manage, /title="마이페이지"/);
 assert.match(capture, /'account-list-0'/);
 assert.match(capture, /'account-list-1'/);

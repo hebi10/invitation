@@ -33,6 +33,7 @@ export default function CustomerAuthPageClient({
 }: CustomerAuthPageClientProps) {
   const router = useRouter();
   const { authUser, isLoggedIn, isAdminLoading } = useAdmin();
+  const [mode, setMode] = useState(initialMode);
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [returnToReady, setReturnToReady] = useState(false);
   const mobileSignup = mobileReturn && initialMode === 'register';
@@ -48,14 +49,14 @@ export default function CustomerAuthPageClient({
       mobileReturn,
       loading: isAdminLoading,
       loggedIn: isLoggedIn,
-      register: initialMode === 'register',
+      register: mode === 'register',
       emailVerified: authUser?.emailVerified ?? false,
     })) {
       return;
     }
 
     router.replace(returnTo ?? '/my-invitations');
-  }, [authUser, initialMode, isAdminLoading, isLoggedIn, mobileReturn, returnTo, returnToReady, router]);
+  }, [authUser, mode, isAdminLoading, isLoggedIn, mobileReturn, returnTo, returnToReady, router]);
 
   if (isAdminLoading) {
     return (
@@ -93,7 +94,8 @@ export default function CustomerAuthPageClient({
             hideTitle
             description={authDescription}
             helperText={authHelperText}
-            initialMode={initialMode}
+            mode={mode}
+            onModeChange={setMode}
             returnTo={returnTo}
             mobileSignup={mobileSignup}
           />

@@ -77,7 +77,7 @@ export function buildOpeningInvitationViewModel(
       pageData?.greetingMessage?.trim() ||
       `${businessName}이 새로운 시작을 맞이합니다.\n방문해 주시는 한 분 한 분께 좋은 경험으로 인사드리겠습니다.`,
     openingDateLabel,
-    openingTimeLabel,
+    openingTimeLabel: [openingTimeLabel, pageData?.ceremonyTimeNote?.trim()].filter(Boolean).join(' · '),
     venueName,
     address: pageData?.ceremonyAddress?.trim() || '',
     contact: pageData?.ceremonyContact?.trim() || '',

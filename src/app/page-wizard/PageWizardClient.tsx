@@ -1473,7 +1473,9 @@ export default function PageWizardClient({
         return <MusicStep {...sharedProps} musicPreviewState={musicPreviewState} />;
       case 'final':
         return (
-          <FinalStep {...sharedProps} canManagePublication={isAdminLoggedIn} published={published} setPublished={setDirtyPublished}>
+          <FinalStep {...sharedProps} resolveImageDisplayUrl={wizardMedia.resolve}
+            protectedMediaLoading={wizardMedia.loading} canManagePublication={isAdminLoggedIn}
+            published={published} setPublished={setDirtyPublished}>
             {eventType === 'wedding' ? renderStepContent('images', 'sharing') : null}
           </FinalStep>
         );

@@ -68,6 +68,7 @@ export default function OpeningPosterPage({ state }: OpeningPosterPageProps) {
           />
         </div>
 
+        {pageData?.ceremonyTimeNote?.trim() ? <p className={styles.greeting}>{model.openingTimeLabel}</p> : null}
         {sourceTagline || sourceGreeting ? (
           <div className={styles.introduction}>
             {sourceTagline ? <p className={styles.tagline}>{sourceTagline}</p> : null}

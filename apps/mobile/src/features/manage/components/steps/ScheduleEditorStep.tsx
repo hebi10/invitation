@@ -23,6 +23,12 @@ export function ScheduleEditorStep({
     <>
       <SectionCard title="예식 날짜와 시간" description="한국 시간 기준으로 선택해 주세요." compact>
         <WeddingDateTimeFields form={form} onUpdateField={onUpdateField} />
+        <TextField
+          label="별도 시간 안내 문구 (선택)"
+          value={form.ceremonyTimeNote}
+          onChangeText={(value) => onUpdateField('ceremonyTimeNote', value)}
+          placeholder="예: 예식 30분 전부터 입장하실 수 있습니다."
+        />
       </SectionCard>
       <SectionCard title="예식 장소" description="도로명 주소는 ‘오시는 길’에서 입력해 주세요." compact>
         <TextField

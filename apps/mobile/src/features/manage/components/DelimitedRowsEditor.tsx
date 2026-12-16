@@ -4,11 +4,11 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { TextField } from '../../../components/TextField';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
-import type { MobileInvitationGuideItem } from '../../../types/mobileInvitation';
+import type { MobileInvitationAccountItem, MobileInvitationGuideItem } from '../../../types/mobileInvitation';
 import { appendEditorRow, readEditorRows, removeEditorRow, updateEditorCell } from '../editorDelimitedRows';
 
 export type EditorRowError = {
-  field: 'groomAccountsText' | 'brideAccountsText' | 'venueGuide' | 'wreathGuide';
+  field: 'groomAccounts' | 'brideAccounts' | 'venueGuide' | 'wreathGuide';
   row: number;
   column: number;
 };
@@ -27,17 +27,16 @@ type RowLabels = {
   error?: EditorRowError;
 };
 
-type DelimitedRowsEditorProps = RowLabels & {
-  value: string;
-  fields: readonly string[];
-  onChange: (value: string) => void;
+type AccountRowsEditorProps = RowLabels & {
+  value: MobileInvitationAccountItem[];
+  onChange: (value: MobileInvitationAccountItem[]) => void;
 };
 
-export function DelimitedRowsEditor({ value, fields, onChange, ...labels }: DelimitedRowsEditorProps) {
-  return <RowsEditor {...labels} fields={fields} rows={readEditorRows(value, fields.length)}
-    onCellChange={(row, column, next) => onChange(updateEditorCell(value, row, column, next, fields.length))}
+export function AccountRowsEditor({ value, onChange, ...labels }: AccountRowsEditorProps) {
+  return <RowsEditor {...labels} fields={['은행', '계좌번호', '예금주']} rows={readEditorRows(value)}
+    onCellChange={(row, column, next) => onChange(updateEditorCell(value, row, column, next))}
     onRemove={row => onChange(removeEditorRow(value, row))}
-    onAdd={() => onChange(appendEditorRow(value, fields.length))} />;
+    onAdd={() => onChange(appendEditorRow(value))} />;
 }
 
 type GuideRowsEditorProps = RowLabels & {
@@ -46,7 +45,7 @@ type GuideRowsEditorProps = RowLabels & {
 };
 
 export function GuideRowsEditor({ value, onChange, ...labels }: GuideRowsEditorProps) {
-  return <RowsEditor {...labels} fields={['제목', '내용']} rows={readEditorRows(value, 2)} multilineColumn={1}
+  return <RowsEditor {...labels} fields={['제목', '내용']} rows={readEditorRows(value)} multilineColumn={1}
     onCellChange={(row, column, next) => onChange(value.map((item, index) =>
       index === row ? { ...item, [column === 0 ? 'title' : 'content']: next } : item))}
     onRemove={row => onChange(value.filter((_, index) => index !== row))}

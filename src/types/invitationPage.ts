@@ -94,6 +94,7 @@ export interface InvitationPageDataBase {
   birthdayTheme?: string;
   generalEventTheme?: string;
   ceremonyTime?: string;
+  ceremonyTimeNote?: string;
   ceremonyAddress?: string;
   ceremonyContact?: string;
   ceremony?: InvitationScheduleDetail;

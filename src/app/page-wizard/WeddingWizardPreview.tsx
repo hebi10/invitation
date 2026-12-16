@@ -137,6 +137,9 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
         />
       </div>
       <div className={styles.previewMeta}>
+        {activeStepKey === 'schedule' && !formState.date.trim() ? (
+          <p className={styles.hint}>날짜와 시간을 모두 입력하면 예시 일정이 실제 일정으로 바뀝니다.</p>
+        ) : null}
         <p className={styles.location} role="status">{!ready
           ? timedOut || frameVersion > 0
             ? <>{timedOut ? '미리보기를 불러오지 못했습니다.' : '미리보기를 다시 준비하고 있습니다.'} <button type="button" onClick={reload}>다시 불러오기</button></>

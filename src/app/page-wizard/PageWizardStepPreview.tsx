@@ -287,6 +287,9 @@ export default function PageWizardStepPreview({
             label="일정 카드 문구"
             value={ceremonyTimeLabel}
           />
+          {formState.pageData?.ceremonyTimeNote?.trim() ? (
+            <PreviewRow label="시간 안내" value={formState.pageData.ceremonyTimeNote} />
+          ) : null}
           <PreviewRow
             label={isGeneralEvent ? '행사 일시' : isFirstBirthday ? '돌잔치 일시' : isBirthday ? '파티 일시' : isOpening ? '오픈 일시' : '예식 일시'}
             value={

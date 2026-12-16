@@ -1,3 +1,4 @@
+import { weddingCopyChanges, weddingCopyForNames } from '@/contracts/weddingCopy';
 import type { EventTypeKey } from '@/lib/eventTypes';
 import type { InvitationPageSeed } from '@/types/invitationPage';
 import {
@@ -40,6 +41,19 @@ export function createWizardFormActions({ eventType, updateForm }: {
 
       const nextGroomName = role === 'groom' ? value : previousGroomName;
       const nextBrideName = role === 'bride' ? value : previousBrideName;
+
+      if (eventType === 'wedding') {
+        const change = weddingCopyChanges(
+          weddingCopyForNames(previousGroomName, previousBrideName),
+          weddingCopyForNames(nextGroomName, nextBrideName)
+        );
+        draft.displayName = change.title(draft.displayName);
+        draft.description = change.description(draft.description);
+        for (const card of [draft.metadata, draft.metadata.openGraph, draft.metadata.twitter]) {
+          card.title = change.title(card.title);
+          card.description = change.description(card.description);
+        }
+      }
 
       if (shouldSyncDerivedText(draft.displayName, previousDisplayName)) {
         draft.displayName = composeDisplayName(nextGroomName, nextBrideName);

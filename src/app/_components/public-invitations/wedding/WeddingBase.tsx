@@ -313,6 +313,9 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
           {magazine ? <p className={styles.issueDate} aria-hidden="true">
             {weddingMonth}.{String(page.weddingDateTime.day).padStart(2, '0')}
           </p> : null}
+          {pageData?.ceremonyTimeNote?.trim() ? (
+            <div className={styles.ceremonyContent}><p className={styles.travelNote}>{pageData.ceremonyTimeNote}</p></div>
+          ) : null}
           {showCalendar ? calendar : <div className={styles.ceremonyContent}>
             <dl className={styles.simpleCeremonyInfo}>
               <div className={styles.simpleInfoRow}>

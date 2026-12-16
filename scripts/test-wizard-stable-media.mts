@@ -4,6 +4,7 @@ import { createInvitationPageFromSeed } from '../src/config/weddingPages';
 import { shinMinjeKimHyunjiConfig } from '../src/config/pages/shin-minje-kim-hyunji';
 import { collectWizardProtectedMediaUrls, getStableInvitationImageFile, getWizardProtectedMediaUrl, resolveWizardMediaDisplayUrl } from '../src/lib/invitationStableMedia';
 import { mapInvitationImageFields, materializeInvitationMediaUrls } from '../src/lib/invitationPreviewMedia';
+import { buildStepValidation, createInitialWizardConfig } from '../src/app/page-wizard/pageWizardData';
 
 const slug = 'editor-fixture';
 const stable = '/api/public/media/editor-fixture/cover.webp/';
@@ -21,6 +22,20 @@ const config = {
     themeOverrides: { romantic: { galleryImages: [stable], coverImageThumbnailUrl: thumb } } },
 };
 assert.equal(getStableInvitationImageFile(stable, slug), 'cover.webp');
+const savedDraft = createInitialWizardConfig('wedding');
+savedDraft.slug = slug;
+savedDraft.metadata.images.wedding = stable;
+savedDraft.pageData!.galleryImages = [thumb, external];
+const validateImages = () => buildStepValidation('images', 'simple', savedDraft, {
+  slugInput: slug, persistedSlug: slug, groomKoreanName: '', brideKoreanName: '',
+  groomEnglishName: '', brideEnglishName: '',
+});
+assert.deepEqual(validateImages().messages, [], '같은 청첩장의 저장된 사진 경로는 다음 단계로 진행할 수 있어야 합니다.');
+for (const invalid of [stable.replace(slug, 'other'), 'https://invite.msgnote.kr' + stable.replace(slug, 'other'),
+  stable + '?invalid', stable.replace('cover.webp', '..%2Fcover.webp'), '/random/cover.webp']) {
+  savedDraft.pageData!.galleryImages = [invalid];
+  assert.equal(validateImages().valid, false);
+}
 assert.equal(getWizardProtectedMediaUrl('https://invite.msgnote.kr' + stable, slug), coverPath);
 for (const bad of [
   stable.replace(slug, 'other'), stable.slice(0, -1), stable + '?token=bad',
@@ -62,6 +77,7 @@ assert.equal(revoked.length, 2);
 assert.equal(materialized.objects.size, 0);
 const wizard = readFileSync('src/app/page-wizard/PageWizardClient.tsx', 'utf8');
 assert.match(wizard, /resolveImageDisplayUrl=\{wizardMedia.resolve\}/);
+assert.match(wizard, /<FinalStep\b[^>]*resolveImageDisplayUrl=\{wizardMedia.resolve\}/);
 assert.match(wizard, /<WeddingWizardPreview formState=\{wizardMedia.displayConfig \?\? formState\}/);
 assert.match(wizard, /formState=\{wizardMedia.displayConfig \?\? previewFormState\}/);
 assert.match(wizard, /\n      formState=\{formState\}/, 'Workspace persistence must continue receiving the raw form');

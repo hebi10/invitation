@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm';
+import { suggestWeddingCopy } from '../apps/mobile/src/features/manage/editorReadiness';
 import { prepareLiveDraft } from '../apps/mobile/src/features/manage/liveDraftPreview';
 import { buildMobileDraftState } from '../src/app/mobile-draft-preview/buildMobileDraftState';
 import { getWeddingDateTimeInputError } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
@@ -91,8 +92,9 @@ const visitAndGreeting = {
   venueGuide: [{ title: '지하철', content: '3번 출구 도보 2분' }, { title: '주차', content: '2시간 무료' }],
   wreathGuide: [{ title: '화환', content: '1층 접수' }],
   greetingMessage: '두 사람의 앞날을\n축복해 주세요.',
-  groomAccountsText: '은행|001-002|김도윤',
-  brideAccountsText: '은행|003004|이서연',
+  groomAccounts: [{ bank: '은행', accountNumber: '001-002', accountHolder: '김도윤' }],
+  brideAccounts: [{ bank: '은행', accountNumber: '003004', accountHolder: '이서연' }],
+  ceremonyTimeNote: '오후 2시부터 입장',
 };
 const savedContent = buildConfigFromForm({
   dashboard: savedDashboard, form: { ...reopenedForm, ...visitAndGreeting },
@@ -101,6 +103,61 @@ const restoredContent = buildManageFormFromDashboard(asStored(savedContent));
 for (const key of Object.keys(visitAndGreeting) as (keyof typeof visitAndGreeting)[]) {
   assert.deepEqual(restoredContent[key], visitAndGreeting[key], `Reopening must preserve ${key}`);
 }
+
+const accounts = [
+  { bank: '테스트|은행', accountNumber: '001-111', accountHolder: '가명 | 혼주' },
+  { bank: '은행', accountNumber: '000|123', accountHolder: '가명' },
+];
+const webAccount = asStored({ ...saved, pageData: { ...saved.pageData,
+  giftInfo: { groomAccounts: accounts, brideAccounts: accounts.slice(1) },
+  ceremonyTimeNote: '오후 2시부터 입장',
+} });
+const resaved = buildConfigFromForm({ dashboard: webAccount, form: {
+  ...buildManageFormFromDashboard(webAccount), greetingMessage: '변경', weddingTimeInput: '1530',
+} });
+const previewData = buildMobileDraftState(prepareLiveDraft(resaved, false).content, new Map()).pageConfig.pageData;
+for (const data of [resaved.pageData, previewData]) {
+  assert.deepEqual(data?.giftInfo?.groomAccounts, accounts);
+  assert.deepEqual(data?.giftInfo?.brideAccounts, accounts.slice(1));
+  assert.equal(data?.ceremonyTimeNote, '오후 2시부터 입장');
+  assert.equal(data?.ceremonyTime, '오후 3:30');
+}
+
+const oldVenue = asStored({ ...saved, pageData: { ...saved.pageData,
+  ceremonyAddress: '주소 A', kakaoMap: { latitude: 37, longitude: 127, markerTitle: '웨딩홀' },
+} });
+const moved = { ...buildManageFormFromDashboard(oldVenue), venue: '새홀', ceremonyAddress: '주소 B',
+  kakaoLatitude: '37.62', kakaoLongitude: '127.21' };
+const pin = buildConfigFromForm({ dashboard: oldVenue, form: moved }).pageData;
+assert.equal(pin?.kakaoMap?.markerTitle, '새홀');
+assert.match(decodeURIComponent(pin!.mapUrl!), /새홀,37.62,127.21/);
+assert.equal(buildConfigFromForm({ dashboard: oldVenue, form: { ...moved, kakaoMarkerTitle: '입구' } })
+  .pageData?.kakaoMap?.markerTitle, '입구');
+
+const personalized = asStored({ ...saved, metadata: {
+  ...saved.metadata, title: '김도윤 ♥ 이서연', description: '직접 쓴 기본 설명',
+  openGraph: { title: '소중한 분께', description: '김도윤님과 이서연님의 모바일 청첩장입니다.' },
+  twitter: { title: '김도윤 · 이서연', description: '따로 쓴 카드 설명' },
+} });
+const beforeRename = buildManageFormFromDashboard(personalized);
+const afterRename = suggestWeddingCopy({ ...beforeRename,
+  groom: { ...beforeRename.groom, name: '정현' } }, beforeRename);
+const cards = buildConfigFromForm({ dashboard: personalized, form: afterRename }).metadata!;
+assert.equal(cards.title, '정현 ♥ 이서연');
+assert.equal(cards.openGraph?.title, '소중한 분께');
+assert.equal(cards.openGraph?.description, '정현님과 이서연님의 모바일 청첩장입니다.');
+assert.equal(cards.twitter?.title, '정현 · 이서연');
+assert.equal(cards.twitter?.description, '따로 쓴 카드 설명');
+const manual = buildConfigFromForm({ dashboard: personalized, form: { ...afterRename, shareTitle: '새 공유 제목' } });
+assert.equal(manual.metadata?.openGraph?.title, '새 공유 제목');
+
+const withMusic = asStored({ ...saved, musicEnabled: true, musicTrackId: 'A',
+  musicStoragePath: 'music/a.mp3', musicUrl: 'https://example.org/a.mp3' });
+withMusic.page.features = { ...withMusic.page.features, showMusic: true };
+const oldTrack = buildManageFormFromDashboard(withMusic);
+assert.equal(buildConfigFromForm({ dashboard: withMusic, form: oldTrack }).musicUrl, 'https://example.org/a.mp3');
+assert.equal(buildConfigFromForm({ dashboard: withMusic, form: { ...oldTrack,
+  musicTrackId: 'B', musicStoragePath: 'music/b.mp3' } }).musicUrl, '');
 
 const fifteenLines = Array.from({ length: 15 }, (_, i) => i === 4 ? '' : '안내 ' + (i + 1)).join('\n');
 for (const field of ['venueGuide', 'wreathGuide'] as const) {
@@ -229,16 +286,16 @@ assert.match(location, /title="지도 연결 확인"/);
 assert.match(location, /입력한 주소로 위치 검색/);
 assert.match(location, /form\.ceremonyLocation/);
 assert.match(greeting, /줄바꿈 미리보기/);
-assert.match(greeting, /DelimitedRowsEditor label="신랑측 계좌"/);
-assert.match(greeting, /DelimitedRowsEditor label="신부측 계좌"/);
+assert.match(greeting, /AccountRowsEditor label="신랑측 계좌"/);
+assert.match(greeting, /AccountRowsEditor label="신부측 계좌"/);
 assert.match(location, /GuideRowsEditor label="교통 안내"/);
 assert.match(location, /GuideRowsEditor label="화환 안내"/);
 assert.doesNotMatch(greeting, /venueGuide|wreathGuide/);
 assert.match(rows, /multilineColumn=\{1\}/);
 assert.match(rows, /multiline=\{column === multilineColumn\}/);
-assert.match(rows, /updateEditorCell\(value, row, column, next, fields.length\)/);
+assert.match(rows, /updateEditorCell\(value, row, column, next\)/);
 assert.match(rows, /removeEditorRow\(value, row\)/);
-assert.match(rows, /appendEditorRow\(value, fields.length\)/);
+assert.match(rows, /appendEditorRow\(value\)/);
 assert.match(greeting, /title="축의금·계좌 정보 \(선택\)"/);
 assert.match(location, /title="교통·화환 안내 \(선택\)"/);
 assert.match(rows, /이 항목 삭제/);

@@ -4,13 +4,13 @@ import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
 import { SectionCard } from '../../../../components/SectionCard';
 import { TextField } from '../../../../components/TextField';
-import type { ManageFormState, ManageStringFieldKey } from '../../shared';
-import { DelimitedRowsEditor, useRowsDisclosure, type EditorRowError } from '../DelimitedRowsEditor';
+import type { ManageFieldUpdater, ManageFormState } from '../../shared';
+import { AccountRowsEditor, useRowsDisclosure, type EditorRowError } from '../DelimitedRowsEditor';
 
 type GreetingEditorStepProps = {
   form: ManageFormState;
   rowError?: EditorRowError;
-  onUpdateField: (field: ManageStringFieldKey, value: string) => void;
+  onUpdateField: ManageFieldUpdater;
 };
 
 export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEditorStepProps) {
@@ -21,8 +21,8 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
   const message = form.greetingMessage.replace(/<br\s*\/?>/gi, '\n').trim();
   const author = form.greetingAuthor.trim();
   const accounts = useRowsDisclosure(
-    Boolean(form.giftMessage.trim() || form.groomAccountsText.trim() || form.brideAccountsText.trim()),
-    rowError?.field === 'groomAccountsText' || rowError?.field === 'brideAccountsText' ? rowError : undefined
+    Boolean(form.giftMessage.trim() || form.groomAccounts.length || form.brideAccounts.length),
+    rowError?.field === 'groomAccounts' || rowError?.field === 'brideAccounts' ? rowError : undefined
   );
 
   return (
@@ -66,12 +66,12 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
           placeholder="예: 계좌번호 안내가 필요하신 분들을 위해 준비했습니다"
           multiline
         />
-        <DelimitedRowsEditor label="신랑측 계좌" fields={['은행', '계좌번호', '예금주']}
-          error={rowError?.field === 'groomAccountsText' ? rowError : undefined}
-          value={form.groomAccountsText} onChange={value => onUpdateField('groomAccountsText', value)} />
-        <DelimitedRowsEditor label="신부측 계좌" fields={['은행', '계좌번호', '예금주']}
-          error={rowError?.field === 'brideAccountsText' ? rowError : undefined}
-          value={form.brideAccountsText} onChange={value => onUpdateField('brideAccountsText', value)} />
+        <AccountRowsEditor label="신랑측 계좌"
+          error={rowError?.field === 'groomAccounts' ? rowError : undefined}
+          value={form.groomAccounts} onChange={value => onUpdateField('groomAccounts', value)} />
+        <AccountRowsEditor label="신부측 계좌"
+          error={rowError?.field === 'brideAccounts' ? rowError : undefined}
+          value={form.brideAccounts} onChange={value => onUpdateField('brideAccounts', value)} />
       </Disclosure>
     </>
   );

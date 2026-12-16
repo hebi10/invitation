@@ -58,16 +58,44 @@ runInNewContext(ts.transpileModule(source, {
     throw new Error(id);
   },
 });
-const { handleSearchAddress } = hookModule.useAddressSearch({
+const addressSearch = hookModule.useAddressSearch({
   apiBaseUrl: 'https://example.test', address: 'A', editorSlug: 'first',
   setForm: update => { form = update(form); }, setNotice: message => notices.push(message),
 });
+const { handleSearchAddress } = addressSearch;
+// Exercise the production save callback even before React has rendered the loading state.
+const screenPath = 'apps/mobile/src/features/screens/manage.tsx';
+const screen = ts.createSourceFile(screenPath, fs.readFileSync(screenPath, 'utf8'), ts.ScriptTarget.Latest);
+const component = screen.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'ManageScreen');
+const save = component.body.statements.filter(ts.isVariableStatement)
+  .flatMap(statement => statement.declarationList.declarations)
+  .find(declaration => declaration.name.getText(screen) === 'handleSaveEditor');
+let saved = 0;
+let advanced = 0;
+const saveEditor = runInNewContext(ts.transpileModule(`(${save.initializer.getText(screen)})`, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022 },
+}).outputText, {
+  addressSearch, Keyboard: { dismiss() {} }, isEditorFinalizing: false,
+  setNotice() {}, setIsEditorFinalizing() {}, setConfirmDiscard() {}, setSavedNextSteps() {},
+  invitationForm: {
+    persistForm: async () => { saved++; return true; },
+    closeEditorModal() {}, setEditorStepIndex() { advanced++; },
+  },
+  imageUpload: { failedUploads: [], finalizeTrackedUploads: async () => true },
+  recovery: { clear() {} },
+});
 const previous = handleSearchAddress('A');
+await saveEditor({ close: false, advance: true });
+await saveEditor();
+assert.equal(saved, 0, '주소 검색을 시작하자마자 다음 또는 저장을 눌러도 좌표 없이 저장하면 안 됩니다.');
+assert.equal(advanced, 0);
 form = { ...form, ceremonyAddress: 'B' };
 invalidate();
 const latest = handleSearchAddress('B');
 requests[0].resolve({ addressName: 'A', latitude: 37, longitude: 127 });
 await previous;
+await saveEditor({ close: false });
+assert.equal(saved, 0, '이전 응답이 최신 검색의 저장 제한을 해제하면 안 됩니다.');
 assert.equal(form.ceremonyAddress, 'B', '이전 검색 결과가 수정한 주소를 되돌리면 안 됩니다.');
 assert.equal(loading, true, '이전 요청이 최신 검색의 대기 표시를 지우면 안 됩니다.');
 assert.equal(notices.length, 0);
@@ -75,7 +103,12 @@ requests[1].resolve({ addressName: 'B 도로명', latitude: 36, longitude: 128 }
 await latest;
 assert.equal(form.ceremonyAddress, 'B 도로명');
 assert.equal(form.kakaoLongitude, '128');
+assert.equal(form.kakaoMarkerTitle, '', '자동 지도 이름을 주소 검색 시점에 고정하지 않습니다.');
 assert.equal(loading, false);
+await saveEditor({ close: false, advance: true });
+assert.equal(saved, 1);
+assert.equal(advanced, 1, '검색이 끝나면 다음 단계로 진행할 수 있어야 합니다.');
+form = { ...form, kakaoMarkerTitle: '지정한 이름' };
 const older = handleSearchAddress('B 도로명');
 const newer = handleSearchAddress('B 도로명');
 requests[3].resolve({ addressName: 'B 도로명', latitude: 35, longitude: 129 });
@@ -83,6 +116,7 @@ await newer;
 requests[2].resolve({ addressName: 'old', latitude: 33, longitude: 123 });
 await older;
 assert.equal(form.kakaoLongitude, '129');
+assert.equal(form.kakaoMarkerTitle, '지정한 이름', '직접 입력한 지도 이름은 검색 후에도 유지됩니다.');
 const closed = handleSearchAddress('B 도로명');
 invalidate();
 requests[4].reject(new Error('이전 편집 화면 오류'));

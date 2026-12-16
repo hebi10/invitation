@@ -10,6 +10,7 @@ for (const theme of themes) {
   const guestbook = html.slice(html.indexOf('id="wedding-guestbook"'));
   assert.match(guestbook, /샘플 방명록 · 작성한 글은 저장되지 않습니다/);
   assert.match(guestbook, /<article[^>]*>[\s\S]*?수민[\s\S]*?2026년 9월 9일[\s\S]*?함께 있을 때 가장 행복해 보이는 두 사람!/);
+  assert.match(guestbook, /<p[^>]*white-space:pre-wrap[^>]*>함께 있을 때 가장 행복해 보이는 두 사람!/);
   assert.equal((guestbook.match(/<article/g) ?? []).length, 3, theme);
 }
 
@@ -23,7 +24,7 @@ assert.match(section, /\.commentDate\s*\{[^}]*font-variant-numeric: tabular-nums
 assert.match(component, /<div className=\{styles\.commentHeader\}>/);
 assert.match(component, /<span className=\{authorNameClassName\}>\{comment\.author\}<\/span>/);
 assert.match(component, /\{formatDate\(comment\.createdAt\)\}/);
-assert.match(component, /<p className=\{styles\.commentMessage\}>\{comment\.message\}<\/p>/);
+assert.match(component, /<p className=\{styles\.commentMessage\}[^>]*>\{comment\.message\}<\/p>/);
 assert.match(component, /key=\{\x60\$\{comment\.collectionName/);
 assert.match(component, /getCommentsPage\(/);
 assert.match(component, /addComment\(/);

@@ -1,5 +1,5 @@
 import styles from '../page.module.css';
-import { buildWeddingDateObject } from '../pageWizardData';
+import { getWizardScheduleInputs } from '../pageWizardData';
 import { renderFieldMeta, type ScheduleStepProps } from '../pageWizardShared';
 
 export default function BirthdayScheduleStep({
@@ -9,7 +9,7 @@ export default function BirthdayScheduleStep({
   onDateInputChange,
   onTimeInputChange,
 }: ScheduleStepProps) {
-  const birthdayDate = buildWeddingDateObject(previewFormState);
+  const inputs = getWizardScheduleInputs(previewFormState);
   const isFirstBirthday = previewFormState.eventType === 'first-birthday';
 
   return (
@@ -20,13 +20,7 @@ export default function BirthdayScheduleStep({
           <input
             className={styles.input}
             type="date"
-            value={
-              birthdayDate
-                ? `${birthdayDate.getFullYear()}-${String(
-                    birthdayDate.getMonth() + 1
-                  ).padStart(2, '0')}-${String(birthdayDate.getDate()).padStart(2, '0')}`
-                : ''
-            }
+            value={inputs.date}
             onChange={(event) => onDateInputChange(event.target.value)}
           />
         </label>
@@ -35,13 +29,7 @@ export default function BirthdayScheduleStep({
           <input
             className={styles.input}
             type="time"
-            value={
-              birthdayDate
-                ? `${String(birthdayDate.getHours()).padStart(2, '0')}:${String(
-                    birthdayDate.getMinutes()
-                  ).padStart(2, '0')}`
-                : ''
-            }
+            value={inputs.time}
             onChange={(event) => onTimeInputChange(event.target.value)}
           />
         </label>

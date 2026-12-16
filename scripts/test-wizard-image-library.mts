@@ -4,6 +4,43 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
+import { createInitialWizardConfig, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData';
+import { updateWizardEditorConfig } from '../src/app/page-wizard/pageWizardEditorUtils';
+import { applyWizardLibraryImageSelection } from '../src/app/page-wizard/wizardImageLibrarySelection';
+
+test('PC에서 사진을 바꾸거나 삭제·재정렬한 뒤 원본과 썸네일이 일치한다', () => {
+  const saved = createInitialWizardConfig('wedding');
+  saved.metadata.images.wedding = 'old-cover';
+  Object.assign(saved.pageData!, {
+    coverImageThumbnailUrl: 'old-small',
+    galleryImages: ['A', 'B', 'C'],
+    galleryImageThumbnailUrls: ['a', 'b', 'c'],
+  });
+  const reordered = updateWizardEditorConfig(saved, draft => {
+    applyWizardLibraryImageSelection(draft, 'cover', 'new-cover', 12);
+    draft.pageData!.galleryImages = ['C', 'A'];
+    applyWizardLibraryImageSelection(draft, 'gallery', 'D', 12);
+  });
+  const stored = prepareWizardConfigForSave(reordered, 'example');
+  assert.equal(stored.pageData?.coverImageThumbnailUrl, 'new-cover');
+  assert.deepEqual(stored.pageData?.galleryImageThumbnailUrls, ['c', 'a', 'D']);
+  const removed = updateWizardEditorConfig(stored, draft => {
+    draft.metadata.images.wedding = '';
+    draft.pageData!.galleryImages = [];
+  });
+  assert.equal(removed.pageData?.coverImageThumbnailUrl, '');
+  assert.deepEqual(removed.pageData?.galleryImageThumbnailUrls, []);
+  assert.deepEqual(saved.pageData?.galleryImageThumbnailUrls, ['a', 'b', 'c']);
+  const overridden = structuredClone(saved);
+  overridden.pageData!.themeOverrides = {
+    simple: { galleryImages: ['D', 'E'], galleryImageThumbnailUrls: ['d', 'e'] },
+  };
+  const moved = updateWizardEditorConfig(overridden, draft => { draft.pageData!.galleryImages!.reverse(); });
+  const ordered = prepareWizardConfigForSave(moved, overridden.slug, overridden);
+  assert.deepEqual(ordered.pageData?.themeOverrides?.simple?.galleryImageThumbnailUrls, ['e', 'd']);
+  assert.deepEqual(ordered.pageData?.galleryImageThumbnailUrls, ['e', 'd']);
+  assert.deepEqual(overridden.pageData?.galleryImageThumbnailUrls, ['a', 'b', 'c']);
+});
 
 function loadModule<Module = Record<string, unknown>>(file: string, dependencies: Record<string, unknown> = {}, globals = {}): Module {
   const exports: Record<string, unknown> = {};

@@ -21,7 +21,8 @@ function mount(file: string, props: Record<string, unknown>, path = '/login', lo
   let text: string[] = [];
   const redirects: string[] = [];
   const location = new URL(path, 'https://invitation.test');
-  const auth = { authUser: { uid: 'test-customer', emailVerified }, isLoggedIn: loggedIn, isAdminLoading: false };
+  const user = { uid: 'test-customer', emailVerified };
+  const auth = { authUser: loggedIn ? user : null, isLoggedIn: loggedIn, isAdminLoading: false };
   const router = { replace: (target: string) => redirects.push(target) };
   const unexpectedExternalCall = () => { throw new Error('Authentication/email calls are forbidden in navigation tests'); };
   const modules = new Map<string, Record<string, unknown>>();
@@ -60,7 +61,7 @@ function mount(file: string, props: Record<string, unknown>, path = '/login', lo
       if (id === '@/contexts') return { useAdmin: () => ({ ...auth, login: unexpectedExternalCall, register: unexpectedExternalCall, loginWithGoogle: unexpectedExternalCall, refreshSession: unexpectedExternalCall, sendVerificationEmail: unexpectedExternalCall }) };
       if (id === '@/services/adminAuth') return { sendFirebasePasswordReset: unexpectedExternalCall };
       if (id === '@/app/_components/FirebaseAuthLoginCard') return load('src/app/_components/FirebaseAuthLoginCard.tsx');
-      if (id === '@/app/_components/MobileAccountReturn') return { __esModule: true, default: () => null };
+      if (id === '@/app/_components/MobileAccountReturn') return load('src/app/_components/MobileAccountReturn.tsx');
       if (id.startsWith('@/lib/')) return load(`src/lib/${id.slice('@/lib/'.length)}.ts`);
       if (id.endsWith('.module.css')) return { __esModule: true, default: {} };
       throw new Error(`Unexpected module: ${id}`);
@@ -95,7 +96,13 @@ function mount(file: string, props: Record<string, unknown>, path = '/login', lo
   return {
     redirects,
     text: () => text.join(' '),
-    login() { auth.isLoggedIn = true; render(); },
+    login() { auth.authUser = user; auth.isLoggedIn = true; render(); },
+    selectMode(label: '로그인' | '회원가입') {
+      const button = elements.find((element) => element.type === 'button' && element.props.children === label && element.props.type === 'button');
+      assert.ok(button && typeof button.props.onClick === 'function', `Expected auth mode: ${label}`);
+      button.props.onClick();
+      render();
+    },
     href(label: string) {
       const link = elements.find((element) => element.type === 'a' && element.props.children === label);
       assert.ok(link, `Expected link: ${label}`);
@@ -145,6 +152,25 @@ assert.deepEqual(mount(loginFile, { ...loginProps, initialMode: 'register' }, '/
   'Unverified registration must keep waiting for email verification');
 assert.deepEqual(mount(loginFile, { ...loginProps, initialMode: 'register' }, '/signup', true).redirects, ['/my-invitations'],
   'Verified registration must retain its dashboard fallback');
+const switchedLogin = mount(loginFile, { ...loginProps, initialMode: 'register' }, '/signup', false, false);
+switchedLogin.selectMode('로그인');
+switchedLogin.login();
+assert.deepEqual(switchedLogin.redirects, ['/my-invitations'], 'The login tab must reach the dashboard verification gate even from signup');
+const switchedSignup = mount(loginFile, loginProps, '/login', false, false);
+switchedSignup.selectMode('회원가입');
+switchedSignup.login();
+assert.deepEqual(switchedSignup.redirects, [], 'New registrations from the login page must wait for verification');
+assert.match(switchedSignup.text(), /인증 메일 다시 보내기/);
+
+const mobileLogin = mount(loginFile, { ...loginProps, initialMode: 'register', mobileReturn: true }, '/signup?from=mobile', false, false);
+mobileLogin.selectMode('로그인');
+assert.doesNotMatch(mobileLogin.text(), /Google로 로그인/);
+const mobileRecovery = mobileLogin.href('비밀번호를 잊으셨나요?');
+assert.equal(mobileRecovery, '/forgot-password?from=mobile');
+assert.equal(mount(forgotFile, {}, mobileRecovery).href('앱으로 돌아가 로그인'), 'mobileinvitation://create');
+mobileLogin.login();
+assert.deepEqual(mobileLogin.redirects, []);
+assert.match(mobileLogin.text(), /인증 메일 다시 보내기/, 'Unverified mobile customers need a way to continue on the same page');
 assert.doesNotMatch(
   mount(loginFile, { ...loginProps, initialMode: 'register', mobileReturn: true }, '/signup?from=mobile').text(),
   /Google로 로그인/,

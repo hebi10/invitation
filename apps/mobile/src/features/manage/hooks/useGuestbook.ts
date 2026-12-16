@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 
 import type {
@@ -35,6 +35,11 @@ export function useGuestbook({
   const [guestbookSortKey, setGuestbookSortKey] =
     useState<GuestbookSortKey>('latest');
   const [guestbookPage, setGuestbookPage] = useState(1);
+
+  useLayoutEffect(() => {
+    setGuestbookSearchQuery('');
+    setGuestbookPage(1);
+  }, [dashboard?.page.slug]);
 
   const guestbookFilteredSortedComments = useMemo(() => {
     const source = dashboard?.comments ?? [];

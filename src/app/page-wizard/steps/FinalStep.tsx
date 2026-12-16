@@ -12,11 +12,18 @@ export default function FinalStep({
   published,
   setPublished,
   canManagePublication = false,
+  resolveImageDisplayUrl = value => value,
+  protectedMediaLoading,
   children,
-}: FinalStepProps & { children?: ReactNode }) {
-  const shareImage = previewFormState.metadata.images.social?.trim()
+}: FinalStepProps & {
+  children?: ReactNode;
+  resolveImageDisplayUrl?: (url: string) => string;
+  protectedMediaLoading?: boolean;
+}) {
+  const shareReference = previewFormState.metadata.images.social?.trim()
     || previewFormState.metadata.images.wedding?.trim()
     || '';
+  const shareImage = resolveImageDisplayUrl(shareReference);
   const [failedImage, setFailedImage] = useState('');
   const shareTitle = previewFormState.metadata.openGraph.title
     || previewFormState.metadata.title
@@ -44,7 +51,9 @@ export default function FinalStep({
             />
           ) : (
             <div className={previewStyles.empty}>
-              {shareImage ? '이미지를 불러오지 못했습니다. 아래에서 공유 이미지를 확인해 주세요.' : '사진 단계에서 대표 이미지를 등록하면 여기에 표시됩니다.'}
+              {!shareReference ? '사진 단계에서 대표 이미지를 등록하면 여기에 표시됩니다.'
+                : protectedMediaLoading ? '공유 이미지를 불러오는 중입니다.'
+                : '이미지를 불러오지 못했습니다. 아래에서 공유 이미지를 확인해 주세요.'}
             </div>
           )}
           <div className={previewStyles.copy}>
