@@ -34,8 +34,8 @@ export default function MyInvitationsScreen() {
 
   return (
     <AppScreen
-      title="Invitation"
-      subtitle="모바일 청첩장"
+      title="맞춤모청"
+      subtitle="모바일 청첩장 · 초대장 만들기"
       compactHeader
     >
       {isExpoWebPreview ? <WebPreviewNotice /> : null}

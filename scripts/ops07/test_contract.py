@@ -113,7 +113,7 @@ class AppContracts(unittest.TestCase):
         original_read = audit.read
         source = original_read(source_path)
         for name in ("Authenticate Google Play using short-lived Workload Identity token",
-                     "Upload only ko-KR phoneScreenshots within transactional Play edit"):
+                     "Update ko-KR title, featureGraphic and phoneScreenshots in one Play edit"):
             with self.subTest(step=name):
                 step = "      - name: " + name + "\n"
                 self.assertIn(step, source)

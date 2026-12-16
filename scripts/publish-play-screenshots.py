@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safely publish Invitation Korean phone screenshots via Google Play edits.images."""
+"""Publish only the reviewed ko-KR title, feature graphic and phone screenshots."""
 
 import argparse
 import base64
@@ -32,30 +32,40 @@ EXPECTED_NAMES = (
 )
 
 
+def png_asset(path, record, width, height):
+    data = path.read_bytes()
+    if record.get("file") != path.name or not 100 <= len(data) <= 8_000_000:
+        raise ValueError("Unexpected file name or size: " + path.name)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
+        raise ValueError("Invalid PNG: " + path.name)
+    if (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"),
+            data[24], data[25]) != (width, height, 8, 2):
+        raise ValueError("Incorrect PNG dimensions or color depth: " + path.name)
+    sha = hashlib.sha256(data).hexdigest()
+    if record.get("sha256") != sha or record.get("size_bytes") != len(data):
+        raise ValueError("Image hash or size mismatch: " + path.name)
+    return path.name, data, sha
+
+
 def assets(root):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    if len(manifest.get("assets", [])) != 8:
+    base = Path(__file__).resolve().parents[1]
+    store = base / "apps/mobile/store/ko-KR" if root.resolve() == base / "store-assets/invitation/ko-KR" else root
+    title = (store / "title.txt").read_text(encoding="utf-8").strip()
+    if (manifest.get("language") != LANGUAGE or title != manifest.get("title")
+            or not 1 <= len(title) <= 30 or not title.isprintable()):
+        raise ValueError("Invalid Korean listing name or locale")
+    banner = png_asset(store / "feature-graphic.png", manifest["feature_graphic"], 1024, 500)
+    if len(manifest.get("assets", [])) != len(EXPECTED_NAMES):
         raise ValueError("Exactly eight approved screenshot assets are required")
-    results = []
+    phones = []
     for index, (name, record) in enumerate(zip(EXPECTED_NAMES, manifest["assets"]), 1):
         if record.get("index") != index or record.get("file") != name:
             raise ValueError(f"Unexpected screenshot file order: {index}")
-        path = root / name
-        data = path.read_bytes()
-        if len(data) < 100 or len(data) > 8_000_000:
-            raise ValueError(f"Unexpected PNG file size: {name}")
-        if not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
-            raise ValueError(f"Invalid PNG: {name}")
-        width, height = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
-        if (width, height) != (1080, 1920) or data[24] != 8 or data[25] != 2:
-            raise ValueError(f"Incorrect PNG dimensions/color depth: {name}")
-        sha = hashlib.sha256(data).hexdigest()
-        if sha != record.get("sha256") or len(data) != record.get("size_bytes"):
-            raise ValueError(f"Screenshot hash/size mismatch: {name}")
-        results.append((name, data, sha))
-    if len(set(item[2] for item in results)) != 8:
+        phones.append(png_asset(root / name, record, 1080, 1920))
+    if len({item[2] for item in phones}) != len(EXPECTED_NAMES):
         raise ValueError("Duplicate screenshot image detected")
-    return results
+    return title, banner, phones
 
 
 def sha_matches(actual, expected):
@@ -65,7 +75,7 @@ def sha_matches(actual, expected):
     if re.fullmatch(r"[0-9a-fA-F]{64}", actual):
         return actual.lower() == expected
     try:
-        return base64.b64decode(actual + "===", validate=False).hex() == expected
+        return base64.b64decode(actual + "=" * (-len(actual) % 4), altchars=b"-_", validate=True).hex() == expected
     except (ValueError, binascii.Error):
         return False
 
@@ -139,65 +149,121 @@ def write_report(report):
     print(json.dumps({k: v for k, v in report.items() if k not in {"previous_images", "new_images"}}, ensure_ascii=False))
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write("Invitation Google Play 한국어 휴대전화 설명 이미지\n\n")
-            f.write(f"- 상태: {report['status']}\n- 기존 이미지: {len(report.get('previous_images', []))}장\n")
-            f.write(f"- 신규 이미지: {len(report.get('new_images', []))}장\n")
-            f.write(f"- 대상: `{LANGUAGE}` / `{IMAGE_TYPE}`\n- 앱: `{PACKAGE}`\n")
+            f.write(f"Google Play {LANGUAGE} · {PACKAGE} · {report['title']}\n\n")
+            f.write(f"- 상태: {report['status']}\n- 변경 대상: {', '.join(report['changed'])}\n")
+            f.write(f"- 등록정보 재조회: {report['readback']}\n")
 
 
-def publish(files):
+def open_edit(token):
+    created = request(token, "POST", ROOT + "/edits", data={}, mime="application/json")
+    edit_id = created.get("id", "")
+    if not isinstance(edit_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", edit_id):
+        raise RuntimeError("Play did not issue a valid edit ID")
+    return ROOT + "/edits/" + edit_id
+
+
+def read_listing(token, path):
+    value = request(token, "GET", path)
+    if value.get("language") != LANGUAGE or not value.get("title"):
+        raise RuntimeError("Expected an existing ko-KR listing")
+    return value
+
+
+def read_images(token, path, limit):
+    images = request(token, "GET", path).get("images", [])
+    if (not isinstance(images, list) or len(images) > limit
+            or not all(isinstance(img, dict) and img.get("id") for img in images)):
+        raise RuntimeError("Unexpected Play listing image count or identity")
+    return [{"id": img["id"], "sha256": img.get("sha256")} for img in images]
+
+
+def matches(images, files):
+    return len(images) == len(files) and all(
+        sha_matches(img["sha256"], file[2]) for img, file in zip(images, files))
+
+
+def replace_images(token, path, previous, files):
+    if previous:
+        request(token, "DELETE", path)
+    ids = []
+    for name, data, sha in files:
+        result = request(token, "POST", "/upload" + path, data=data, mime="image/png",
+                         params={"uploadType": "media"}, timeout=150)
+        img = result.get("image") or result
+        if not isinstance(img, dict) or not img.get("id"):
+            raise RuntimeError("Missing Play image identity: " + name)
+        if img.get("sha256") and not sha_matches(img["sha256"], sha):
+            raise RuntimeError("Play image hash mismatch: " + name)
+        ids.append(img["id"])
+    staged = read_images(token, path, len(files))
+    if [x["id"] for x in staged] != ids or not matches(staged, files):
+        raise RuntimeError("Cannot verify staged image order and hashes")
+    return staged
+
+
+def check_text(token, path, title, original):
+    current = read_listing(token, path)
+    fields = ("shortDescription", "fullDescription", "video")
+    if current["title"] != title or any(current.get(k, "") != original.get(k, "") for k in fields):
+        raise RuntimeError("Korean title or preserved description/video mismatch")
+
+
+def publish(title, banner, phones):
     token = os.environ.get("PLAY_ACCESS_TOKEN", "")
     if not token or "\n" in token or "\r" in token:
         raise ValueError("Missing protected Google Play short-lived access token")
-    report = {"package": PACKAGE, "language": LANGUAGE, "imageType": IMAGE_TYPE,
-              "sourceSha": os.environ.get("GITHUB_SHA", ""), "status": "preflight", "committed": False}
+    report = {"package": PACKAGE, "language": LANGUAGE, "title": title,
+              "sourceSha": os.environ.get("GITHUB_SHA", ""), "status": "preflight",
+              "committed": False, "readback": False, "changed": []}
+    groups = {"featureGraphic": [banner], IMAGE_TYPE: phones}
     edit_path = None
     commit_attempted = False
     try:
-        created = request(token, "POST", ROOT + "/edits", data={}, mime="application/json")
-        edit_id = created.get("id", "")
-        if not isinstance(edit_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", edit_id):
-            raise RuntimeError("Play did not issue a valid edit ID")
-        edit_path = ROOT + "/edits/" + edit_id
-        listings = request(token, "GET", edit_path + "/listings").get("listings", [])
-        if not isinstance(listings, list) or LANGUAGE not in [x.get("language") for x in listings]:
-            raise RuntimeError("The ko-KR Play listing does not exist; no changes were made")
-        images_path = edit_path + f"/listings/{LANGUAGE}/{IMAGE_TYPE}"
-        existing = request(token, "GET", images_path).get("images", [])
-        if not isinstance(existing, list):
-            raise RuntimeError("Existing store screenshot data is malformed")
-        report["previous_images"] = [{"id": x.get("id"), "sha256": x.get("sha256")}
-                                     for x in existing]
-        hashes = [x.get("sha256", "") for x in existing]
-        if len(existing) == 8 and all(sha_matches(h, files[i][2]) for i, h in enumerate(hashes)):
-            report.update(status="already_up_to_date", new_images=report["previous_images"])
+        edit_path = open_edit(token)
+        path = edit_path + "/listings/" + LANGUAGE
+        original = read_listing(token, path)
+        previous = {kind: read_images(token, path + "/" + kind, len(files))
+                    for kind, files in groups.items()}
+        report["previous_images"] = previous
+        staged = dict(previous)
+        if original["title"] != title:
+            request(token, "PATCH", path, data={"title": title}, mime="application/json")
+            check_text(token, path, title, original)
+            report["changed"].append("title")
+        for kind, files in groups.items():
+            if not matches(previous[kind], files):
+                staged[kind] = replace_images(token, path + "/" + kind, previous[kind], files)
+                report["changed"].append(kind)
+        report["new_images"] = staged
+        if not report["changed"]:
+            report.update(status="already_up_to_date", readback=True)
             write_report(report)
             return
-        if len(existing) > 8:
-            raise RuntimeError("Unexpected number of existing screenshots; refusing to overwrite")
-        request(token, "DELETE", images_path)
-        sent = []
-        for index, (name, data, sha) in enumerate(files, 1):
-            result = request(token, "POST", "/upload" + images_path,
-                             data=data, mime="image/png", params={"uploadType": "media"}, timeout=150)
-            image = result.get("image") or result
-            if not isinstance(image, dict) or not image.get("id"):
-                raise RuntimeError("Google Play upload did not return an image ID")
-            if image.get("sha256") and not sha_matches(image["sha256"], sha):
-                raise RuntimeError("Google Play screenshot hash mismatch")
-            sent.append({"index": index, "name": name, "id": image["id"], "sha256": sha})
-        staged = request(token, "GET", images_path).get("images", [])
-        if len(staged) != 8 or [x.get("id") for x in staged] != [x["id"] for x in sent]:
-            raise RuntimeError("Google Play staged screenshot order/quantity could not be verified")
-        report.update(status="staged_not_committed", new_images=sent)
         request(token, "POST", edit_path + ":validate", data={}, mime="application/json")
         report.update(status="commit_attempted")
         commit_attempted = True
-        request(token, "POST", edit_path + ":commit", data={}, mime="application/json", params={"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+        request(token, "POST", edit_path + ":commit", data={}, mime="application/json",
+                params={"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
         report.update(status="submitted_for_review_or_publication", committed=True)
+
+        # A committed edit cannot be queried. Inspect a fresh edit and discard it
+        # without submitting anything. Never retry an uncertain commit.
+        probe = open_edit(token)
+        try:
+            path = probe + "/listings/" + LANGUAGE
+            check_text(token, path, title, original)
+            for kind, files in groups.items():
+                if not matches(read_images(token, path + "/" + kind, len(files)), files):
+                    raise RuntimeError("Cannot verify submitted " + kind)
+            report["readback"] = True
+        finally:
+            request(token, "DELETE", probe)
         write_report(report)
     except Exception:
-        report["status"] = "commit_state_uncertain" if commit_attempted else "not_committed"
+        if report["committed"]:
+            report["status"] = "committed_verification_incomplete"
+        else:
+            report["status"] = "commit_state_uncertain" if commit_attempted else "not_committed"
         write_report(report)
         raise
     finally:
@@ -214,11 +280,11 @@ def main():
     cli.add_argument("--publish", action="store_true")
     args = cli.parse_args()
     try:
-        files = assets(args.assets)
+        title, banner, phones = assets(args.assets)
         if args.publish:
-            publish(files)
+            publish(title, banner, phones)
         else:
-            print("PASS: eight validated 1080x1920 RGB PNG files with distinct SHA-256 digests")
+            print("PASS: ko-KR title, 1024x500 feature graphic and 8 distinct 1080x1920 RGB screenshots")
     except Exception as e:
         print(str(e), file=sys.stderr)
         return 1

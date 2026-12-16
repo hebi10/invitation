@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -45,11 +46,17 @@ assert.doesNotMatch(hero, /themePreviewImages\.romantic|5가지 디자인/);
 const previewImages = source('apps/mobile/src/constants/themePreviewImages.ts');
 assert.match(previewImages, /theme-previews\/simple\.jpg/);
 const androidCapture = source('scripts/capture-mobile-android.py');
-assert.match(androidCapture, /'my-invitations', '', \['홈', '새 청첩장 만들기'\]/);
+assert.match(androidCapture, /'my-invitations', '', \['홈', \*HOME_EXPECTED\]/);
+assert.match(androidCapture, /HOME_EXPECTED = \['맞춤모청', '모바일 청첩장 · 초대장 만들기', '새 청첩장 만들기'\]/);
 assert.doesNotMatch(androidCapture, /MODERN WEDDING EDITORIAL/);
 assert.match(home, /\{INVITATION_PREMIUM_PRICE_LABEL\}/);
 assert.match(home, /생성일부터\s*\{INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS\}개월/);
-assert.match(home, /title="Invitation"/);
+const { default: appConfig } = createRequire(import.meta.url)('../apps/mobile/app.config.ts');
+assert.equal(appConfig.name, '맞춤모청 - 모바일 청첩장 · 초대장 만들기');
+assert.equal(source('apps/mobile/store/ko-KR/title.txt').trim(), appConfig.name,
+  '앱 설치 이름과 한국어 Play 제목은 일치해야 합니다.');
+assert.match(home, /title="맞춤모청"/);
+assert.match(home, /subtitle="모바일 청첩장 · 초대장 만들기"/);
 assert.match(gallery, /themePreviewImages\[theme\.key\]/);
 assert.match(gallery, /findGuideSamplePageUrl/);
 assert.match(gallery, /guideSamplePages\.map\([\s\S]*?<Pressable\b/);
