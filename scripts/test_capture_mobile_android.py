@@ -1,0 +1,65 @@
+"""Exercise Expo Go menu handling without starting an emulator or a server."""
+import importlib.util
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+SPEC = importlib.util.spec_from_file_location(
+    'capture', Path(__file__).with_name('capture-mobile-android.py'))
+capture = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(capture)
+
+
+def screen(*labels, package=capture.PACKAGE):
+    tree = ET.Element('hierarchy')
+    for text in labels:
+        ET.SubElement(tree, 'node', package=package, text=text)
+    return tree
+
+
+MENU = ('SDK version: 55.0.0', 'Reload', 'Go home', 'Toggle performance monitor', 'Open DevTools')
+
+
+class ExpoMenuTests(unittest.TestCase):
+    def setUp(self):
+        capture.TOOLS_BUTTON_PENDING = False
+        self.adb = self.enterContext(patch.object(capture, 'adb'))
+
+    def test_small_screen_menu_after_cold_launch(self):
+        # Only the top of the developer sheet was visible on the 320dp runner.
+        tree = screen()
+        sheet = ET.SubElement(tree, 'node', package=capture.PACKAGE)
+        sheet.extend(screen(*MENU))
+        close = ET.SubElement(sheet, 'node', package=capture.PACKAGE, clickable='true',
+                              enabled='true', bounds='[1224,1399][1440,1615]')
+        ET.SubElement(close, 'node', {'class': 'android.widget.Button'})
+        self.assertTrue(capture.dismiss_expo_dialog(tree))
+        self.adb.assert_called_once_with('shell', 'input', 'tap', '1332', '1507')
+
+    def test_app_and_other_packages_are_untouched(self):
+        for tree in [screen('설정', '화면 설정'), screen('Reload', 'Go home'),
+                     screen(*MENU, package='android')]:
+            self.assertFalse(capture.dismiss_expo_dialog(tree))
+        self.adb.assert_not_called()
+
+    def test_offscreen_tools_switch_only_after_opening_the_floating_button(self):
+        capture.TOOLS_BUTTON_PENDING = True
+        menu = screen(*MENU)
+        ET.SubElement(menu, 'node', package=capture.PACKAGE, scrollable='true',
+                      bounds='[0,1767][1440,3120]')
+        self.assertTrue(capture.dismiss_expo_dialog(menu))
+        self.assertEqual(self.adb.call_args.args[:3], ('shell', 'input', 'swipe'))
+        scrolled = screen('SDK version: 55.0.0', 'Open DevTools', 'Tools button')
+        scrolled[-1].set('bounds', '[100,2100][1200,2300]')
+        self.assertTrue(capture.dismiss_expo_dialog(scrolled))
+        self.assertEqual(self.adb.call_args.args[:3], ('shell', 'input', 'tap'))
+        self.assertFalse(capture.TOOLS_BUTTON_PENDING)
+        self.assertTrue(capture.dismiss_expo_dialog(scrolled))
+        self.assertEqual(self.adb.call_args.args[-1], 'KEYCODE_BACK')
+
+    def test_app_errors_are_not_dismissed(self):
+        with patch.object(capture, 'hierarchy', return_value=(screen(*MENU, 'Uncaught Error'), '')):
+            with self.assertRaisesRegex(RuntimeError, '앱 오류'):
+                capture.wait_screen('settings', 'settings', ['화면 설정'], launch=False)
+        self.adb.assert_not_called()
