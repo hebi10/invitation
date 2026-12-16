@@ -4,9 +4,11 @@ import type {
   MobileInvitationKakaoMapData,
   MobileInvitationMetadata,
   MobileInvitationMetadataImages,
+  MobileInvitationMetadataText,
   MobileInvitationPageData,
   MobileInvitationSeed,
 } from '../../types/mobileInvitation';
+import { weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
 import { isSameWeddingIntro, readWeddingIntroDraft } from '../../lib/weddingIntro';
 import { resolveWeddingDateTimeForSave } from './editorWeddingDateTime';
 import { applyWeddingPageEdits, getEditorPageData, getSimpleWeddingFields } from './weddingPageData';
@@ -20,7 +22,7 @@ import {
   hasValidCoordinates,
   isTemporaryImagePreviewUrl,
   normalizeMobileMapProviders,
-  parseAccountsText,
+  readAccountItems,
   parseOptionalNumber,
   readGuideItems,
   readRecord,
@@ -60,8 +62,6 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       return isTemporaryImagePreviewUrl(thumbnailUrl) ? imageUrl : thumbnailUrl;
     }
   );
-  const nextGroomAccounts = parseAccountsText(form.groomAccountsText, 3);
-  const nextBrideAccounts = parseAccountsText(form.brideAccountsText, 3);
 
   const existingPageData = getEditorPageData(dashboard.page.config);
   const existingCeremony = readRecord<NonNullable<MobileInvitationPageData['ceremony']>>(
@@ -136,6 +136,8 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       : form.mapUrl.trim();
 
   const { weddingIntro, ...original } = dashboard.page.config;
+  const musicPath = dashboard.page.features.showMusic ? form.musicStoragePath.trim() : '';
+  const musicTrack = dashboard.page.features.showMusic ? form.musicTrackId.trim() : '';
   const nextConfig: MobileInvitationSeed = {
     ...original,
     displayName: form.displayName.trim(),
@@ -146,10 +148,11 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
     brideName,
     musicEnabled: dashboard.page.features.showMusic ? form.musicEnabled : false,
     musicCategoryId: dashboard.page.features.showMusic ? form.musicCategoryId.trim() : '',
-    musicTrackId: dashboard.page.features.showMusic ? form.musicTrackId.trim() : '',
-    musicStoragePath: dashboard.page.features.showMusic
-      ? form.musicStoragePath.trim()
-      : '',
+    musicTrackId: musicTrack,
+    musicStoragePath: musicPath,
+    // A resolved URL takes precedence over the selected track on the guest page.
+    ...((original.musicStoragePath ?? '') !== musicPath || (original.musicTrackId ?? '') !== musicTrack
+      ? { musicUrl: '' } : {}),
     musicVolume: dashboard.page.features.showMusic
       ? normalizedMusicVolume
       : existingMusicVolume,
@@ -198,6 +201,7 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       venueName: form.venue.trim(),
       ceremonyAddress: form.ceremonyAddress.trim(),
       ceremonyContact: form.ceremonyContact.trim(),
+      ceremonyTimeNote: form.ceremonyTimeNote.trim(),
       ...(schedule ? { ceremonyTime: schedule.time } : {}),
       ceremony: {
         ...existingCeremony,
@@ -231,8 +235,8 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       giftInfo: {
         ...existingGiftInfo,
         message: form.giftMessage.trim(),
-        groomAccounts: nextGroomAccounts,
-        brideAccounts: nextBrideAccounts,
+        groomAccounts: readAccountItems(form.groomAccounts),
+        brideAccounts: readAccountItems(form.brideAccounts),
       },
       groom: {
         ...existingPageDataGroom,
@@ -262,6 +266,24 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
     nextConfig.weddingIntro = form.weddingIntro;
   }
 
+  // Cards authored separately on the web keep their own text until the user
+  // explicitly changes the corresponding shared field in the app.
+  const change = weddingCopyChanges(
+    weddingCopyForNames(original.couple.groom.name, original.couple.bride.name),
+    weddingCopyForNames(groomName, brideName)
+  );
+  const shareTitle = form.shareTitle.trim();
+  const shareDescription = form.shareDescription.trim();
+  const titleEdited = shareTitle !== change.title(existingMetadata.title ?? '').trim();
+  const descriptionEdited = shareDescription !== change.description(existingMetadata.description ?? '').trim();
+  function updateCard(card: MobileInvitationMetadataText) {
+    return {
+      ...card,
+      title: titleEdited || !card.title ? shareTitle : change.title(card.title),
+      description: descriptionEdited || !card.description ? shareDescription : change.description(card.description),
+    };
+  }
+
   nextConfig.metadata = {
     ...existingMetadata,
     title: form.shareTitle.trim(),
@@ -272,16 +294,8 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       social: form.sharePreviewImageUrl.trim(),
       kakaoCard: form.kakaoCardImageUrl.trim(),
     },
-    openGraph: {
-      ...existingOpenGraph,
-      title: form.shareTitle.trim(),
-      description: form.shareDescription.trim(),
-    },
-    twitter: {
-      ...existingTwitter,
-      title: form.shareTitle.trim(),
-      description: form.shareDescription.trim(),
-    },
+    openGraph: updateCard(existingOpenGraph),
+    twitter: updateCard(existingTwitter),
   };
 
   return nextConfig;

@@ -185,7 +185,7 @@ export default function CreateScreen() {
     clearAuthError();
     setNotice('');
     const success = await loginCustomer(email.trim(), password);
-    setPassword('');
+    setPassword(current => success || current === password ? '' : current);
     if (success) setEmail('');
   };
 

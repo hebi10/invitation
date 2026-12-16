@@ -57,9 +57,26 @@ export function restoreEditorDraft(raw: string, baseline: ManageFormState, versi
       !data.fields || typeof data.fields !== 'object' || Array.isArray(data.fields)) return null;
     const form = { ...baseline };
     let needsGuideReview = false;
+    let needsAccountReview = false;
     for (const [key, value] of Object.entries(data.fields)) {
       if (excluded.has(key)) return null;
-      if (key === 'venueGuideText' || key === 'wreathGuideText') {
+      if (key === 'groomAccountsText' || key === 'brideAccountsText') {
+        const field = key === 'groomAccountsText' ? 'groomAccounts' : 'brideAccounts';
+        if (typeof value !== 'string' || Object.prototype.hasOwnProperty.call(data.fields, field)) return null;
+        // A legacy row with extra separators is unambiguous only if it matches a saved account.
+        form[field] = value ? value.split(/\r?\n/).map(line => {
+          const known = baseline[field].find(item => [item.bank, item.accountNumber, item.accountHolder].join('|') === line);
+          if (known) return known;
+          const cells = line.split('|');
+          if (cells.length === 3) return { bank: cells[0], accountNumber: cells[1], accountHolder: cells[2] };
+          needsAccountReview = true;
+          return { bank: '', accountNumber: '', accountHolder: line };
+        }) : [];
+      } else if (key === 'groomAccounts' || key === 'brideAccounts') {
+        if (!Array.isArray(value) || !value.every(item =>
+          sameShape(item, { bank: '', accountNumber: '', accountHolder: '' }))) return null;
+        form[key] = value;
+      } else if (key === 'venueGuideText' || key === 'wreathGuideText') {
         const field = key === 'venueGuideText' ? 'venueGuide' : 'wreathGuide';
         if (typeof value !== 'string' || Object.prototype.hasOwnProperty.call(data.fields, field)) return null;
         const items = restoreLegacyGuides(value, baseline[field]);
@@ -79,7 +96,7 @@ export function restoreEditorDraft(raw: string, baseline: ManageFormState, versi
         Object.assign(form, { [key]: value });
       }
     }
-    return { form, step: data.step as number, savedAt: data.savedAt as number, needsGuideReview };
+    return { form, step: data.step as number, savedAt: data.savedAt as number, needsGuideReview, needsAccountReview };
   } catch {
     return null;
   }

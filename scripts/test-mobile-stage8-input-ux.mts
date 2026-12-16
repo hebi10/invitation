@@ -42,7 +42,7 @@ assert.match(steps, /<LocationEditorStep\s+rowError=\{rowError\}/);
 assert.match(steps, /<GreetingEditorStep\s+rowError=\{rowError\}/);
 for (const [step, fields] of [
   ['LocationEditorStep', ['venueGuide', 'wreathGuide']],
-  ['GreetingEditorStep', ['groomAccountsText', 'brideAccountsText']],
+  ['GreetingEditorStep', ['groomAccounts', 'brideAccounts']],
 ] as const) {
   const source = read(`apps/mobile/src/features/manage/components/steps/${step}.tsx`);
   assert.match(source, /useRowsDisclosure\(/);

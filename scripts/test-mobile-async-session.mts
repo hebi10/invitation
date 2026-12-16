@@ -8,6 +8,88 @@ import * as editorReadiness from '../apps/mobile/src/features/manage/editorReadi
 import { readEditorRows, validateEditorRows } from '../apps/mobile/src/features/manage/editorDelimitedRows';
 import { parseInvitationIntroChoice } from '../apps/mobile/src/lib/invitationIntroCatalog';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
+import type { useGuestbook } from '../apps/mobile/src/features/manage/hooks/useGuestbook';
+import type { useMusicLibrary } from '../apps/mobile/src/features/manage/hooks/useMusicLibrary';
+
+function mountManageHook<T>(name: string, api: object = {}) {
+  const state: unknown[] = [];
+  let index = 0;
+  const effects: (() => void)[] = [];
+  const effect = (run: () => void, deps: unknown[]) => {
+    const slot = index++;
+    const prior = state[slot] as unknown[] | undefined;
+    if (!prior || deps.some((dep, i) => !Object.is(dep, prior[i]))) effects.push(run);
+    state[slot] = deps;
+  };
+  const hookExports: Record<string, (props: object) => T> = {};
+  const file = readFileSync(`apps/mobile/src/features/manage/hooks/${name}.ts`, 'utf8');
+  runInNewContext(ts.transpileModule(file, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, { exports: hookExports, require(id: string) {
+    if (id === 'react') return {
+      useState(initial: unknown) {
+        const slot = index++;
+        if (!(slot in state)) state[slot] = initial;
+        return [state[slot], (next: unknown) => { state[slot] = typeof next === 'function' ? next(state[slot]) : next; }];
+      },
+      useCallback: (fn: unknown) => fn, useMemo: (fn: () => unknown) => fn(),
+      useEffect: effect, useLayoutEffect: effect,
+    };
+    if (id === '../../../lib/api') return api;
+    if (id === '../shared') return { GUESTBOOK_PAGE_SIZE: 10, getCommentTimestamp: () => 0 };
+    if (id === 'react-native') return {};
+    throw new Error(id);
+  } });
+  return (props: object) => {
+    index = 0;
+    const result = hookExports[name](props);
+    for (const run of effects.splice(0)) run();
+    return result;
+  };
+}
+
+{
+  const renderGuestbook = mountManageHook<ReturnType<typeof useGuestbook>>('useGuestbook');
+  const show = (slug: string) => renderGuestbook({ dashboard: {
+    page: { slug }, commentsIncluded: true, comments: [{ author: slug, message: '축하합니다' }],
+  } });
+  show('first').openGuestbookModal();
+  show('first').setGuestbookSearchQuery('first');
+  assert.equal(show('first').guestbookPageComments.length, 1);
+  show('first').closeGuestbookModal();
+  show('second').openGuestbookModal();
+  const next = show('second');
+  assert.equal(next.guestbookSearchQuery, '', 'A different invitation must not inherit a guest search');
+  assert.equal(next.guestbookPageComments[0]?.author, 'second');
+}
+
+{
+  const categories = [
+    { id: 'piano', tracks: [{ id: 'one', storagePath: 'one.mp3' }, { id: 'two', storagePath: 'two.mp3' }] },
+    { id: 'strings', tracks: [{ id: 'three', storagePath: 'three.mp3' }] },
+  ];
+  const renderMusic = mountManageHook<ReturnType<typeof useMusicLibrary>>('useMusicLibrary', {
+    fetchMobileInvitationMusicLibrary: async () => ({ categories }),
+  });
+  let form = { musicEnabled: true, musicCategoryId: 'piano', musicTrackId: 'two', musicStoragePath: 'two.mp3' };
+  let writes = 0;
+  const options = {
+    supportsMusicFeature: true, setNotice() {},
+    setForm(update: (current: typeof form) => typeof form) { writes++; form = update(form); },
+  };
+  const music = () => renderMusic({ ...options, form });
+  music();
+  await new Promise(resolve => setImmediate(resolve));
+  music().setOpenMusicDropdown('category');
+  music().handleSelectMusicCategory('piano');
+  assert.equal(form.musicTrackId, 'two', 'Reselecting an existing category must preserve the chosen track');
+  assert.equal(form.musicStoragePath, 'two.mp3');
+  assert.equal(writes, 0, 'Reselecting a category must not mark the form dirty');
+  assert.equal(music().openMusicDropdown, null);
+  music().handleSelectMusicCategory('strings');
+  assert.equal(form.musicTrackId, 'three');
+  assert.equal(form.musicStoragePath, 'three.mp3');
+}
 
 // React Native is not available in Node. Keep state/ref slots across renders;
 // exercise the provider's real asynchronous callbacks with controlled API I/O.
@@ -102,7 +184,7 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   const attemptedVersions: number[] = [];
   const form = { published: false, displayName: 'Original title', greetingMessage: 'Original greeting', groom: { name: 'Groom A' }, bride: { name: 'Bride A' }, galleryImages: [],
     galleryImageThumbnailUrls: [], coverImageThumbnailUrl: '', coverImageUrl: '', kakaoMarkerTitle: '', venue: '', ceremonyAddress: '',
-    groomAccountsText: '', brideAccountsText: '', venueGuide: [], wreathGuide: [] };
+    groomAccounts: [], brideAccounts: [], venueGuide: [], wreathGuide: [] };
   const formExports: Record<string, unknown> = {};
   const formSource = ts.transpileModule(readFileSync('apps/mobile/src/features/manage/hooks/useInvitationForm.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },

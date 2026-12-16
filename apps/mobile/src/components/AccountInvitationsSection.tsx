@@ -18,7 +18,8 @@ import { TextField } from './TextField';
 
 export function AccountInvitationsSection({
   compactUnauthenticated = false,
-}: { compactUnauthenticated?: boolean } = {}) {
+  refreshKey,
+}: { compactUnauthenticated?: boolean; refreshKey?: string | null } = {}) {
   const { apiBaseUrl, palette } = usePreferences();
   const {
     customerSession,
@@ -43,7 +44,7 @@ export function AccountInvitationsSection({
   const activeCustomerUidRef = useRef<string | null>(customerSession?.uid ?? null);
   activeCustomerUidRef.current = customerSession?.uid ?? null;
 
-  const refreshAccountList = useCallback(async () => {
+  const refreshAccountList = useCallback(async (forceRefresh = false) => {
     const ownerUid = customerSession?.uid ?? null;
     if (!ownerUid) {
       loadGateRef.current.invalidate();
@@ -61,7 +62,7 @@ export function AccountInvitationsSection({
     setError('');
     setLoading(true);
     try {
-      const token = await getCustomerIdToken();
+      const token = await getCustomerIdToken({ forceRefresh });
       if (!isCurrent()) return;
       if (!token) throw new Error('로그인 상태가 만료되었습니다. 다시 로그인해 주세요.');
       const owned = await listMobileCustomerInvitations(apiBaseUrl, token);
@@ -79,9 +80,11 @@ export function AccountInvitationsSection({
   }, [apiBaseUrl, customerSession?.uid, getCustomerIdToken]);
 
   useFocusEffect(useCallback(() => {
+    // The editor can save every step. Wait until it closes to fetch the account list once.
+    if (refreshKey === null) return;
     void refreshAccountList();
     return () => { loadGateRef.current.invalidate(); };
-  }, [refreshAccountList]));
+  }, [refreshAccountList, refreshKey]));
 
   const signIn = async () => {
     if (isCustomerAuthenticating) return;
@@ -91,7 +94,7 @@ export function AccountInvitationsSection({
     }
     setError('');
     const succeeded = await loginCustomer(email.trim(), password);
-    setPassword('');
+    setPassword(current => succeeded || current === password ? '' : current);
     if (succeeded) {
       setEmail('');
       setShowLoginForm(false);
@@ -215,7 +218,7 @@ export function AccountInvitationsSection({
           <ActionButton
             variant="secondary"
             disabled={loading}
-            onPress={() => void refreshAccountList()}
+            onPress={() => void refreshAccountList(true)}
           >
             새로고침
           </ActionButton>
@@ -233,7 +236,7 @@ export function AccountInvitationsSection({
           <ActionButton
             variant="secondary"
             disabled={loading}
-            onPress={() => void refreshAccountList()}
+            onPress={() => void refreshAccountList(true)}
             fullWidth
           >
             목록 다시 불러오기

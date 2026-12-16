@@ -1,26 +1,29 @@
 import assert from 'node:assert/strict';
 import { readEditorRows, updateEditorCell, removeEditorRow, appendEditorRow, validateEditorRows } from '../src/features/manage/editorDelimitedRows';
 
-const original = '국민은행|123-456|김신랑\n신한은행||박신부';
-assert.deepEqual(readEditorRows(original, 3), [['국민은행', '123-456', '김신랑'], ['신한은행', '', '박신부']]);
-assert.equal(updateEditorCell(original, 1, 1, '987-654', 3), '국민은행|123-456|김신랑\n신한은행|987-654|박신부');
-assert.deepEqual(readEditorRows('교통|지하철 | 버스', 2), [['교통', '지하철 | 버스']]);
-assert.equal(appendEditorRow('', 3), '||');
-assert.equal(appendEditorRow('a|b|c\nd|e|f\ng|h|i', 3), 'a|b|c\nd|e|f\ng|h|i');
-assert.equal(removeEditorRow(original, 0), '신한은행||박신부');
-assert.equal(updateEditorCell('||', 0, 0, '은행\n이름|추가', 3), '은행 이름 추가||');
-assert.equal(removeEditorRow('||', 0), '');
-assert.equal(updateEditorCell('국민|123|', 0, 2, '김|영', 3), '국민|123|김 영', '계좌 예금주는 저장 시 잘리는 구분 문자를 입력 단계에서 정규화해야 합니다.');
-assert.equal(updateEditorCell('교통|', 0, 1, '지하철 | 버스', 2), '교통|지하철 | 버스', '안내 내용의 구분 문자는 보존해야 합니다.');
-assert.equal(validateEditorRows('||', 3), null);
-assert.equal(validateEditorRows('국민|123|김신랑', 3), null);
-assert.equal(validateEditorRows('국민||김신랑', 3), 1, '미완성 계좌를 저장 과정에서 조용히 버리면 안 됩니다.');
-assert.equal(validateEditorRows('교통|지하철\n주차|', 2), 2);
+const original = [
+  { bank: '국민|은행', accountNumber: '123-456', accountHolder: '김 | 신랑' },
+  { bank: '신한은행', accountNumber: '', accountHolder: '박신부' },
+];
+assert.deepEqual(readEditorRows(original), [['국민|은행', '123-456', '김 | 신랑'], ['신한은행', '', '박신부']]);
+assert.equal(validateEditorRows(original), 2, '미완성 계좌를 저장하면 안 됩니다.');
+const filled = updateEditorCell(original, 1, 1, '987-654');
+assert.equal(validateEditorRows(filled), null);
+assert.deepEqual(filled[1], { bank: '신한은행', accountNumber: '987-654', accountHolder: '박신부' });
+assert.equal(original[1].accountNumber, '');
+assert.equal(updateEditorCell(original, 1, 2, '김|영')[1].accountHolder, '김|영');
+assert.deepEqual(removeEditorRow(original, 0), [original[1]]);
+const third = appendEditorRow(filled);
+assert.equal(third.length, 3);
+assert.deepEqual(third[2], { bank: '', accountNumber: '', accountHolder: '' });
+assert.equal(validateEditorRows(third), null);
+assert.equal(appendEditorRow(third).length, 3);
+assert.deepEqual(removeEditorRow(appendEditorRow([]), 0), []);
 const guides = [{ title: '접수 | 안내', content: '1층\n\n방명록 옆 | 안내대' }];
-assert.deepEqual(readEditorRows(guides, 2), [['접수 | 안내', '1층\n\n방명록 옆 | 안내대']]);
-assert.equal(validateEditorRows(guides, 2), null);
-assert.equal(validateEditorRows([...guides, { title: '주차', content: ' ' }], 2), 2);
+assert.deepEqual(readEditorRows(guides), [['접수 | 안내', '1층\n\n방명록 옆 | 안내대']]);
+assert.equal(validateEditorRows(guides), null);
+assert.equal(validateEditorRows([...guides, { title: '주차', content: ' ' }]), 2);
 const saved = [{ title: '', content: '기존 웹 안내\n2층' }];
-assert.equal(validateEditorRows([...saved, ...guides], 2, saved), null, '웹에서 저장한 제목 없는 안내는 다른 수정을 막지 않습니다.');
-assert.equal(validateEditorRows([{ title: '', content: '새 안내' }], 2, saved), 1);
+assert.equal(validateEditorRows([...saved, ...guides], saved), null, '웹에서 저장한 제목 없는 안내는 다른 수정을 막지 않습니다.');
+assert.equal(validateEditorRows([{ title: '', content: '새 안내' }], saved), 1);
 console.log('모바일 계좌·안내 입력행 변환 검증 통과');

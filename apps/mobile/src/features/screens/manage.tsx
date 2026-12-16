@@ -280,6 +280,10 @@ export default function ManageScreen() {
 
   const handleSaveEditor = async ({ close = true, advance = false, applyPublicationChange = true } = {}) => {
     Keyboard.dismiss();
+    if (addressSearch.isSearchingAddress || addressSearch.hasPendingSearch()) {
+      setNotice('주소 검색이 끝난 뒤 저장해 주세요.');
+      return false;
+    }
     if (imageUpload.uploadProgress) {
       setNotice('이미지 업로드가 끝난 뒤 저장해 주세요.');
       return false;
@@ -329,6 +333,9 @@ export default function ManageScreen() {
   };
 
   const needsDashboard = Boolean(session && !dashboard);
+  const accountListRefreshKey = editorModalVisible ? null : dashboard
+    ? `${dashboard.page.slug}:${dashboard.page.version}:${dashboard.page.published}`
+    : undefined;
   const dashboardDateTime = dashboard?.page.config.weddingDateTime;
   const dashboardWeddingDate = isValidWeddingDateTime(dashboardDateTime)
     ? formatWeddingDateTimeLabel(dashboardDateTime)
@@ -714,7 +721,7 @@ export default function ManageScreen() {
           <ActionButton variant="secondary" loading={isOpeningPreview} onPress={handleOpenUrl}>저장 결과 미리보기</ActionButton>
         </SectionCard> : null}
 
-        {customerSession?.uid ? <AccountInvitationsSection /> : null}
+        {customerSession?.uid ? <AccountInvitationsSection refreshKey={accountListRefreshKey} /> : null}
 
         <LinkedInvitationsSection
           activeLinkedInvitationCard={activeLinkedInvitationCard}
@@ -833,6 +840,7 @@ export default function ManageScreen() {
         activeStepIndex={invitationForm.editorStepIndex}
         onSelectStep={invitationForm.setEditorStepIndex}
         onSaveCurrent={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}
+        saveDisabled={addressSearch.isSearchingAddress}
         onPreview={() => {
           if (activeLinkedInvitationCard) {
             const savedOnly = invitationForm.isFormDirty ? '저장된 내용으로 미리봅니다. 아직 저장하지 않은 변경사항은 편집창에 남아 있습니다.' : '';
@@ -844,7 +852,7 @@ export default function ManageScreen() {
           }
         }}
         busy={isEditorBusy || isOpeningPreview}
-        compactFooter={<ActionButton fullWidth loading={isEditorBusy}
+        compactFooter={<ActionButton fullWidth loading={isEditorBusy} disabled={addressSearch.isSearchingAddress}
           onPress={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}>내용 저장</ActionButton>}
         compactNavigationFooter={<View style={manageStyles.actionRow}>
           <ActionButton
@@ -856,6 +864,7 @@ export default function ManageScreen() {
           <ActionButton
             style={manageStyles.actionHalfButton}
             loading={isEditorBusy}
+            disabled={addressSearch.isSearchingAddress}
             onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
               ? {} : { close: false, advance: true, applyPublicationChange: false })}
           >
@@ -873,9 +882,11 @@ export default function ManageScreen() {
               invitationForm.setForm(recovery.draft.form);
               invitationForm.setEditorStepIndex(recovery.draft.step);
               recovery.choose(true);
-              setNotice(recovery.draft.needsGuideReview
-                ? '이전 임시본의 안내 원문을 불러왔습니다. 오시는 길에서 제목과 내용을 확인해 주세요.'
-                : '기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
+              const review = [
+                recovery.draft.needsGuideReview && '이전 임시본의 안내 원문을 불러왔습니다. 오시는 길에서 제목과 내용을 확인해 주세요.',
+                recovery.draft.needsAccountReview && '이전 임시본에서 계좌를 구분할 수 없어 원문을 보존했습니다. 축의금 계좌를 확인해 주세요.',
+              ].filter(Boolean).join(' ');
+              setNotice(review || '기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
             }}>이어서 작성</ActionButton>
             <ActionButton fullWidth variant="secondary" onPress={() => recovery.choose(false)}>임시본 버리고 저장본 열기</ActionButton>
           </View> : confirmDiscard ? <View style={{ gap: 8 }}>
@@ -884,7 +895,7 @@ export default function ManageScreen() {
               ? '올리지 못한 사진이 있습니다. 닫으면 재시도 목록이 사라집니다.'
               : '저장하지 않은 변경사항이 있습니다. 공개 설정 변경은 최종 단계에서 적용합니다.'}
           </ModalFeedback>
-          <ActionButton onPress={() => void handleSaveEditor({ applyPublicationChange: false })} loading={isEditorBusy} fullWidth>
+          <ActionButton onPress={() => void handleSaveEditor({ applyPublicationChange: false })} loading={isEditorBusy} disabled={addressSearch.isSearchingAddress} fullWidth>
             내용 저장 후 닫기
           </ActionButton>
           <ActionButton variant="secondary" onPress={() => setConfirmDiscard(false)} disabled={isEditorBusy} fullWidth>
@@ -907,6 +918,7 @@ export default function ManageScreen() {
             <ActionButton
               style={manageStyles.actionHalfButton}
               loading={isEditorBusy}
+              disabled={addressSearch.isSearchingAddress}
               onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
                 ? {} : { close: false, advance: true, applyPublicationChange: false })}
             >

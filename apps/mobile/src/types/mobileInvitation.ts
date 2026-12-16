@@ -123,6 +123,7 @@ export interface MobileInvitationPageFields {
   ceremonyAddress?: string;
   ceremonyContact?: string;
   ceremonyTime?: string;
+  ceremonyTimeNote?: string;
   mapDescription?: string;
   mapUrl?: string;
   mapProviders?: MobileInvitationMapProvider[];
@@ -192,6 +193,7 @@ export interface MobileInvitationSeed {
   pageData?: MobileInvitationPageData;
   metadata?: MobileInvitationMetadata;
   musicStoragePath?: string;
+  musicUrl?: string;
   variants?: Partial<Record<MobileInvitationThemeKey, MobileInvitationVariantLink>>;
 }
 

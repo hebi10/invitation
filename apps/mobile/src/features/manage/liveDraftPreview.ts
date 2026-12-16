@@ -45,7 +45,7 @@ export function prepareLiveDraft(config: MobileInvitationSeed, showCountdown: bo
     pageData: {
       subtitle: data.subtitle, venueName: data.venueName,
       greetingMessage: data.greetingMessage, greetingAuthor: data.greetingAuthor,
-      ceremonyAddress: data.ceremonyAddress, ceremonyTime: data.ceremonyTime, ceremonyContact: data.ceremonyContact,
+      ceremonyAddress: data.ceremonyAddress, ceremonyTime: data.ceremonyTime, ceremonyTimeNote: data.ceremonyTimeNote, ceremonyContact: data.ceremonyContact,
       ceremony: ceremony && { time: ceremony.time, location: ceremony.location },
       reception: reception && { time: reception.time, location: reception.location },
       mapDescription: data.mapDescription, mapProviders: data.mapProviders,

@@ -39,6 +39,7 @@ export type ManageFormState = WeddingDateTimeInputs & {
   bride: ManagePersonState;
   legacyWeddingDateTimeLabel: string;
   venue: string;
+  ceremonyTimeNote: string;
   ceremonyLocation: string;
   receptionTime: string;
   receptionLocation: string;
@@ -64,8 +65,8 @@ export type ManageFormState = WeddingDateTimeInputs & {
   galleryImageThumbnailUrls: string[];
   galleryImagesText: string;
   giftMessage: string;
-  groomAccountsText: string;
-  brideAccountsText: string;
+  groomAccounts: MobileInvitationAccountItem[];
+  brideAccounts: MobileInvitationAccountItem[];
   venueGuide: MobileInvitationGuideItem[];
   wreathGuide: MobileInvitationGuideItem[];
   shareTitle: string;
@@ -86,7 +87,7 @@ export type ManageStringFieldKey = {
   [K in keyof ManageFormState]-?: ManageFormState[K] extends string ? K : never;
 }[keyof ManageFormState];
 
-export type ManageFieldUpdater = <K extends ManageStringFieldKey | 'venueGuide' | 'wreathGuide'>(
+export type ManageFieldUpdater = <K extends ManageStringFieldKey | 'groomAccounts' | 'brideAccounts' | 'venueGuide' | 'wreathGuide'>(
   field: K, value: ManageFormState[K]
 ) => void;
 
@@ -221,6 +222,7 @@ export const EMPTY_FORM: ManageFormState = {
   weddingTimeInput: '',
   legacyWeddingDateTimeLabel: '',
   venue: '',
+  ceremonyTimeNote: '',
   ceremonyLocation: '',
   receptionTime: '',
   receptionLocation: '',
@@ -245,8 +247,8 @@ export const EMPTY_FORM: ManageFormState = {
   galleryImageThumbnailUrls: [],
   galleryImagesText: '',
   giftMessage: '',
-  groomAccountsText: '',
-  brideAccountsText: '',
+  groomAccounts: [],
+  brideAccounts: [],
   venueGuide: [],
   wreathGuide: [],
   shareTitle: '',
@@ -303,51 +305,16 @@ export function isTemporaryImagePreviewUrl(value: string) {
   );
 }
 
-export function formatAccountsText(value: unknown) {
-  if (!Array.isArray(value)) {
-    return '';
-  }
-
-  return value
-    .map((item) => {
-      const account = readRecord<MobileInvitationAccountItem>(item);
-      const bank = readString(account.bank).trim();
-      const accountNumber = readString(account.accountNumber).trim();
-      const accountHolder = readString(account.accountHolder).trim();
-
-      if (!bank && !accountNumber && !accountHolder) {
-        return '';
-      }
-
-      return `${bank}|${accountNumber}|${accountHolder}`;
-    })
-    .filter(Boolean)
-    .join('\n');
-}
-
-export function parseAccountsText(value: string, maxCount = 3) {
-  return value
-    .split(/\r?\n/g)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [bank = '', accountNumber = '', accountHolder = ''] = line
-        .split('|')
-        .map((token) => token.trim());
-
-      return {
-        bank,
-        accountNumber,
-        accountHolder,
-      };
-    })
-    .filter(
-      (account) =>
-        account.bank.length > 0 ||
-        account.accountNumber.length > 0 ||
-        account.accountHolder.length > 0
-    )
-    .slice(0, Math.max(0, maxCount));
+export function readAccountItems(value: unknown): MobileInvitationAccountItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item: unknown) => {
+    const account = readRecord<MobileInvitationAccountItem>(item);
+    return {
+      bank: readString(account.bank).trim(),
+      accountNumber: readString(account.accountNumber).trim(),
+      accountHolder: readString(account.accountHolder).trim(),
+    };
+  }).filter(({ bank, accountNumber, accountHolder }) => bank || accountNumber || accountHolder);
 }
 
 // A guide's content can contain newlines and pipes. Keep the web editor's item boundaries.
@@ -503,6 +470,10 @@ export function buildManageFormFromDashboard(
   const ceremony = readRecord<NonNullable<MobileInvitationPageData['ceremony']>>(pageData.ceremony);
   const reception = readRecord<NonNullable<MobileInvitationPageData['reception']>>(pageData.reception);
   const kakaoMap = readRecord<MobileInvitationKakaoMapData>(pageData.kakaoMap);
+  const marker = readString(kakaoMap.markerTitle).trim();
+  // Only an explicitly different label should survive a change of venue or address.
+  const autoMarker = [config.venue, pageData.venueName, pageData.ceremonyAddress]
+    .some(value => readString(value).trim() === marker);
   const giftInfo = readRecord<MobileInvitationGiftInfo>(pageData.giftInfo);
   const metadata = readRecord<MobileInvitationMetadata>(config.metadata);
   const metadataImages = readRecord<NonNullable<MobileInvitationMetadata['images']>>(metadata.images);
@@ -528,6 +499,7 @@ export function buildManageFormFromDashboard(
     bride: toPersonState(config.couple?.bride, config.brideName),
     ...readWeddingDateTimeInputs(config),
     venue: readString(config.venue),
+    ceremonyTimeNote: readString(pageData.ceremonyTimeNote),
     ceremonyLocation: readString(ceremony.location),
     receptionTime: readString(reception.time),
     receptionLocation: readString(reception.location),
@@ -548,7 +520,7 @@ export function buildManageFormFromDashboard(
       typeof kakaoMap.level === 'number' && Number.isFinite(kakaoMap.level)
         ? String(kakaoMap.level)
         : '',
-    kakaoMarkerTitle: readString(kakaoMap.markerTitle),
+    kakaoMarkerTitle: autoMarker ? '' : marker,
     greetingMessage: readString(pageData.greetingMessage),
     greetingAuthor: readString(pageData.greetingAuthor),
     ...(config.pageData?.photoLayout && { photoLayout: config.pageData.photoLayout }),
@@ -562,8 +534,8 @@ export function buildManageFormFromDashboard(
     galleryImageThumbnailUrls,
     galleryImagesText: galleryImages.join('\n'),
     giftMessage: readString(giftInfo.message),
-    groomAccountsText: formatAccountsText(giftInfo.groomAccounts),
-    brideAccountsText: formatAccountsText(giftInfo.brideAccounts),
+    groomAccounts: readAccountItems(giftInfo.groomAccounts),
+    brideAccounts: readAccountItems(giftInfo.brideAccounts),
     venueGuide: readGuideItems(pageData.venueGuide),
     wreathGuide: readGuideItems(pageData.wreathGuide),
     shareTitle: readString(metadata.title),

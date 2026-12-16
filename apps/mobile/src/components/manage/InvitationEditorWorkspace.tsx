@@ -24,6 +24,7 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
   completionLabel?: string;
   published?: boolean;
   onSaveCurrent?: () => void;
+  saveDisabled?: boolean;
   busy: boolean;
   footer: ReactNode;
   compactFooter: ReactNode;
@@ -35,7 +36,7 @@ export function InvitationEditorWorkspace({
   visible, onClose, title, description, status, statusTone, publicationLabel,
   steps, activeStepIndex, onSelectStep, onPreview, onSaveCurrent, busy, footer, compactFooter,
   compactNavigationFooter, confirmation, children, onPreviewDraft,
-  focusOnRowError, completionLabel, published,
+  focusOnRowError, completionLabel, published, saveDisabled,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
   const { width } = useWindowDimensions();
@@ -90,7 +91,7 @@ export function InvitationEditorWorkspace({
               <ActionButton
                 variant="secondary"
                 onPress={onSaveCurrent}
-                disabled={busy}
+                disabled={busy || saveDisabled}
                 accessibilityLabel="현재 편집 내용 저장"
               >
                 내용 저장

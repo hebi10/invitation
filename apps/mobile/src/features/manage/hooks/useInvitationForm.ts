@@ -22,7 +22,7 @@ import type {
 import { buildConfigFromForm } from '../buildConfigFromForm';
 import { rebaseEditorDraft, rebaseWeddingEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
 import type { EditorRowError } from '../components/DelimitedRowsEditor';
-import { suggestWeddingCopy, weddingReadiness } from '../editorReadiness';
+import { getEditorContactError, suggestWeddingCopy, weddingReadiness } from '../editorReadiness';
 import { readEditorRows, validateEditorRows } from '../editorDelimitedRows';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../editorWeddingDateTime';
 import {
@@ -425,6 +425,14 @@ export function useInvitationForm({
         return false;
       }
 
+      const contactError = getEditorContactError(form);
+      if (contactError) {
+        setSaveFailed(true);
+        setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === contactError.step));
+        setNotice(contactError.message);
+        return false;
+      }
+
       const savedSchedule = readWeddingDateTimeInputs(dashboard.page.config);
       const scheduleError = getWeddingDateTimeInputError(form, Boolean(savedSchedule.weddingDateInput));
       if (scheduleError) {
@@ -434,17 +442,17 @@ export function useInvitationForm({
         return false;
       }
 
-      for (const [label, field, columns, stepKey] of [
-        ['신랑측 계좌', 'groomAccountsText', 3, 'greeting'],
-        ['신부측 계좌', 'brideAccountsText', 3, 'greeting'],
-        ['교통 안내', 'venueGuide', 2, 'location'],
-        ['화환 안내', 'wreathGuide', 2, 'location'],
+      for (const [label, field, stepKey] of [
+        ['신랑측 계좌', 'groomAccounts', 'greeting'],
+        ['신부측 계좌', 'brideAccounts', 'greeting'],
+        ['교통 안내', 'venueGuide', 'location'],
+        ['화환 안내', 'wreathGuide', 'location'],
       ] as const) {
         const value = form[field];
-        const incomplete = validateEditorRows(value, columns, stepKey === 'location' ? formBaseline[field] : undefined);
+        const incomplete = validateEditorRows(value, stepKey === 'location' ? formBaseline[field] : undefined);
         if (incomplete !== null) {
           const row = incomplete - 1;
-          const column = readEditorRows(value, columns)[row].findIndex(cell => !cell.trim());
+          const column = readEditorRows(value)[row].findIndex(cell => !cell.trim());
           setRowError({ field, row, column });
           setSaveFailed(true);
           setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === stepKey));

@@ -1,38 +1,31 @@
-import type { MobileInvitationGuideItem } from '../../types/mobileInvitation';
+import type { MobileInvitationAccountItem, MobileInvitationGuideItem } from '../../types/mobileInvitation';
 
-type EditorRows = string | MobileInvitationGuideItem[];
+type EditorRows = MobileInvitationAccountItem[] | MobileInvitationGuideItem[];
+const accountFields = ['bank', 'accountNumber', 'accountHolder'] as const;
 
-export function readEditorRows(value: EditorRows, columns: number): string[][] {
-  if (Array.isArray(value)) return value.map(({ title, content }) => [title, content]);
-  if (!value) return [];
-  return value.split('\n').map(line => {
-    const parts = line.split('|');
-    return Array.from({ length: columns }, (_, index) =>
-      index === columns - 1 ? parts.slice(index).join('|') : parts[index] ?? '');
-  });
+export function readEditorRows(value: EditorRows): string[][] {
+  return value.map(item => 'bank' in item
+    ? accountFields.map(field => item[field])
+    : [item.title, item.content]);
 }
 
-export function updateEditorCell(value: string, row: number, column: number, next: string, columns: number) {
-  const rows = readEditorRows(value, columns);
-  if (!rows[row]) return value;
-  const normalized = next.replace(/\r?\n/g, ' ');
-  rows[row][column] = columns === 3 || column < columns - 1 ? normalized.replace(/\|/g, ' ') : normalized;
-  return rows.map(cells => cells.join('|')).join('\n');
+export function updateEditorCell(value: MobileInvitationAccountItem[], row: number, column: number, next: string) {
+  const field = accountFields[column];
+  if (!value[row] || !field) return value;
+  return value.map((account, index) => index === row ? { ...account, [field]: next } : account);
 }
 
-export function appendEditorRow(value: string, columns: number, maxRows = 3) {
-  const rows = readEditorRows(value, columns);
-  if (rows.length >= maxRows) return value;
-  rows.push(Array(columns).fill(''));
-  return rows.map(cells => cells.join('|')).join('\n');
+export function appendEditorRow(value: MobileInvitationAccountItem[]) {
+  if (value.length >= 3) return value;
+  return [...value, { bank: '', accountNumber: '', accountHolder: '' }];
 }
 
-export function removeEditorRow(value: string, row: number) {
-  return value.split('\n').filter((_, index) => index !== row).join('\n');
+export function removeEditorRow(value: MobileInvitationAccountItem[], row: number) {
+  return value.filter((_, index) => index !== row);
 }
 
-export function validateEditorRows(value: EditorRows, columns: number, saved?: MobileInvitationGuideItem[]): number | null {
-  const index = readEditorRows(value, columns).findIndex(cells => {
+export function validateEditorRows(value: EditorRows, saved?: MobileInvitationGuideItem[]): number | null {
+  const index = readEditorRows(value).findIndex(cells => {
     if (!cells.some(cell => cell.trim()) || cells.every(cell => cell.trim())) return false;
     // The web editor permits a title or body on its own. Preserve those existing items.
     return !saved?.some(item => item.title === cells[0] && item.content === cells[1]);
