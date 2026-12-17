@@ -10,6 +10,7 @@ import { isStableNativeMediaReference } from '../../../../lib/nativeEditorMedia'
 import { PHOTO_RATIOS, type PhotoCrop, type PhotoDesign } from '../../../../lib/weddingPhoto';
 import { getWeddingSchedulePreview } from '../../editorWeddingDateTime';
 import { framePhoto, movePhoto, type PhotoSize, type PhotoTouch } from '../../photoControls';
+import type { PhotoGuide } from '../../photoGuides';
 import { isTemporaryImagePreviewUrl, type ManageFormState } from '../../shared';
 
 type PreviewImageProps = {
@@ -40,14 +41,21 @@ export type PhotoFrameProps = {
   alt: string;
   design: PhotoDesign;
   crop: PhotoCrop;
+  guide?: PhotoGuide;
   cover?: { form: ManageFormState; textPosition?: CoverTextPosition };
   onChange?: (crop: PhotoCrop) => void;
   onReady?: () => void;
 };
 
-export function previewRatio(design: PhotoDesign, cover: boolean) {
-  if (cover) return PHOTO_RATIOS[design];
-  return design === 'simple' ? 4 / 5 : 1;
+function FramingGrid() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[styles.guideLine, styles.vertical, { left: '33.333%' }]} />
+      <View style={[styles.guideLine, styles.vertical, { left: '66.667%' }]} />
+      <View style={[styles.guideLine, styles.horizontal, { top: '33.333%' }]} />
+      <View style={[styles.guideLine, styles.horizontal, { top: '66.667%' }]} />
+    </View>
+  );
 }
 
 function touchPoint(event: GestureResponderEvent): PhotoTouch | null {
@@ -92,7 +100,7 @@ function CoverGuide({ width, design, position, form }: {
   );
 }
 
-export function PhotoFrame({ uri, alt, design, crop, cover, onChange, onReady }: PhotoFrameProps) {
+export function PhotoFrame({ uri, alt, design, crop, guide, cover, onChange, onReady }: PhotoFrameProps) {
   const [frame, setFrame] = useState<PhotoSize>({ width: 0, height: 0 });
   const [loaded, setLoaded] = useState<(PhotoSize & { uri: string }) | null>(null);
   const start = useRef<{ point: PhotoTouch; crop: PhotoCrop } | null>(null);
@@ -100,7 +108,7 @@ export function PhotoFrame({ uri, alt, design, crop, cover, onChange, onReady }:
   const position = !cover?.textPosition || cover.textPosition === 'theme'
     ? design === 'magazine' ? 'bottom' : 'below' : cover.textPosition;
   const arch = cover && design === 'garden' ? position === 'top' ? 'bottom' : 'top' : undefined;
-  const radius = frame.width / 2;
+  const radius = cover ? frame.width / 2 : frame.height * .44;
   const rect = source && frame.width ? framePhoto(source, frame, crop, arch) : undefined;
   const interactive = !!(onChange && source && crop.fit === 'cover');
   const begin = (event: GestureResponderEvent) => {
@@ -119,8 +127,8 @@ export function PhotoFrame({ uri, alt, design, crop, cover, onChange, onReady }:
   return (
     <View style={[
       styles.frame,
-      { aspectRatio: previewRatio(design, !!cover), backgroundColor: design === 'magazine' ? '#111' : '#fcfbf7' },
-      arch === 'top' && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
+      { aspectRatio: guide?.ratio ?? PHOTO_RATIOS[design], backgroundColor: design === 'magazine' ? '#111' : '#fcfbf7' },
+      (arch === 'top' || (!cover && guide?.arch)) && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
       arch === 'bottom' && { borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
     ]} onLayout={({ nativeEvent: { layout } }) => setFrame({ width: layout.width, height: layout.height })}>
       <PreviewImage uri={uri} alt={alt} fit={crop.fit}
@@ -131,6 +139,7 @@ export function PhotoFrame({ uri, alt, design, crop, cover, onChange, onReady }:
             ? current : { uri, width, height });
           onReady?.();
         }} />
+      {interactive && <FramingGrid />}
       {source && cover && frame.width > 0 && (
         <CoverGuide width={frame.width} design={design} position={position} form={cover.form} />
       )}
@@ -148,6 +157,12 @@ export function PhotoFrame({ uri, alt, design, crop, cover, onChange, onReady }:
 
 const styles = StyleSheet.create({
   frame: { width: '100%', overflow: 'hidden' },
+  guideLine: {
+    position: 'absolute', backgroundColor: 'rgba(255,255,255,.75)',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,.25)',
+  },
+  vertical: { top: 0, bottom: 0, width: 1 + 2 * StyleSheet.hairlineWidth },
+  horizontal: { left: 0, right: 0, height: 1 + 2 * StyleSheet.hairlineWidth },
   loading: { width: '100%', height: '100%' },
   overlay: {
     position: 'absolute', width: '100%', alignItems: 'center', padding: '6%',

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ActionButton } from '../../../../components/ActionButton';
 import { Disclosure } from '../../../../components/Disclosure';
@@ -17,6 +17,7 @@ import {
   isTemporaryImagePreviewUrl, type EditableImageAssetKind, type ManageFormState, type ManageGalleryPreviewItem,
 } from '../../shared';
 import { manageStyles } from '../../manageStyles';
+import { fitPhotoWidth, getPhotoGuides, type PhotoGuide } from '../../photoGuides';
 import { InvitationThemeActionList } from '../InvitationThemeActionList';
 import { GalleryOrderDialog } from './GalleryOrderDialog';
 import { PhotoAdjustDialog } from './PhotoAdjustDialog';
@@ -55,6 +56,7 @@ type GalleryPreviewCardProps = Pick<ImagesEditorStepProps, 'onMoveGalleryImage' 
   isLast: boolean;
   disabled: boolean;
   design?: PhotoDesign;
+  guide?: PhotoGuide;
   settings?: PhotoSettings | null;
   onOpen?: OpenPhoto;
 };
@@ -209,7 +211,7 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
   index,
   isFirst,
   isLast,
-  disabled, design, settings, onOpen,
+  disabled, design, guide, settings, onOpen,
   onMoveGalleryImage,
   onRemoveGalleryImage,
 }: GalleryPreviewCardProps) {
@@ -220,11 +222,11 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
       backgroundColor: palette.surface,
       borderColor: palette.cardBorder,
     }]}>
-      {onOpen && design ? (
+      {onOpen && design && guide ? (
         <View style={styles.thumb}>
           <PhotoPress label={`갤러리 사진 ${index + 1}`} disabled={disabled} onOpen={mode => onOpen(index, mode)}>
             <PhotoFrame uri={image.previewUrl} alt={`사진 ${index + 1}`} design={design}
-              crop={resolvePhotoCrop(settings, design)} />
+              guide={guide} crop={resolvePhotoCrop(settings, design)} />
           </PhotoPress>
         </View>
       ) : <View style={[
@@ -242,6 +244,7 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
       <View style={manageStyles.galleryCardBody}>
         <View style={manageStyles.galleryCardCopy}>
           <AppText style={manageStyles.galleryCardTitle}>사진 {index + 1}</AppText>
+          {guide && <AppText variant="caption" color={palette.textMuted}>{guide.label}</AppText>}
           {design && !!settings?.byDesign?.[design] && (
             <AppText variant="caption" color={palette.textMuted}>이 디자인만 맞춤</AppText>
           )}
@@ -269,12 +272,15 @@ export function ImagesEditorStep({
   onRetryUpload, onDismissUpload, onReorderGallery,
 }: ImagesEditorStepProps) {
   const { palette } = useVisualPreferences();
+  const { width, height } = useWindowDimensions();
   const [choosingDesign, setChoosingDesign] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [editing, setEditing] = useState<{
     index: number | null; mode: 'view' | 'adjust'; original: string; uri: string;
   } | null>(null);
   const enabled = !!form && !!onChangeLayout;
+  const guides = form && enabled ? getPhotoGuides(design, form, width) : undefined;
+  const selectedGuide = editing && (editing.index === null ? guides?.cover : guides?.gallery[editing.index]);
   const busy = uploadingImageKind !== null;
   const openPhoto: OpenPhoto = (index, mode) => {
     if (!form || busy) return;
@@ -361,13 +367,16 @@ export function ImagesEditorStep({
         status={uploadStatus('cover')}
         pending={hasFailure('cover')}
         header={picker}
-        preview={form && enabled ? (
+        preview={form && guides ? (
           <>
-            <PhotoPress label="대표 사진" onOpen={mode => openPhoto(null, mode)} disabled={busy}>
-              <PhotoFrame uri={coverPreviewUrl} alt="대표 사진" design={design}
-                crop={resolvePhotoCrop(form.photoLayout?.cover, design, coverFallback)}
-                cover={{ form, textPosition: coverTextPosition }} />
-            </PhotoPress>
+            <View style={[styles.cover, { maxWidth: fitPhotoWidth({ width, height: height * .35 }, guides.cover.ratio) }]}>
+              <PhotoPress label="대표 사진" onOpen={mode => openPhoto(null, mode)} disabled={busy}>
+                <PhotoFrame uri={coverPreviewUrl} alt="대표 사진" design={design} guide={guides.cover}
+                  crop={resolvePhotoCrop(form.photoLayout?.cover, design, coverFallback)}
+                  cover={{ form, textPosition: coverTextPosition }} />
+              </PhotoPress>
+            </View>
+            <AppText variant="caption" color={palette.textMuted} style={styles.center}>{guides.cover.label}</AppText>
             <CoverNote form={form} design={design} textPosition={coverTextPosition} />
             <ActionButton disabled={busy} fullWidth onPress={() => openPhoto(null, 'adjust')}>사진 맞추기</ActionButton>
           </>
@@ -420,13 +429,14 @@ export function ImagesEditorStep({
               <AppText variant="muted">
                 {design === 'postcard' ? '표지와 중복된 사진을 제외하고 최대 4장이 먼저 보여요.'
                   : `앞에서부터 최대 ${design === 'magazine' ? 3 : design === 'swiss' ? 6 : 4}장이 먼저 보여요.`}
-                {' '}사진별로 보이는 영역은 편집본 미리보기에서 확인하세요.
+                {' '}순서를 바꾸면 사진을 담는 틀도 달라질 수 있어요.
               </AppText>
             )}
             {galleryPreviewItems.map((image, index) => (
               <GalleryPreviewCard key={image.id} image={image} index={index}
                 isFirst={index === 0} isLast={index === galleryPreviewItems.length - 1}
                 disabled={busy} design={enabled ? design : undefined}
+                guide={guides?.gallery[index]}
                 settings={form?.photoLayout?.gallery?.[index]} onOpen={enabled ? openPhoto : undefined}
                 onMoveGalleryImage={onMoveGalleryImage} onRemoveGalleryImage={onRemoveGalleryImage}
               />
@@ -441,8 +451,8 @@ export function ImagesEditorStep({
       {enabled && reordering && onReorderGallery && (
         <GalleryOrderDialog items={galleryPreviewItems} onReorder={onReorderGallery} onClose={() => setReordering(false)} />
       )}
-      {form && enabled && editing && selected === editing.original && (
-        <PhotoAdjustDialog form={form} design={design} index={editing.index} initialMode={editing.mode}
+      {form && editing && selectedGuide && selected === editing.original && (
+        <PhotoAdjustDialog form={form} design={design} guide={selectedGuide} index={editing.index} initialMode={editing.mode}
           uri={editing.uri} coverTextPosition={coverTextPosition} coverFallback={coverFallback}
           onApply={apply} onClose={() => setEditing(null)} />
       )}
@@ -454,5 +464,6 @@ const styles = StyleSheet.create({
   summary: { flex: 1, gap: 2 },
   caption: { gap: APP_SPACING.xs },
   center: { textAlign: 'center' },
+  cover: { alignSelf: 'center', width: '100%' },
   thumb: { width: 104 },
 });

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   framePhoto, movePhoto, updatePhotoSettings, gridTarget,
 } from '../apps/mobile/src/features/manage/photoControls';
+import { fitPhotoWidth, getPhotoGuides } from '../apps/mobile/src/features/manage/photoGuides';
 
 const square = { width: 800, height: 800 };
 const frame = { width: 250, height: 400 };
@@ -44,4 +45,61 @@ assert.match(step, /onLongPress=/);
 assert.match(step, /사진 맞추기/);
 assert.match(step, /onRetryUpload/);
 assert.match(step, /onReorderGallery/);
+const dialog = readFileSync(folder + 'PhotoAdjustDialog.tsx', 'utf8');
+const photoFrame = readFileSync(folder + 'PhotoFrame.tsx', 'utf8');
+assert.match(dialog, /guide\.label/, 'Show the current image position and ratio while fitting a photo');
+assert.match(photoFrame, /interactive && <FramingGrid/, 'Only draw guides while cropping');
+assert.match(step, /guide=\{guides\?\.gallery\[index\]\}/);
+
+const photos = (count: number) => ({
+  galleryImages: Array.from({ length: count }, (_, i) => 'image-' + i),
+  galleryImageThumbnailUrls: [] as string[], coverImageUrl: 'cover',
+});
+const covers = { simple: 4 / 5, hanji: 3 / 2, swiss: 4 / 3, magazine: 5 / 8, garden: .81, postcard: 1.02 };
+for (const design of Object.keys(covers) as (keyof typeof covers)[]) {
+  for (const width of [320, 390, 430, 768]) {
+    const { cover, gallery } = getPhotoGuides(design, photos(18), width);
+    assert.equal(cover.ratio, covers[design]);
+    assert.equal(gallery.length, 18);
+    for (const guide of [cover, ...gallery]) {
+      assert.match(guide.label, /\d+:\d+/);
+      for (const available of [{ width: 285, height: 145 }, { width: 768, height: 910 }]) {
+        const w = fitPhotoWidth(available, guide.ratio);
+        assert.ok(w > 0 && w <= Math.min(available.width, 430));
+        assert.ok(w / guide.ratio <= Math.min(available.height, 320) + .01);
+      }
+    }
+  }
+}
+const ratios = (design: keyof typeof covers, n: number) =>
+  getPhotoGuides(design, photos(n), 390).gallery.map(guide => guide.ratio);
+assert.deepEqual(ratios('simple', 3), [.8, .8, .8]);
+// At 430px the hanji grid leaves 22px gutters and 4px margins on both sides.
+assert.equal(getPhotoGuides('hanji', photos(1), 430).gallery[0].ratio, 374 / (378 / 1.25 - 4));
+assert.equal(getPhotoGuides('hanji', photos(2), 430).gallery[0].ratio, 179 / (183 / .955 - 4));
+assert.deepEqual(ratios('magazine', 2), [1, 1]);
+assert.deepEqual(ratios('magazine', 4), [1.45, 1, 1, 1]);
+assert.deepEqual(ratios('garden', 2), [1, 1]);
+assert.deepEqual(ratios('garden', 3), [1.13, 1, 1]);
+assert.equal(getPhotoGuides('garden', photos(3), 390).gallery[0].arch, true);
+assert.deepEqual(ratios('swiss', 1), [1.5]);
+assert.deepEqual(ratios('swiss', 2), [1.55, 1.55]);
+const swiss = ratios('swiss', 4);
+assert.ok(swiss[0] > .64 && swiss[0] < .66);
+assert.deepEqual(swiss.slice(1), [1.06, 1.83, 2.5]);
+assert.deepEqual(ratios('swiss', 7).slice(3), [1, 1, 1, 1]);
+const postcard = getPhotoGuides('postcard', {
+  ...photos(6), galleryImages: ['cover', 'a', 'b', 'b', 'c', 'd'],
+}, 390).gallery;
+assert.equal(postcard[0].ratio, 1);
+assert.ok(postcard[1].ratio > 1.3 && postcard[1].ratio < 1.5);
+assert.ok(postcard[2].ratio < 1);
+assert.equal(postcard[3].ratio, 1);
+assert.match(postcard[3].label, /전체 사진/);
+assert.ok(ratios('postcard', 2).every(ratio => ratio < 1));
+assert.equal(fitPhotoWidth({ width: 0, height: 0 }, 1), 0);
+for (const original of [{ width: 8000, height: 1200 }, { width: 1600, height: 9600 }]) {
+  const fitted = framePhoto(original, frame, full);
+  assert.ok(fitted.width <= frame.width && fitted.height <= frame.height);
+}
 console.log('Mobile cover framing, gesture limits, scope and gallery placement passed');
