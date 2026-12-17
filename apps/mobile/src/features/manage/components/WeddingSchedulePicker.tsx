@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../components/ActionButton';
 import { AppModalFrame } from '../../../components/AppModalFrame';
 import { AppText } from '../../../components/AppText';
-import { APP_CONTROL_MIN_HEIGHT } from '../../../constants/uiTokens';
+import { APP_BUTTON_RADIUS, APP_CONTROL_MIN_HEIGHT } from '../../../constants/uiTokens';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
 import {
   calendarMonth, calendarWeeks, dateInput, moveCalendarMonth, readPickerTime, timeInput,
@@ -33,7 +33,7 @@ function Choice({ text, label, selected, onPress }: {
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.cell, {
-        backgroundColor: selected ? palette.accent : pressed ? palette.surfaceMuted : palette.surface,
+        backgroundColor: selected ? palette.buttonPrimary : pressed ? palette.buttonSecondary : palette.surface,
       }]}
     >
       <AppText color={selected ? palette.surface : palette.text}>{text}</AppText>
@@ -138,7 +138,7 @@ export function WeddingTimePicker({ value, onSelect, onCancel }: PickerProps) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   current: { flex: 1, minWidth: 0, textAlign: 'center' },
-  cell: { flex: 1, minWidth: 0, minHeight: APP_CONTROL_MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  cell: { flex: 1, borderRadius: APP_BUTTON_RADIUS, minWidth: 0, minHeight: APP_CONTROL_MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   arrow: { minWidth: APP_CONTROL_MIN_HEIGHT, justifyContent: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   apply: { flexGrow: 1, flexBasis: 156, minWidth: 0 },

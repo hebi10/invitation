@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { APP_SPACING } from '../constants/uiTokens';
+import { APP_BUTTON_RADIUS, APP_SPACING } from '../constants/uiTokens';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 import { AppText } from './AppText';
 
@@ -11,13 +11,14 @@ type DisclosureProps = PropsWithChildren<{
   description?: string;
   defaultExpanded?: boolean;
   expanded?: boolean;
+  disabled?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   expandWhenPopulated?: boolean;
 }>;
 
 export function Disclosure({
   title, description, defaultExpanded = false, expandWhenPopulated = false, children,
-  expanded: controlledExpanded, onExpandedChange,
+  expanded: controlledExpanded, onExpandedChange, disabled = false,
 }: DisclosureProps) {
   const { palette } = useVisualPreferences();
   const [localExpanded, setExpanded] = useState(defaultExpanded);
@@ -28,11 +29,12 @@ export function Disclosure({
   }, [defaultExpanded, expandWhenPopulated]);
 
   return (
-    <View style={[styles.container, { borderColor: palette.cardBorder, backgroundColor: palette.surface }]}>
+    <View style={[styles.container, { borderColor: palette.buttonSecondary, backgroundColor: palette.surface }]}>
       <Pressable
         accessibilityRole="button"
+        disabled={disabled}
         accessibilityLabel={title}
-        accessibilityHint={expanded ? '접으려면 두 번 탭하세요' : '내용을 펼치려면 두 번 탭하세요'}
+        accessibilityHint={disabled ? undefined : expanded ? '접으려면 두 번 탭하세요' : '내용을 펼치려면 두 번 탭하세요'}
         accessibilityState={{ expanded }}
         onPress={() => {
           if (controlledExpanded === undefined) setExpanded(!expanded);
@@ -40,7 +42,10 @@ export function Disclosure({
         }}
         style={({ pressed }) => [
           styles.toggle,
-          expanded || pressed ? { backgroundColor: palette.surfaceMuted } : null,
+          {
+            backgroundColor: expanded || pressed ? palette.accentSoft : palette.buttonSecondary,
+            opacity: disabled ? 0.55 : pressed ? 0.75 : 1,
+          },
         ]}
       >
         <View style={styles.copy}>
@@ -59,10 +64,11 @@ export function Disclosure({
 }
 
 const styles = StyleSheet.create({
-  container: { borderWidth: 1, borderRadius: 0 },
+  container: { borderWidth: 1, borderRadius: APP_BUTTON_RADIUS, overflow: 'hidden' },
   toggle: {
     minHeight: 56,
-    padding: APP_SPACING.md,
+    paddingHorizontal: APP_SPACING.md,
+    paddingVertical: APP_SPACING.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: APP_SPACING.md,

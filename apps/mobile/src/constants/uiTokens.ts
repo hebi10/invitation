@@ -9,6 +9,7 @@ export const APP_SPACING = {
 } as const;
 
 export const APP_CONTROL_MIN_HEIGHT = 48;
+export const APP_BUTTON_RADIUS = 10;
 
 export const APP_TYPOGRAPHY = {
   screenTitle: { fontSize: 25, lineHeight: 34, fontWeight: '700' },
@@ -22,6 +23,7 @@ export const APP_TYPOGRAPHY = {
   muted: { fontSize: 14, lineHeight: 22, fontWeight: '400' },
   caption: { fontSize: 12, lineHeight: 18, fontWeight: '400' },
   button: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
+  segment: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   chip: { fontSize: 13, lineHeight: 20, fontWeight: '500' },
   badge: { fontSize: 12, lineHeight: 18, fontWeight: '600' },
 } as const;

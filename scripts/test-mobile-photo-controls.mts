@@ -48,6 +48,11 @@ assert.match(step, /onReorderGallery/);
 const dialog = readFileSync(folder + 'PhotoAdjustDialog.tsx', 'utf8');
 const photoFrame = readFileSync(folder + 'PhotoFrame.tsx', 'utf8');
 assert.match(dialog, /guide\.label/, 'Show the current image position and ratio while fitting a photo');
+assert.match(dialog, /<Disclosure[^>]+title="위치 미세 조정"/, 'Keep directional buttons tucked away on open');
+assert.match(dialog, /accessibilityLabel="크기와 위치 초기화"/);
+assert.ok(dialog.indexOf('공통 적용') > dialog.indexOf('</ScrollView>'),
+  'Keep Apply outside scrolling controls on short displays');
+assert.match(dialog, /disabled=\{!ready\}/, 'Wait until the original image dimensions are available');
 assert.match(photoFrame, /interactive && <FramingGrid/, 'Only draw guides while cropping');
 assert.match(step, /guide=\{guides\?\.gallery\[index\]\}/);
 

@@ -7,6 +7,9 @@ export type AppPalette = {
   background: string;
   surface: string;
   surfaceMuted: string;
+  buttonPrimary: string;
+  buttonSecondary: string;
+  buttonSelected: string;
   cardBorder: string;
   inputBorder: string;
   text: string;
@@ -26,6 +29,9 @@ const lightPalette: AppPalette = {
   background: '#f8f8f7',
   surface: '#ffffff',
   surfaceMuted: '#f1f2ef',
+  buttonPrimary: '#1c1c1e',
+  buttonSecondary: '#f2f2f5',
+  buttonSelected: '#ffffff',
   cardBorder: '#d8dad4',
   inputBorder: '#8c9087',
   text: '#1c1d1a',
@@ -45,6 +51,9 @@ const darkPalette: AppPalette = {
   background: '#151815',
   surface: '#202420',
   surfaceMuted: '#2c322c',
+  buttonPrimary: '#f5f5f7',
+  buttonSecondary: '#323236',
+  buttonSelected: '#525257',
   cardBorder: '#505950',
   inputBorder: '#89948a',
   text: '#f5f7f2',

@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { APP_SPACING, APP_CONTROL_MIN_HEIGHT } from '../../constants/uiTokens';
+import { APP_BUTTON_RADIUS, APP_SPACING, APP_CONTROL_MIN_HEIGHT } from '../../constants/uiTokens';
 
 export const manageStyles = StyleSheet.create({
   emptyIllustration: {
@@ -255,7 +255,7 @@ export const manageStyles = StyleSheet.create({
   },
   dropdownButton: {
     minHeight: APP_CONTROL_MIN_HEIGHT,
-    borderRadius: 0,
+    borderRadius: APP_BUTTON_RADIUS,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -274,7 +274,7 @@ export const manageStyles = StyleSheet.create({
   },
   dropdownList: {
     borderWidth: 1,
-    borderRadius: 0,
+    borderRadius: APP_BUTTON_RADIUS,
     padding: 10,
     gap: 8,
   },
@@ -282,7 +282,7 @@ export const manageStyles = StyleSheet.create({
     minHeight: APP_CONTROL_MIN_HEIGHT,
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: 0,
+    borderRadius: APP_BUTTON_RADIUS,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },

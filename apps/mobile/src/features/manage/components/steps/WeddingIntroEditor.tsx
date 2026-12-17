@@ -96,7 +96,7 @@ export function WeddingIntroEditor({
         accessibilityLabel={`${label}, ${current}, 디자인 선택`}
         accessibilityState={{ expanded: panel === 'design' }}
         onPress={() => setPanel(panel === 'design' ? null : 'design')}
-        style={[manageStyles.dropdownButton, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}
+        style={[manageStyles.dropdownButton, { backgroundColor: palette.buttonSecondary, borderColor: palette.buttonSecondary }]}
       >
         <View style={styles.summary}>
           <AppText variant="cardTitle">{label}</AppText>

@@ -47,13 +47,24 @@ export type PhotoFrameProps = {
   onReady?: () => void;
 };
 
-function FramingGrid() {
+function FramingGrid({ arch }: { arch?: 'top' | 'bottom' }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={[styles.guideLine, styles.vertical, { left: '33.333%' }]} />
       <View style={[styles.guideLine, styles.vertical, { left: '66.667%' }]} />
       <View style={[styles.guideLine, styles.horizontal, { top: '33.333%' }]} />
       <View style={[styles.guideLine, styles.horizontal, { top: '66.667%' }]} />
+      {(['top', 'bottom'] as const).map(edge => edge === arch ? null : (
+        <View key={edge} style={[styles.edge, { [edge]: 0 }]}>
+          <View style={[styles.tick, { left: 0, [edge]: 0 }]} />
+          <View style={[styles.tick, { right: 0, [edge]: 0 }]} />
+          <View style={[styles.mark, { [edge]: 0 }]} />
+          <View style={[styles.mark, { left: 0, [edge]: 0 }]} />
+          <View style={[styles.mark, { right: 0, [edge]: 0 }]} />
+        </View>
+      ))}
+      <View style={[styles.tick, { left: 0, top: '50%', marginTop: -9 }]} />
+      <View style={[styles.tick, { right: 0, top: '50%', marginTop: -9 }]} />
     </View>
   );
 }
@@ -139,10 +150,10 @@ export function PhotoFrame({ uri, alt, design, crop, guide, cover, onChange, onR
             ? current : { uri, width, height });
           onReady?.();
         }} />
-      {interactive && <FramingGrid />}
       {source && cover && frame.width > 0 && (
         <CoverGuide width={frame.width} design={design} position={position} form={cover.form} />
       )}
+      {interactive && <FramingGrid arch={arch ?? (guide?.arch ? 'top' : undefined)} />}
       {interactive && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-only"
           onStartShouldSetResponder={() => true}
@@ -158,11 +169,14 @@ export function PhotoFrame({ uri, alt, design, crop, guide, cover, onChange, onR
 const styles = StyleSheet.create({
   frame: { width: '100%', overflow: 'hidden' },
   guideLine: {
-    position: 'absolute', backgroundColor: 'rgba(255,255,255,.75)',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,.25)',
+    position: 'absolute', backgroundColor: 'rgba(255,255,255,.48)',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,.18)',
   },
-  vertical: { top: 0, bottom: 0, width: 1 + 2 * StyleSheet.hairlineWidth },
-  horizontal: { left: 0, right: 0, height: 1 + 2 * StyleSheet.hairlineWidth },
+  vertical: { top: 0, bottom: 0, width: 1 + StyleSheet.hairlineWidth },
+  horizontal: { left: 0, right: 0, height: 1 + StyleSheet.hairlineWidth },
+  edge: { position: 'absolute', width: '100%', alignItems: 'center' },
+  mark: { position: 'absolute', width: 18, height: 3, backgroundColor: '#ffffff' },
+  tick: { position: 'absolute', width: 3, height: 18, backgroundColor: '#ffffff' },
   loading: { width: '100%', height: '100%' },
   overlay: {
     position: 'absolute', width: '100%', alignItems: 'center', padding: '6%',

@@ -7,7 +7,7 @@ import { ActionButton } from '../../components/ActionButton';
 import { AppScreen } from '../../components/AppScreen';
 import { AppText } from '../../components/AppText';
 import { BulletList } from '../../components/BulletList';
-import { ChoiceChip } from '../../components/ChoiceChip';
+import { ChoiceChip, ChoiceGroup } from '../../components/ChoiceChip';
 import { Disclosure } from '../../components/Disclosure';
 import { SectionCard } from '../../components/SectionCard';
 import { guideSections, settingsNotes } from '../../constants/content';
@@ -66,11 +66,11 @@ export default function SettingsScreen() {
         title="화면 설정"
         description="선택한 테마와 글자 크기를 즉시 적용합니다."
       >
-        <View style={[styles.settingGroup, styles.settingSurface, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
+        <View style={[styles.settingGroup, styles.settingSurface, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
           <AppText variant="caption" accessibilityRole="header" style={styles.settingLabel}>
             화면 테마
           </AppText>
-          <View style={styles.chipRow}>
+          <ChoiceGroup>
             <ChoiceChip
               label="시스템"
               selected={themePreference === 'system'}
@@ -86,7 +86,7 @@ export default function SettingsScreen() {
               selected={themePreference === 'dark'}
               onPress={() => void setThemePreference('dark')}
             />
-          </View>
+          </ChoiceGroup>
           <AppText variant="caption" color={palette.textMuted} accessibilityLiveRegion="polite">
             {themeLabel}
           </AppText>
@@ -95,11 +95,11 @@ export default function SettingsScreen() {
           </AppText>
         </View>
 
-        <View style={[styles.settingGroup, styles.settingSurface, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
+        <View style={[styles.settingGroup, styles.settingSurface, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
           <AppText variant="caption" accessibilityRole="header" style={styles.settingLabel}>
             글자 크기
           </AppText>
-          <View style={styles.chipRow}>
+          <ChoiceGroup>
             <ChoiceChip
               label="기본"
               selected={fontScalePreference === 'normal'}
@@ -110,7 +110,7 @@ export default function SettingsScreen() {
               selected={fontScalePreference === 'large'}
               onPress={() => void setFontScalePreference('large')}
             />
-          </View>
+          </ChoiceGroup>
           <AppText variant="caption" color={palette.textMuted} accessibilityLiveRegion="polite">
             {fontScaleLabel}
           </AppText>
@@ -186,11 +186,6 @@ const styles = StyleSheet.create({
   settingSurface: { borderWidth: 1, borderRadius: 0, padding: APP_SPACING.md },
   productSummary: { borderWidth: 1, borderRadius: 0, padding: APP_SPACING.md, gap: APP_SPACING.sm },
   priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: APP_SPACING.xs },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: APP_SPACING.xs,
-  },
   settingLabel: {
     fontWeight: '600',
   },
