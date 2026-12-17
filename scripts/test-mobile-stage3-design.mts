@@ -21,6 +21,14 @@ assert.deepEqual(getOwnedInvitationStatus({
 }), { label: '노출 시작 전', tone: 'notice' });
 assert.deepEqual(getOwnedInvitationStatus({
   published: true,
+  publicAccess: { isPublic: false, adminLabel: '노출 종료' },
+}), { label: '노출 종료', tone: 'notice' });
+assert.deepEqual(getOwnedInvitationStatus({
+  published: true,
+  publicAccess: { isPublic: true, adminLabel: '공개 가능' },
+}), { label: '공개 중', tone: 'success' });
+assert.deepEqual(getOwnedInvitationStatus({
+  published: true,
   publicAccess: { isPublic: true, adminLabel: '공개 중' },
 }), { label: '공개 중', tone: 'success' });
 assert.deepEqual(getOwnedInvitationStatus({
