@@ -339,7 +339,7 @@ export function ImagesEditorStep({
       <Pressable accessibilityRole="button" accessibilityLabel={`사진 디자인 변경, ${getInvitationThemeLabel(design)}`}
         accessibilityState={{ expanded: choosingDesign, disabled: busy }} disabled={busy}
         onPress={() => setChoosingDesign(!choosingDesign)}
-        style={[manageStyles.dropdownButton, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
+        style={[manageStyles.dropdownButton, { backgroundColor: palette.buttonSecondary, borderColor: palette.buttonSecondary }]}>
         <View style={styles.summary}>
           <AppText variant="caption" color={palette.textMuted}>미리 볼 디자인</AppText>
           <AppText variant="cardTitle">{getInvitationThemeLabel(design)}</AppText>

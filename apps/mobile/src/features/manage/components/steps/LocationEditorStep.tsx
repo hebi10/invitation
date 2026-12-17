@@ -5,6 +5,7 @@ import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
 import { SectionCard } from '../../../../components/SectionCard';
 import { TextField } from '../../../../components/TextField';
+import { APP_BUTTON_RADIUS } from '../../../../constants/uiTokens';
 import { usePreferences } from '../../../../contexts/PreferencesContext';
 import {
   hasValidCoordinates,
@@ -111,6 +112,7 @@ export function LocationEditorStep({
               ))}
               style={{
                 minHeight: 48,
+                borderRadius: APP_BUTTON_RADIUS,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 borderWidth: 1,

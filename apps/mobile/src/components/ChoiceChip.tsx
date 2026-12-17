@@ -1,21 +1,34 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { PropsWithChildren } from 'react';
 import {
   Pressable,
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 
-import { APP_CONTROL_MIN_HEIGHT, getScaledTypography } from '../constants/uiTokens';
+import { APP_BUTTON_RADIUS, APP_CONTROL_MIN_HEIGHT, getScaledTypography } from '../constants/uiTokens';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 
 type ChoiceChipProps = {
   label: string;
   selected: boolean;
+  showCheck?: boolean;
   onPress: () => void;
 };
 
-export function ChoiceChip({ label, selected, onPress }: ChoiceChipProps) {
+export function ChoiceGroup({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const { palette } = useVisualPreferences();
+  return (
+    <View style={[styles.track, { backgroundColor: palette.buttonSecondary }, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function ChoiceChip({ label, selected, showCheck = true, onPress }: ChoiceChipProps) {
   const { palette, fontScale } = useVisualPreferences();
 
   return (
@@ -24,21 +37,15 @@ export function ChoiceChip({ label, selected, onPress }: ChoiceChipProps) {
       accessibilityLabel={selected ? `${label}, 선택됨` : label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.chip,
-        {
-          backgroundColor: selected ? palette.accent : palette.surface,
-          borderColor: selected ? palette.accent : palette.cardBorder,
-          opacity: pressed ? 0.88 : 1,
-        },
-      ]}
+      style={({ pressed }) => [styles.chip, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <View style={styles.content}>
-        {selected ? <Ionicons name="checkmark" size={16} color={palette.surface} /> : null}
+      <View style={[styles.content, selected && styles.selected, selected && { backgroundColor: palette.buttonSelected }]}>
+        {showCheck && selected ? <Ionicons name="checkmark" size={15} color={palette.text} /> : null}
         <Text
           style={[
-            { color: selected ? palette.surface : palette.text },
-            getScaledTypography('chip', fontScale),
+            styles.label,
+            { color: selected ? palette.text : palette.textMuted },
+            getScaledTypography(showCheck ? 'chip' : 'segment', fontScale),
           ]}
         >
           {label}
@@ -49,17 +56,33 @@ export function ChoiceChip({ label, selected, onPress }: ChoiceChipProps) {
 }
 
 const styles = StyleSheet.create({
-  content: {
+  track: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    paddingHorizontal: 4,
+    borderRadius: APP_BUTTON_RADIUS,
   },
   chip: {
-    borderWidth: 1,
-    borderRadius: 0,
+    flex: 1,
+    minWidth: 48,
     minHeight: APP_CONTROL_MIN_HEIGHT,
+    paddingVertical: 4,
+  },
+  content: {
+    flexGrow: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    gap: 3,
+  },
+  label: { flexShrink: 1, textAlign: 'center' },
+  selected: {
+    borderRadius: APP_BUTTON_RADIUS - 2,
+    elevation: 2,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.09,
+    shadowRadius: 4,
   },
 });

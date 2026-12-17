@@ -10,6 +10,7 @@ import {
 import type { AppPalette } from '../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  APP_BUTTON_RADIUS,
   APP_CONTROL_MIN_HEIGHT,
   APP_SPACING,
   getScaledTypography,
@@ -90,15 +91,14 @@ export function AppStatusScreen({
                 style={({ pressed }) => [
                   styles.action,
                   {
-                    backgroundColor: primary ? palette.accent : palette.surface,
-                    borderColor: primary ? palette.accent : palette.cardBorder,
+                    backgroundColor: primary ? palette.buttonPrimary : palette.buttonSecondary,
                     opacity: pressed ? 0.88 : 1,
                   },
                 ]}
               >
                 <Text
                   style={[
-                    { color: primary ? palette.surface : palette.accent, textAlign: 'center' },
+                    { color: primary ? palette.surface : palette.text, textAlign: 'center' },
                     getScaledTypography('button', fontScale),
                   ]}
                 >
@@ -144,8 +144,7 @@ const styles = StyleSheet.create({
     minHeight: APP_CONTROL_MIN_HEIGHT,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 0,
+    borderRadius: APP_BUTTON_RADIUS,
     paddingHorizontal: APP_SPACING.sm,
     paddingVertical: APP_SPACING.sm,
   },

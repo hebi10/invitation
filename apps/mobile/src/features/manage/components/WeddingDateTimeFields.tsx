@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { TextField } from '../../../components/TextField';
-import { APP_CONTROL_MIN_HEIGHT } from '../../../constants/uiTokens';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
 import { getWeddingDateTimeInputError, getWeddingSchedulePreview } from '../editorWeddingDateTime';
 import { readPickerTime } from '../editorWeddingPicker';
@@ -86,16 +85,16 @@ export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
           {dateError ? '예식 날짜를 다시 선택해 주세요.' : '예식 시간을 다시 선택해 주세요.'}
         </AppText>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
+      <ActionButton
+        variant="secondary"
         onPress={() => {
           Keyboard.dismiss();
           setManual(!manual);
         }}
         style={styles.switchMode}
       >
-        <AppText color={palette.accent}>{manual ? '달력·시간 선택으로 전환' : '숫자로 직접 입력'}</AppText>
-      </Pressable>
+        {manual ? '달력·시간 선택으로 전환' : '숫자로 직접 입력'}
+      </ActionButton>
       {picker === 'date' ? (
         <WeddingCalendarPicker value={date} onCancel={closePicker} onSelect={(value) => {
           onUpdateField('weddingDateInput', value);
@@ -113,5 +112,5 @@ export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
 }
 
 const styles = StyleSheet.create({
-  switchMode: { minHeight: APP_CONTROL_MIN_HEIGHT, alignSelf: 'flex-start', justifyContent: 'center' },
+  switchMode: { alignSelf: 'flex-start' },
 });

@@ -5,6 +5,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { InvitationEditorModalShell } from '../../../components/manage/InvitationEditorModalShell';
 import { ModalFeedback } from '../../../components/ModalPrimitives';
+import { APP_BUTTON_RADIUS } from '../../../constants/uiTokens';
 import { themePreviewImages } from '../../../constants/themePreviewImages';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
 import { getInvitationThemeLabel, getInvitationThemePreviewDescription, isWeddingInvitationThemeKey } from '../../../lib/invitationThemes';
@@ -185,7 +186,7 @@ const styles = StyleSheet.create({
   list: { gap: 12 },
   item: {
     borderWidth: 1,
-    borderRadius: 0,
+    borderRadius: APP_BUTTON_RADIUS,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',

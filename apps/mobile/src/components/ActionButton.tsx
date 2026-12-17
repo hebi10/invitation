@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { APP_CONTROL_MIN_HEIGHT, APP_SPACING, getScaledTypography } from '../constants/uiTokens';
+import { APP_BUTTON_RADIUS, APP_CONTROL_MIN_HEIGHT, APP_SPACING, getScaledTypography } from '../constants/uiTokens';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 
 type ActionButtonProps = PropsWithChildren<{
@@ -49,20 +49,13 @@ export function ActionButton({
 
   const defaultBackgroundColor =
     variant === 'primary'
-      ? palette.accent
+      ? palette.buttonPrimary
       : variant === 'danger'
         ? palette.danger
-        : palette.surface;
+        : palette.buttonSecondary;
   const defaultTextColor =
-    variant === 'primary' || variant === 'danger' ? palette.surface : palette.accent;
-  const defaultBorderColor =
-    variant === 'primary'
-      ? palette.accent
-      : variant === 'danger'
-        ? palette.danger
-        : palette.cardBorder;
+    variant === 'primary' || variant === 'danger' ? palette.surface : palette.text;
   const resolvedBackgroundColor = backgroundColor ?? defaultBackgroundColor;
-  const resolvedBorderColor = borderColor ?? defaultBorderColor;
   const resolvedTextColor = labelColor ?? defaultTextColor;
 
   return (
@@ -83,7 +76,8 @@ export function ActionButton({
         style,
         {
           backgroundColor: resolvedBackgroundColor,
-          borderColor: resolvedBorderColor,
+          borderColor,
+          borderWidth: borderColor ? 1 : 0,
           opacity: isDisabled ? 0.5 : pressed ? 0.88 : 1,
         },
       ]}
@@ -103,8 +97,8 @@ const styles = StyleSheet.create({
     minHeight: APP_CONTROL_MIN_HEIGHT,
     paddingHorizontal: APP_SPACING.md,
     paddingVertical: APP_SPACING.sm,
-    borderRadius: 0,
-    borderWidth: 1,
+    borderRadius: APP_BUTTON_RADIUS,
+    justifyContent: 'center',
   },
   fullWidth: {
     width: '100%',

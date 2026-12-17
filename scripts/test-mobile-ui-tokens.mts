@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { getFontScale, getPalette, resolveAppColorScheme } from '../apps/mobile/src/constants/theme';
 import {
+  APP_BUTTON_RADIUS,
   APP_CONTROL_MIN_HEIGHT,
   APP_SPACING,
   APP_TYPOGRAPHY,
@@ -34,8 +35,12 @@ for (const scheme of ['light', 'dark'] as const) {
     ['page title', palette.text, palette.background],
     ['card title', palette.text, palette.surface],
     ['secondary text', palette.textMuted, palette.surface],
-    ['primary button', palette.surface, palette.accent],
-    ['secondary button', palette.accent, palette.surface],
+    ['primary button', palette.surface, palette.buttonPrimary],
+    ['secondary button', palette.text, palette.buttonSecondary],
+    ['unselected option', palette.textMuted, palette.buttonSecondary],
+    ['selected option', palette.text, palette.buttonSelected],
+    ['destructive button', palette.surface, palette.danger],
+    ['accent label', palette.accent, palette.surface],
     ['accent badge', palette.accent, palette.accentSoft],
     ['success state', palette.success, palette.successSoft],
     ['warning state', palette.notice, palette.noticeSoft],
@@ -54,6 +59,12 @@ assert.equal(getFontScale('normal'), 1);
 assert.equal(getFontScale('large'), 1.12);
 
 assert.ok(APP_CONTROL_MIN_HEIGHT >= 48, 'common controls need a 48dp touch target');
+assert.equal(APP_BUTTON_RADIUS, 10);
+assert.equal(getPalette('light').buttonSelected, '#ffffff');
+for (const scheme of ['light', 'dark'] as const) {
+  const palette = getPalette(scheme);
+  assert.notEqual(palette.buttonSelected, palette.buttonSecondary);
+}
 assert.deepEqual(Object.values(APP_SPACING), [8, 12, 16, 24, 32]);
 assert.equal(getPalette('light').background, '#f8f8f7');
 assert.equal(getPalette('light').surface, '#ffffff');

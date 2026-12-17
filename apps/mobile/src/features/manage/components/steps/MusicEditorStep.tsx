@@ -90,9 +90,9 @@ export function MusicEditorStep({
               style={[
                 manageStyles.dropdownButton,
                 {
-                  backgroundColor: palette.surfaceMuted,
+                  backgroundColor: palette.buttonSecondary,
                   borderColor:
-                    openMusicDropdown === 'category' ? palette.accent : palette.cardBorder,
+                    openMusicDropdown === 'category' ? palette.buttonPrimary : palette.buttonSecondary,
                   opacity: !form.musicEnabled || musicLibraryLoading ? 0.5 : 1,
                 },
               ]}
@@ -125,8 +125,8 @@ export function MusicEditorStep({
                         style={[
                           manageStyles.dropdownOption,
                           {
-                            borderColor: selected ? palette.accent : palette.cardBorder,
-                            backgroundColor: selected ? palette.accentSoft : palette.surfaceMuted,
+                            borderColor: selected ? palette.buttonPrimary : palette.buttonSecondary,
+                            backgroundColor: selected ? palette.buttonSelected : palette.buttonSecondary,
                           },
                         ]}
                       >
@@ -170,9 +170,9 @@ export function MusicEditorStep({
               style={[
                 manageStyles.dropdownButton,
                 {
-                  backgroundColor: palette.surfaceMuted,
+                  backgroundColor: palette.buttonSecondary,
                   borderColor:
-                    openMusicDropdown === 'track' ? palette.accent : palette.cardBorder,
+                    openMusicDropdown === 'track' ? palette.buttonPrimary : palette.buttonSecondary,
                   opacity:
                     !form.musicEnabled || musicLibraryLoading || availableMusicTracks.length === 0
                       ? 0.5
@@ -208,8 +208,8 @@ export function MusicEditorStep({
                         style={[
                           manageStyles.dropdownOption,
                           {
-                            borderColor: selected ? palette.accent : palette.cardBorder,
-                            backgroundColor: selected ? palette.accentSoft : palette.surfaceMuted,
+                            borderColor: selected ? palette.buttonPrimary : palette.buttonSecondary,
+                            backgroundColor: selected ? palette.buttonSelected : palette.buttonSecondary,
                           },
                         ]}
                       >
