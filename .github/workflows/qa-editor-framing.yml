@@ -57,6 +57,18 @@ jobs:
               src=src.replace('const { apiBaseUrl } = usePreferences();',"const apiBaseUrl = 'http://127.0.0.1:3000';")
               src=src.replace('previewPageUrl(apiBaseUrl, __DEV__)', 'previewPageUrl(apiBaseUrl, true)')
               assert 'mockEditor' in src and 'previewPageUrl(apiBaseUrl, true)' in src
+              # Label the failing lifecycle stage in this isolated test only. Do not record draft data.
+              src=src.replace("function fail() {","function fail(reason='timeout') { console.warn('QA_STEP_FAIL_' + reason); setProgress('QA_STEP_FAIL_' + reason);")
+              src=src.replace("미리보기를 열지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.", "미리보기를 열지 못했습니다. {progress}")
+              src=src.replace("onLoadStart={event => { if (loaded.current || event.nativeEvent.url !== url) fail();", "onLoadStart={event => { if (loaded.current || event.nativeEvent.url !== url) fail(loaded.current ? 'multiple-start' : 'unexpected-url');")
+              src=src.replace('if (event.nativeEvent.url !== url) { fail();','if (event.nativeEvent.url !== url) { fail("load-url");')
+              src=src.replace('if (navigation.url !== url) fail();','if (navigation.url !== url) fail("navigation");')
+              src=src.replace('if (!signal.aborted) fail();','if (!signal.aborted) fail("prepare");')
+              src=src.replace('|| nativeEvent.data === PREVIEW_FAILED) { fail();','|| nativeEvent.data === PREVIEW_FAILED) { fail(nativeEvent.data === PREVIEW_FAILED ? "web-rejected" : "origin");')
+              for event in ['onOpenWindow','onError','onHttpError','onRenderProcessGone','onContentProcessDidTerminate']:
+                  src=src.replace(event+'={fail}',event+'={e=>fail("'+event+'-"+(e.nativeEvent?.code??e.nativeEvent?.statusCode??0))}')
+              if name=='QaFixed':
+                  (directory/'QaPublic.tsx').write_text(src.replace("const apiBaseUrl = 'http://127.0.0.1:3000';","const apiBaseUrl = 'https://invite.msgnote.kr';").replace('previewPageUrl(apiBaseUrl, true)','previewPageUrl(apiBaseUrl, __DEV__)'))
               (directory/(name+'.tsx')).write_text(src)
           fixture = r"""
           import { useLocalSearchParams } from 'expo-router';
@@ -67,6 +79,7 @@ jobs:
           import { InvitationEditorWorkspace } from '../components/manage/InvitationEditorWorkspace';
           import { EMPTY_FORM, EDITOR_STEPS } from '../features/manage/shared';
           import { LiveDraftPreview } from '../features/manage/components/QaFixed';
+          import { LiveDraftPreview as Public } from '../features/manage/components/QaPublic';
           import { LiveDraftPreview as Before } from '../features/manage/components/QaBefore';
           import { PhotoAdjustDialog } from '../features/manage/components/steps/PhotoAdjustDialog';
           import { getPhotoGuides } from '../features/manage/photoGuides';
@@ -88,7 +101,7 @@ jobs:
             const {width}=useWindowDimensions();
             const [show,setShow]=useState(false);
             const [result,setResult]=useState('');
-            const Preview=step==='before' ? Before : LiveDraftPreview;
+            const Preview=step==='before' ? Before : step==='public' ? Public : LiveDraftPreview;
             const mode=String(step).split('-');
             const design=mode[1] || 'simple';
             const index=mode[2]==='cover' ? null : Number(mode[2]);
@@ -128,21 +141,43 @@ jobs:
           def editor_qa():
               adb('reverse','tcp:3000','tcp:3000')
               wait_screen('ready','', ['홈', *HOME_EXPECTED])
-              route='design-check?step=fixed'
-              tree=wait_screen('editor-fixed',route,['편집본 미리보기','편집 확인 fixed'])
+              errors=[]
+              for mode in ['public','fixed']:
+                  try:
+                      verify_preview(mode)
+                  except Exception as e:
+                      print('QA_PREVIEW_ERROR',mode, str(e)[:190],flush=True)
+                      if mode=='public': errors.append(mode)
+                      screenshot('qa-diagnostic-'+mode)
+                      adb('shell','am','force-stop',PACKAGE,check=False)
+                      time.sleep(1)
+              try:
+                  verify_photos()
+              except Exception as e:
+                  print('QA_PHOTO_ERROR',str(e)[:190],flush=True)
+                  errors.append('photo')
+                  screenshot('qa-diagnostic-photo')
+                  adb('shell','am','force-stop',PACKAGE,check=False)
+                  time.sleep(1)
+              verify_baseline()
+              assert not errors,errors
+
+          def verify_preview(mode):
+              route='design-check?step='+mode+''
+              tree=wait_screen('editor-'+mode,route,['편집본 미리보기','편집 확인 '+mode+''])
               process=pid()
               assert process
-              for i in (1,2):
+              for i in ((1,2) if mode=='public' else (1,)):
                   press(tree, '편집본 미리보기')
-                  screen=wait_screen('open-'+str(i),route,['편집본 미리보기','다시 보기','기본형'],timeout=55,launch=False)
+                  screen=wait_screen('open-'+mode+'-'+str(i),route,['편집본 미리보기','다시 보기','기본형'],timeout=55,launch=False)
                   for j in range(16):
                       tree, xml = hierarchy()
                       if any((n.get('content-desc')=='다시 보기' or n.get('text')=='다시 보기') and n.get('enabled')=='true' and n.get('clickable')=='true' for n in tree.iter('node')):
                           break
-                      if '미리보기를 열지 못했습니다' in xml: raise AssertionError('preview failed')
+                      if '미리보기를 열지 못했습니다' in xml: raise AssertionError('preview failed '+str(re.findall(r'QA_STEP_FAIL_[a-zA-Z0-9_-]+',xml)[:2]))
                       time.sleep(.6)
                   else: raise AssertionError('native bridge never became visible')
-                  screenshot('preview-ready-'+str(i))
+                  screenshot('preview-ready-'+mode+'-'+str(i))
                   assert pid()==process, 'editor process changed'
                   if i==1:
                       press(tree,'전통 한지')
@@ -152,11 +187,13 @@ jobs:
                       press(tree,'닫기')
                   else:
                       adb('shell','input','keyevent','KEYCODE_BACK')
-                  tree=wait_screen('closed-'+str(i),route,['편집 확인 fixed','편집본 미리보기'],timeout=35,launch=False)
+                  tree=wait_screen('closed-'+mode+'-'+str(i),route,['편집 확인 '+mode+'','편집본 미리보기'],timeout=35,launch=False)
                   assert pid()==process
-              print('QA_PREVIEW_OPEN_CLOSE_TWICE PASS',flush=True)
+              print('QA_PREVIEW PASS',mode,flush=True)
               adb('shell','am','force-stop',PACKAGE,check=False)
               time.sleep(1)
+
+          def verify_photos():
               phys=int(re.search(r'Physical size:\s*(\d+)x',adb('shell','wm','size').stdout.decode()).group(1))
               for width,theme,slot in [(390,'magazine','cover'),(390,'hanji','cover'),(390,'swiss','0'),(390,'garden','0'),(390,'postcard','1'),(320,'simple','cover'),(320,'swiss','3')]:
                   adb('shell','wm','density',str(round(phys*160/width)))
@@ -177,6 +214,8 @@ jobs:
                   time.sleep(1)
               adb('shell','wm','density','reset')
               time.sleep(2)
+
+          def verify_baseline():
               route='design-check?step=before'
               tree=wait_screen('before-control',route,['편집 확인 before','편집본 미리보기'],timeout=65)
               process=pid()
