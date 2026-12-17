@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -66,113 +65,114 @@ export function PhotoAdjustDialog({
 
   return (
     <Modal visible onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent>
-      <StatusBar style="light" />
-      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, sideBySide && styles.wide]}>
-        <View style={[styles.canvas, sideBySide && styles.sideCanvas]}>
-          <View style={styles.header}>
-            <AppText accessibilityRole="header" variant="cardTitle" style={styles.center} color="#ffffff">
-              {title} · {adjusting ? getInvitationThemeLabel(design) : '크게 보기'}
-            </AppText>
-            {adjusting && <AppText variant="caption" color="#c7c7cc" style={styles.center}>{guide.label}</AppText>}
-          </View>
-          {adjusting ? (
-            <View style={[styles.preview, sideBySide && styles.sidePreview]} onLayout={({ nativeEvent: { layout } }) => {
-              setAvailable({ width: layout.width, height: layout.height });
-            }}>
-              {frameWidth > 0 && (
-                <View style={{ width: frameWidth }}>
-                  <PhotoFrame uri={uri} alt={title} design={design} crop={crop} guide={guide}
-                    cover={cover ? { form, textPosition: coverTextPosition } : undefined}
-                    onChange={setCrop} onReady={() => setReady(true)} />
-                </View>
-              )}
+      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: palette.background }}>
+        <View style={[styles.page, sideBySide && styles.wide]}>
+          <View style={[styles.canvas, sideBySide && styles.sideCanvas]}>
+            <View style={styles.header}>
+              <AppText accessibilityRole="header" variant="cardTitle" style={styles.center} color="#ffffff">
+                {title} · {adjusting ? getInvitationThemeLabel(design) : '크게 보기'}
+              </AppText>
+              {adjusting && <AppText variant="caption" color="#c7c7cc" style={styles.center}>{guide.label}</AppText>}
             </View>
-          ) : (
-            <PreviewImage uri={uri} alt={title} style={styles.viewer} fit="contain" />
-          )}
-        </View>
-        <SafeAreaView edges={['bottom']} style={[
-          styles.sheet, { backgroundColor: palette.surface },
-          sideBySide ? styles.sidePanel : styles.bottomPanel,
-        ]}>
-          <View style={[styles.panel, { paddingHorizontal: compact ? 12 : 20 }]}>
-            {adjusting && !sideBySide && (
-              <View style={[styles.handle, { backgroundColor: palette.cardBorder }]} />
+            {adjusting ? (
+              <View style={[styles.preview, sideBySide && styles.sidePreview]} onLayout={({ nativeEvent: { layout } }) => {
+                setAvailable({ width: layout.width, height: layout.height });
+              }}>
+                {frameWidth > 0 && (
+                  <View style={{ width: frameWidth }}>
+                    <PhotoFrame uri={uri} alt={title} design={design} crop={crop} guide={guide}
+                      cover={cover ? { form, textPosition: coverTextPosition } : undefined}
+                      onChange={setCrop} onReady={() => setReady(true)} />
+                  </View>
+                )}
+              </View>
+            ) : (
+              <PreviewImage uri={uri} alt={title} style={styles.viewer} fit="contain" />
             )}
-            {adjusting && (
-              <ScrollView style={styles.scroll} contentContainerStyle={[styles.options, { gap: spacing }]}>
-                <View style={[styles.row, { gap: spacing }]}>
-                  <AppText variant="caption" style={styles.hint} color={palette.textMuted}>
-                    {full ? '사진 전체가 보여요. 조절하려면 채우기를 누르세요.'
-                      : compact ? '사진을 끌어 옮기고\n두 손가락으로 크기를 조절하세요.'
-                        : '사진을 끌어 옮기고 두 손가락으로 크기를 조절하세요.'}
+          </View>
+          <SafeAreaView edges={['bottom']} style={[
+            styles.sheet, { backgroundColor: palette.surface },
+            sideBySide ? styles.sidePanel : styles.bottomPanel,
+          ]}>
+            <View style={[styles.panel, { paddingHorizontal: compact ? 12 : 20 }]}>
+              {adjusting && !sideBySide && (
+                <View style={[styles.handle, { backgroundColor: palette.cardBorder }]} />
+              )}
+              {adjusting && (
+                <ScrollView style={styles.scroll} contentContainerStyle={{ gap: spacing, paddingVertical: compact ? 4 : 8 }}>
+                  <View style={[styles.row, { gap: spacing }]}>
+                    <AppText variant="caption" style={styles.hint} color={palette.textMuted}>
+                      {full ? '사진 전체가 보여요. 조절하려면 채우기를 누르세요.'
+                        : compact ? '사진을 끌어 옮기고\n두 손가락으로 크기를 조절하세요.'
+                          : '사진을 끌어 옮기고 두 손가락으로 크기를 조절하세요.'}
+                    </AppText>
+                    <Pressable accessibilityRole="button" accessibilityLabel="크기와 위치 초기화"
+                      style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
+                      onPress={() => { setCrop(CENTER_CROP); setFill(CENTER_CROP); }}>
+                      <Ionicons name="refresh" size={18} color={palette.textMuted} />
+                      <AppText color={palette.textMuted} style={styles.resetLabel}>초기화</AppText>
+                    </Pressable>
+                  </View>
+                  <View style={[styles.row, { gap: spacing }]}>
+                    <ChoiceGroup style={{ flexGrow: 1, flexBasis: controlWidth, maxWidth: '100%' }}>
+                      <ChoiceChip label="채우기" showCheck={false} selected={!full} onPress={() => { if (full) setCrop(fill); }} />
+                      <ChoiceChip label="전체 보기" showCheck={false} selected={full} onPress={() => {
+                        if (!full) setFill(crop);
+                        setCrop({ ...CENTER_CROP, fit: 'contain' });
+                        setExpanded(false);
+                      }} />
+                    </ChoiceGroup>
+                    <View style={[styles.zoomGroup, { flexBasis: controlWidth, backgroundColor: palette.buttonSecondary }]}>
+                      <ZoomButton label="축소" disabled={full || crop.zoom <= 1} onPress={() => zoom(-.1)} />
+                      <View style={[styles.divider, { backgroundColor: palette.cardBorder }]} />
+                      <AppText accessibilityLiveRegion="polite" style={styles.percent}>{Math.round(crop.zoom * 100)}%</AppText>
+                      <View style={[styles.divider, { backgroundColor: palette.cardBorder }]} />
+                      <ZoomButton label="확대" disabled={full || crop.zoom >= 3} onPress={() => zoom(.1)} />
+                    </View>
+                  </View>
+                  <Disclosure title="위치 미세 조정" inlineActions expanded={expanded} onExpandedChange={setExpanded} disabled={full}>
+                    <View style={styles.arrows}>
+                      {DIRECTIONS.map(([name, label, axis, amount]) => (
+                        <Pressable key={name} accessibilityRole="button" accessibilityLabel={`사진 ${label} 이동`}
+                          style={({ pressed }) => [styles.arrow, { backgroundColor: palette.buttonSelected }, pressed && styles.pressed]}
+                          onPress={() => setCrop(value => ({
+                            ...value, [axis]: Math.min(100, Math.max(0, value[axis] + amount)),
+                          }))}>
+                          <Ionicons name={name} size={20} color={palette.text} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  </Disclosure>
+                  <View style={[styles.rule, { backgroundColor: palette.cardBorder, marginVertical: compact ? 0 : 4 }]} />
+                  <View style={[styles.row, { gap: spacing }]}>
+                    <AppText style={styles.scopeLabel}>적용 범위</AppText>
+                    <ChoiceGroup style={[styles.scope, { flexBasis: Math.ceil(172 * fontScale * deviceScale) }]}>
+                      <ChoiceChip label="공통" showCheck={false} selected={common} onPress={() => setCommon(true)} />
+                      <ChoiceChip label="이 디자인만" showCheck={false} selected={!common} onPress={() => setCommon(false)} />
+                    </ChoiceGroup>
+                  </View>
+                  <AppText variant="caption" color={palette.textMuted}>
+                    {common ? '다른 디자인에서 따로 맞춘 구도는 그대로 유지돼요.'
+                      : `${getInvitationThemeLabel(design)}에서만 이 구도로 보여요.`}
                   </AppText>
-                  <Pressable accessibilityRole="button" accessibilityLabel="크기와 위치 초기화"
-                    style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
-                    onPress={() => { setCrop(CENTER_CROP); setFill(CENTER_CROP); }}>
-                    <Ionicons name="refresh" size={18} color={palette.textMuted} />
-                    <AppText color={palette.textMuted} style={styles.resetLabel}>초기화</AppText>
-                  </Pressable>
-                </View>
-                <View style={[styles.row, { gap: spacing }]}>
-                  <ChoiceGroup style={{ flexGrow: 1, flexBasis: controlWidth, maxWidth: '100%' }}>
-                    <ChoiceChip label="채우기" showCheck={false} selected={!full} onPress={() => { if (full) setCrop(fill); }} />
-                    <ChoiceChip label="전체 보기" showCheck={false} selected={full} onPress={() => {
-                      if (!full) setFill(crop);
-                      setCrop({ ...CENTER_CROP, fit: 'contain' });
-                      setExpanded(false);
-                    }} />
-                  </ChoiceGroup>
-                  <View style={[styles.zoomGroup, { flexBasis: controlWidth, backgroundColor: palette.buttonSecondary }]}>
-                    <ZoomButton label="축소" disabled={full || crop.zoom <= 1} onPress={() => zoom(-.1)} />
-                    <View style={[styles.divider, { backgroundColor: palette.cardBorder }]} />
-                    <AppText accessibilityLiveRegion="polite" style={styles.percent}>{Math.round(crop.zoom * 100)}%</AppText>
-                    <View style={[styles.divider, { backgroundColor: palette.cardBorder }]} />
-                    <ZoomButton label="확대" disabled={full || crop.zoom >= 3} onPress={() => zoom(.1)} />
-                  </View>
-                </View>
-                <Disclosure title="위치 미세 조정" inlineActions expanded={expanded} onExpandedChange={setExpanded} disabled={full}>
-                  <View style={styles.arrows}>
-                    {DIRECTIONS.map(([name, label, axis, amount]) => (
-                      <Pressable key={name} accessibilityRole="button" accessibilityLabel={`사진 ${label} 이동`}
-                        style={({ pressed }) => [styles.arrow, { backgroundColor: palette.buttonSelected }, pressed && styles.pressed]}
-                        onPress={() => setCrop(value => ({
-                          ...value, [axis]: Math.min(100, Math.max(0, value[axis] + amount)),
-                        }))}>
-                        <Ionicons name={name} size={20} color={palette.text} />
-                      </Pressable>
-                    ))}
-                  </View>
-                </Disclosure>
-                <View style={[styles.rule, { backgroundColor: palette.cardBorder }]} />
-                <View style={[styles.row, { gap: spacing }]}>
-                  <AppText style={styles.scopeLabel}>적용 범위</AppText>
-                  <ChoiceGroup style={[styles.scope, { flexBasis: Math.ceil(172 * fontScale * deviceScale) }]}>
-                    <ChoiceChip label="공통" showCheck={false} selected={common} onPress={() => setCommon(true)} />
-                    <ChoiceChip label="이 디자인만" showCheck={false} selected={!common} onPress={() => setCommon(false)} />
-                  </ChoiceGroup>
-                </View>
-                <AppText variant="caption" color={palette.textMuted}>
-                  {common ? '다른 디자인에서 따로 맞춘 구도는 그대로 유지돼요.'
-                    : `${getInvitationThemeLabel(design)}에서만 이 구도로 보여요.`}
-                </AppText>
-              </ScrollView>
-            )}
-            <View style={[styles.footer, { gap: spacing }]}>
-              <ActionButton variant="secondary" style={styles.cancel} onPress={onClose}>
-                {adjusting ? '취소' : '닫기'}
-              </ActionButton>
-              {adjusting ? (
-                <ActionButton style={styles.apply} disabled={!ready}
-                  onPress={() => onApply(updatePhotoSettings(settings, design, common, crop))}>
-                  {common ? '공통 적용' : '이 디자인에 적용'}
-                </ActionButton>
-              ) : (
-                <ActionButton style={styles.apply} onPress={() => setAdjusting(true)}>사진 맞추기</ActionButton>
+                </ScrollView>
               )}
+              <View style={[styles.footer, { gap: spacing, paddingVertical: compact ? 10 : APP_SPACING.md }]}>
+                <ActionButton variant="secondary" style={styles.cancel} onPress={onClose}>
+                  {adjusting ? '취소' : '닫기'}
+                </ActionButton>
+                {adjusting ? (
+                  <ActionButton style={styles.apply} disabled={!ready}
+                    onPress={() => onApply(updatePhotoSettings(settings, design, common, crop))}>
+                    {common ? '공통 적용' : '이 디자인에 적용'}
+                  </ActionButton>
+                ) : (
+                  <ActionButton style={styles.apply} onPress={() => setAdjusting(true)}>사진 맞추기</ActionButton>
+                )}
+              </View>
             </View>
-          </View>
-        </SafeAreaView>
+          </SafeAreaView>
+        </View>
       </SafeAreaView>
     </Modal>
   );
@@ -202,12 +202,11 @@ const styles = StyleSheet.create({
   preview: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   viewer: { flex: 1, width: '100%' },
   sheet: { borderTopLeftRadius: 18 },
-  bottomPanel: { borderTopRightRadius: 18, maxHeight: '62%' },
+  bottomPanel: { borderTopRightRadius: 18, maxHeight: '64%' },
   sidePanel: { borderBottomLeftRadius: 18, width: '52%', maxWidth: 480, justifyContent: 'center' },
   panel: { width: '100%', maxWidth: 560, alignSelf: 'center', flexShrink: 1 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: 8, marginBottom: 6 },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  options: { paddingVertical: APP_SPACING.xs },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
   hint: { flex: 1 },
   reset: { minHeight: APP_CONTROL_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -222,10 +221,10 @@ const styles = StyleSheet.create({
     flex: 1, minHeight: APP_CONTROL_MIN_HEIGHT, borderRadius: APP_BUTTON_RADIUS,
     alignItems: 'center', justifyContent: 'center',
   },
-  rule: { height: StyleSheet.hairlineWidth, marginVertical: 4 },
+  rule: { height: StyleSheet.hairlineWidth },
   scopeLabel: { fontWeight: '600' },
   scope: { maxWidth: '100%' },
-  footer: { flexDirection: 'row', paddingTop: APP_SPACING.md, paddingBottom: APP_SPACING.md },
+  footer: { flexDirection: 'row' },
   cancel: { flex: 1, minHeight: 52, paddingHorizontal: APP_SPACING.xs },
   apply: { flex: 2.2, minHeight: 52, paddingHorizontal: APP_SPACING.xs },
 });
