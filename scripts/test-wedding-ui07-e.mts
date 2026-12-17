@@ -36,10 +36,10 @@ for (const token of [
   assert.ok(music.includes(token), 'Wedding music control contract missing: ' + token);
 }
 
-assert.match(css, /\.musicPlayer\.invitationAligned \.toggleButton \{[^}]*width: 48px;[^}]*height: 48px;[^}]*border-radius: 0;/s);
-assert.match(css, /\.musicPlayer\.invitationAligned \.toggleButton\.on \{[^}]*background: #262626;[^}]*color: #fff;/s);
-assert.match(css, /\.musicPlayer\.invitationAligned \.toggleButton\.off \{[^}]*background: #fff;[^}]*color: #333;/s);
-assert.match(css, /\.musicPlayer\.invitationAligned \.toggleButton:focus-visible \{[^}]*outline: 2px solid #262626;/s);
+assert.match(css, /\.musicPlayer\.invitationAligned \.toggleButton \{[^}]*width: 48px;[^}]*height: 48px;[^}]*border-radius: 50%;[^}]*background: transparent;/s);
+assert.match(css, /\.weddingMusicGlyph \{[^}]*width: 40px;[^}]*height: 40px;[^}]*border-radius: 50%;[^}]*background: #fff;/s);
+assert.match(css, /\.toggleButton\.on \.weddingMusicGlyph \{[^}]*background: #262626;[^}]*color: #fff;/s);
+assert.match(css, /\.musicPlayer\.invitationAligned \.toggleButton:focus-visible(?:,\s*\.musicPlayer\.invitationAligned \.dismissButton:focus-visible)? \{[^}]*outline: 2px solid #262626;/s);
 assert.match(css, /\.musicPlayer\.invitationAligned \.autoPlayHint \{[^}]*box-shadow: none;[^}]*animation: none;/s);
 assert.match(css, /right: max\(16px, calc\(env\(safe-area-inset-right\) \+ 12px\), calc\(50vw - 228px\)\);/);
 assert.match(css, /top: max\(16px, calc\(env\(safe-area-inset-top\) \+ 12px\)\);/);

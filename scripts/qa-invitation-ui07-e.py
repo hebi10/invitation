@@ -84,6 +84,7 @@ def measure(page, theme):
       const main = document.querySelector('main[data-design="' + theme + '"]');
       const player = document.querySelector('[class*="musicPlayer"][class*="invitationAligned"]');
       const control = player?.querySelector('button[aria-pressed]');
+      const face = control.querySelector('[data-wedding-music-icon]');
       const rect = el => {
         const r = el?.getBoundingClientRect();
         return r ? {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom} : null;
@@ -96,11 +97,26 @@ def measure(page, theme):
         button_background: getComputedStyle(control).backgroundColor,
         button_color: getComputedStyle(control).color,
         button_radius: getComputedStyle(control).borderRadius,
+        face: rect(face),
+        face_background: getComputedStyle(face).backgroundColor,
+        face_radius: getComputedStyle(face).borderRadius,
+        face_border: getComputedStyle(face).borderTopWidth,
         button_outline: getComputedStyle(control).outlineStyle,
         music_state: control.dataset.weddingMusicState,
         horizontal_overflow: document.documentElement.scrollWidth > innerWidth + 1
       };
     }""", theme)
+
+
+def verify_music_control(state):
+    target, face = state["button"], state["face"]
+    assert target["width"] >= 47.5 and target["height"] >= 47.5
+    assert state["button_background"] == "rgba(0, 0, 0, 0)"
+    assert state["button_radius"] == state["face_radius"] == "50%"
+    assert state["face_border"] == "1px"
+    for axis, size in (("x", "width"), ("y", "height")):
+        assert abs(face[size] - 40) <= 0.5
+        assert abs(face[axis] + face[size] / 2 - target[axis] - target[size] / 2) <= 0.5
 
 
 def verify(page, theme, width, scenario, row):
@@ -135,8 +151,7 @@ def verify(page, theme, width, scenario, row):
     row["initial"] = first
     assert first["button_position"] == "fixed"
     assert first["player_z_index"] == "30"
-    assert first["button_radius"] == "0px"
-    assert first["button"]["width"] >= 47.5 and first["button"]["height"] >= 47.5
+    verify_music_control(first)
     assert first["button"]["x"] >= first["main"]["x"] + 7, "button outside wedding canvas"
     assert first["button"]["right"] <= first["main"]["right"] - 7, "button outside wedding canvas"
     assert first["button"]["y"] >= 12, "button collides with top safe-area"
@@ -159,6 +174,7 @@ def verify(page, theme, width, scenario, row):
         assert retry.get_attribute("aria-pressed") == "false"
         assert retry.get_attribute("data-wedding-music-state") == "error"
         assert retry.locator('svg[data-wedding-music-icon="error"]').count() == 1
+        verify_music_control(measure(page, theme))
         assert music.get_by_role("status").count() == 1
         assert music.get_by_role("button", name="음악 안내 닫기").count() == 1
         row["screens"].append(capture(page, theme, width, "error"))
@@ -171,7 +187,8 @@ def verify(page, theme, width, scenario, row):
         assert music.get_by_role("status").count() == 0
         return
 
-    button.click()
+    # The transparent edge outside the visible circle is still tappable.
+    button.click(position={"x": 2, "y": 24})
     page.wait_for_function("""() => {
       const button = document.querySelector('button[data-wedding-music-state]');
       return button?.getAttribute('aria-pressed') === 'true';
@@ -183,7 +200,8 @@ def verify(page, theme, width, scenario, row):
     assert playing.locator('svg[data-wedding-music-icon="playing"]').count() == 1
     assert music.locator('[class*="musicPlayer"] svg').count() == 0
     now = measure(page, theme)
-    assert now["button_background"] != first["button_background"], "music on state must be visually distinct"
+    verify_music_control(now)
+    assert now["face_background"] != first["face_background"], "music on state must be visually distinct"
     assert not now["horizontal_overflow"]
     if width == 390 and scenario == "basic":
         row["screens"].append(capture(page, theme, width, "playing"))

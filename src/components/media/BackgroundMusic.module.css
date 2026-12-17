@@ -177,6 +177,7 @@
   max-width: calc(100vw - 32px);
 }
 
+/* Keep the whole 48px target interactive around the smaller visible circle. */
 .musicPlayer.invitationAligned .toggleButton {
   display: grid;
   place-items: center;
@@ -185,34 +186,28 @@
   min-width: 48px;
   min-height: 48px;
   padding: 0;
-  border: 1px solid #b7b7b7;
-  border-radius: 0;
-  background: #fff;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
   color: #333;
-}
-
-.musicPlayer.invitationAligned .toggleButton.on {
-  border-color: #262626;
-  background: #262626;
-  color: #fff;
-}
-
-.musicPlayer.invitationAligned .toggleButton.off {
-  border-color: #b7b7b7;
-  background: #fff;
-  color: #333;
-}
-
-.musicPlayer.invitationAligned .toggleButton:focus-visible {
-  outline: 2px solid #262626;
-  outline-offset: 3px;
 }
 
 .weddingMusicGlyph {
   display: block;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border: 1px solid #b7b7b7;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.musicPlayer.invitationAligned .toggleButton.on .weddingMusicGlyph {
+  border-color: #262626;
+  background: #262626;
+  color: #fff;
 }
 
 .musicPlayer.invitationAligned .errorNotice {
@@ -241,14 +236,6 @@
   right: max(12px, calc(env(safe-area-inset-right) + 8px), calc(50vw - 228px));
   right: max(12px, calc(env(safe-area-inset-right) + 8px), calc(50vw - var(--wedding-invitation-width, 480px) / 2 + 12px));
   gap: 8px;
-}
-.musicPlayer.invitationAligned .toggleButton {
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  border-radius: 0;
-  box-shadow: none;
 }
 .musicPlayer.invitationAligned .errorNotice {
   max-width: min(260px, calc(100vw - 64px));
