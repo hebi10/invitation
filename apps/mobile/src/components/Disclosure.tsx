@@ -12,24 +12,29 @@ type DisclosureProps = PropsWithChildren<{
   defaultExpanded?: boolean;
   expanded?: boolean;
   disabled?: boolean;
+  inlineActions?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   expandWhenPopulated?: boolean;
 }>;
 
 export function Disclosure({
   title, description, defaultExpanded = false, expandWhenPopulated = false, children,
-  expanded: controlledExpanded, onExpandedChange, disabled = false,
+  expanded: controlledExpanded, onExpandedChange, disabled = false, inlineActions = false,
 }: DisclosureProps) {
   const { palette } = useVisualPreferences();
   const [localExpanded, setExpanded] = useState(defaultExpanded);
   const expanded = controlledExpanded ?? localExpanded;
+  const inline = inlineActions && expanded;
 
   useEffect(() => {
     if (expandWhenPopulated && defaultExpanded) setExpanded(true);
   }, [defaultExpanded, expandWhenPopulated]);
 
   return (
-    <View style={[styles.container, { borderColor: palette.buttonSecondary, backgroundColor: palette.surface }]}>
+    <View style={[
+      styles.container, inline && styles.toolbar,
+      { borderColor: palette.buttonSecondary, backgroundColor: inline ? palette.buttonSecondary : palette.surface },
+    ]}>
       <Pressable
         accessibilityRole="button"
         disabled={disabled}
@@ -43,28 +48,32 @@ export function Disclosure({
         style={({ pressed }) => [
           styles.toggle,
           {
-            backgroundColor: expanded || pressed ? palette.accentSoft : palette.buttonSecondary,
+            backgroundColor: (expanded || pressed) && !inline ? palette.accentSoft : palette.buttonSecondary,
             opacity: disabled ? 0.55 : pressed ? 0.75 : 1,
           },
         ]}
       >
-        <View style={styles.copy}>
-          <AppText variant="body" style={styles.title}>{title}</AppText>
-          {description ? <AppText variant="muted">{description}</AppText> : null}
-        </View>
+        {!inline && (
+          <View style={styles.copy}>
+            <AppText variant="body" style={styles.title}>{title}</AppText>
+            {description ? <AppText variant="muted">{description}</AppText> : null}
+          </View>
+        )}
         <Ionicons
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={18}
           color={expanded ? palette.accent : palette.textMuted}
         />
       </Pressable>
-      {expanded ? <View style={styles.content}>{children}</View> : null}
+      {expanded ? <View style={inline ? styles.actions : styles.content}>{children}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { borderWidth: 1, borderRadius: APP_BUTTON_RADIUS, overflow: 'hidden' },
+  toolbar: { flexDirection: 'row-reverse', alignItems: 'center' },
+  actions: { flex: 1, paddingHorizontal: 4 },
   toggle: {
     minHeight: 56,
     paddingHorizontal: APP_SPACING.md,

@@ -65,10 +65,10 @@ export function PhotoAdjustDialog({
   };
 
   return (
-    <Modal visible onRequestClose={onClose} presentationStyle="fullScreen">
+    <Modal visible onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent>
       <StatusBar style="light" />
       <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, sideBySide && styles.wide]}>
-        <View style={styles.canvas}>
+        <View style={[styles.canvas, sideBySide && styles.sideCanvas]}>
           <View style={styles.header}>
             <AppText accessibilityRole="header" variant="cardTitle" style={styles.center} color="#ffffff">
               {title} · {adjusting ? getInvitationThemeLabel(design) : '크게 보기'}
@@ -76,7 +76,7 @@ export function PhotoAdjustDialog({
             {adjusting && <AppText variant="caption" color="#c7c7cc" style={styles.center}>{guide.label}</AppText>}
           </View>
           {adjusting ? (
-            <View style={styles.preview} onLayout={({ nativeEvent: { layout } }) => {
+            <View style={[styles.preview, sideBySide && styles.sidePreview]} onLayout={({ nativeEvent: { layout } }) => {
               setAvailable({ width: layout.width, height: layout.height });
             }}>
               {frameWidth > 0 && (
@@ -103,7 +103,9 @@ export function PhotoAdjustDialog({
               <ScrollView style={styles.scroll} contentContainerStyle={[styles.options, { gap: spacing }]}>
                 <View style={[styles.row, { gap: spacing }]}>
                   <AppText variant="caption" style={styles.hint} color={palette.textMuted}>
-                    {full ? '사진 전체가 보여요. 조절하려면 채우기를 누르세요.' : '사진을 끌어 옮기고 두 손가락으로 크기를 조절하세요.'}
+                    {full ? '사진 전체가 보여요. 조절하려면 채우기를 누르세요.'
+                      : compact ? '사진을 끌어 옮기고\n두 손가락으로 크기를 조절하세요.'
+                        : '사진을 끌어 옮기고 두 손가락으로 크기를 조절하세요.'}
                   </AppText>
                   <Pressable accessibilityRole="button" accessibilityLabel="크기와 위치 초기화"
                     style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
@@ -129,11 +131,11 @@ export function PhotoAdjustDialog({
                     <ZoomButton label="확대" disabled={full || crop.zoom >= 3} onPress={() => zoom(.1)} />
                   </View>
                 </View>
-                <Disclosure title="위치 미세 조정" expanded={expanded} onExpandedChange={setExpanded} disabled={full}>
+                <Disclosure title="위치 미세 조정" inlineActions expanded={expanded} onExpandedChange={setExpanded} disabled={full}>
                   <View style={styles.arrows}>
                     {DIRECTIONS.map(([name, label, axis, amount]) => (
                       <Pressable key={name} accessibilityRole="button" accessibilityLabel={`사진 ${label} 이동`}
-                        style={({ pressed }) => [styles.arrow, { backgroundColor: palette.buttonSecondary }, pressed && styles.pressed]}
+                        style={({ pressed }) => [styles.arrow, { backgroundColor: palette.buttonSelected }, pressed && styles.pressed]}
                         onPress={() => setCrop(value => ({
                           ...value, [axis]: Math.min(100, Math.max(0, value[axis] + amount)),
                         }))}>
@@ -193,6 +195,8 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#0c0c0d' },
   wide: { flexDirection: 'row' },
   canvas: { flex: 1, paddingHorizontal: 20, paddingVertical: APP_SPACING.sm, gap: APP_SPACING.xs },
+  sideCanvas: { justifyContent: 'center', gap: APP_SPACING.md },
+  sidePreview: { maxHeight: 320 },
   header: { alignItems: 'center', gap: 2 },
   center: { textAlign: 'center' },
   preview: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -213,7 +217,7 @@ const styles = StyleSheet.create({
   percent: { flex: 1, textAlign: 'center', fontWeight: '600', fontVariant: ['tabular-nums'] },
   divider: { height: 20, width: 1 },
   pressed: { opacity: .45 },
-  arrows: { flexDirection: 'row', gap: APP_SPACING.xs },
+  arrows: { flexDirection: 'row', gap: 4 },
   arrow: {
     flex: 1, minHeight: APP_CONTROL_MIN_HEIGHT, borderRadius: APP_BUTTON_RADIUS,
     alignItems: 'center', justifyContent: 'center',
