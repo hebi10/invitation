@@ -183,7 +183,9 @@ function DraftReader({ dashboard, form, design, availableDesigns, session, url, 
         incognito cacheEnabled={false} domStorageEnabled={false}
         sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false}
         allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
-        javaScriptCanOpenWindowsAutomatically={false} mixedContentMode="never" dataDetectorTypes="none"
+        javaScriptCanOpenWindowsAutomatically={false} mixedContentMode="never"
+        // Only the iOS wrapper converts this string to the array required by the native view.
+        dataDetectorTypes={Platform.OS === 'ios' ? 'none' : undefined}
         onMessage={({ nativeEvent }) => {
           if (!isPreviewMessageSource(url, nativeEvent.url, Platform.OS === 'android')
             || nativeEvent.data === PREVIEW_FAILED) { fail(); return; }
