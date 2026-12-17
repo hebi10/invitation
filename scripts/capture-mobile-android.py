@@ -360,6 +360,9 @@ def capture_responsive_views():
             ('preview', 'design-check-modals?kind=preview', ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형']),
         ]),
     ]
+    # 첫 밀도 변경 시 Android가 직전 로딩 화면을 다시 열어 미리보기 경로를 가리지 않도록 한다.
+    # 가상 기기의 Expo Go 프로세스만 종료하고 저장된 설정과 테스트 데이터는 유지한다.
+    adb('shell', 'am', 'force-stop', PACKAGE)
     try:
         for width_dp, cases in layouts:
             density = round(physical_width * 160 / width_dp)

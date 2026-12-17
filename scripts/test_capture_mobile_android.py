@@ -63,3 +63,17 @@ class ExpoMenuTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, '앱 오류'):
                 capture.wait_screen('settings', 'settings', ['화면 설정'], launch=False)
         self.adb.assert_not_called()
+
+    def test_first_density_change_does_not_relaunch_the_loading_fixture(self):
+        self.adb.return_value.stdout = b'Physical size: 1440x3120'
+        with patch.object(capture.time, 'sleep'), patch.object(
+            capture, 'wait_screen', side_effect=RuntimeError('first screen')
+        ) as wait:
+            with self.assertRaisesRegex(RuntimeError, 'first screen'):
+                capture.capture_responsive_views()
+        actions = [call.args for call in self.adb.call_args_list]
+        self.assertEqual(actions[1], ('shell', 'am', 'force-stop', capture.PACKAGE))
+        self.assertEqual(actions[2], ('shell', 'wm', 'density', '720'))
+        wait.assert_called_once_with('layout-320-preview', 'design-check-modals?kind=preview',
+                                     ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형'])
+        self.assertEqual(actions[-1], ('shell', 'wm', 'density', 'reset'))
