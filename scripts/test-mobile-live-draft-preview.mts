@@ -172,11 +172,11 @@ assert.equal(state, null, '닫힌 모달의 늦은 응답을 재사용할 수 �
 const native = readFileSync('apps/mobile/src/features/manage/components/LiveDraftPreview.tsx','utf8');
 const web = readFileSync('src/app/mobile-draft-preview/MobileDraftPreviewClient.tsx','utf8');
 
-// Exercise the real modal's permission gate and timer, without mounting a native WebView.
+// Render through DraftReader and capture the props at the native WebView boundary.
 const modalSource = ts.transpileModule(native, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
 } }).outputText;
-function mountPreview(expiresAt: unknown) {
+function mountPreview(expiresAt: unknown, platform: 'android' | 'ios' = 'android') {
   let now = 1_800_000_000_000;
   const owner = { pageSlug: 'example', token: 'editor', expiresAt };
   const auth = { session: owner as typeof owner | null };
@@ -184,17 +184,22 @@ function mountPreview(expiresAt: unknown) {
   const state: unknown[] = [];
   let cursor = 0;
   let needsRender = false;
-  let readerUrl: string | undefined;
+  const WebView = Symbol('WebView');
+  type ViewProps = { session?: unknown; source?: { uri: string }; dataDetectorTypes?: unknown };
+  let webViewProps: ViewProps | undefined;
   let timer: { run: () => void; delay: number } | undefined;
   const exports: Record<string, unknown> = {};
-  const jsx = (_type: unknown, props: { session?: unknown; url?: string }) => {
-    if (props.session) readerUrl = props.url;
+  const jsx = (type: unknown, props: ViewProps) => {
+    if (type === WebView) webViewProps = props;
+    if (props.session && typeof type === 'function') type(props);
   };
   runInNewContext(modalSource, {
     exports, __DEV__: false, Date: { now: () => now },
     setTimeout(run: () => void, delay: number) { timer = { run, delay }; },
     require(id: string) {
       if (id === 'react') return {
+        useMemo: (create: () => unknown) => create(),
+        useRef: (current: unknown) => ({ current }),
         useState(initial: unknown) {
           const index = cursor++;
           if (!(index in state)) state[index] = initial;
@@ -203,7 +208,9 @@ function mountPreview(expiresAt: unknown) {
         useEffect(effect: () => void) { if (!timer) effect(); },
       };
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (id === 'react-native') return { StyleSheet: { create: (styles: unknown) => styles } };
+      if (id === 'react-native') return { Platform: { OS: platform }, StyleSheet: { create: (styles: unknown) => styles } };
+      if (id === 'react-native-webview') return { WebView };
+      if (id.endsWith('/invitationThemes')) return { getInvitationThemeLabel: (design: string) => design };
       if (id.endsWith('/uiTokens')) return { APP_SPACING: {} };
       if (id.endsWith('/AuthContext')) return { useAuth: () => auth };
       if (id.endsWith('/PreferencesContext')) return {
@@ -215,24 +222,33 @@ function mountPreview(expiresAt: unknown) {
       return {};
     },
   });
+  function getWebViewProps() { return webViewProps; }
   function render() {
     cursor = 0;
     needsRender = false;
-    readerUrl = undefined;
+    webViewProps = undefined;
     (exports.LiveDraftPreview as (props: object) => unknown)({
       dashboard, design: 'simple', availableDesigns: ['simple'],
       form: { weddingDateInput: '20270417', weddingTimeInput: '1330' },
     });
-    return readerUrl;
+    return getWebViewProps()?.source?.uri;
   }
   function advanceToTimer() {
     assert.ok(timer, 'An open preview must close on expiry');
     now += timer.delay;
     timer.run();
     if (needsRender) render();
-    return { now, readerUrl };
+    return { now, readerUrl: getWebViewProps()?.source?.uri };
   }
-  return { render, auth, dashboard, owner, advanceToTimer };
+  return { render, auth, dashboard, owner, advanceToTimer, getWebViewProps };
+}
+for (const platform of ['android', 'ios'] as const) {
+  const mounted = mountPreview(1_800_000_060, platform);
+  assert.equal(mounted.render(), url);
+  const props = mounted.getWebViewProps();
+  assert.ok(props);
+  assert.equal(props.dataDetectorTypes, platform === 'ios' ? 'none' : undefined,
+    'Only iOS can receive a string for dataDetectorTypes');
 }
 for (const expiry of [1_800_000_001, 1_800_000_001_000]) {
   const preview = mountPreview(expiry);
