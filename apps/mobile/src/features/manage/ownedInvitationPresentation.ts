@@ -11,8 +11,10 @@ export function getOwnedInvitationStatus(item: OwnedInvitationVisibilityInput): 
   tone: InvitationSummaryTone;
 } {
   const confirmedVisible = item.publicAccess?.isPublic === true;
-  const label = item.publicAccess?.adminLabel?.trim()
-    || (confirmedVisible ? '공개 중' : item.published ? '공개 설정' : '비공개');
+  const adminLabel = item.publicAccess?.adminLabel?.trim();
+  const label = confirmedVisible && (!adminLabel || adminLabel === '공개 가능')
+    ? '공개 중'
+    : adminLabel || (item.published ? '공개 설정' : '비공개');
 
   return {
     label,
