@@ -1,0 +1,219 @@
+name: Android editor preview and framing check
+on:
+  push:
+    branches: ['qa/editor-android-2a6871ca']
+    paths: ['.github/workflows/qa-editor-framing.yml']
+permissions:
+  contents: read
+jobs:
+  android-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 모바일 의존성 설치
+        run: |
+          npm ci
+          npm ci --prefix apps/mobile
+      - name: KVM 접근 설정
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise the editor with synthetic data on a loopback-only invitation site
+        env:
+          NEXT_PUBLIC_USE_FIREBASE: 'false'
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+        run: |
+          nohup node node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/next-qa.log" 2>&1 &
+          python3 - <<'PY'
+          from pathlib import Path
+          import time, subprocess, urllib.request
+          for _ in range(60):
+              try:
+                  with urllib.request.urlopen("http://127.0.0.1:3000/mobile-draft-preview/",timeout=40) as r:
+                      if r.status == 200: break
+              except Exception: time.sleep(2)
+          else: raise RuntimeError("preview server not ready")
+          directory=Path('apps/mobile/src/features/manage/components')
+          # Isolate only session and loopback defaults in the test copies. Keep the WebView and bridge code unchanged.
+          for name,sha in [('QaBefore','95e13f4dc947c6a024ab38a9d9769f55dfc120ed'),('QaFixed','f1c9096a5efb4bed3a4b35aeb4be673bbb613eb0')]:
+              src=subprocess.check_output(['git','show',sha+':'+str(directory/'LiveDraftPreview.tsx')], text=True)
+              src=src.replace("import { useAuth } from '../../../contexts/AuthContext';","const mockEditor = {pageSlug:'qa',expiresAt:Date.now()+3600000}; const useAuth = () => ({session:mockEditor});")
+              src=src.replace('const { apiBaseUrl } = usePreferences();',"const apiBaseUrl = 'http://127.0.0.1:3000';")
+              src=src.replace('previewPageUrl(apiBaseUrl, __DEV__)', 'previewPageUrl(apiBaseUrl, true)')
+              assert 'mockEditor' in src and 'previewPageUrl(apiBaseUrl, true)' in src
+              (directory/(name+'.tsx')).write_text(src)
+          fixture = r"""
+          import { useLocalSearchParams } from 'expo-router';
+          import { useState } from 'react';
+          import { Keyboard, View, useWindowDimensions } from 'react-native';
+          import { ActionButton } from '../components/ActionButton';
+          import { AppText } from '../components/AppText';
+          import { InvitationEditorWorkspace } from '../components/manage/InvitationEditorWorkspace';
+          import { EMPTY_FORM, EDITOR_STEPS } from '../features/manage/shared';
+          import { LiveDraftPreview } from '../features/manage/components/QaFixed';
+          import { LiveDraftPreview as Before } from '../features/manage/components/QaBefore';
+          import { PhotoAdjustDialog } from '../features/manage/components/steps/PhotoAdjustDialog';
+          import { getPhotoGuides } from '../features/manage/photoGuides';
+          import { WEDDING_INTRO_DESIGNS, createWeddingIntroSettings } from '../lib/weddingIntro';
+          const wedding = { slug:'qa', eventType:'wedding', displayName:'가상 예식',
+            groomName:'동우', brideName:'유진', date:'2027년 4월 17일', venue:'가상 예식장',
+            weddingDateTime: {year:2027, month:3, day:17, hour:13, minute:30},
+            couple:{groom:{name:'동우'},bride:{name:'유진'}}, pageData:{} };
+          const dashboard = { permissions:{canViewDashboard:true,canEditInvitation:true},
+            page:{slug:'qa',config:wedding,features:{maxGalleryImages:18,showCountdown:true},defaultTheme:'simple'} };
+          const draft = { ...EMPTY_FORM, displayName: wedding.displayName, defaultTheme:'simple', venue: wedding.venue,
+            groom:{...EMPTY_FORM.groom,name:'동우'},bride:{...EMPTY_FORM.bride,name:'유진'},
+            weddingDateInput:'20270417', weddingTimeInput:'1330', weddingIntro:createWeddingIntroSettings(),
+            greetingMessage:'편집 중입니다', coverImageUrl:'', galleryImages:[] };
+          const pictures = ['portrait','walk','archway','bouquet','closeup','steps'].map(slug => 'http://127.0.0.1:3000/images/home-wedding/'+slug+'.webp');
+          const photos = {...draft, coverImageUrl:pictures[0],galleryImages:pictures.slice(1,5)};
+          export default function QaEditor() {
+            const {step} = useLocalSearchParams();
+            const {width}=useWindowDimensions();
+            const [show,setShow]=useState(false);
+            const [result,setResult]=useState('');
+            const Preview=step==='before' ? Before : LiveDraftPreview;
+            const mode=String(step).split('-');
+            const design=mode[1] || 'simple';
+            const index=mode[2]==='cover' ? null : Number(mode[2]);
+            if(mode[0]==='photo' && !result){
+              const guides=getPhotoGuides(design,photos,width);
+              return <PhotoAdjustDialog form={photos} design={design} index={index} initialMode="adjust"
+                uri={index===null ? photos.coverImageUrl : photos.galleryImages[index]}
+                guide={index===null ? guides.cover : guides.gallery[index]}
+                onApply={settings=>setResult('구도 적용 '+Math.round((settings.common?.zoom??1)*100))}
+                onClose={()=>setResult('구도 닫음')}/>;
+            }
+            if(result) return <View style={{flex:1, justifyContent:'center'}}><AppText>{result}</AppText></View>;
+            return <InvitationEditorWorkspace visible onClose={()=>{}} title={EDITOR_STEPS[0].title}
+              description={EDITOR_STEPS[0].description} status={'편집 확인 '+step}
+              statusTone="neutral" publicationLabel="비공개" steps={EDITOR_STEPS} activeStepIndex={0}
+              onSelectStep={()=>{}} onPreview={()=>{}} onPreviewDraft={()=>{Keyboard.dismiss();setShow(true);}}
+              onSaveCurrent={()=>{}} busy={false} compactNavigationFooter={<ActionButton onPress={()=>{}}>다음</ActionButton>}
+              footer={<View/>}>
+              <AppText>수정 중인 가상 청첩장</AppText>
+              {show && <Preview form={draft} dashboard={dashboard} design="simple"
+                availableDesigns={WEDDING_INTRO_DESIGNS} onClose={()=>setShow(false)}/>}
+            </InvitationEditorWorkspace>;
+          }
+          """
+          Path('scripts/fixtures/mobile-editor-capture.tsx.fixture').write_text(fixture)
+          base=Path('scripts/capture-mobile-android.py').read_text()
+          check=r"""
+          def press(tree, label):
+              nodes = [n for n in tree.iter('node') if label in (n.get('text','').strip(),n.get('content-desc','').strip()) and n.get('enabled')!='false']
+              assert nodes, label + ' not available'
+              assert tap(next((n for n in nodes if n.get('clickable')=='true'),nodes[0]))
+              time.sleep(.8)
+
+          def pid():
+              return adb('shell','pidof',PACKAGE,check=False).stdout.decode().strip()
+
+          def editor_qa():
+              adb('reverse','tcp:3000','tcp:3000')
+              wait_screen('ready','', ['홈', *HOME_EXPECTED])
+              route='design-check?step=fixed'
+              tree=wait_screen('editor-fixed',route,['편집본 미리보기','편집 확인 fixed'])
+              process=pid()
+              assert process
+              for i in (1,2):
+                  press(tree, '편집본 미리보기')
+                  screen=wait_screen('open-'+str(i),route,['편집본 미리보기','다시 보기','기본형'],timeout=55,launch=False)
+                  for j in range(16):
+                      tree, xml = hierarchy()
+                      if any((n.get('content-desc')=='다시 보기' or n.get('text')=='다시 보기') and n.get('enabled')=='true' and n.get('clickable')=='true' for n in tree.iter('node')):
+                          break
+                      if '미리보기를 열지 못했습니다' in xml: raise AssertionError('preview failed')
+                      time.sleep(.6)
+                  else: raise AssertionError('native bridge never became visible')
+                  screenshot('preview-ready-'+str(i))
+                  assert pid()==process, 'editor process changed'
+                  if i==1:
+                      press(tree,'전통 한지')
+                      time.sleep(1)
+                      screenshot('preview-hanji')
+                      tree,_=hierarchy()
+                      press(tree,'닫기')
+                  else:
+                      adb('shell','input','keyevent','KEYCODE_BACK')
+                  tree=wait_screen('closed-'+str(i),route,['편집 확인 fixed','편집본 미리보기'],timeout=35,launch=False)
+                  assert pid()==process
+              print('QA_PREVIEW_OPEN_CLOSE_TWICE PASS',flush=True)
+              adb('shell','am','force-stop',PACKAGE,check=False)
+              time.sleep(1)
+              phys=int(re.search(r'Physical size:\s*(\d+)x',adb('shell','wm','size').stdout.decode()).group(1))
+              for width,theme,slot in [(390,'magazine','cover'),(390,'hanji','cover'),(390,'swiss','0'),(390,'garden','0'),(390,'postcard','1'),(320,'simple','cover'),(320,'swiss','3')]:
+                  adb('shell','wm','density',str(round(phys*160/width)))
+                  time.sleep(2)
+                  label='photo-'+theme+'-'+slot
+                  route='design-check?step='+label
+                  tree=wait_screen(str(width)+'-'+label,route,['채우기','전체 보기','취소','공통 적용','100%'],timeout=60)
+                  time.sleep(1)
+                  tree,xml=hierarchy()
+                  assert any(re.search(r'\d+:\d+', n.get('text','')+' '+n.get('content-desc','')) for n in tree.iter('node')), 'ratio guide missing'
+                  screenshot('ready-'+str(width)+'-'+label)
+                  press(tree, '확대')
+                  tree=wait_screen('zoom-'+str(width)+'-'+label,route,['110%','공통 적용'],timeout=25,launch=False)
+                  press(tree,'공통 적용')
+                  wait_screen('saved-'+str(width)+'-'+label,route,['구도 적용 110'],timeout=25,launch=False)
+                  print('QA_PHOTO_GUIDE PASS',width,theme,slot,flush=True)
+                  adb('shell','am','force-stop',PACKAGE,check=False)
+                  time.sleep(1)
+              adb('shell','wm','density','reset')
+              time.sleep(2)
+              route='design-check?step=before'
+              tree=wait_screen('before-control',route,['편집 확인 before','편집본 미리보기'],timeout=65)
+              process=pid()
+              press(tree,'편집본 미리보기')
+              time.sleep(5)
+              after=pid()
+              lines=adb('logcat','-d','-v','brief',check=False).stdout.decode(errors='replace').splitlines()
+              signals=[line[:350] for line in lines if re.search('ClassCastException|dataDetectorTypes|RNCWebViewManagerDelegate|ReadableArray|FATAL EXCEPTION',line)]
+              print('QA_BEFORE_PROCESS_CHANGED',process!=after,flush=True)
+              print('QA_BEFORE_NATIVE_TRACE',signals[-12:],flush=True)
+              VERIFIED['baseline']={'process_changed':process!=after, 'native_cast_has_evidence':any('ReadableArray' in l or 'dataDetectorTypes' in l for l in signals)}
+              screenshot('before-result')
+
+          """
+          start=base.index("            wait_screen('my-invitations'")
+          end=base.index("            VERIFIED['status'] = 'passed'",start)
+          test=base[:start]+"            editor_qa()\n"+base[end:]
+          Path('scripts/qa-editor-focused.py').write_text(test.replace('def main():',check+'\ndef main():'))
+          PY
+      - name: Android API 35 preview and photo controls
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_7_pro
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: python3 scripts/qa-editor-focused.py
+      - name: Save only fixture screens and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-editor-preview-framing
+          path: |
+            artifacts/mobile-android/*.png
+            artifacts/mobile-android/captureverified.json
+          retention-days: 7
+          if-no-files-found: warn
