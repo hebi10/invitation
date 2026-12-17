@@ -1,0 +1,180 @@
+name: Android photo panel and action buttons
+on:
+  push:
+    branches: ['qa/mobile-buttons-f81aad13']
+    paths: ['.github/workflows/qa-mobile-buttons.yml']
+permissions:
+  contents: read
+jobs:
+  verify-buttons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 모바일 의존성 설치
+        run: |
+          npm ci
+          npm ci --prefix apps/mobile
+      - name: KVM 접근 설정
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare isolated button and photo checks
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_capture_mobile_android.py' -v
+          python3 - <<'PY'
+          from pathlib import Path
+          Path('apps/mobile/src/app/design-check-photos.tsx').write_text(r"""import { useLocalSearchParams } from 'expo-router';
+          import { useState } from 'react';
+          import { View, useWindowDimensions } from 'react-native';
+          import { AppText } from '../components/AppText';
+          import { EMPTY_FORM } from '../features/manage/shared';
+          import { PhotoAdjustDialog } from '../features/manage/components/steps/PhotoAdjustDialog';
+          import { getPhotoGuides } from '../features/manage/photoGuides';
+          const uri = 'http://127.0.0.1:19999/assets/invitation-intro/poster.webp';
+          const photos = { ...EMPTY_FORM, coverImageUrl: uri, galleryImages: [uri,'sample2','sample3'] };
+          export default function QaPhotos() {
+            const {step} = useLocalSearchParams();
+            const {width}=useWindowDimensions();
+            const [result,setResult]=useState('');
+            const [design,target]=String(step).split('-');
+            const cover=target==='cover';
+            const guides=getPhotoGuides(design,photos,width);
+            if(result) return <View style={{flex:1, justifyContent:'center'}}><AppText>{result}</AppText></View>;
+            return <PhotoAdjustDialog form={photos} design={design} index={cover ? null : 0} initialMode={target==='viewer'?'view':'adjust'}
+              uri={uri} guide={cover ? guides.cover : guides.gallery[0]}
+              onApply={settings=>{
+                const local=settings.byDesign?.[design];
+                const crop=local||settings.common;
+                setResult([local?'디자인':'공통',Math.round(crop.zoom*100),crop.x,crop.y,crop.fit].join(' '));
+              }}
+              onClose={()=>setResult('구도 닫음')}/>;
+          }""")
+          p=Path('scripts/capture-mobile-android.py').read_text()
+          start=p.index("            wait_screen('login'")
+          end=p.index("            VERIFIED['status'] = 'passed'",start)
+          p=p[:start]+"            verify_buttons()\n"+p[end:]
+          p=p.replace("payload = (ROOT / 'public/assets/invitation-intro' / f'{poster_match.group(1)}.webp').read_bytes()","payload = (ROOT / 'public/images/home-wedding/portrait.webp').read_bytes()")
+          checks=r"""def restart():
+              adb('shell','am','force-stop',PACKAGE,check=False)
+              time.sleep(1)
+          
+          def press(tree, label):
+              nodes=[n for n in tree.iter('node') if label in (n.get('text','').strip(), n.get('content-desc','').strip()) and n.get('enabled')!='false']
+              assert nodes, label+' not available'
+              assert tap(next((n for n in nodes if n.get('clickable')=='true'), nodes[0]))
+              time.sleep(.8)
+          
+          def verify_buttons():
+              phys=int(re.search(r'Physical size:\s*(\d+)x',adb('shell','wm','size').stdout.decode()).group(1))
+              for width,step,action in [(390,'simple-cover','design'),(320,'hanji-cover','reset'),(320,'garden-viewer','view'),(320,'swiss-cover','large'),(390,'garden-cover','dark'),(768,'magazine-cover','wide')]:
+                  restart()
+                  adb('shell','wm','density',str(round(phys*160/width)))
+                  time.sleep(2)
+                  if action=='reset':
+                      wait_screen('settings-sm','settings',['설정','화면 설정'])
+                      wait_screen('editor-sm','design-check',['청첩장 편집','기본 정보'])
+                      restart()
+                      wait_screen('share-sm','design-check-modals?kind=preview',['청첩장 보내기', '미리보기','선택한 디자인, 기본형'])
+                      restart()
+                  if action=='large':
+                      wait_screen('settings-large','design-check-system?kind=large',['설정','큰 글자 크기 사용 중'])
+                      restart()
+                  if action=='dark':
+                      wait_screen('settings-dark','design-check-system?kind=dark',['설정','다크 모드 사용 중'])
+                      restart()
+                  name='photo-'+str(width)+'-'+action
+                  path='design-check-photos?step='+step
+                  def capture(suffix, labels, launch=False):
+                      return wait_screen(name+suffix,path,labels,launch=launch,timeout=60 if launch else 22)
+                  if action=='view':
+                      press(capture('-big',['크게 보기','사진 맞추기'],True),'사진 맞추기')
+                  capture('',['위치 미세 조정','확대','취소','공통 적용','100%'],action!='view')
+                  time.sleep(1)
+                  tree,xml=hierarchy()
+                  assert '사진 왼쪽으로 이동' not in xml and re.search(r'\d+:\d+',xml)
+                  screenshot(name)
+                  for label in ['확대','크기와 위치 초기화','취소','공통 적용']:
+                      audit_visible_action(name,tree,label)
+                  press(tree,'확대')
+                  tree=capture('-zoom',['110%','공통 적용'])
+                  if action in ('design','reset','large','dark','wide'):
+                      def positions(dump):
+                          return {n.get('content-desc'):n.get('bounds') for n in dump.iter('node') if n.get('content-desc') in ('확대','크기와 위치 초기화','공통 적용','대표 사진','이 디자인만')}
+                      before=positions(tree)
+                      assert '공통 적용' in before and '확대' in before
+                      press(tree,'위치 미세 조정')
+                      tree=capture('-fine',['사진 왼쪽으로 이동','사진 아래로 이동'])
+                      for label in ['사진 왼쪽으로 이동','사진 오른쪽으로 이동','사진 위로 이동','사진 아래로 이동','공통 적용']:
+                          audit_visible_action(name+'-fine',tree,label)
+                      after=positions(tree)
+                      assert before==after, (name,before,after)
+                      print('QA_STABLE PASS',name,after,flush=True)
+                      if action!='design':
+                          press(tree,'위치 미세 조정')
+                          tree=hierarchy()[0]
+                  if action=='design':
+                      press(tree,'사진 왼쪽으로 이동')
+                      press(hierarchy()[0],'위치 미세 조정')
+                      press(hierarchy()[0],'전체 보기')
+                      tree=capture('-full',['사진 전체가 보여요','100%'])
+                      assert not any(n.get('content-desc')=='확대' and n.get('enabled')=='true' for n in tree.iter('node'))
+                      press(tree,'채우기')
+                      tree=capture('-restore',['110%'])
+                      press(tree,'이 디자인만')
+                      tree=capture('-local',['이 디자인에 적용'])
+                      press(tree,'이 디자인에 적용')
+                      capture('-result',['디자인 110 55 50 cover'])
+                  elif action=='reset':
+                      press(tree,'크기와 위치 초기화')
+                      tree=capture('-reset',['100%'])
+                      press(tree,'공통 적용')
+                      capture('-result',['공통 100 50 50 cover'])
+                  elif action=='view':
+                      press(tree,'취소')
+                      capture('-result',['구도 닫음'])
+                  else:
+                      press(tree,'공통 적용')
+                      capture('-result',['공통 110 50 50 cover'])
+                  print('QA_BUTTONS PASS',name,step,flush=True)
+              restart()
+              adb('shell','wm','density','reset')
+          """
+          p=p.replace('def main():',checks+'\ndef main():')
+          Path('scripts/check-qa-buttons.py').write_text(p)
+          PY
+      - name: Check 320, 390 and 768dp controls on Android
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_7_pro
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: python3 scripts/check-qa-buttons.py
+      - name: Record only fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photo-panel-qa
+          path: |
+            artifacts/mobile-android/*.png
+            artifacts/mobile-android/captureverified.json
+          retention-days: 7
+          if-no-files-found: warn
