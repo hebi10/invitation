@@ -2,6 +2,7 @@
 """P1 wedding cover, gallery and desktop music visual QA on the fictional 2027 sample only."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -36,6 +37,55 @@ def capture(page, filename, full=False, selector=None):
         page.screenshot(path=str(output), full_page=full, animations="disabled", timeout=60000)
     payload = output.read_bytes()
     return {"name": filename, "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
+
+
+def check_draft_frames(browser):
+    # Feed the same isolated WebView bridge used by the app. All photos are local fixtures.
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page.add_init_script("""window.ReactNativeWebView = {postMessage(value) { window.draftStatus = value; }};""")
+    page.goto(f"{BASE}/mobile-draft-preview/", timeout=90000)
+    page.wait_for_function("window.draftStatus === 'mobile-preview:ready:1'")
+    for index, name in enumerate(["portrait", "walk", "bouquet", "steps", "archway", "closeup"]):
+        photo = (Path("public/images/home-wedding") / f"{name}.webp").read_bytes()
+        page.evaluate("""payload => document.dispatchEvent(new MessageEvent('message',
+            {data:JSON.stringify(payload)}))""", {"type": "photo", "index": index,
+                                                   "data": "data:image/webp;base64," + base64.b64encode(photo).decode()})
+
+    def frame(aspect):
+        return {"common": {"x": 25, "y": 65, "zoom": 1.25, "fit": "cover", "aspect": aspect}}
+
+    content = {
+        "groomName": "서준", "brideName": "하은", "venue": "예시 예식장", "date": "2027.04.17",
+        "couple": {"groom": {"name": "서준"}, "bride": {"name": "하은"}},
+        "weddingDateTime": {"year": 2027, "month": 3, "day": 17, "hour": 13, "minute": 30},
+        "cover": 0, "gallery": [1, 2, 3, 4, 5], "showCountdown": False,
+        "pageData": {"photoLayout": {"cover": frame("16:9"),
+                                     "gallery": [frame("9:16"), frame("1:1"), None, frame("3:4"), frame("4:3")]}},
+    }
+    for i, theme in enumerate(THEMES):
+        page.evaluate("""payload => document.dispatchEvent(new MessageEvent('message',
+            {data:JSON.stringify(payload)}))""", {"type": "draft" if i == 0 else "play",
+                                                   "design": theme, "content": content})
+        main = page.locator(f'main[data-design="{theme}"]')
+        main.wait_for()
+        main.locator('[data-wedding-section="gallery"]').scroll_into_view_if_needed()
+        photos = main.locator(':is(.swiper-slide, [data-photo-position]) button[aria-label*="크게 보기"]')
+        photos.first.wait_for()
+        # offsetWidth/Height exclude the postcard theme's decorative rotation.
+        ratio = "(element) => element.offsetWidth / element.offsetHeight"
+        cover = main.locator("[data-wedding-cover-frame]").evaluate(ratio)
+        first, second = [photos.nth(n).evaluate(ratio) for n in (0, 1)]
+        assert abs(cover - 16/9) < .025 and abs(first - 9/16) < .025 and abs(second - 1) < .025, (
+            theme, cover, first, second)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), theme
+        if theme == "postcard":
+            closing_ratio = page.locator('[data-wedding-closing] img').evaluate(ratio)
+            assert abs(closing_ratio - 4/3) < .025, closing_ratio
+        data.setdefault("draft_frames", []).append({
+            "theme": theme, "cover": cover, "gallery": [first, second],
+            "capture": capture(page, f"{theme}-draft-frames.png", selector='[data-wedding-section="gallery"]'),
+        })
+    page.close()
 
 
 with sync_playwright() as playwright:
@@ -133,6 +183,7 @@ with sync_playwright() as playwright:
                 finally:
                     data["cases"].append(row)
                     context.close()
+        check_draft_frames(browser)
     finally:
         browser.close()
 

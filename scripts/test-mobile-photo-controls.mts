@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  framePhoto, movePhoto, updatePhotoSettings, gridTarget,
+  framePhoto, movePhoto, updatePhotoSettings, gridTarget, photoWithFit,
 } from '../apps/mobile/src/features/manage/photoControls';
-import { fitPhotoWidth, getPhotoGuides } from '../apps/mobile/src/features/manage/photoGuides';
+import { fitPhotoWidth, getPhotoGuides, resolvePhotoGuide } from '../apps/mobile/src/features/manage/photoGuides';
+import { PHOTO_ASPECTS, resolvePhotoCrop, withPhotoAspect } from '../src/contracts/weddingPhoto.ts';
 
 const square = { width: 800, height: 800 };
 const frame = { width: 250, height: 400 };
@@ -22,6 +23,11 @@ assert.equal(right.x, 0);
 assert.equal(right.y, 50);
 const pinch = movePhoto(square, frame, centered, { ...start, distance: 20 }, { ...start, distance: 40 });
 assert.deepEqual(pinch, { ...centered, zoom: 2 });
+const original = { ...centered, aspect: 'original', originalRatio: 1.6 } as const;
+const reframed = movePhoto(square, frame, original, { ...start, distance: 20 }, { ...start, distance: 40 });
+assert.deepEqual(reframed, { ...original, zoom: 2 }, 'Pinching must keep the original image ratio');
+assert.deepEqual(photoWithFit(reframed, 'contain'), { ...original, fit: 'contain' });
+assert.deepEqual(photoWithFit(reframed, 'cover'), reframed, 'Filling again restores the previous zoom');
 const maxZoom = movePhoto(square, frame, centered, { ...start, distance: 20 }, { ...start, distance: 400 });
 assert.equal(maxZoom.zoom, 3);
 assert.deepEqual(movePhoto(square, frame, full, start, { ...start, x: 300 }), full);
@@ -56,13 +62,41 @@ assert.ok(dialog.indexOf('공통 적용') > dialog.indexOf('</ScrollView>'),
 assert.match(dialog, /disabled=\{!ready\}/, 'Wait until the original image dimensions are available');
 assert.match(photoFrame, /interactive && <FramingGrid/, 'Only draw guides while cropping');
 assert.match(step, /guide=\{guides\?\.gallery\[index\]\}/);
+assert.match(dialog, /PHOTO_ASPECTS/);
+assert.match(dialog, /onReady=\{setOriginalRatio\}/);
+assert.match(dialog, /resolvePhotoGuide\(designGuide, crop\)/);
+assert.match(dialog, /사진 비율/);
+assert.match(photoFrame, /getPhotoAspectRatio\(crop\)/);
+assert.match(step, /resolvePhotoGuide\(guides\.cover, coverCrop\)/);
 
 const photos = (count: number) => ({
   galleryImages: Array.from({ length: count }, (_, i) => 'image-' + i),
   galleryImageThumbnailUrls: [] as string[], coverImageUrl: 'cover',
 });
 const covers = { simple: 4 / 5, hanji: 3 / 2, swiss: 4 / 3, magazine: 5 / 8, garden: .81, postcard: 1.02 };
+const customRatios = { original: 1.6, '1:1': 1, '3:4': .75, '4:5': .8, '9:16': 9 / 16, '4:3': 4 / 3, '16:9': 16 / 9 };
+assert.deepEqual(PHOTO_ASPECTS, Object.keys(customRatios));
 for (const design of Object.keys(covers) as (keyof typeof covers)[]) {
+  const guides = getPhotoGuides(design, photos(8), 390);
+  for (const base of [guides.cover, guides.gallery[0], guides.gallery[7]]) {
+    for (const aspect of PHOTO_ASPECTS) {
+      const crop = withPhotoAspect(pinch, aspect, 1.6);
+      const preview = resolvePhotoGuide(base, crop);
+      assert.equal(preview.ratio, customRatios[aspect]);
+      assert.ok(preview.label.includes(aspect === 'original' ? '원본' : aspect));
+      assert.equal(preview.arch, false);
+      assert.equal(crop.zoom, pinch.zoom);
+      const settings = updatePhotoSettings({ common: centered }, design, false, crop);
+      assert.deepEqual(resolvePhotoGuide(base, resolvePhotoCrop(settings, design)), preview);
+      const shared = updatePhotoSettings(settings, design, true, photoWithFit(crop, 'contain'));
+      assert.deepEqual(resolvePhotoGuide(base, resolvePhotoCrop(shared, design)), preview);
+      assert.equal(shared.common?.fit, 'contain');
+      assert.equal(shared.byDesign, undefined);
+      assert.deepEqual(resolvePhotoGuide(base, withPhotoAspect(crop, undefined)), base);
+      const w = fitPhotoWidth({ width: 280, height: 145 }, preview.ratio);
+      assert.ok(w > 0 && w <= 280 && w / preview.ratio <= 145.01);
+    }
+  }
   for (const width of [320, 390, 430, 768]) {
     const { cover, gallery } = getPhotoGuides(design, photos(18), width);
     assert.equal(cover.ratio, covers[design]);

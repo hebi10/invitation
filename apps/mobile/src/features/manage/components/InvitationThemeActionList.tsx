@@ -78,6 +78,7 @@ export function InvitationThemeActionList({
             ) : !selectOnly && cover && isPhotoDesign(theme) ? (
               <View pointerEvents="none" style={[styles.thumbnail, compactLayout ? styles.thumbnailCompact : null]}>
                 <PhotoFrame
+                  thumbnail
                   uri={cover.uri}
                   alt=""
                   design={theme}

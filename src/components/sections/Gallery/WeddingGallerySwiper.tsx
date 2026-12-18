@@ -14,6 +14,7 @@ interface Props {
   images: string[];
   previewImages?: string[];
   photoStyles?: (React.CSSProperties | undefined)[];
+  photoRatios?: (number | undefined)[];
   variant: WeddingGalleryVariant;
   showThumbnails?: boolean;
   reducedMotion: boolean;
@@ -21,7 +22,7 @@ interface Props {
   onOpen: (index: number, trigger: HTMLButtonElement) => void;
 }
 
-export default function WeddingGallerySwiper({ images, previewImages, photoStyles, variant, showThumbnails = false, reducedMotion, altPrefix, onOpen }: Props) {
+export default function WeddingGallerySwiper({ images, previewImages, photoStyles, photoRatios, variant, showThumbnails = false, reducedMotion, altPrefix, onOpen }: Props) {
   const swiperRef = useRef<SwiperInstance | null>(null);
   const [index, setIndex] = useState(0);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
@@ -55,6 +56,7 @@ export default function WeddingGallerySwiper({ images, previewImages, photoStyle
       modules={[A11y]}
       speed={reducedMotion ? 0 : 600}
       slidesPerView={1}
+      autoHeight={photoRatios?.some(Boolean)}
       grabCursor={count > 1}
       allowTouchMove={count > 1}
       watchOverflow
@@ -71,6 +73,8 @@ export default function WeddingGallerySwiper({ images, previewImages, photoStyle
           {({ isActive }) => <button
             type="button"
             className={styles.photoButton}
+            data-custom-frame={photoRatios?.[imageIndex] ? true : undefined}
+            style={{ aspectRatio: photoRatios?.[imageIndex] }}
             tabIndex={isActive ? 0 : -1}
             aria-hidden={!isActive}
             aria-label={`${altPrefix} ${imageIndex + 1}번째 사진 크게 보기`}
@@ -123,6 +127,8 @@ export default function WeddingGallerySwiper({ images, previewImages, photoStyle
         const preview = previewImages?.[imageIndex] || image;
         const src = failedImages.has(preview) ? image : preview;
         return <button key={showThumbnails ? imageIndex : slot} type="button" className={styles.companion}
+          data-custom-frame={photoRatios?.[imageIndex] ? true : undefined}
+          style={photoRatios?.[imageIndex] ? { aspectRatio: photoRatios[imageIndex], alignSelf: 'center' } : undefined}
           aria-label={`${altPrefix} ${imageIndex + 1}번째 사진 선택`}
           aria-current={showThumbnails && imageIndex === activeIndex ? 'true' : undefined}
           onClick={() => {

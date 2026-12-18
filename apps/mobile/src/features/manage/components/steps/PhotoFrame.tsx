@@ -7,7 +7,7 @@ import {
 
 import { ProtectedEditorImage } from '../../../../components/ProtectedEditorImage';
 import { isStableNativeMediaReference } from '../../../../lib/nativeEditorMedia';
-import { PHOTO_RATIOS, type PhotoCrop, type PhotoDesign } from '../../../../lib/weddingPhoto';
+import { getPhotoAspectRatio, PHOTO_RATIOS, type PhotoCrop, type PhotoDesign } from '../../../../lib/weddingPhoto';
 import { getWeddingSchedulePreview } from '../../editorWeddingDateTime';
 import { framePhoto, movePhoto, type PhotoSize, type PhotoTouch } from '../../photoControls';
 import type { PhotoGuide } from '../../photoGuides';
@@ -41,10 +41,11 @@ export type PhotoFrameProps = {
   alt: string;
   design: PhotoDesign;
   crop: PhotoCrop;
+  thumbnail?: boolean;
   guide?: PhotoGuide;
   cover?: { form: ManageFormState; textPosition?: CoverTextPosition };
   onChange?: (crop: PhotoCrop) => void;
-  onReady?: () => void;
+  onReady?: (originalRatio: number) => void;
 };
 
 function FramingGrid({ arch }: { arch?: 'top' | 'bottom' }) {
@@ -111,14 +112,16 @@ function CoverGuide({ width, design, position, form }: {
   );
 }
 
-export function PhotoFrame({ uri, alt, design, crop, guide, cover, onChange, onReady }: PhotoFrameProps) {
+export function PhotoFrame({ uri, alt, design, crop, guide, cover, thumbnail, onChange, onReady }: PhotoFrameProps) {
   const [frame, setFrame] = useState<PhotoSize>({ width: 0, height: 0 });
   const [loaded, setLoaded] = useState<(PhotoSize & { uri: string }) | null>(null);
   const start = useRef<{ point: PhotoTouch; crop: PhotoCrop } | null>(null);
   const source = loaded?.uri === uri ? loaded : null;
+  const customRatio = getPhotoAspectRatio(crop);
   const position = !cover?.textPosition || cover.textPosition === 'theme'
     ? design === 'magazine' ? 'bottom' : 'below' : cover.textPosition;
-  const arch = cover && design === 'garden' ? position === 'top' ? 'bottom' : 'top' : undefined;
+  const arch = !customRatio && cover && design === 'garden' ? position === 'top' ? 'bottom' : 'top' : undefined;
+  const galleryArch = !customRatio && !cover && guide?.arch;
   const radius = cover ? frame.width / 2 : frame.height * .44;
   const rect = source && frame.width ? framePhoto(source, frame, crop, arch) : undefined;
   const interactive = !!(onChange && source && crop.fit === 'cover');
@@ -138,8 +141,9 @@ export function PhotoFrame({ uri, alt, design, crop, guide, cover, onChange, onR
   return (
     <View style={[
       styles.frame,
-      { aspectRatio: guide?.ratio ?? PHOTO_RATIOS[design], backgroundColor: design === 'magazine' ? '#111' : '#fcfbf7' },
-      (arch === 'top' || (!cover && guide?.arch)) && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
+      { aspectRatio: customRatio ?? guide?.ratio ?? PHOTO_RATIOS[design], backgroundColor: design === 'magazine' ? '#111' : '#fcfbf7' },
+      thumbnail && customRatio !== undefined && { maxWidth: 192 * customRatio, alignSelf: 'center' },
+      (arch === 'top' || galleryArch) && { borderTopLeftRadius: radius, borderTopRightRadius: radius },
       arch === 'bottom' && { borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
     ]} onLayout={({ nativeEvent: { layout } }) => setFrame({ width: layout.width, height: layout.height })}>
       <PreviewImage uri={uri} alt={alt} fit={crop.fit}
@@ -148,12 +152,12 @@ export function PhotoFrame({ uri, alt, design, crop, guide, cover, onChange, onR
           if (!(width > 0 && height > 0)) return;
           setLoaded(current => current?.uri === uri && current.width === width && current.height === height
             ? current : { uri, width, height });
-          onReady?.();
+          onReady?.(width / height);
         }} />
-      {source && cover && frame.width > 0 && (
+      {source && cover && !customRatio && frame.width > 0 && (
         <CoverGuide width={frame.width} design={design} position={position} form={cover.form} />
       )}
-      {interactive && <FramingGrid arch={arch ?? (guide?.arch ? 'top' : undefined)} />}
+      {interactive && <FramingGrid arch={arch ?? (galleryArch ? 'top' : undefined)} />}
       {interactive && (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-only"
           onStartShouldSetResponder={() => true}

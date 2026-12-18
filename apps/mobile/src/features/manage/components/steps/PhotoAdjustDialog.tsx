@@ -10,9 +10,11 @@ import { Disclosure } from '../../../../components/Disclosure';
 import { APP_BUTTON_RADIUS, APP_CONTROL_MIN_HEIGHT, APP_SPACING } from '../../../../constants/uiTokens';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
 import { getInvitationThemeLabel } from '../../../../lib/invitationThemes';
-import { CENTER_CROP, resolvePhotoCrop, type PhotoCrop, type PhotoDesign, type PhotoSettings } from '../../../../lib/weddingPhoto';
-import { updatePhotoSettings } from '../../photoControls';
-import { fitPhotoWidth, type PhotoGuide } from '../../photoGuides';
+import {
+  CENTER_CROP, PHOTO_ASPECTS, resolvePhotoCrop, withPhotoAspect, type PhotoCrop, type PhotoDesign, type PhotoSettings,
+} from '../../../../lib/weddingPhoto';
+import { photoWithFit, updatePhotoSettings } from '../../photoControls';
+import { fitPhotoWidth, resolvePhotoGuide, type PhotoGuide } from '../../photoGuides';
 import type { ManageFormState } from '../../shared';
 import { PhotoFrame, PreviewImage, type CoverTextPosition } from './PhotoFrame';
 
@@ -37,17 +39,21 @@ const DIRECTIONS = [
 ] as const;
 
 export function PhotoAdjustDialog({
-  form, design, guide, index, uri, initialMode, coverTextPosition, coverFallback, onApply, onClose,
+  form, design, guide: designGuide, index, uri, initialMode, coverTextPosition, coverFallback, onApply, onClose,
 }: PhotoAdjustProps) {
   const { palette, fontScale } = useVisualPreferences();
   const { width, height, fontScale: deviceScale } = useWindowDimensions();
   const cover = index === null;
   const settings = cover ? form.photoLayout?.cover : form.photoLayout?.gallery?.[index];
   const [adjusting, setAdjusting] = useState(initialMode === 'adjust');
-  const [ready, setReady] = useState(false);
+  const [originalRatio, setOriginalRatio] = useState<number>();
+  const ready = originalRatio !== undefined;
   const [common, setCommon] = useState(!settings?.byDesign?.[design]);
-  const [crop, setCrop] = useState(() => resolvePhotoCrop(settings, design, cover ? coverFallback : undefined));
-  const [fill, setFill] = useState(crop.fit === 'cover' ? crop : CENTER_CROP);
+  const [adjustment, setAdjustment] = useState(() => resolvePhotoCrop(settings, design, cover ? coverFallback : undefined));
+  const [fit, setFit] = useState(adjustment.fit);
+  const crop = photoWithFit(adjustment, fit);
+  const guide = resolvePhotoGuide(designGuide, crop);
+  const originalAllowed = !!withPhotoAspect(crop, 'original', originalRatio).aspect;
   const title = cover ? '대표 사진' : `갤러리 사진 ${index + 1}`;
   const full = crop.fit === 'contain';
   const [available, setAvailable] = useState({ width: 0, height: 0 });
@@ -56,11 +62,12 @@ export function PhotoAdjustDialog({
   const sideBySide = adjusting && (width >= 740 || (width > height && width >= 540));
   const panelWidth = sideBySide ? Math.min(480, width * .52) : Math.min(width, 560);
   const compact = panelWidth < 370;
+  const largeText = panelWidth - (compact ? 24 : 40) < 220 * fontScale * deviceScale;
   const spacing = compact ? APP_SPACING.xs : APP_SPACING.sm;
   // Keep both zoom targets full size. At large font scales the stepper gets its own row.
   const controlWidth = APP_CONTROL_MIN_HEIGHT * 2 + Math.ceil(46 * fontScale * deviceScale);
   const zoom = (change: number) => {
-    setCrop(value => ({ ...value, zoom: Math.max(1, Math.min(3, value.zoom + change)) }));
+    setAdjustment(value => ({ ...value, zoom: Math.max(1, Math.min(3, value.zoom + change)) }));
   };
 
   return (
@@ -72,7 +79,11 @@ export function PhotoAdjustDialog({
               <AppText accessibilityRole="header" variant="cardTitle" style={styles.center} color="#ffffff">
                 {title} · {adjusting ? getInvitationThemeLabel(design) : '크게 보기'}
               </AppText>
-              {adjusting && <AppText variant="caption" color="#c7c7cc" style={styles.center}>{guide.label}</AppText>}
+              {adjusting && (
+                <AppText variant="caption" accessibilityLiveRegion="polite" color="#c7c7cc" style={styles.center}>
+                  {guide.label}
+                </AppText>
+              )}
             </View>
             {adjusting ? (
               <View style={[styles.preview, sideBySide && styles.sidePreview]} onLayout={({ nativeEvent: { layout } }) => {
@@ -82,7 +93,7 @@ export function PhotoAdjustDialog({
                   <View style={{ width: frameWidth }}>
                     <PhotoFrame uri={uri} alt={title} design={design} crop={crop} guide={guide}
                       cover={cover ? { form, textPosition: coverTextPosition } : undefined}
-                      onChange={setCrop} onReady={() => setReady(true)} />
+                      onChange={setAdjustment} onReady={setOriginalRatio} />
                   </View>
                 )}
               </View>
@@ -101,24 +112,51 @@ export function PhotoAdjustDialog({
               {adjusting && (
                 <ScrollView style={styles.scroll} contentContainerStyle={{ gap: spacing, paddingVertical: compact ? 4 : 8 }}>
                   <View style={[styles.row, { gap: spacing }]}>
-                    <AppText variant="caption" style={styles.hint} color={palette.textMuted}>
-                      {full ? '사진 전체가 보여요. 조절하려면 채우기를 누르세요.'
-                        : compact ? '사진을 끌어 옮기고\n두 손가락으로 크기를 조절하세요.'
-                          : '사진을 끌어 옮기고 두 손가락으로 크기를 조절하세요.'}
-                    </AppText>
+                    <AppText style={styles.scopeLabel}>사진 비율</AppText>
                     <Pressable accessibilityRole="button" accessibilityLabel="크기와 위치 초기화"
                       style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
-                      onPress={() => { setCrop(CENTER_CROP); setFill(CENTER_CROP); }}>
+                      onPress={() => {
+                        setAdjustment(value => ({ ...value, ...CENTER_CROP }));
+                        setFit('cover');
+                      }}>
                       <Ionicons name="refresh" size={18} color={palette.textMuted} />
-                      <AppText color={palette.textMuted} style={styles.resetLabel}>초기화</AppText>
+                      <AppText color={palette.textMuted} style={styles.resetLabel}>구도 초기화</AppText>
                     </Pressable>
                   </View>
+                  <View accessibilityRole="radiogroup" accessibilityLabel="사진 비율"
+                    style={[styles.aspects, { backgroundColor: palette.buttonSecondary }]}>
+                    {[undefined, ...PHOTO_ASPECTS].map(aspect => {
+                      const label = aspect === 'original' ? '원본' : aspect ?? '기본';
+                      const checked = crop.aspect === aspect;
+                      const disabled = aspect === 'original' && !originalAllowed;
+                      return (
+                        <Pressable key={label} accessibilityRole="radio"
+                          accessibilityLabel={aspect ? label : '디자인 기본 비율'}
+                          accessibilityState={{ checked, disabled }} disabled={disabled}
+                          style={({ pressed }) => [
+                            styles.aspect, { width: largeText ? '50%' : '25%' }, (pressed || disabled) && styles.pressed,
+                          ]}
+                          onPress={() => setAdjustment(value => withPhotoAspect(value, aspect, originalRatio))}>
+                          <View style={[styles.aspectLabel, checked && { backgroundColor: palette.buttonSelected }]}>
+                            <AppText style={checked ? styles.scopeLabel : undefined}
+                              color={checked ? palette.text : palette.textMuted}>{label}</AppText>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {ready && !originalAllowed && (
+                    <AppText variant="caption" color={palette.textMuted}>이 사진은 가로나 세로가 너무 길어 원본 비율을 쓸 수 없어요.</AppText>
+                  )}
+                  <AppText variant="caption" color={palette.textMuted}>
+                    {full ? '위치와 크기를 조절하려면 채우기를 누르세요.'
+                      : '사진을 끌어 옮기고 두 손가락으로 크기를 조절하세요.'}
+                  </AppText>
                   <View style={[styles.row, { gap: spacing }]}>
                     <ChoiceGroup style={{ flexGrow: 1, flexBasis: controlWidth, maxWidth: '100%' }}>
-                      <ChoiceChip label="채우기" showCheck={false} selected={!full} onPress={() => { if (full) setCrop(fill); }} />
+                      <ChoiceChip label="채우기" showCheck={false} selected={!full} onPress={() => setFit('cover')} />
                       <ChoiceChip label="전체 보기" showCheck={false} selected={full} onPress={() => {
-                        if (!full) setFill(crop);
-                        setCrop({ ...CENTER_CROP, fit: 'contain' });
+                        setFit('contain');
                         setExpanded(false);
                       }} />
                     </ChoiceGroup>
@@ -135,7 +173,7 @@ export function PhotoAdjustDialog({
                       {DIRECTIONS.map(([name, label, axis, amount]) => (
                         <Pressable key={name} accessibilityRole="button" accessibilityLabel={`사진 ${label} 이동`}
                           style={({ pressed }) => [styles.arrow, { backgroundColor: palette.buttonSelected }, pressed && styles.pressed]}
-                          onPress={() => setCrop(value => ({
+                          onPress={() => setAdjustment(value => ({
                             ...value, [axis]: Math.min(100, Math.max(0, value[axis] + amount)),
                           }))}>
                           <Ionicons name={name} size={20} color={palette.text} />
@@ -202,13 +240,17 @@ const styles = StyleSheet.create({
   preview: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   viewer: { flex: 1, width: '100%' },
   sheet: { borderTopLeftRadius: 18 },
-  bottomPanel: { borderTopRightRadius: 18, maxHeight: '64%' },
+  bottomPanel: { borderTopRightRadius: 18, maxHeight: '60%' },
   sidePanel: { borderBottomLeftRadius: 18, width: '52%', maxWidth: 480, justifyContent: 'center' },
   panel: { width: '100%', maxWidth: 560, alignSelf: 'center', flexShrink: 1 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: 8, marginBottom: 6 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
-  hint: { flex: 1 },
+  aspects: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: APP_BUTTON_RADIUS, padding: 2 },
+  aspect: { minHeight: APP_CONTROL_MIN_HEIGHT, padding: 2 },
+  aspectLabel: {
+    flexGrow: 1, borderRadius: APP_BUTTON_RADIUS - 2, alignItems: 'center', justifyContent: 'center', paddingVertical: 4,
+  },
   reset: { minHeight: APP_CONTROL_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 4 },
   resetLabel: { fontWeight: '600' },
   zoomGroup: { flexDirection: 'row', flexGrow: 1, maxWidth: '100%', alignItems: 'center', borderRadius: APP_BUTTON_RADIUS },

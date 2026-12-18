@@ -83,7 +83,7 @@ export default function BackgroundMusic({
   const controlRef = useRef<HTMLButtonElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
   const hasAutoPlayedRef = useRef(false);
-  const isPlaybackTransitionRef = useRef(false);
+  const playRequestRef = useRef(0);
   const previousMusicUrlRef = useRef('');
   const normalizedMusicUrl = customMusicUrl?.trim() ?? '';
   const normalizedInitialControlHintText = initialControlHintText?.trim() ?? '';
@@ -97,43 +97,36 @@ export default function BackgroundMusic({
       : 'paused';
 
   const pauseAudio = useCallback(() => {
+    // A pending play() may reject after a pause or a change of source.
+    playRequestRef.current += 1;
     const audio = audioRef.current;
-    if (!audio) {
-      return;
-    }
-
-    audio.pause();
+    audio?.pause();
     setIsPlaying(false);
   }, []);
 
-  const playAudio = useCallback(async () => {
+  const playAudio = useCallback(async (manual = false) => {
     const audio = audioRef.current;
-    if (!audio || !normalizedMusicUrl) {
-      return false;
-    }
+    if (!audio || !normalizedMusicUrl || (!manual && hasAutoPlayedRef.current)) return;
 
-    if (isPlaybackTransitionRef.current) {
-      return false;
-    }
-
-    isPlaybackTransitionRef.current = true;
+    const request = ++playRequestRef.current;
+    hasAutoPlayedRef.current = true;
     setPlaybackError('');
 
     try {
       await audio.play();
-      setIsPlaying(!audio.paused);
-      return !audio.paused;
+      if (request === playRequestRef.current) setIsPlaying(!audio.paused);
     } catch (error) {
-      console.error('재생 오류:', error);
+      if (request !== playRequestRef.current) return;
       setIsPlaying(false);
-      setPlaybackError(error instanceof Error && error.name === 'NotAllowedError'
-        ? '음악을 켜려면 아래 버튼을 눌러 주세요.'
-        : '음악을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.');
-      return false;
-    } finally {
-      isPlaybackTransitionRef.current = false;
+      if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'NotAllowedError') {
+        // The browser needs a guest gesture. Keep the normal play control available.
+        hasAutoPlayedRef.current = false;
+        return;
+      }
+      if (!alignToInvitation && !manual) hasAutoPlayedRef.current = false;
+      setPlaybackError('음악을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.');
     }
-  }, [normalizedMusicUrl]);
+  }, [alignToInvitation, normalizedMusicUrl]);
 
   useEffect(() => {
     setIsErrorDismissed(false);
@@ -152,28 +145,17 @@ export default function BackgroundMusic({
   }, [volume, normalizedMusicUrl]);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) {
-      return;
-    }
-
-    if (!normalizedMusicUrl) {
-      previousMusicUrlRef.current = '';
+    if (previousMusicUrlRef.current !== normalizedMusicUrl) {
+      previousMusicUrlRef.current = normalizedMusicUrl;
       hasAutoPlayedRef.current = false;
+      setPlaybackError('');
       pauseAudio();
-      return;
+      audioRef.current?.load();
     }
-
-    if (previousMusicUrlRef.current === normalizedMusicUrl) {
-      return;
+    if (alignToInvitation && autoPlay && normalizedMusicUrl) {
+      void playAudio();
     }
-
-    previousMusicUrlRef.current = normalizedMusicUrl;
-    hasAutoPlayedRef.current = false;
-    setPlaybackError('');
-    pauseAudio();
-    audio.load();
-  }, [normalizedMusicUrl, pauseAudio]);
+  }, [alignToInvitation, autoPlay, normalizedMusicUrl, pauseAudio, playAudio]);
 
   useEffect(() => {
     if (!normalizedInitialControlHintText || !normalizedMusicUrl) {
@@ -204,7 +186,7 @@ export default function BackgroundMusic({
       return;
     }
 
-    const handleFirstInteraction = async (event: Event) => {
+    const handleFirstInteraction = (event: Event) => {
       // Music controls and notice dismissal handle their own gestures.
       if (event.target && (
         playerRef.current?.contains(event.target as Node)
@@ -212,35 +194,24 @@ export default function BackgroundMusic({
       )) {
         return;
       }
-      if (hasAutoPlayedRef.current) {
-        return;
-      }
-
-      hasAutoPlayedRef.current = true;
-
-      const played = await playAudio();
-      if (!played) {
-        hasAutoPlayedRef.current = false;
-      }
+      void playAudio();
     };
 
-    const events: Array<keyof DocumentEventMap> = [
-      'click',
-      'touchstart',
-      'scroll',
-      'keydown',
-    ];
+    // Capture the intro's skip gesture before it dismisses the overlay.
+    const events: Array<keyof DocumentEventMap> = alignToInvitation
+      ? ['click', 'touchend', 'keydown']
+      : ['click', 'touchstart', 'scroll', 'keydown'];
 
     events.forEach((eventName) => {
-      document.addEventListener(eventName, handleFirstInteraction);
+      document.addEventListener(eventName, handleFirstInteraction, true);
     });
 
     return () => {
       events.forEach((eventName) => {
-        document.removeEventListener(eventName, handleFirstInteraction);
+        document.removeEventListener(eventName, handleFirstInteraction, true);
       });
     };
-  }, [autoPlay, normalizedMusicUrl, playAudio]);
+  }, [alignToInvitation, autoPlay, normalizedMusicUrl, playAudio]);
 
   const togglePlay = async () => {
     setIsErrorDismissed(false);
@@ -252,16 +223,15 @@ export default function BackgroundMusic({
     // A manual choice takes precedence over subsequent page interactions.
     hasAutoPlayedRef.current = true;
 
-    if (audioRef.current && !audioRef.current.paused) {
+    const audio = audioRef.current;
+    if (audio?.error) {
+      audio.load();
+    } else if (audio && !audio.paused) {
       pauseAudio();
       return;
     }
 
-    if (audioRef.current?.error) audioRef.current.load();
-    const played = await playAudio();
-    if (played) {
-      hasAutoPlayedRef.current = true;
-    }
+    await playAudio(true);
   };
 
   if (!normalizedMusicUrl && !loadError) {
@@ -278,6 +248,8 @@ export default function BackgroundMusic({
         onPause={() => setIsPlaying(false)}
         onPlay={() => { setIsPlaying(true); setPlaybackError(''); }}
         onError={() => {
+          playRequestRef.current += 1;
+          if (alignToInvitation) hasAutoPlayedRef.current = true;
           setIsPlaying(false);
           setPlaybackError('음악을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.');
         }}

@@ -1,10 +1,15 @@
-import type { PhotoCrop, PhotoDesign, PhotoSettings } from '../../lib/weddingPhoto';
+import { CENTER_CROP, type PhotoCrop, type PhotoDesign, type PhotoSettings } from '../../lib/weddingPhoto';
 
 export type PhotoSize = { width: number; height: number };
 export type PhotoTouch = { x: number; y: number; distance: number };
 
 function clamp(value: number, max: number) {
   return Math.max(0, Math.min(value, max));
+}
+
+// Keep the editable fill position intact while previewing the whole photo.
+export function photoWithFit(crop: PhotoCrop, fit: PhotoCrop['fit']): PhotoCrop {
+  return fit === 'contain' ? { ...crop, ...CENTER_CROP, fit } : { ...crop, fit };
 }
 
 // Match the guest renderer's object-position and scale around that same point.
@@ -48,7 +53,7 @@ export function movePhoto(
   const xOverflow = old.width * ratio - frame.width;
   const yOverflow = old.height * ratio - frame.height;
   return {
-    fit: 'cover', zoom,
+    ...crop, zoom,
     x: xOverflow < .1 ? crop.x : clamp(((from.x - old.left) * ratio - to.x) * 100 / xOverflow, 100),
     y: yOverflow < .1 ? crop.y : clamp(((from.y - old.top) * ratio - to.y) * 100 / yOverflow, 100),
   };

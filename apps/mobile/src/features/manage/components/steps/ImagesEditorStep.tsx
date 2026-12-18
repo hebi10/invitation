@@ -6,7 +6,7 @@ import { ActionButton } from '../../../../components/ActionButton';
 import { Disclosure } from '../../../../components/Disclosure';
 import { AppText } from '../../../../components/AppText';
 import { SectionCard } from '../../../../components/SectionCard';
-import { APP_SPACING } from '../../../../constants/uiTokens';
+import { APP_CONTROL_MIN_HEIGHT, APP_SPACING } from '../../../../constants/uiTokens';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
 import { getInvitationThemeLabel } from '../../../../lib/invitationThemes';
 import { isWeddingIntroDesign, resolveWeddingOpening, WEDDING_INTRO_DESIGNS } from '../../../../lib/weddingIntro';
@@ -17,7 +17,7 @@ import {
   isTemporaryImagePreviewUrl, type EditableImageAssetKind, type ManageFormState, type ManageGalleryPreviewItem,
 } from '../../shared';
 import { manageStyles } from '../../manageStyles';
-import { fitPhotoWidth, getPhotoGuides, type PhotoGuide } from '../../photoGuides';
+import { fitPhotoWidth, getPhotoGuides, resolvePhotoGuide, type PhotoGuide } from '../../photoGuides';
 import { InvitationThemeActionList } from '../InvitationThemeActionList';
 import { GalleryOrderDialog } from './GalleryOrderDialog';
 import { PhotoAdjustDialog } from './PhotoAdjustDialog';
@@ -77,8 +77,8 @@ function PhotoPress({ label, disabled, onOpen, children }: {
 }) {
   // Native Pressable cancels the pending long press on drag or scroll takeover.
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} 크게 보기`}
-      accessibilityHint="길게 누르면 사진의 위치와 크기를 조절합니다."
+    <Pressable style={styles.photoPress} accessibilityRole="button" accessibilityLabel={`${label} 크게 보기`}
+      accessibilityHint="길게 누르면 사진의 비율과 구도를 조절합니다."
       disabled={disabled} delayLongPress={500} onLongPress={() => onOpen('adjust')}
       onPress={() => onOpen('view')}>
       {children}
@@ -86,10 +86,10 @@ function PhotoPress({ label, disabled, onOpen, children }: {
   );
 }
 
-function CoverNote({ form, design, textPosition }: {
-  form: ManageFormState; design: PhotoDesign; textPosition?: CoverTextPosition;
+function CoverNote({ form, design, textPosition, customRatio }: {
+  form: ManageFormState; design: PhotoDesign; textPosition?: CoverTextPosition; customRatio: boolean;
 }) {
-  const position = !textPosition || textPosition === 'theme'
+  const position = customRatio ? 'below' : !textPosition || textPosition === 'theme'
     ? design === 'magazine' ? 'bottom' : 'below' : textPosition;
   const opening = form.weddingIntro?.enabled
     ? resolveWeddingOpening(design, form.weddingIntro.byDesign[design]) : null;
@@ -108,7 +108,7 @@ function CoverNote({ form, design, textPosition }: {
       {position !== 'below' && (
         <AppText variant="muted">사진 {position === 'top' ? '위' : '아래'}에 글자가 겹쳐요. 얼굴이 가려지지 않는지 확인하세요.</AppText>
       )}
-      {design === 'postcard' && <AppText variant="muted">오른쪽 위와 왼쪽 아래에 소인이 찍혀요.</AppText>}
+      {!customRatio && design === 'postcard' && <AppText variant="muted">오른쪽 위와 왼쪽 아래에 소인이 찍혀요.</AppText>}
       {usesPhoto && (
         <AppText variant="muted">
           첫 화면의 ‘{opening.label}’에도 이 사진을 써요. 보이는 영역은 편집본 미리보기에서 확인하세요.
@@ -216,17 +216,19 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
   onRemoveGalleryImage,
 }: GalleryPreviewCardProps) {
   const { palette } = useVisualPreferences();
+  const crop = design && resolvePhotoCrop(settings, design);
+  const previewGuide = guide && crop && resolvePhotoGuide(guide, crop);
 
   return (
     <View style={[manageStyles.galleryCard, {
       backgroundColor: palette.surface,
       borderColor: palette.cardBorder,
     }]}>
-      {onOpen && design && guide ? (
+      {onOpen && design && previewGuide && crop ? (
         <View style={styles.thumb}>
           <PhotoPress label={`갤러리 사진 ${index + 1}`} disabled={disabled} onOpen={mode => onOpen(index, mode)}>
-            <PhotoFrame uri={image.previewUrl} alt={`사진 ${index + 1}`} design={design}
-              guide={guide} crop={resolvePhotoCrop(settings, design)} />
+            <PhotoFrame thumbnail uri={image.previewUrl} alt={`사진 ${index + 1}`} design={design}
+              guide={previewGuide} crop={crop} />
           </PhotoPress>
         </View>
       ) : <View style={[
@@ -244,7 +246,7 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
       <View style={manageStyles.galleryCardBody}>
         <View style={manageStyles.galleryCardCopy}>
           <AppText style={manageStyles.galleryCardTitle}>사진 {index + 1}</AppText>
-          {guide && <AppText variant="caption" color={palette.textMuted}>{guide.label}</AppText>}
+          {previewGuide && <AppText variant="caption" color={palette.textMuted}>{previewGuide.label}</AppText>}
           {design && !!settings?.byDesign?.[design] && (
             <AppText variant="caption" color={palette.textMuted}>이 디자인만 맞춤</AppText>
           )}
@@ -280,6 +282,8 @@ export function ImagesEditorStep({
   } | null>(null);
   const enabled = !!form && !!onChangeLayout;
   const guides = form && enabled ? getPhotoGuides(design, form, width) : undefined;
+  const coverCrop = resolvePhotoCrop(form?.photoLayout?.cover, design, coverFallback);
+  const coverGuide = guides && resolvePhotoGuide(guides.cover, coverCrop);
   const selectedGuide = editing && (editing.index === null ? guides?.cover : guides?.gallery[editing.index]);
   const busy = uploadingImageKind !== null;
   const openPhoto: OpenPhoto = (index, mode) => {
@@ -360,24 +364,27 @@ export function ImagesEditorStep({
         {...shared}
         title="대표 이미지"
         description={enabled && coverPreviewUrl
-          ? '한 번 누르면 크게 보고, 0.5초간 누르면 사진을 맞출 수 있어요.'
+          ? '한 번 누르면 크게 보고, 0.5초간 누르면 비율과 구도를 맞출 수 있어요.'
           : '청첩장을 열었을 때 가장 먼저 보이는 사진입니다.'}
         previewUrl={coverPreviewUrl}
         assetKind="cover"
         status={uploadStatus('cover')}
         pending={hasFailure('cover')}
         header={picker}
-        preview={form && guides ? (
+        preview={form && coverGuide ? (
           <>
-            <View style={[styles.cover, { maxWidth: fitPhotoWidth({ width, height: height * .35 }, guides.cover.ratio) }]}>
+            {coverCrop.aspect && design === 'magazine' && (
+              <AppText variant="cardTitle" style={styles.center}>THE WEDDING</AppText>
+            )}
+            <View style={[styles.cover, { maxWidth: fitPhotoWidth({ width, height: height * .35 }, coverGuide.ratio) }]}>
               <PhotoPress label="대표 사진" onOpen={mode => openPhoto(null, mode)} disabled={busy}>
-                <PhotoFrame uri={coverPreviewUrl} alt="대표 사진" design={design} guide={guides.cover}
-                  crop={resolvePhotoCrop(form.photoLayout?.cover, design, coverFallback)}
+                <PhotoFrame uri={coverPreviewUrl} alt="대표 사진" design={design} guide={coverGuide}
+                  crop={coverCrop}
                   cover={{ form, textPosition: coverTextPosition }} />
               </PhotoPress>
             </View>
-            <AppText variant="caption" color={palette.textMuted} style={styles.center}>{guides.cover.label}</AppText>
-            <CoverNote form={form} design={design} textPosition={coverTextPosition} />
+            <AppText variant="caption" color={palette.textMuted} style={styles.center}>{coverGuide.label}</AppText>
+            <CoverNote form={form} design={design} textPosition={coverTextPosition} customRatio={!!coverCrop.aspect} />
             <ActionButton disabled={busy} fullWidth onPress={() => openPhoto(null, 'adjust')}>사진 맞추기</ActionButton>
           </>
         ) : undefined}
@@ -405,7 +412,7 @@ export function ImagesEditorStep({
       <SectionCard
         title={`갤러리 사진 (${galleryPreviewItems.length}/${maxGalleryImageCount})`}
         description={enabled && galleryPreviewItems.length
-          ? `${getInvitationThemeLabel(design)} · 사진을 0.5초간 눌러 한 장씩 맞출 수 있어요.`
+          ? `${getInvitationThemeLabel(design)} · 사진을 0.5초간 눌러 한 장씩 비율과 구도를 맞출 수 있어요.`
           : '여러 장의 사진을 등록하고, 하객에게 보여줄 순서를 조정해 주세요.'}
       >
         {uploadStatus('gallery')}
@@ -429,7 +436,7 @@ export function ImagesEditorStep({
               <AppText variant="muted">
                 {design === 'postcard' ? '표지와 중복된 사진을 제외하고 최대 4장이 먼저 보여요.'
                   : `앞에서부터 최대 ${design === 'magazine' ? 3 : design === 'swiss' ? 6 : 4}장이 먼저 보여요.`}
-                {' '}순서를 바꾸면 사진을 담는 틀도 달라질 수 있어요.
+                {' '}기본 비율은 사진 순서에 따라 달라질 수 있어요.
               </AppText>
             )}
             {galleryPreviewItems.map((image, index) => (
@@ -464,6 +471,7 @@ const styles = StyleSheet.create({
   summary: { flex: 1, gap: 2 },
   caption: { gap: APP_SPACING.xs },
   center: { textAlign: 'center' },
+  photoPress: { minHeight: APP_CONTROL_MIN_HEIGHT, justifyContent: 'center' },
   cover: { alignSelf: 'center', width: '100%' },
   thumb: { width: 104 },
 });

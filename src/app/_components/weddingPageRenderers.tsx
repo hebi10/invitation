@@ -11,6 +11,7 @@ import type { InvitationThemeKey } from '@/lib/invitationThemes';
 import { WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
 
 import { getPostcardPhotoSequence } from '@/lib/postcardPhotoSequence';
+import { resolvePhotoCrop } from '@/contracts/weddingPhoto';
 import { WeddingClosing } from './WeddingClosing';
 import type { WeddingPageReadyState } from './weddingPageState';
 import type { WeddingInvitationRouteOptions } from './weddingThemes';
@@ -59,6 +60,15 @@ export function getClosingImage(state: WeddingPageReadyState, theme: InvitationT
   return getPostcardPhotoSequence(state.galleryImageUrls, state.mainImageUrl, state.galleryPreviewImageUrls).closingImageUrl;
 }
 
+function closingPhotoProps(state: WeddingPageReadyState, theme: InvitationThemeKey) {
+  const imageUrl = getClosingImage(state, theme);
+  if (!imageUrl) return {};
+  // Matching the selected URL retains the source index after cover and duplicate filtering.
+  const index = state.galleryImageUrls.indexOf(imageUrl);
+  const settings = state.pageConfig.pageData?.photoLayout?.gallery?.[index];
+  return { imageUrl, imageCrop: resolvePhotoCrop(settings, 'postcard') };
+}
+
 export function withWeddingClosing(
   ThemeRenderer: ComponentType<WeddingThemeRendererProps>,
   options: WeddingClosingRendererOptions
@@ -79,7 +89,7 @@ export function withWeddingClosing(
             brideName={props.state.pageConfig.brideName}
             theme={options.theme}
             weddingDateTime={props.state.pageConfig.weddingDateTime}
-            imageUrl={getClosingImage(props.state, options.theme)}
+            {...closingPhotoProps(props.state, options.theme)}
           />
         ) : null}
       </div>
@@ -124,7 +134,7 @@ export function createWeddingThemeRenderer(
             brideName={state.pageConfig.brideName}
             theme={props.options.theme}
             weddingDateTime={state.pageConfig.weddingDateTime}
-            imageUrl={getClosingImage(state, props.options.theme)}
+            {...closingPhotoProps(state, props.options.theme)}
           />
         ) : null}
       </main>

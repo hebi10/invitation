@@ -50,6 +50,7 @@
 
 .listPhoto {
   position: relative;
+  overflow: hidden;
   display: block;
   width: 100%;
   min-height: 44px;

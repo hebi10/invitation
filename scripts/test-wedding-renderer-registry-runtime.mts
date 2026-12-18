@@ -3,6 +3,7 @@ import { createRequire, register } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getRequiredWeddingPageBySlug } from '../src/config/weddingPages.ts';
+import { appQueryKeys } from '../src/lib/appQuery.ts';
 
 Object.assign(globalThis, { React });
 
@@ -13,6 +14,9 @@ const { WEDDING_THEME_CLOSING_DEFINITIONS } = await import(
 );
 const { getWeddingThemeRenderer } = await import(
   '../src/app/_components/themeRenderers/registry.ts'
+);
+const { default: WeddingBase } = await import(
+  '../src/app/_components/public-invitations/wedding/WeddingBase.tsx'
 );
 
 const weddingClosingProps = {
@@ -144,13 +148,31 @@ for (const { key: theme } of WEDDING_THEME_CLOSING_DEFINITIONS) {
     assert.ok(heading && cover, `${theme} must render an accessible cover`);
     renderedCovers.add(cover);
 
-    const sampleState = { ...(state as object), pageConfig: { ...page, slug: 'shin-minje-kim-hyunji' } } as never;
-    const sampleHtml = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: queryClient },
-      React.createElement(getWeddingThemeRenderer(theme), { state: sampleState, options: { theme } })
+    const slug = 'shin-minje-kim-hyunji';
+    const publicState = { ...(state as object), pageConfig: { ...page, slug } } as never;
+    const comment = {
+      id: 'guest', pageSlug: slug, author: '친구', message: '하객이 남긴 축하 글',
+      createdAt: new Date('2026-09-10T00:00:00Z'),
+    };
+    queryClient.setQueryData([...appQueryKeys.guestbookComments(slug), 'page', null], {
+      comments: [comment], hasMore: false, nextCursor: null,
+    });
+    const publicHtml = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: queryClient },
+      React.createElement(getWeddingThemeRenderer(theme), { state: publicState, options: { slug, theme } })
     ));
-    assert.match(sampleHtml, /디자인 확인용 예시 청첩장/);
-    assert.match(sampleHtml, /샘플 방명록 · 작성한 글은 저장되지 않습니다/);
-    assert.doesNotMatch(sampleHtml, /축하 메시지 새로고침/);
+    assert.ok(!publicHtml.includes('디자인 확인용 예시 청첩장'), `${theme} must not infer sample mode from the public slug`);
+    assert.doesNotMatch(publicHtml, /샘플 방명록/);
+    assert.match(publicHtml, /하객이 남긴 축하 글/);
+    assert.match(publicHtml, /축하 메시지 새로고침/);
+
+    for (const demoComments of [[], [{ ...comment, message: '미리보기용 축하 글' }]]) {
+      const previewHtml = renderToStaticMarkup(React.createElement(QueryClientProvider, { client: queryClient },
+        React.createElement(WeddingBase, { state: publicState, options: { slug, theme }, theme, demoComments })
+      ));
+      assert.match(previewHtml, /샘플 방명록 · 작성한 글은 저장되지 않습니다/);
+      assert.equal(previewHtml.includes('미리보기용 축하 글'), demoComments.length > 0);
+      assert.doesNotMatch(previewHtml, /하객이 남긴 축하 글|축하 메시지 새로고침/);
+    }
   } finally {
     queryClient.clear();
   }

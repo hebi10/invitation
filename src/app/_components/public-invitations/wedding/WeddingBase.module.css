@@ -223,14 +223,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page { --section-space: clamp(60px, 17vw, 82px); }
 .invitationSection, .scheduleSection, .container { padding-top: var(--section-space); }
 .heading, .title { font-size: 16px; margin-bottom: 26px; letter-spacing: .06em; }
-.sampleNotice {
-  margin: 0;
-  padding: 10px 20px;
-  background: var(--paper-soft);
-  color: var(--ink);
-  font-size: 0.875rem;
-  text-align: center;
-}
 
 .quickLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; padding: 22px 16px 0; }
 .quickLinks a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 8px; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 5px; }
@@ -1558,7 +1550,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='swiss'] .imageGrid .imageWrapper:nth-child(3) { aspect-ratio: 1.83; }
 .page[data-design='swiss'] .imageWrapper { grid-column: span 2; border-radius: 0; }
 .page[data-design='swiss'] .imageWrapper:nth-child(-n+3) { grid-column: span 3; aspect-ratio: 1.55; }
-.page[data-design='swiss'] .imageGrid:not([data-photo-count='1'],[data-photo-count='2']) .imageWrapper:first-child { grid-row: span 2; aspect-ratio: auto; }
+.page[data-design='swiss'] .imageGrid:not([data-photo-count='1'],[data-photo-count='2']) .imageWrapper:first-child { grid-row: span 2; aspect-ratio: auto; align-self: stretch; }
 .page[data-design='swiss'] .imageGrid[data-photo-count='1'] .imageWrapper { grid-column: span 6; aspect-ratio: 1.5; }
 .page[data-design='swiss'] .imageGrid[data-photo-count='4'] .imageWrapper:nth-child(4) { grid-column: span 6; aspect-ratio: 2.5; }
 .page[data-design='swiss'] .imageGrid[data-photo-count='5'] .imageWrapper:nth-child(n+4) { grid-column: span 3; }
