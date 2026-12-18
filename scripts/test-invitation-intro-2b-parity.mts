@@ -110,4 +110,4 @@ assert.match(pcPreviewChild, /<WeddingIntroOverlay/);
 assert.match(pcPreviewChild, /key=\{introRun\}/);
 assert.doesNotMatch(pcPreviewChild, /setShowIntro\(step === 'music'\)|normalizeWeddingIntroStyle/);
 
-console.log('PC↔Android wedding intro settings passed for six designs and five choices with isolated sample previews');
+console.log('PC↔Android wedding intro settings passed for six designs and ' + WEDDING_INTRO_CHOICES.length + ' choices with isolated sample previews');

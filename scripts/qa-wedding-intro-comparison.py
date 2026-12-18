@@ -82,6 +82,8 @@ def run(browser):
         for width in (1280, 320, 390):
             page.set_viewport_size({"width": width, "height": 844})
             expect(page.locator("[data-intro-preview]")).to_have_count(6)
+            expect(page.locator("[data-video-preview] img")).to_have_count(3)
+            expect(page.locator("video")).to_have_count(0)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.evaluate("document.fonts.ready")
             screenshot(page, "comparison-" + str(width), True)
@@ -92,6 +94,25 @@ def run(browser):
             assert "theme=" + theme in href
             page.goto(ORIGIN + href, wait_until="domcontentloaded", timeout=90000)
             check_opening(page, theme, kind, duration)
+            page.goto(COMPARISON)
+
+        for video_id in ("video-aisle", "video-hanji", "video-waltz"):
+            link = page.locator(f'[data-video-preview="{video_id}"]')
+            assert "intro=" + video_id in link.get_attribute("href")
+            link.click()
+            video = page.locator("[data-opening=video] video")
+            expect(video).to_have_attribute("src", f"/assets/wedding-intro/{video_id}.mp4")
+            expect(video).to_have_js_property("muted", True)
+            expect(video).to_have_js_property("playsInline", True)
+            expect(video).to_have_js_property("paused", False)
+            expect(video).to_have_js_property("videoHeight", 1280)
+            expect(page.locator("[data-opening=video]")).not_to_contain_text("이서준")
+            screenshot(page, video_id)
+            assert_unlocked(page)
+            page.get_by_role("button", name="다시 보기").click()
+            expect(video).to_be_visible()
+            page.keyboard.press("Escape")
+            assert_unlocked(page)
             page.goto(COMPARISON)
 
         page.goto(SAMPLE + "?theme=postcard&intro=envelope-tap", wait_until="domcontentloaded")
@@ -124,6 +145,7 @@ def run(browser):
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        # The bundled Linux Chromium build may not decode H.264.
+        browser = playwright.chromium.launch(channel="chrome")
         run(browser)
         browser.close()

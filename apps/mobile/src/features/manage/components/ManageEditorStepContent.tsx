@@ -33,7 +33,7 @@ type ManageEditorStepContentProps = {
   onPreviewDraft?: () => void;
   form: ManageFormState;
   eventType: EventTypeKey;
-  weddingIntroEditor: Omit<WeddingIntroEditorProps, 'draft'>;
+  weddingIntroEditor: Omit<WeddingIntroEditorProps, 'draft' | 'introAssetBaseUrl'>;
   savedPublished?: boolean;
   savedIntroPresetId: InvitationIntroChoice | null;
   hasUnknownSavedIntroPreset: boolean;
@@ -185,7 +185,7 @@ export function ManageEditorStepContent({
       return (
         <>
           {eventType === 'wedding' && weddingIntroEditor ? (
-            <WeddingIntroEditor {...weddingIntroEditor} draft={form.weddingIntro} />
+            <WeddingIntroEditor {...weddingIntroEditor} draft={form.weddingIntro} introAssetBaseUrl={introAssetBaseUrl} />
           ) : null}
           <MusicEditorStep
             previewOpen={previewOpen}

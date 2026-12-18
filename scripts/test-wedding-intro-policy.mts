@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,6 +15,32 @@ assert.deepEqual(WEDDING_INTRO_DESIGNS, WEDDING_INVITATION_THEME_KEYS);
 assert.deepEqual(WEDDING_INTRO_DESIGNS.map(theme => resolveWeddingOpening(theme, 'auto').duration),
   [1800, 0, 1300, 2100, 2000, 2400]);
 const fresh = createWeddingIntroSettings();
+const videos = [
+  ['video-aisle', '햇살 속 버진로드'],
+  ['video-hanji', '한지 원앙'],
+  ['video-waltz', '달빛 왈츠'],
+] as const;
+assert.deepEqual(WEDDING_INTRO_CHOICES.filter(id => id.startsWith('video-')), videos.map(([id]) => id));
+for (const [id, label] of videos) {
+  const video = resolveWeddingOpening('simple', id);
+  assert.ok(video.kind === 'video');
+  assert.equal(video.label, label);
+  assert.equal(video.duration, 2400);
+  const mp4 = readFileSync('public' + video.src);
+  assert.ok(mp4.length < 1_000_000 && mp4.includes('ftyp') && mp4.includes('avc1'));
+  for (const path of [video.first, video.poster]) {
+    assert.equal(readFileSync('public' + path).toString('ascii', 8, 12), 'WEBP');
+  }
+  for (const theme of WEDDING_INTRO_DESIGNS) {
+    const draft = { ...fresh, byDesign: { ...fresh.byDesign, [theme]: id } };
+    assert.deepEqual(parseWeddingIntroSettings(draft), draft);
+    assert.equal(resolveWeddingOpening(theme, id), video);
+    assert.notEqual(resolveWeddingOpening(theme, 'auto').kind, 'video');
+  }
+}
+for (const invalid of ['video-unknown', '/video.mp4', 'https://example.com/movie.mp4', { src: 'video-aisle' }]) {
+  assert.equal(parseWeddingIntroSettings({ ...fresh, byDesign: { ...fresh.byDesign, simple: invalid } }), null);
+}
 assert.deepEqual(parseWeddingIntroSettings(fresh), fresh);
 for (const value of [undefined, {}, null, { ...fresh, version: 2 }, { ...fresh, enabled: 1 },
   { ...fresh, byDesign: {} }, { ...fresh, byDesign: { ...fresh.byDesign, garden: 'intro-01' } },

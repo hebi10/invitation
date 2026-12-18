@@ -42,6 +42,12 @@ for (const theme of themes) {
       page, theme, kind, photo: '', still: true,
       onOpen: choice === 'envelope-tap' ? () => {} : undefined,
     }));
+    if (kind === 'video') {
+      assert.equal(content, '', 'A video never renders the personalized opening scene');
+      assert.ok(!html.includes(page.groomName) && !html.includes(page.brideName));
+      assert.doesNotMatch(html, /<video|\.mp4/, 'Do not load video before checking session and motion settings');
+      continue;
+    }
     assert.ok(content.includes(page.groomName) && content.includes(page.brideName), theme + ' names');
     assert.equal(content.includes('봉투를 눌러 열어 주세요'), choice === 'envelope-tap');
     if (kind === 'hanji') assert.match(content, /혼인/);
@@ -64,4 +70,4 @@ assert.match(dialog, /event.key === 'Escape'/);
 assert.match(component, /sessionStorage\.setItem/);
 assert.match(component, /if \(finished\) return null/);
 assert.match(policy, /shouldPlayWeddingOpening/);
-console.log('UI-08-04: six palettes, five choices, intro choreography, escape/reduced motion and completion contracts passed');
+console.log('UI-08-04: six palettes, static and video choices, escape/reduced motion and completion contracts passed');

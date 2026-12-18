@@ -100,6 +100,8 @@ assert.deepEqual(edited.weddingIntro, createWeddingIntroSettings(), 'Resetting l
 const editedDashboard = dashboardWith(edited);
 const editedForm = buildManageFormFromDashboard(editedDashboard);
 
+assert.deepEqual(WEDDING_INTRO_CHOICES.filter(choice => choice.startsWith('video-')),
+  ['video-aisle', 'video-hanji', 'video-waltz'], 'Android supports the three shared wedding videos');
 for (const theme of WEDDING_INTRO_DESIGNS) {
   for (const choice of WEDDING_INTRO_CHOICES) {
     const weddingIntro = createWeddingIntroSettings();
@@ -116,6 +118,8 @@ for (const theme of WEDDING_INTRO_DESIGNS) {
       form: { ...restored, weddingIntro: { ...weddingIntro, enabled: false } },
     });
     assert.deepEqual(off.weddingIntro, { ...weddingIntro, enabled: false });
+    assert.deepEqual(buildManageFormFromDashboard(dashboardWith(off)).weddingIntro?.byDesign, weddingIntro.byDesign,
+      'Disabling all openings preserves the saved choice for every design after reopening');
     const preview = buildWeddingIntroSamplePreviewUrl('https://user:pass@example.com/private?token=x#slug', theme, choice);
     assert.equal(preview, `https://example.com/mobile-intro-preview/?theme=${theme}&choice=${choice}`);
   }
@@ -159,6 +163,12 @@ assert.match(settings, /eventType === 'wedding'[\s\S]+<WeddingReview[\s\S]+<Even
 assert.match(wedding, /첫 화면 연출/);
 assert.match(wedding, /예시 정보로 미리보기/);
 assert.match(wedding, /추천값으로 되돌리기/);
+assert.match(wedding, /기본 연출/);
+assert.match(wedding, /영상 연출/);
+assert.match(wedding, /opening\.kind === 'video'[\s\S]*opening\.poster/);
+assert.match(wedding, /onPreview\(design, choice\)/, 'Preview the requested choice without selecting it');
+assert.match(wedding, /onPress=\{\(\) => void preview\(choice\)\}/);
+assert.match(wedding, /onPress=\{\(\) => choose\(choice\)\}/);
 assert.doesNotMatch(wedding, /GIF|posterSrc|setDefaultTheme|saveCurrentPageConfig/);
 assert.match(settings, /const options = listAvailableInvitationIntroPresets\(eventType\)/, 'Only event-permitted catalog entries in Android');
 assert.match(settings, /const visiblePresets = options\.filter/, 'Filter the available options by group');
@@ -186,4 +196,5 @@ assert.match(webRoute, /getInvitationIntroPreset\(preset, eventType\)/,
   'Reject presets unavailable for requested event');
 assert.doesNotMatch(webPreview, /setTimeout|router\.push|window\.location/, 'Preview never auto-enters or saves');
 
-console.log('ANDROID_INTRO_OK wedding settings, legacy preservation, 30 previews, non-wedding GIFs');
+console.log('ANDROID_INTRO_OK wedding settings, legacy preservation, %d previews, non-wedding GIFs',
+  WEDDING_INTRO_CHOICES.length * WEDDING_INTRO_DESIGNS.length);

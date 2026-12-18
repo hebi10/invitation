@@ -9,7 +9,7 @@ import * as previewSections from '../src/app/wizard-preview/previewSections.ts';
 import * as weddingIntroSettings from '../src/lib/weddingIntroSettings.ts';
 
 type Element = { type: unknown; key: unknown; props: Record<string, unknown> & { children?: unknown } };
-type Message = { type: string; formState?: unknown; theme?: string; step?: string; showSampleCover?: boolean };
+type Message = { type: string; formState?: unknown; theme?: string; step?: string; showSampleCover?: boolean; choice?: string };
 type FrameWindow = { postMessage: (message: Message, origin: string) => void };
 type Effect = { deps: unknown[]; cleanup?: () => void };
 const origin = 'https://invitation.test';
@@ -318,7 +318,7 @@ test('Automatic reload replays only the requested design preview and preserves t
   draft.introStyle = 'none';
   draft.weddingIntro = weddingIntroSettings.createWeddingIntroSettings();
   draft.weddingIntro.byDesign.garden = 'envelope-tap';
-  preview.update({ formState: draft, theme: 'garden', introPreview: 1 });
+  preview.update({ formState: draft, theme: 'garden', introPreview: {} });
   const firstKey = preview.frame.key;
   preview.advance(15000);
   assert.notEqual(preview.frame.key, firstKey);
@@ -337,10 +337,18 @@ test('Automatic reload replays only the requested design preview and preserves t
     'A late iframe load event does not replace the draft and interrupt a requested preview');
   preview.update({ formState: { ...draft, venue: '변경' } });
   assert.equal(countReplays(), 1, 'Editing never starts playback');
-  preview.update({ introPreview: 2 });
+  preview.update({ introPreview: {} });
   assert.equal(countReplays(), 2, 'A second explicit request replays the same choice');
+  for (const { id, label } of weddingIntroSettings.WEDDING_INTRO_VIDEOS) {
+    preview.update({ introPreview: { choice: id } });
+    assert.equal(preview.messages.at(-1)!.message.choice, id);
+    assert.ok(preview.status.includes(label));
+    assert.equal(draft.weddingIntro.byDesign.garden, 'envelope-tap', 'Preview must not select a video');
+  }
+  preview.update({ introPreview: {} });
+  assert.equal(preview.messages.at(-1)!.message.choice, 'envelope-tap', 'Return to the actual selection');
   preview.update({ introPreview: null, activeStepKey: 'music' });
-  assert.equal(countReplays(), 2, 'Focusing music never starts playback');
+  assert.equal(countReplays(), 6, 'Focusing music never starts playback');
   preview.unmount();
 });
 

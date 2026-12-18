@@ -87,6 +87,8 @@ function useCoverTransition({ theme, kind, still, opened }: SceneProps) {
 export default function WeddingOpeningScene(props: SceneProps) {
   const { theme, kind, page, photo, onOpen } = props;
   const root = useCoverTransition(props);
+  // Shared videos have no personalised still or text fallback.
+  if (kind === 'video') return null;
   const data = resolveInvitationPageDataByTheme(page, theme);
   const cover = normalizeWeddingCoverSettings(data?.weddingCover);
   const position = resolveWeddingCoverTextPosition(theme, cover.textPosition);

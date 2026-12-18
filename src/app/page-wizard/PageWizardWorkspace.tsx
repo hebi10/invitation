@@ -36,7 +36,7 @@ import styles from './PageWizardWorkspace.module.css';
 import { WizardFieldValidationProvider } from './WizardFieldValidation';
 import { useDialogLayer } from '@/hooks/useDialogLayer';
 import { isPreviewStep, type PreviewStep } from '../wizard-preview/previewSections';
-import type { WeddingIntroControls } from './steps/IntroSettings';
+import type { WeddingIntroControls, WeddingIntroPreviewRequest } from './steps/IntroSettings';
 import type { InvitationPublicAccessState } from '@/lib/invitationPublicAccess';
 import { getCustomerInvitationStatus } from '@/lib/customerInvitationWorkspace';
 
@@ -152,28 +152,28 @@ export default function PageWizardWorkspace({
   const publication = getCustomerInvitationStatus(persistedPublished, publicAccess);
   const [isFullPreviewOpen, setIsFullPreviewOpen] = useState(false);
   const [focusedPreviewStep, setFocusedPreviewStep] = useState<PreviewStep>(activeStepKey);
-  const [introPreview, setIntroPreview] = useState<number | null>(null);
+  const [introPreview, setIntroPreview] = useState<WeddingIntroPreviewRequest | null>(null);
   const [selectedPreviewTheme, setPreviewTheme] = useState<WeddingThemeKey>();
   const previewTheme = selectedPreviewTheme ??
     (isWeddingInvitationThemeKey(initialPreviewTheme) ? initialPreviewTheme : BASE_WEDDING_THEME);
   useEffect(() => {
     setFocusedPreviewStep(activeStepKey);
     setIntroPreview(null);
-  }, [activeStepKey]);
+  }, [activeStepKey, formState.weddingIntro]);
   const introControls: WeddingIntroControls = {
     theme: previewTheme,
     onThemeChange(theme) {
       setIntroPreview(null);
       setPreviewTheme(theme);
     },
-    onPreview() {
+    onPreview(choice) {
       setFocusedPreviewStep('intro');
-      setIntroPreview(request => (request ?? 0) + 1);
+      setIntroPreview({ choice });
       if (window.matchMedia('(max-width: 1199px)').matches) setIsFullPreviewOpen(true);
     },
   };
   const focusedPreview = isValidElement(fullPreview)
-    ? cloneElement(fullPreview as ReactElement<Pick<WeddingIntroControls, 'theme' | 'onThemeChange'> & { activeStepKey: PreviewStep; introPreview: number | null }>, {
+    ? cloneElement(fullPreview as ReactElement<Pick<WeddingIntroControls, 'theme' | 'onThemeChange'> & { activeStepKey: PreviewStep; introPreview: WeddingIntroPreviewRequest | null }>, {
       activeStepKey: focusedPreviewStep,
       introPreview,
       theme: previewTheme,
