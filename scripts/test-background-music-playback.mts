@@ -25,18 +25,25 @@ function descendants(node: unknown): Element[] {
   return [element, ...descendants(element.props?.children)];
 }
 const statusMessages = (node: unknown) => descendants(node).filter(element => element.props.role === 'status');
-function mount(autoPlay = true, overrides: Record<string, unknown> = {}) {
+function pendingPlayback() {
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((_, onReject) => { reject = onReject; });
+  return { promise, reject };
+}
+function mount(autoPlay = true, overrides: Record<string, unknown> = {},
+  playback: Error | Promise<void> | null = new Error('Playback failed')) {
   const document = new EventTarget();
-  const effects: Array<() => void> = [];
+  const effects: Array<() => void | (() => void)> = [];
+  let cleanups: Array<void | (() => void)> = [];
   const states: unknown[] = [];
   let stateIndex = 0;
   let attempts = 0;
-  let blocked = true;
   let loads = 0;
   const audio = { paused: true, volume: 0, error: null as object | null, load() { loads++; this.error = null; }, pause() { this.paused = true; }, async play() {
     attempts += 1;
-    if (blocked) throw new Error('Playback blocked');
+    if (playback instanceof Error) throw playback;
     this.paused = false;
+    if (playback) await playback;
   } };
   const refs: Array<{ current: unknown }> = [];
   let refIndex = 0;
@@ -59,13 +66,14 @@ function mount(autoPlay = true, overrides: Record<string, unknown> = {}) {
           return refs[index] ??= { current: index === 0 ? audio : initial };
         },
         useCallback: (callback: unknown) => callback,
-        useEffect: (effect: () => void) => effects.push(effect),
+        useEffect: (effect: () => void | (() => void)) => effects.push(effect),
       };
       if (id.includes('musicLibrary')) return { DEFAULT_INVITATION_MUSIC_VOLUME: 0.35, clampInvitationMusicVolume: (value: number) => value };
       return { default: {} };
     },
   });
   const render = () => {
+    effects.length = 0;
     stateIndex = 0;
     refIndex = 0;
     return exports.default({ musicUrl: '/sample.mp3', autoPlay, ...overrides }) as {
@@ -74,10 +82,107 @@ function mount(autoPlay = true, overrides: Record<string, unknown> = {}) {
   };
   const tree = render();
   const control = tree.props.children.find((child) => child?.type === 'button')!;
-  effects.forEach((effect) => effect());
-  return { audio, document, control, tree, render, unblock: () => { blocked = false; }, attempts: () => attempts, loads: () => loads };
+  const runEffects = () => {
+    cleanups.forEach(cleanup => cleanup?.());
+    cleanups = effects.map(effect => effect());
+  };
+  runEffects();
+  return { audio, document, control, tree, render, runEffects, unblock: () => { playback = null; }, attempts: () => attempts, loads: () => loads };
 }
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+const wedding = { alignToInvitation: true };
+const instant = mount(true, wedding, null);
+instant.runEffects();
+await flush();
+assert.equal(instant.attempts(), 1, 'A public wedding attempts playback before any gesture, once across Strict Mode effect replays');
+assert.equal(instant.audio.paused, false);
+await instant.control.props.onClick();
+instant.document.dispatchEvent(new Event('click'));
+assert.equal(instant.audio.paused, true, 'A guest who stops the music keeps it off');
+
+for (const gesture of ['click', 'touchend', 'keydown']) {
+  const blocked = mount(true, wedding, new DOMException('Permission required', 'NotAllowedError'));
+  await flush();
+  assert.equal(blocked.attempts(), 1);
+  const waiting = blocked.render();
+  assert.equal(statusMessages(waiting).length, 0, 'Browser autoplay policy is not a music failure');
+  assert.equal(descendants(waiting).some(node => node.props['aria-label'] === '음악 안내 닫기'), false);
+  assert.ok(descendants(waiting).some(node => node.props['aria-label'] === '음악 켜기'));
+  blocked.unblock();
+  blocked.document.dispatchEvent(new Event('scroll'));
+  assert.equal(blocked.attempts(), 1, 'Scroll is not a reliable playback gesture');
+  blocked.document.dispatchEvent(new Event(gesture));
+  blocked.document.dispatchEvent(new Event('click'));
+  await flush();
+  assert.equal(blocked.attempts(), 2, 'One gesture, including an intro skip, starts music just once');
+  assert.equal(blocked.audio.paused, false);
+}
+
+const direct = mount(true, wedding, new DOMException('Permission required', 'NotAllowedError'));
+await flush();
+direct.unblock();
+direct.control.props.ref.current = { contains: (target: unknown) => target === direct.document };
+direct.document.dispatchEvent(new Event('touchend'));
+direct.document.dispatchEvent(new Event('click'));
+assert.equal(direct.attempts(), 1, 'A touch on the control is not a page-level retry');
+await direct.control.props.onClick();
+assert.equal(direct.audio.paused, false);
+
+const badFile = mount(true, wedding, new DOMException('Decode error', 'NotSupportedError'));
+await flush();
+assert.equal(statusMessages(badFile.render()).length, 1, 'Real errors remain visible on initial playback');
+badFile.document.dispatchEvent(new Event('click'));
+assert.equal(badFile.attempts(), 1, 'Media failures wait for an explicit retry');
+badFile.unblock();
+await badFile.control.props.onClick();
+assert.equal(badFile.audio.paused, false);
+
+const delayedSource = { ...wedding, musicUrl: '', loadError: true };
+const delayed = mount(true, delayedSource, null);
+assert.equal(delayed.attempts(), 0, 'A failed URL lookup has no source to play');
+delayedSource.musicUrl = '/resolved.mp3';
+delayedSource.loadError = false;
+delayed.render();
+delayed.runEffects();
+await flush();
+assert.equal(delayed.attempts(), 1, 'Playback starts when the URL becomes available');
+assert.equal(statusMessages(delayed.render()).length, 0);
+
+const slow = pendingPlayback();
+const changingTrack = { ...wedding, musicUrl: '/old.mp3' };
+const changing = mount(true, changingTrack, slow.promise);
+changing.unblock();
+changingTrack.musicUrl = '/new.mp3';
+changing.render();
+changing.runEffects();
+slow.reject(new DOMException('Source changed', 'AbortError'));
+await flush();
+assert.equal(changing.attempts(), 2, 'A pending track must not block a newly resolved URL');
+assert.equal(statusMessages(changing.render()).length, 0, 'The old request cannot report an error on the new track');
+assert.equal(changing.audio.paused, false);
+
+const pending = pendingPlayback();
+const interrupted = mount(true, wedding, pending.promise);
+await interrupted.control.props.onClick();
+pending.reject(new DOMException('Paused', 'AbortError'));
+await flush();
+interrupted.document.dispatchEvent(new Event('click'));
+assert.equal(interrupted.attempts(), 1);
+assert.equal(interrupted.audio.paused, true);
+assert.equal(statusMessages(interrupted.render()).length, 0, 'Pausing during buffering does not cause an error');
+
+const mediaFailure = pendingPlayback();
+const stalled = mount(true, wedding, mediaFailure.promise);
+stalled.audio.error = { code: 2 };
+stalled.tree.props.children.find(child => child?.type === 'audio')!.props.onError();
+mediaFailure.reject(new DOMException('Network interrupted', 'AbortError'));
+await flush();
+assert.equal(statusMessages(stalled.render()).length, 1);
+stalled.unblock();
+await stalled.control.props.onClick();
+assert.equal(stalled.attempts(), 2, 'A single retry reloads music even if the browser has not updated paused yet');
+assert.equal(statusMessages(stalled.render()).length, 0);
+
 const player = mount();
 player.document.dispatchEvent(new Event('click'));
 await flush();
@@ -89,11 +194,13 @@ assert.equal(player.audio.paused, false, 'A second gesture retries after browser
 player.document.dispatchEvent(new Event('keydown'));
 await flush();
 assert.equal(player.attempts(), 2, 'Successful autoplay does not restart on later gestures');
-const disabled = mount(false);
+const disabled = mount(false, wedding);
 disabled.unblock();
 disabled.document.dispatchEvent(new Event('click'));
 await flush();
 assert.equal(disabled.attempts(), 0, 'Disabled autoplay waits for its own control');
+await disabled.control.props.onClick();
+assert.equal(disabled.audio.paused, false, 'Preview visitors can still turn music on manually');
 const manual = mount();
 manual.unblock();
 manual.control.props.ref.current = { contains: (target: unknown) => target === manual.document };

@@ -1,7 +1,6 @@
 ﻿import { PUBLIC_SITE_URL } from './invitationMetadata';
 
 export type InvitationThemePreviewProductTier = 'standard' | 'deluxe' | 'premium';
-export const FEATURED_WEDDING_SAMPLE_SLUG = 'shin-minje-kim-hyunji';
 
 type InvitationThemePreviewInfo = {
   description: string;

@@ -43,6 +43,7 @@ export interface GalleryGridSharedProps {
   images: string[];
   previewImages?: string[];
   photoStyles?: (CSSProperties | undefined)[];
+  photoRatios?: (number | undefined)[];
   overviewIndices?: number[];
   imagesLoading?: boolean;
   title?: string;
@@ -93,6 +94,7 @@ export default function GalleryGridShared({
   images,
   previewImages,
   photoStyles,
+  photoRatios,
   overviewIndices,
   imagesLoading = false,
   title = '소중한 순간들',
@@ -319,6 +321,7 @@ export default function GalleryGridShared({
             images={images}
             previewImages={previewImages}
             photoStyles={photoStyles}
+            photoRatios={photoRatios}
             variant={swiperVariant}
             showThumbnails={showSwiperThumbnails}
             reducedMotion={prefersReducedMotion}
@@ -326,19 +329,23 @@ export default function GalleryGridShared({
             onOpen={openPopup}
           />
         ) : shouldRenderImages && hasImages ? (
-          <div className={isCarousel ? styles.carousel : styles.imageGrid} data-photo-count={displayIndices.length}>
+          <div className={isCarousel ? styles.carousel : styles.imageGrid} data-photo-count={displayIndices.length}
+            style={isGridOverview && displayIndices.some(index => photoRatios?.[index]) ? { alignItems: 'center' } : undefined}>
             {(isCarousel ? [carouselIndex] : displayIndices).map((index, offset) => {
               const image = images[index];
+              const aspectRatio = photoRatios?.[index];
               const previewImage = previewImages?.[index] ?? image;
               const thumbnailImage = supportsThumbnailFallback && failedThumbnailImages.has(previewImage) ? image : previewImage;
               const thumbnailFailed = supportsThumbnailFallback && failedThumbnailImages.has(thumbnailImage);
               const isLargeNaturalPhoto = isGridOverview && (offset === 0 || offset === 3 || displayIndices.length === 2);
 
               return (
-                <div key={isCarousel ? 'carousel-image' : `${image}-${index}`} className={styles.imageWrapper} data-photo-position={offset + 1}>
+                <div key={isCarousel ? 'carousel-image' : `${image}-${index}`} className={styles.imageWrapper} data-photo-position={offset + 1}
+                  style={aspectRatio ? { aspectRatio: 'auto', alignSelf: 'center', borderRadius: 0 } : undefined}>
                   <button
                     type="button"
                     className={styles.imageContainer}
+                    style={aspectRatio ? { aspectRatio, height: 'auto', overflow: 'hidden' } : undefined}
                     aria-label={`${resolvedImageAltPrefix} ${index + 1}번째 사진 크게 보기`}
                     onClick={(event) => openPopup(index, event.currentTarget)}
                     onMouseEnter={() => {
@@ -508,6 +515,7 @@ export default function GalleryGridShared({
                           ref={(element) => { listPhotoRefs.current[index] = element; }}
                           type="button"
                           className={sharedStyles.listPhoto}
+                          style={{ aspectRatio: photoRatios?.[index] }}
                           aria-label={`${resolvedImageAltPrefix} ${index + 1}번째 사진 크게 보기`}
                           onClick={(event) => openPopup(index, event.currentTarget)}
                         >

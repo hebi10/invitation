@@ -1,6 +1,6 @@
 'use client';
 
-import { isPhotoDesign, photoStyle, resolvePhotoCrop } from '@/contracts/weddingPhoto';
+import { getPhotoAspectRatio, isPhotoDesign, photoStyle, resolvePhotoCrop } from '@/contracts/weddingPhoto';
 import { useState } from 'react';
 import type { InvitationPage } from '@/types/invitationPage';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
@@ -24,9 +24,11 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
   }
   const hasPhoto = Boolean(imageUrl && !(imageState.url === imageUrl && imageState.failed));
   const cover = normalizeWeddingCoverSettings(settings ?? page.pageData?.weddingCover);
-  const position = hasPhoto ? resolveWeddingCoverTextPosition(theme, cover.textPosition) : 'below';
   const framing = resolvePhotoCrop(page.pageData?.photoLayout?.cover, isPhotoDesign(theme) ? theme : 'simple',
     { x: cover.focusX, y: cover.focusY, fit: 'cover', zoom: 1 });
+  const aspectRatio = getPhotoAspectRatio(framing);
+  // Theme masks and overlaid text would hide parts of the area chosen in the editor.
+  const position = hasPhoto && !aspectRatio ? resolveWeddingCoverTextPosition(theme, cover.textPosition) : 'below';
   const overlay = position !== 'below';
   const { year, month, day } = page.weddingDateTime;
   const monthLabel = String(month + 1).padStart(2, '0');
@@ -65,12 +67,13 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
     </span>
   );
   const photo = hasPhoto ? (
-    <div className={styles.photoFrame} data-wedding-cover-frame>
+    <div className={styles.photoFrame} data-wedding-cover-frame
+      style={aspectRatio ? { aspectRatio, borderRadius: 0 } : undefined}>
       <img src={imageUrl} alt={page.displayName + ' 대표 사진'} className={styles.photo}
-        style={photoStyle(framing, theme === 'garden' ? (position === 'top' ? 'bottom' : 'top') : undefined)}
+        style={photoStyle(framing, theme === 'garden' && !aspectRatio ? (position === 'top' ? 'bottom' : 'top') : undefined)}
         data-wedding-cover-photo loading="eager" decoding="async"
         onError={() => setImageState({ url: imageUrl, failed: true })} />
-      {magazine && position !== 'top' ? masthead : null}
+      {magazine && !aspectRatio && position !== 'top' ? masthead : null}
       {overlay ? <div className={styles.photoCopy}>
         {heading}
         {magazine ? schedule : null}
@@ -105,9 +108,9 @@ export default function WeddingCover({ theme, page, imageUrl, time, titleId = 'w
       data-cover-has-photo={hasPhoto} aria-labelledby={titleId}>
       {theme === 'hanji' ? <span className={styles.seal} data-wedding-cover-seal aria-hidden="true">혼인</span> : null}
       {theme === 'postcard' ? <p className={styles.script} data-wedding-cover-script lang="en">We’re Getting<br />Married</p> : null}
-      {magazine && (!photo || position === 'top') ? masthead : null}
+      {magazine && (!photo || aspectRatio || position === 'top') ? masthead : null}
       {swiss && !overlay ? details : null}
-      {theme === 'postcard' && photo ? (
+      {theme === 'postcard' && photo && !aspectRatio ? (
         <div className={styles.stamp}>
           {photo}
           {postmark('top')}

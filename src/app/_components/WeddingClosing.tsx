@@ -1,4 +1,5 @@
 import React from 'react';
+import { getPhotoAspectRatio, photoStyle, type PhotoCrop } from '@/contracts/weddingPhoto';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
 import type { InvitationPage } from '@/types/invitationPage';
 
@@ -12,6 +13,7 @@ export interface WeddingClosingProps {
   className?: string;
   weddingDateTime?: InvitationPage['weddingDateTime'];
   imageUrl?: string;
+  imageCrop?: PhotoCrop;
 }
 
 export function WeddingClosing({
@@ -21,8 +23,11 @@ export function WeddingClosing({
   className,
   weddingDateTime,
   imageUrl,
+  imageCrop,
 }: WeddingClosingProps) {
   const closingClassName = [styles.closing, className].filter(Boolean).join(' ');
+  const aspectRatio = imageCrop && getPhotoAspectRatio(imageCrop);
+  const alt = groomName + ' · ' + brideName + '의 웨딩 사진';
 
   return (
     <footer
@@ -40,7 +45,11 @@ export function WeddingClosing({
       ) : (
         <>
           {theme === 'postcard' && imageUrl ? (
-            <img className={styles.photoFinalImage} src={imageUrl} alt={groomName + ' · ' + brideName + '의 웨딩 사진'} loading="lazy" decoding="async" />
+            aspectRatio && imageCrop ? (
+              <div className={styles.closingFrame} style={{ aspectRatio }}>
+                <img src={imageUrl} alt={alt} style={photoStyle(imageCrop)} loading="lazy" decoding="async" />
+              </div>
+            ) : <img className={styles.photoFinalImage} src={imageUrl} alt={alt} loading="lazy" decoding="async" />
           ) : null}
           {theme === 'postcard' ? <p className={styles.phrase} lang="en">Always Together</p> : null}
           {theme === 'hanji' ? <b aria-hidden="true" className={styles.seal}>혼인</b> : null}

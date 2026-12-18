@@ -19,7 +19,7 @@ import {
 import WeddingCover from './WeddingCover';
 import WeddingActionIcon from './WeddingActionIcon';
 import WeddingCalendarDownload from './WeddingCalendarDownload';
-import { FEATURED_WEDDING_SAMPLE_SLUG, type InvitationThemeKey } from '@/lib/invitationThemes';
+import type { InvitationThemeKey } from '@/lib/invitationThemes';
 import { PublicInvitationDateFeature } from '../shared/PublicInvitationDateFeature';
 import { WeddingStoredContent } from '../shared/WeddingStoredContent';
 import { buildWeddingStoredContent } from '../shared/weddingStoredContentModel';
@@ -51,7 +51,6 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
   const sectionLabel = (label: string) => hanji ? null : (
     <span className={styles.sectionLabel} lang="en" aria-hidden="true">{magazine && label === 'Account' ? 'Account / 마음 전하실 곳' : label}</span>
   );
-  const isFeaturedSample = page.slug === FEATURED_WEDDING_SAMPLE_SLUG;
   const pageData = getThemePageData(page, theme);
   const ceremony = getCeremonySchedule(page, pageData);
   const ceremonyAddress = getCeremonyAddress(page, pageData).trim();
@@ -264,7 +263,6 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
       data-design={theme}
       aria-label={`${page.groomName} · ${page.brideName} 결혼식 초대장`}
     >
-      {isFeaturedSample ? <p className={styles.sampleNotice}>디자인 확인용 예시 청첩장입니다.</p> : null}
       <div className={styles.opening}>
         {hanji ? <>
           <span className={styles.corner} aria-hidden="true" />
@@ -390,7 +388,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
         <div id="wedding-guestbook" data-wedding-section="guestbook">
           <GuestbookThemed
             pageSlug={page.slug}
-            demoComments={isFeaturedSample ? [] : demoComments}
+            demoComments={demoComments}
             styles={styles}
             title={<>{sectionLabel('Guestbook')}{hanji ? '축하의 말씀' : '방명록'}</>}
             subtitle="두 사람에게 따뜻한 한마디를 남겨 주세요."

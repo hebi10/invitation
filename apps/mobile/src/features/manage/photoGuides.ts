@@ -1,21 +1,32 @@
 import { getPostcardPhotoSequence } from '../../../../../src/lib/postcardPhotoSequence';
-import { PHOTO_RATIOS, type PhotoDesign } from '../../lib/weddingPhoto';
+import { getPhotoAspectRatio, PHOTO_RATIOS, type PhotoCrop, type PhotoDesign } from '../../lib/weddingPhoto';
 import type { PhotoSize } from './photoControls';
 import type { ManageFormState } from './shared';
 
 type Photos = Pick<ManageFormState, 'coverImageUrl' | 'galleryImages' | 'galleryImageThumbnailUrls'>;
-export type PhotoGuide = { ratio: number; label: string; arch: boolean };
+export type PhotoGuide = { ratio: number; label: string; placement: string; arch: boolean };
 
 const overviewSizes = { hanji: 4, swiss: 6, magazine: 3, garden: 4, postcard: 4 };
 const standardRatios = new Map([
-  [1, '1:1'], [4 / 5, '4:5'], [3 / 2, '3:2'], [4 / 3, '4:3'], [5 / 8, '5:8'], [5 / 2, '5:2'],
+  [1, '1:1'], [3 / 4, '3:4'], [4 / 5, '4:5'], [9 / 16, '9:16'], [3 / 2, '3:2'],
+  [4 / 3, '4:3'], [16 / 9, '16:9'], [5 / 8, '5:8'], [5 / 2, '5:2'],
 ]);
 
 function guide(ratio: number, placement: string, arch = false): PhotoGuide {
   const shape = arch ? '아치형' : ratio === 1 ? '정사각형' : ratio > 1 ? '가로형' : '세로형';
   const dimensions = standardRatios.get(ratio) ??
     (ratio > 1 ? '약 ' + ratio.toFixed(2) + ':1' : '약 1:' + (1 / ratio).toFixed(2));
-  return { ratio, label: placement + ' · ' + shape + ' ' + dimensions, arch };
+  return { ratio, placement, label: placement + ' · ' + shape + ' ' + dimensions, arch };
+}
+
+// Preserve the unmodified design guide so choosing 기본 restores its shape and slot.
+export function resolvePhotoGuide(base: PhotoGuide, crop: PhotoCrop): PhotoGuide {
+  const ratio = getPhotoAspectRatio(crop);
+  if (!ratio) return base;
+  const label = crop.aspect === 'original'
+    ? guide(ratio, '원본').label
+    : base.placement + ' · ' + crop.aspect;
+  return { ratio, label, placement: base.placement, arch: false };
 }
 
 // Match the image area inside WeddingBase.module.css, including print borders

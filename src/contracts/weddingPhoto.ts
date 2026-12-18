@@ -4,7 +4,32 @@ export const PHOTO_RATIOS = {
   simple: 4 / 5, hanji: 3 / 2, swiss: 4 / 3, magazine: 5 / 8, garden: 0.81, postcard: 1.02,
 } as const;
 export type PhotoDesign = keyof typeof PHOTO_RATIOS;
-export type PhotoCrop = { x: number; y: number; zoom: number; fit: 'cover' | 'contain' };
+export const PHOTO_ASPECTS = ['original', '1:1', '3:4', '4:5', '9:16', '4:3', '16:9'] as const;
+export type PhotoAspect = typeof PHOTO_ASPECTS[number];
+export type PhotoCrop = {
+  x: number; y: number; zoom: number; fit: 'cover' | 'contain';
+  // Omission preserves the existing design and gallery slot. Only 'original' needs dimensions.
+  aspect?: PhotoAspect;
+  originalRatio?: number;
+};
+
+export function getPhotoAspectRatio({ aspect, originalRatio }: Pick<PhotoCrop, 'aspect' | 'originalRatio'>) {
+  if (aspect === 'original') {
+    return typeof originalRatio === 'number' && originalRatio >= 1 / 32 && originalRatio <= 32
+      ? originalRatio : undefined;
+  }
+  if (!aspect || !PHOTO_ASPECTS.includes(aspect)) return undefined;
+  const [width, height] = aspect.split(':').map(Number);
+  return width / height;
+}
+
+export function withPhotoAspect(
+  { x, y, zoom, fit }: PhotoCrop, aspect?: PhotoAspect, originalRatio?: number,
+): PhotoCrop {
+  const base = { x, y, zoom, fit };
+  if (!getPhotoAspectRatio({ aspect, originalRatio })) return base;
+  return aspect === 'original' ? { ...base, aspect, originalRatio } : { ...base, aspect };
+}
 export type PhotoSettings = { common?: PhotoCrop; byDesign?: Partial<Record<PhotoDesign, PhotoCrop>> };
 export type WeddingPhotoLayout = { cover?: PhotoSettings; gallery?: (PhotoSettings | null)[] };
 export const CENTER_CROP: PhotoCrop = { x: 50, y: 50, zoom: 1, fit: 'cover' };
@@ -18,12 +43,14 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function crop(value: unknown): PhotoCrop | undefined {
-  const { x, y, zoom, fit } = record(value);
-  if (fit === 'contain') return { ...CENTER_CROP, fit };
+  const { x, y, zoom, fit, aspect, originalRatio } = record(value);
+  const frame = PHOTO_ASPECTS.find(option => option === aspect);
+  const ratio = typeof originalRatio === 'number' ? originalRatio : undefined;
+  if (fit === 'contain') return withPhotoAspect({ ...CENTER_CROP, fit }, frame, ratio);
   if (fit !== 'cover' || typeof x !== 'number' || typeof y !== 'number' || typeof zoom !== 'number' ||
     ![x, y, zoom].every(Number.isFinite)) return;
-  return { x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)),
-    zoom: Math.max(1, Math.min(3, zoom)), fit };
+  return withPhotoAspect({ x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)),
+    zoom: Math.max(1, Math.min(3, zoom)), fit }, frame, ratio);
 }
 
 function normalizeSettings(value: unknown): PhotoSettings | undefined {

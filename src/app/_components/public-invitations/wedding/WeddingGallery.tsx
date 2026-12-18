@@ -1,6 +1,6 @@
 'use client';
 
-import { isPhotoDesign, photoStyle, resolvePhotoCrop, type WeddingPhotoLayout } from '@/contracts/weddingPhoto';
+import { getPhotoAspectRatio, isPhotoDesign, photoStyle, resolvePhotoCrop, type WeddingPhotoLayout } from '@/contracts/weddingPhoto';
 import { getPostcardPhotoSequence } from '@/lib/postcardPhotoSequence';
 import type { ReactNode } from 'react';
 import GalleryGridShared from '@/components/sections/Gallery/GalleryGridShared';
@@ -36,13 +36,15 @@ export default function WeddingGallery({
   const overview = postcard?.previewIndices.length
     ? postcard.previewIndices
     : size ? images.slice(0, size).map((_, index) => index) : undefined;
+  const crops = isPhotoDesign(theme) ? photoSettings?.map(item =>
+    item ? resolvePhotoCrop(item, theme) : undefined) : undefined;
 
   return (
     <GalleryGridShared
       images={images}
       previewImages={previewImages}
-      photoStyles={isPhotoDesign(theme) ? photoSettings?.map(item =>
-        item ? photoStyle(resolvePhotoCrop(item, theme)) : undefined) : undefined}
+      photoStyles={crops?.map(crop => crop && photoStyle(crop))}
+      photoRatios={crops?.map(crop => crop && getPhotoAspectRatio(crop))}
       imageAltPrefix={imageAltPrefix}
       title="사진"
       titleContent={title}
