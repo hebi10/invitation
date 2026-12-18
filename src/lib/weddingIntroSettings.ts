@@ -7,11 +7,35 @@ export const WEDDING_INTRO_DESIGNS = [
   'simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard',
 ] as const satisfies readonly WeddingThemeKey[];
 export type WeddingIntroDesign = typeof WEDDING_INTRO_DESIGNS[number];
-export const WEDDING_INTRO_CHOICES = ['auto', 'none', 'type', 'envelope-auto', 'envelope-tap'] as const;
+const videoLabels = {
+  'video-aisle': '햇살 속 버진로드',
+  'video-hanji': '한지 원앙',
+  'video-waltz': '달빛 왈츠',
+} as const;
+export type WeddingVideoChoice = keyof typeof videoLabels;
+
+// Only the ID is persisted. Web and native both use the same fixed media catalog.
+const videoIds = Object.keys(videoLabels) as WeddingVideoChoice[];
+export const WEDDING_INTRO_VIDEOS = videoIds.map(id => {
+  const base = '/assets/wedding-intro/' + id;
+  return {
+    id, label: videoLabels[id], kind: 'video', duration: 2400,
+    src: base + '.mp4', first: base + '-first.webp', poster: base + '-poster.webp',
+  } as const;
+});
+
+type WeddingIntroVideo = typeof WEDDING_INTRO_VIDEOS[number];
+export function isWeddingVideoChoice(value: unknown): value is WeddingVideoChoice {
+  return videoIds.some(id => id === value);
+}
+export const WEDDING_INTRO_CHOICES = [
+  'auto', 'none', 'type', 'envelope-auto', 'envelope-tap', ...videoIds,
+] as const;
 export type WeddingIntroChoice = typeof WEDDING_INTRO_CHOICES[number];
 export const WEDDING_INTRO_LABELS: Record<WeddingIntroChoice, string> = {
   auto: '추천대로', none: '바로 열기', type: '이름과 날짜',
   'envelope-auto': '봉투 자동 개봉', 'envelope-tap': '봉투 터치 우선',
+  ...videoLabels,
 };
 
 export type WeddingIntroSettings = {
@@ -75,9 +99,10 @@ const openings = {
   'envelope-auto': { kind: 'envelope', duration: 2400, label: '봉투 자동 개봉' },
   'envelope-tap': { kind: 'envelope', duration: 3000, label: '봉투 터치 우선' },
 } as const;
-export type WeddingOpening = (typeof openings)[keyof typeof openings];
+export type WeddingOpening = (typeof openings)[keyof typeof openings] | WeddingIntroVideo;
 
 export function resolveWeddingOpening(theme: WeddingIntroDesign, choice: WeddingIntroChoice): WeddingOpening {
+  if (isWeddingVideoChoice(choice)) return WEDDING_INTRO_VIDEOS.find(video => video.id === choice)!;
   if (choice === 'auto') {
     if (theme === 'hanji') return openings.none;
     if (theme === 'postcard') return openings['envelope-auto'];
@@ -89,7 +114,20 @@ export function resolveWeddingOpening(theme: WeddingIntroDesign, choice: Wedding
 
 export function describeWeddingIntro(theme: WeddingIntroDesign, choice: WeddingIntroChoice): string {
   const { label, duration } = resolveWeddingOpening(theme, choice);
-  return duration ? label + ' · ' + (choice === 'envelope-tap' ? '최대 ' : '') + duration / 1000 + '초' : label;
+  return duration ? label + ' · ' + introDuration(choice, duration) : label;
+}
+
+function introDuration(choice: WeddingIntroChoice, duration: number): string {
+  return duration ? (choice === 'envelope-tap' ? '최대 ' : '') + duration / 1000 + '초' : '';
+}
+
+export function getWeddingIntroOption(theme: WeddingIntroDesign, choice: WeddingIntroChoice) {
+  const opening = resolveWeddingOpening(theme, choice);
+  return {
+    opening,
+    label: choice === 'auto' ? WEDDING_INTRO_LABELS.auto : opening.label,
+    detail: choice === 'auto' ? describeWeddingIntro(theme, choice) : introDuration(choice, opening.duration),
+  };
 }
 
 export function weddingOpeningKey(slug: string, theme: WeddingIntroDesign) {

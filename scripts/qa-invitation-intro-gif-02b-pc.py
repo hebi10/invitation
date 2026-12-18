@@ -43,10 +43,10 @@ def check_wedding(page):
     expect(editor.get_by_role("radio", name="디자인에 맞춤")).to_be_checked()
     editor.get_by_role("button", name="디자인별 설정", exact=True).click()
     expect(editor.get_by_role("radio", name="추천대로")).to_be_checked()
-    envelope = editor.get_by_role("radio", name="봉투 열기")
-    touch = editor.get_by_role("radio", name="터치 우선")
+    envelope = editor.get_by_role("radio", name="봉투 자동 개봉")
+    touch = editor.get_by_role("radio", name="봉투 터치 우선")
     envelope.check()
-    expect(editor.get_by_role("radio", name="자동", exact=True)).to_be_checked()
+    expect(envelope).to_be_checked()
     touch.check()
     check_values(page, tap, initial, 0)
     expect(page.get_by_role("button", name="연출 다시 보기")).to_be_enabled(timeout=45000)
@@ -81,6 +81,37 @@ def check_wedding(page):
     expect(touch).to_be_checked()
     page.locator("[data-qa-reset]").click()
     check_values(page, "사용 안 함", "사용 안 함", 2)
+
+    editor.get_by_role("radio", name="디자인에 맞춤").check()
+    editor.get_by_role("button", name="영상 연출", exact=True).click()
+    expect(editor.locator("img")).to_have_count(3)
+    expect(editor.locator("video")).to_have_count(0)
+    for name, clip in (("햇살 속 버진로드", "aisle"), ("한지 원앙", "hanji"), ("달빛 왈츠", "waltz")):
+        editor.get_by_role("button", name=f"{name} 재생", exact=True).click()
+        video = frame.locator('[data-preview="true"] video')
+        expect(video).to_be_visible()
+        expect(video).to_have_attribute("src", f"/assets/wedding-intro/video-{clip}.mp4")
+        expect(video).to_have_js_property("muted", True)
+        expect(video).to_have_js_property("videoWidth", 720)
+        expect(video).to_have_js_property("paused", False)
+        if clip != "waltz":
+            frame.locator('[data-preview="true"]').get_by_role("button", name="건너뛰기").click()
+        expect(video).to_have_count(0)
+        check_values(page, tap, "사용 안 함", 2)
+    selected = "한지 원앙 · 2.4초"
+    editor.get_by_role("radio", name="한지 원앙").check()
+    check_values(page, selected, "사용 안 함", 2)
+    editor.get_by_role("button", name="기본 연출", exact=True).click()
+    editor.get_by_role("button", name="봉투 자동 개봉 재생", exact=True).click()
+    opening.get_by_role("button", name="건너뛰기").click()
+    check_values(page, selected, "사용 안 함", 2)
+    page.locator("[data-qa-save]").click()
+    check_values(page, selected, selected, 3)
+    editor.get_by_role("button", name="추천값으로 되돌리기").click()
+    check_values(page, initial, selected, 3)
+    page.locator("[data-qa-reset]").click()
+    check_values(page, selected, selected, 3)
+    expect(editor.get_by_role("radio", name="한지 원앙")).to_be_checked()
 
 
 def check_shared_gif(page):
@@ -123,7 +154,8 @@ def check_shared_gif(page):
 
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    # The invitation clips use H.264. Playwright's bundled Chromium may lack that decoder.
+    browser = playwright.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
     try:
         for width in widths:
             context = browser.new_context(
@@ -149,7 +181,8 @@ with sync_playwright() as playwright:
                 screenshot(page, f"pc-intro-{event}-{width}.png")
                 report["cases"].append({"event": event, "viewport": width, "pass": True,
                     "checks": ["preview-does-not-save", "cancel", "save-reload", "none", "responsive",
-                               "legacy-opt-in-and-restore" if event == "wedding" else "shared-gif-only"]})
+                               *(["legacy-opt-in-and-restore", "video-preview-playback", "video-save-reload"]
+                                 if event == "wedding" else ["shared-gif-only"])]})
             context.close()
     finally:
         browser.close()

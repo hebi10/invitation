@@ -6,9 +6,11 @@ import {
   describeWeddingIntro,
   getWeddingIntroSettings,
   isWeddingIntroDesign,
+  isWeddingVideoChoice,
   parseWeddingIntroSettings,
+  getWeddingIntroOption,
+  WEDDING_INTRO_CHOICES,
   WEDDING_INTRO_DESIGNS,
-  WEDDING_INTRO_LABELS,
   type WeddingIntroChoice,
   type WeddingIntroDesign,
   type WeddingIntroSettings,
@@ -19,10 +21,12 @@ import styles from './IntroSettings.module.css';
 
 export type SavedWeddingIntro = Pick<InvitationPageSeed, 'weddingIntro' | 'introPresetId' | 'introStyle'>;
 
+export type WeddingIntroPreviewRequest = { choice?: WeddingIntroChoice };
+
 export type WeddingIntroControls = {
   theme: WeddingIntroDesign;
   onThemeChange: (theme: WeddingIntroDesign) => void;
-  onPreview: () => void;
+  onPreview: (choice?: WeddingIntroChoice) => void;
 };
 
 type Props = Pick<WizardStepProps, 'formState' | 'updateForm'> & {
@@ -38,12 +42,13 @@ export default function IntroSettings({ formState, updateForm, saved: source, co
   const id = useId();
   const [expanded, setExpanded] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  const [browsing, setBrowsing] = useState<{ theme: WeddingIntroDesign; choice: WeddingIntroChoice; videos: boolean } | null>(null);
   const theme = controls?.theme ?? 'simple';
   const designName = getInvitationThemeLabel(theme);
   const settings = getWeddingIntroSettings(formState);
   const saved = source && getWeddingIntroSettings(source);
   const choice = settings.byDesign[theme];
-  const isEnvelope = choice === 'envelope-auto' || choice === 'envelope-tap';
+  const showVideos = browsing?.theme === theme && browsing.choice === choice ? browsing.videos : isWeddingVideoChoice(choice);
   const changedDesigns = WEDDING_INTRO_DESIGNS.filter(design => saved?.byDesign[design] !== settings.byDesign[design]);
   const dirty = !saved || saved.enabled !== settings.enabled || changedDesigns.length > 0;
   const changedHere = saved && (saved.enabled !== settings.enabled || changedDesigns.includes(theme));
@@ -57,6 +62,7 @@ export default function IntroSettings({ formState, updateForm, saved: source, co
   }
 
   const edit = (change: (value: WeddingIntroSettings) => void) => {
+    setBrowsing(null);
     updateForm(draft => {
       const updated = getWeddingIntroSettings(draft);
       change(updated);
@@ -115,7 +121,7 @@ export default function IntroSettings({ formState, updateForm, saved: source, co
               ))}
             </select>
           </label>
-          <button type="button" className={styles.previewButton} onClick={controls.onPreview}>미리보기</button>
+          <button type="button" className={styles.previewButton} onClick={() => controls.onPreview()}>미리보기</button>
         </div>}
 
         {settings.enabled && <>
@@ -126,27 +132,40 @@ export default function IntroSettings({ formState, updateForm, saved: source, co
               onClick={() => setChoice('auto')}>추천값으로 되돌리기</button>
           </div>
           <div id={id + '-design'} hidden={!customizing}>
-            <fieldset className={styles.options}>
-              <legend className={styles.legend}>{designName} 링크에만 적용</legend>
-              {(['auto', 'none', 'type', 'envelope-auto'] as const).map(option => (
-                <label key={option} className={styles.choice}>
-                  <input type="radio" name={id + '-choice'}
-                    checked={option === 'envelope-auto' ? isEnvelope : choice === option}
-                    onChange={() => setChoice(option)} />
-                  {option === 'envelope-auto' ? '봉투 열기' : WEDDING_INTRO_LABELS[option]}
-                </label>
-              ))}
+            <fieldset className={styles.introList}>
+              <legend className={styles.legend}>저장하면 {designName} 링크에만 적용됩니다.</legend>
+              <div role="group" aria-label="연출 종류" className={styles.groups}>
+                {[false, true].map(videos => (
+                  <button type="button" key={String(videos)} className={styles.button} aria-pressed={showVideos === videos}
+                    onClick={() => setBrowsing({ theme, choice, videos })}>
+                    {videos ? '영상 연출' : '기본 연출'}
+                  </button>
+                ))}
+              </div>
+              {controls && <p className={styles.description}>재생해도 선택은 바뀌지 않습니다.</p>}
+              {WEDDING_INTRO_CHOICES.filter(option => isWeddingVideoChoice(option) === showVideos).map(option => {
+                const { opening, label, detail } = getWeddingIntroOption(theme, option);
+                const action = opening.kind === 'none' ? '보기' : '재생';
+                return (
+                  <div key={option} className={styles.choiceRow}>
+                    <label className={styles.choice}>
+                      <input type="radio" name={id + '-choice'} value={option} checked={choice === option}
+                        aria-label={label} aria-describedby={detail ? id + option : undefined} onChange={() => setChoice(option)} />
+                      {opening.kind === 'video' && (
+                        <img className={styles.poster} src={opening.poster} alt="" width={36} height={64} loading="lazy" />
+                      )}
+                      <span>
+                        {label}
+                        {detail && <small id={id + option}>{detail}</small>}
+                      </span>
+                    </label>
+                    {controls && <button type="button" className={styles.button} aria-label={label + ' ' + action}
+                      onClick={() => controls.onPreview(option)}>{action}</button>}
+                  </div>
+                );
+              })}
             </fieldset>
-            {isEnvelope && <fieldset className={styles.options}>
-              <legend className={styles.legend}>봉투 여는 방식</legend>
-              {(['envelope-auto', 'envelope-tap'] as const).map(option => (
-                <label key={option} className={styles.choice}>
-                  <input type="radio" name={id + '-envelope'} checked={choice === option} onChange={() => setChoice(option)} />
-                  {option === 'envelope-auto' ? '자동' : '터치 우선'}
-                </label>
-              ))}
-            </fieldset>}
-            {choice === 'envelope-tap' && <p className={styles.description}>누르지 않아도 3초 안에 청첩장이 열립니다.</p>}
+            {!showVideos && choice === 'envelope-tap' && <p className={styles.description}>누르지 않아도 3초 안에 청첩장이 열립니다.</p>}
           </div>
         </>}
         {dirty && saved && changedDesigns.some(design => design !== theme) && (

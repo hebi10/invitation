@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { normalizeEventTypeKey, DEFAULT_EVENT_TYPE } from '@/lib/eventTypes';
 import { resolvePublicInvitationIntro } from '@/lib/publicInvitationIntro';
 import { sampleWeddingPage, SAMPLE_WEDDING_COVER } from '@/config/homeWeddingSample';
-import { isWeddingIntroDesign } from '@/lib/weddingIntroSettings';
+import { createWeddingIntroSettings, isWeddingIntroDesign, isWeddingVideoChoice } from '@/lib/weddingIntroSettings';
 import { parseInvitationIntroChoice } from '@/lib/invitationIntroCatalog';
 import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
 import PublicInvitationGifIntro from '@/components/sections/InvitationIntro/PublicInvitationGifIntro';
@@ -27,6 +27,12 @@ export default async function PublicIntroQaPage({
     ? params.slug
     : 'qa-invitation';
   const decision = resolvePublicInvitationIntro(params.intro, 'none', eventType);
+  const theme = isWeddingIntroDesign(params.theme) ? params.theme : 'simple';
+  let weddingIntro;
+  if (eventType === 'wedding' && isWeddingVideoChoice(params.intro)) {
+    weddingIntro = createWeddingIntroSettings();
+    weddingIntro.byDesign[theme] = params.intro;
+  }
 
   return (
     <>
@@ -41,8 +47,8 @@ export default async function PublicIntroQaPage({
         </section>
       </main>
       {eventType === 'wedding' && <WeddingIntroOverlay
-        theme={isWeddingIntroDesign(params.theme) ? params.theme : 'simple'} imageUrl={SAMPLE_WEDDING_COVER}
-        page={{ ...sampleWeddingPage, slug, introPresetId: parseInvitationIntroChoice(params.intro, 'wedding') ?? undefined }} />}
+        theme={theme} imageUrl={SAMPLE_WEDDING_COVER}
+        page={{ ...sampleWeddingPage, slug, weddingIntro, introPresetId: parseInvitationIntroChoice(params.intro, 'wedding') ?? undefined }} />}
       {decision.kind === 'gif' ? (
         <PublicInvitationGifIntro slug={slug} preset={decision.preset} />
       ) : null}

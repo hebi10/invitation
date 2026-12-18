@@ -56,8 +56,9 @@ class CaptureApiHandler(BaseHTTPRequestHandler):
     # 연결 확인과 공개 정지 포스터만 제공한다. 인증·저장·결제 API는 제공하지 않는다.
     def do_GET(self):
         poster_match = re.fullmatch(r'/assets/invitation-intro/(poster|intro-(?:0[2-9]|1[0-2]))\.webp', self.path)
-        if poster_match:
-            payload = (ROOT / 'public/assets/invitation-intro' / f'{poster_match.group(1)}.webp').read_bytes()
+        video_poster = re.fullmatch(r'/assets/wedding-intro/video-(aisle|hanji|waltz)-poster\.webp', self.path)
+        if poster_match or video_poster:
+            payload = (ROOT / 'public' / self.path.lstrip('/')).read_bytes()
             self.send_response(200)
             self.send_header('Content-Type', 'image/webp')
             self.send_header('Content-Length', str(len(payload)))

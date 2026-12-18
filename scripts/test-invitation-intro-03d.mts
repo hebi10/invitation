@@ -62,6 +62,9 @@ const seed = structuredClone(getRequiredWeddingPageBySlug('kim-taehyun-choi-yuna
 const defaults = createWeddingIntroSettings();
 const adjusted = createWeddingIntroSettings();
 adjusted.byDesign.magazine = 'envelope-tap';
+adjusted.byDesign.simple = 'video-aisle';
+adjusted.byDesign.hanji = 'video-hanji';
+adjusted.byDesign.postcard = 'video-waltz';
 adjusted.byDesign.garden = 'none';
 for (const eventType of events) {
   const draft = buildDraftConfigFromSeed({ ...seed, weddingIntro: adjusted }, {

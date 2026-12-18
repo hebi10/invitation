@@ -75,6 +75,27 @@ async def check_weddings(browser):
             await assert_body_open(page)
 
         if width == 390:
+            clips = []
+            page.on("request", lambda req: clips.append(req.url)
+                    if urlsplit(req.url).path.endswith(".mp4") else None)
+            await page.goto(target(intro="video-aisle", slug="qa-video"), wait_until="domcontentloaded")
+            await page.wait_for_function("""() => {
+              const v = document.querySelector('[data-opening=video] video');
+              return v?.muted && v.currentTime > 0;
+            }""", timeout=5000)
+            await capture(page, "wedding-video")
+            await assert_body_open(page, timeout=3200)
+            assert clips and all(url.endswith("/video-aisle.mp4") for url in clips)
+            clips.clear()
+            await page.reload(wait_until="load")
+            await assert_body_open(page)
+            assert not clips, "Repeat visits must not request a clip again"
+            await page.route("**/video-waltz.mp4", lambda route: route.abort())
+            await page.goto(target(intro="video-waltz", slug="qa-video-error"), wait_until="domcontentloaded")
+            await assert_body_open(page, timeout=2000)
+            assert clips and all(url.endswith("/video-waltz.mp4") for url in clips)
+            clips.clear()
+
             await page.route("**/images/home-wedding/portrait.webp", lambda route: route.abort())
             await page.goto(target(theme="garden", slug="qa-wedding-photo-error"), wait_until="domcontentloaded")
             await page.locator("[data-intro-design=garden][data-opening=type]").wait_for()
@@ -82,6 +103,10 @@ async def check_weddings(browser):
             await assert_body_open(page, timeout=2500)
 
             await page.emulate_media(reduced_motion="reduce")
+            await page.goto(target(intro="video-hanji", slug="qa-video-reduced"), wait_until="load")
+            await assert_body_open(page)
+            assert not clips, "Reduced motion must skip the video request"
+            CHECKS.append({"check": "wedding-video-return-error-reduced", "status": "pass"})
             await page.goto(target(theme="postcard", slug="qa-wedding-reduced"), wait_until="domcontentloaded")
             await page.locator("[data-intro-design=postcard][data-opening=type][data-reduced=true]").wait_for()
             await assert_body_open(page)
@@ -92,7 +117,7 @@ async def check_weddings(browser):
 
 async def main():
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(headless=True)
+        browser = await playwright.chromium.launch(channel="chrome", headless=True)
         await check_weddings(browser)
         for width, height in VIEWPORTS:
             for event in GIF_EVENTS:

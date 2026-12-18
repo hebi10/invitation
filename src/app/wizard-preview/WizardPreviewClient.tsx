@@ -11,6 +11,7 @@ import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_COVER, SAMPLE_
 import { resolveInvitationPageDataByTheme, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import { getWeddingPreviewThemeKeys } from '@/lib/eventPreviewLinks';
+import { isWeddingIntroChoice, type WeddingIntroChoice } from '@/lib/weddingIntroSettings';
 import type { WeddingThemeKey } from '@/lib/invitationThemes';
 import { applyDerivedWizardDefaults, buildWeddingDateObject } from '../page-wizard/pageWizardData';
 import styles from '../page-wizard/WeddingWizardPreview.module.css';
@@ -86,7 +87,7 @@ export default function WizardPreviewClient() {
   const [draft, setDraft] = useState<{ seed: InvitationPageSeed; theme: WeddingThemeKey; showSampleCover: boolean } | null>(null);
   const [introRun, setIntroRun] = useState(0);
   const [focus, setFocus] = useState<{ step: PreviewStep; revision: number } | null>(null);
-  const [showIntro, setShowIntro] = useState(false);
+  const [intro, setIntro] = useState<{ choice?: WeddingIntroChoice } | null>(null);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (window.parent === window || event.origin !== window.location.origin || event.source !== window.parent) return;
@@ -94,13 +95,14 @@ export default function WizardPreviewClient() {
       if (message?.type === 'wedding-wizard-preview:section') {
         if (!isPreviewStep(message.step)) return;
         const step = message.step;
-        setShowIntro(false);
+        setIntro(null);
         setFocus(previous => ({ step, revision: (previous?.revision ?? 0) + 1 }));
         return;
       }
       if (message?.type === 'wedding-wizard-preview:top') {
+        if (message.choice !== undefined && !isWeddingIntroChoice(message.choice)) return;
         setFocus(null);
-        setShowIntro(true);
+        setIntro({ choice: message.choice });
         window.scrollTo({ top: 0, behavior: 'instant' });
         setIntroRun(run => run + 1);
         return;
@@ -112,7 +114,7 @@ export default function WizardPreviewClient() {
       // Ignore malformed messages without replacing the last usable preview.
       try {
         buildPreview(seed, message.theme, showSampleCover);
-        setShowIntro(false);
+        setIntro(null);
         setDraft({ seed, theme: message.theme, showSampleCover });
       } catch { return; }
     };
@@ -153,8 +155,9 @@ export default function WizardPreviewClient() {
       <div className={styles.canvas}>
       <WeddingPreviewContent state={state} theme={draft.theme} />
       </div>
-      {showIntro && <WeddingIntroOverlay
+      {intro && <WeddingIntroOverlay
         key={introRun}
+        choice={intro.choice}
         page={state.pageConfig}
         imageUrl={state.mainImageUrl}
         theme={draft.theme}

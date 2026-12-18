@@ -70,13 +70,18 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
       close();
       return;
     }
-    setStarted(true);
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const video = opening.kind === 'video';
+    if (video && !preview && media.matches) {
+      close();
+      return;
+    }
+    setStarted(true);
     const withPhoto = opening.kind === 'magazine' || opening.kind === 'garden';
     const fallback = resolveWeddingOpening(theme, 'type');
     setReduced(media.matches);
-    // A separate upper bound also covers slow image decoding and interrupted animations.
-    const limit = media.matches ? 400 : Math.min(2970, opening.duration + 600);
+    // A preview can wait for a tap or a slow connection. Guests never wait past the opening cap.
+    const limit = video && preview ? 12000 : media.matches ? 400 : Math.min(2970, opening.duration + 600);
     const timeout = window.setTimeout(close, limit);
     const onHide = () => { if (document.hidden) close(); };
     window.addEventListener('pagehide', close);
@@ -86,7 +91,9 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
 
     let pendingCleanup: (() => void) | undefined;
     let photoTimer: number | undefined;
-    if (media.matches || !withPhoto || !firstImage) {
+    if (video) {
+      setScene(opening);
+    } else if (media.matches || !withPhoto || !firstImage) {
       setScene(media.matches || withPhoto ? fallback : opening);
     }
     if (!media.matches && firstImage && (withPhoto || opening.kind === 'envelope')) {
@@ -124,7 +131,7 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
   }, [finished, opening, visitKey, preview, firstImage, theme, close]);
 
   useEffect(() => {
-    if (!active || !scene) return;
+    if (!active || !scene || scene.kind === 'video') return;
     const envelope = scene.kind === 'envelope' && !reduced;
     const waiting = envelope && !opened;
     const delay = reduced ? 380 : waiting ? (touchFirst ? 1300 : 700) : envelope ? 1700 : scene.duration;
@@ -134,7 +141,7 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
 
   useLayoutEffect(() => {
     const root = dialog.current;
-    if (!active || !root || !scene) return;
+    if (!active || !root || !scene || scene.kind === 'video') return;
     const measure = () => {
       const copy = root.querySelector<HTMLElement>('[data-opening-copy]');
       const skip = root.querySelector('button');
@@ -152,6 +159,7 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
   }, [active, close, scene]);
 
   if (finished) return null;
+  const video = opening.kind === 'video';
   const manual = touchFirst && !reduced && !opened;
   const duration = reduced ? 380 : opened ? 1700 : scene?.duration;
   return (
@@ -162,11 +170,65 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
       role={active ? 'dialog' : undefined} aria-modal={active || undefined} aria-label="결혼식 초대장"
       onClick={manual ? undefined : close}>
       {!scene ? <noscript><style>{'[data-wedding-intro-pending]{display:none!important}'}</style></noscript> : null}
-      <div className={styles.stage} tabIndex={-1} data-dialog-initial-focus>
-        <button type="button" className={styles.skip} onClick={close}>건너뛰기</button>
-        {scene ? <WeddingOpeningScene page={page} theme={theme} kind={scene.kind}
+      <div className={video ? styles.videoStage : styles.stage} tabIndex={-1} data-dialog-initial-focus>
+        <button type="button" className={video ? styles.videoSkip : styles.skip} onClick={close}>건너뛰기</button>
+        {scene?.kind === 'video' ? (
+          <OpeningVideo scene={scene} preview={preview} reduced={reduced} close={close} />
+        ) : scene ? <WeddingOpeningScene page={page} theme={theme} kind={scene.kind}
           photo={photo} opened={opened} onOpen={manual ? () => setOpened(true) : undefined} /> : null}
       </div>
     </div>
+  );
+}
+
+interface VideoProps {
+  scene: Extract<WeddingOpening, { kind: 'video' }>;
+  preview: boolean;
+  reduced: boolean;
+  close: () => void;
+}
+
+function OpeningVideo({ scene, preview, reduced, close }: VideoProps) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [needsTap, setNeedsTap] = useState(reduced);
+
+  useEffect(() => {
+    const player = video.current;
+    if (!player) return;
+    let disposed = false;
+    const deadline = preview ? undefined : window.setTimeout(close, 400);
+    const clearDeadline = () => window.clearTimeout(deadline);
+    player.addEventListener('playing', clearDeadline, { once: true });
+    if (!reduced) {
+      player.play().catch(() => {
+        if (disposed) return;
+        if (preview) setNeedsTap(true);
+        else close();
+      });
+    }
+    return () => {
+      disposed = true;
+      clearDeadline();
+      player.removeEventListener('playing', clearDeadline);
+      player.pause();
+    };
+  }, [preview, reduced, close]);
+
+  return (
+    <>
+      <video ref={video} className={styles.video} src={scene.src} poster={scene.first}
+        muted playsInline disablePictureInPicture preload={reduced ? 'none' : 'auto'}
+        aria-hidden="true" onEnded={close} onError={close} />
+      {needsTap && (
+        <button type="button" className={styles.videoPlay} aria-label={scene.label + ' 미리보기 재생'}
+          onClick={event => {
+            event.stopPropagation();
+            setNeedsTap(false);
+            video.current?.play().catch(close);
+          }}>
+          영상 재생
+        </button>
+      )}
+    </>
   );
 }

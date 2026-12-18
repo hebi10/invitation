@@ -40,6 +40,8 @@ async def check_wedding_previews(browser):
         if width == 390:
             cases.extend((f"{WEDDING_PREVIEW}?theme={theme}&choice={choice}", theme, kind, theme)
                          for theme, choice, kind in designs)
+            cases.extend((f"{WEDDING_PREVIEW}?theme=simple&choice={choice}", "simple", "video", choice)
+                         for choice in ("video-aisle", "video-hanji", "video-waltz"))
         for url, theme, kind, label in cases:
             response = await page.goto(url, wait_until="domcontentloaded")
             assert response and response.status == 200, (url, width)
@@ -48,6 +50,12 @@ async def check_wedding_previews(browser):
             assert await page.locator("[data-intro-gif-preview]").count() == 0
             assert await page.get_by_role("dialog", name="결혼식 초대장").count() == 1
             assert await dialog.get_by_role("button", name="건너뛰기").is_enabled()
+            if kind == "video":
+                await page.wait_for_function("""() => {
+                  const v = document.querySelector('[data-opening=video] video');
+                  return v?.muted && v.playsInline && v.currentTime > 0;
+                }""", timeout=5000)
+                assert await dialog.locator("video").get_attribute("src") == f"/assets/wedding-intro/{label}.mp4"
             await page.wait_for_timeout(430)
             await capture(page, f"wedding-{label}-{width}.png", full_page=False)
             await dialog.wait_for(state="detached", timeout=3500)
@@ -65,7 +73,7 @@ async def check_wedding_previews(browser):
 
 async def main():
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(headless=True)
+        browser = await playwright.chromium.launch(channel="chrome", headless=True)
         await check_wedding_previews(browser)
         target = f"{GIF_PREVIEW}?preset=intro-01&event=birthday"
 

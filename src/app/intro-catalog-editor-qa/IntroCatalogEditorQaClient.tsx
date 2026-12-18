@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import IntroCatalogSettings from '../page-wizard/steps/IntroCatalogSettings';
+import type { WeddingIntroControls, WeddingIntroPreviewRequest } from '../page-wizard/steps/IntroSettings';
 import WeddingWizardPreview from '../page-wizard/WeddingWizardPreview';
 import { normalizeFormConfig } from '../page-wizard/pageWizardEditorUtils';
 import { prepareWizardConfigForSave } from '../page-wizard/pageWizardData';
@@ -36,14 +37,14 @@ export default function IntroCatalogEditorQaClient() {
   const [saveCount, setSaveCount] = useState(0);
   const [error, setError] = useState('');
   const [theme, setTheme] = useState<WeddingIntroDesign>('simple');
-  const [introPreview, setIntroPreview] = useState<number | null>(null);
+  const [introPreview, setIntroPreview] = useState<WeddingIntroPreviewRequest | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const changeTheme = (next: WeddingIntroDesign) => {
     setIntroPreview(null);
     setTheme(next);
   };
-  const preview = () => {
-    setIntroPreview(run => (run ?? 0) + 1);
+  const preview: WeddingIntroControls['onPreview'] = choice => {
+    setIntroPreview({ choice });
     previewRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   };
   const describe = (page: InvitationPageSeed) => {
@@ -55,6 +56,7 @@ export default function IntroCatalogEditorQaClient() {
   useEffect(() => { setHydrated(true); }, []);
 
   const updateForm = (updater: (draft: InvitationPageSeed) => void) => {
+    setIntroPreview(null);
     setForm((current) => {
       const copy = structuredClone(current);
       updater(copy);
@@ -69,6 +71,7 @@ export default function IntroCatalogEditorQaClient() {
       setError('저장/복원 검증에 실패했습니다.');
       return;
     }
+    setIntroPreview(null);
     setSaved(reloaded);
     setForm(normalizeFormConfig(reloaded));
     setSaveCount((current) => current + 1);
@@ -107,7 +110,7 @@ export default function IntroCatalogEditorQaClient() {
             savedValue={parseInvitationIntroChoice(saved.introPresetId)} updateForm={updateForm} />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
             <button type="button" onClick={onSave} data-qa-save style={{ minHeight: 48, padding: 12 }}>저장 검증</button>
-            <button type="button" onClick={() => setForm(normalizeFormConfig(saved))} data-qa-reset
+            <button type="button" onClick={() => { setIntroPreview(null); setForm(normalizeFormConfig(saved)); }} data-qa-reset
               style={{ minHeight: 48, padding: 12 }}>미저장 변경 취소</button>
           </div>
           <p role="status" data-qa-summary>

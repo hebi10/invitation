@@ -6,6 +6,7 @@ import { getInvitationThemeLabel } from '@/lib/invitationThemes';
 import { getWeddingPreviewThemeKeys, isWeddingPreviewThemeKey } from '@/lib/eventPreviewLinks';
 import { describeWeddingIntro, getWeddingIntroSettings, resolveWeddingOpening, type WeddingIntroDesign } from '@/lib/weddingIntroSettings';
 import { isPreviewStep, previewSections, type PreviewStep } from '../wizard-preview/previewSections';
+import type { WeddingIntroPreviewRequest } from './steps/IntroSettings';
 import styles from './WeddingWizardPreview.module.css';
 
 const availableThemes = getWeddingPreviewThemeKeys();
@@ -14,13 +15,13 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
   formState: InvitationPageSeed;
   theme?: InvitationThemeKey;
   activeStepKey?: PreviewStep;
-  introPreview?: number | null;
+  introPreview?: WeddingIntroPreviewRequest | null;
   showSampleCover?: boolean;
   onThemeChange?: (theme: WeddingIntroDesign) => void;
 }) {
   const theme = isWeddingPreviewThemeKey(selectedTheme) ? selectedTheme : availableThemes[0];
   const settings = getWeddingIntroSettings(formState);
-  const choice = settings.enabled ? settings.byDesign[theme] : 'none';
+  const choice = introPreview?.choice ?? (settings.enabled ? settings.byDesign[theme] : 'none');
   const hasIntro = resolveWeddingOpening(theme, choice).kind !== 'none';
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
@@ -28,7 +29,7 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
   const [frameVersion, setFrameVersion] = useState(0);
   const [focusedStep, setFocusedStep] = useState(activeStepKey);
   const [viewingTop, setViewingTop] = useState(false);
-  const lastIntroPreview = useRef<number | null>(null);
+  const lastIntroPreview = useRef<WeddingIntroPreviewRequest | null>(null);
   const hasRetriedStartup = useRef(false);
   const reload = useCallback(() => {
     lastIntroPreview.current = null;
@@ -94,8 +95,8 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
 
   const playFromTop = useCallback(() => {
     setViewingTop(true);
-    frameRef.current?.contentWindow?.postMessage({ type: 'wedding-wizard-preview:top' }, window.location.origin);
-  }, []);
+    frameRef.current?.contentWindow?.postMessage({ type: 'wedding-wizard-preview:top', choice }, window.location.origin);
+  }, [choice]);
   useEffect(() => {
     if (!introPreview) {
       lastIntroPreview.current = null;

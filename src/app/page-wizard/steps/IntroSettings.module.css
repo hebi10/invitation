@@ -41,7 +41,9 @@
 
 .settings { container-type: inline-size; }
 
-.options {
+.options,
+.groups,
+.introList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -51,12 +53,30 @@
   min-width: 0;
 }
 
-.options + .options {
-  margin-top: 20px;
+.introList { grid-template-columns: minmax(0, 1fr); }
+
+.groups .button[aria-pressed='true'] {
+  background: var(--operation-color-action, #292b27);
+  border-color: var(--operation-color-action, #292b27);
+  color: var(--operation-color-surface, #fff);
 }
 
-@container (width < 285px) {
-  .options { grid-template-columns: minmax(0, 1fr); }
+.choiceRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.choiceRow small {
+  display: block;
+  font-size: 13px;
+  color: var(--operation-color-text-secondary, #60635e);
+}
+
+.poster {
+  object-fit: cover;
+  flex: none;
 }
 
 .legend {
@@ -88,6 +108,12 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+@container (width < 285px) {
+  .options { grid-template-columns: minmax(0, 1fr); }
+  .choiceRow .choice, .groups .button { padding-inline: 6px; }
+  .choiceRow .button { padding-inline: 8px; }
 }
 
 .choice:has(input:checked) {
