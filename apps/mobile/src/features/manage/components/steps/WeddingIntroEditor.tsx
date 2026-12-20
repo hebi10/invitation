@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useContext, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 
 import { ActionButton } from '../../../../components/ActionButton';
 import { AppText } from '../../../../components/AppText';
-import { Disclosure } from '../../../../components/Disclosure';
-import { APP_CONTROL_MIN_HEIGHT, APP_SPACING } from '../../../../constants/uiTokens';
+import { EditorScrollContext } from '../../../../components/manage/InvitationEditorWorkspace';
+import { SectionCard } from '../../../../components/SectionCard';
+import { APP_BUTTON_RADIUS, APP_CONTROL_MIN_HEIGHT, APP_SPACING } from '../../../../constants/uiTokens';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
 import { getInvitationThemeLabel } from '../../../../lib/invitationThemes';
 import {
@@ -36,34 +37,57 @@ export type WeddingIntroEditorProps = {
 export function WeddingIntroEditor({
   initialDesign, introAssetBaseUrl, onChangeDesign, draft, saved, onChange, onPreview,
 }: WeddingIntroEditorProps) {
-  const { palette } = useVisualPreferences();
+  const { palette, fontScale } = useVisualPreferences();
+  const { width } = useWindowDimensions();
+  const narrow = width < 350 || fontScale > 1;
+  const reveal = useContext(EditorScrollContext);
+  const tabs = useRef<View>(null);
+  const showTabs = () => {
+    requestAnimationFrame(() => {
+      if (tabs.current) reveal?.(tabs.current);
+    });
+  };
   const [design, setDesign] = useState(initialDesign);
-  const [panel, setPanel] = useState<'design' | 'basic' | 'video' | null>(null);
+  const [tab, setTab] = useState<'basic' | 'video' | null>(null);
+  const [panel, setPanel] = useState<'design' | 'basic' | null>(null);
   const [previewing, setPreviewing] = useState<WeddingIntroChoice | null>(null);
   const [failedPosters, setFailedPosters] = useState<Partial<Record<WeddingIntroChoice, boolean>>>({});
   if (!draft || !saved) {
     return (
-      <Disclosure title="첫 화면 연출" description="앱 업데이트 필요">
-        <AppText variant="muted">새 버전에서 저장한 연출입니다. 다른 내용을 저장해도 기존 연출은 유지됩니다.</AppText>
-      </Disclosure>
+      <SectionCard title="인트로" badge="앱 업데이트 필요">
+        <AppText variant="muted">새 버전에서 저장한 인트로입니다. 다른 내용을 저장해도 기존 인트로는 유지됩니다.</AppText>
+      </SectionCard>
     );
   }
 
-  const changedHere = draft.enabled !== saved.enabled || draft.byDesign[design] !== saved.byDesign[design];
+  const label = getInvitationThemeLabel(design);
+  const active = draft.byDesign[design];
+  const video = isWeddingVideoChoice(active);
+  // Browsing or previewing a different group must leave the draft untouched.
+  const currentTab = tab ?? (video ? 'video' : 'basic');
+  const videoTab = currentTab === 'video';
+  const collapsed = !videoTab && !video && panel !== 'basic';
+  const choices = WEDDING_INTRO_CHOICES.filter(choice => isWeddingVideoChoice(choice) === videoTab);
+  const changedHere = draft.enabled !== saved.enabled || active !== saved.byDesign[design];
   const changedElsewhere = WEDDING_INTRO_DESIGNS.filter(key =>
     key !== design && draft.byDesign[key] !== saved.byDesign[key]
   );
-  const changed = changedHere || changedElsewhere.length > 0;
-  const label = getInvitationThemeLabel(design);
-  const active = draft.enabled ? draft.byDesign[design] : 'none';
-  const optionsOpen = panel === 'basic' || panel === 'video';
-  const visibleChoices = WEDDING_INTRO_CHOICES.filter(choice => isWeddingVideoChoice(choice) === (panel === 'video'));
-  const current = describeWeddingIntro(design, active);
-  const savedLabel = saved.enabled ? describeWeddingIntro(design, saved.byDesign[design]) : '사용 안 함';
-  const summary = draft.enabled ? '디자인에 맞춤' : '사용 안 함';
+  const savedLabel = saved.enabled ? describeWeddingIntro(design, saved.byDesign[design]) : '전체 꺼짐';
   const choose = (choice: WeddingIntroChoice) => {
-    if (draft.byDesign[design] === choice) return;
-    onChange({ ...draft, byDesign: { ...draft.byDesign, [design]: choice } });
+    const apply = () => {
+      if (!draft.enabled || active !== choice) {
+        onChange({ ...draft, enabled: true, byDesign: { ...draft.byDesign, [design]: choice } });
+      }
+      setPanel(null);
+      setTab(null);
+    };
+    if (!draft.enabled) {
+      Alert.alert('인트로를 켤까요?', `${label}에는 선택한 인트로가 적용되고, 다른 디자인은 기존 설정으로 다시 켜집니다.`, [
+        { text: '취소', style: 'cancel' }, { text: '켜고 선택', onPress: apply },
+      ]);
+      return;
+    }
+    apply();
   };
   const preview = async (choice: WeddingIntroChoice) => {
     if (previewing !== null) return;
@@ -74,147 +98,190 @@ export function WeddingIntroEditor({
       setPreviewing(null);
     }
   };
+  const previewButton = (choice: WeddingIntroChoice, title: string) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title} 미리보기`}
+      accessibilityHint="선택을 바꾸지 않고 예시 정보로 미리보기"
+      accessibilityState={{ disabled: previewing !== null, busy: previewing === choice }}
+      disabled={previewing !== null}
+      style={({ pressed }) => [styles.preview, { backgroundColor: palette.buttonSecondary, opacity: pressed ? 0.65 : 1 }]}
+      onPress={() => void preview(choice)}
+    >
+      {!narrow ? <Ionicons name={previewing === choice ? 'time-outline' : 'play'} size={13} color={palette.text} /> : null}
+      <AppText variant="caption" style={styles.strong}>미리보기</AppText>
+    </Pressable>
+  );
 
   return (
-    <Disclosure title="첫 화면 연출" description={`${summary} · ${changed ? '저장 전' : '적용 중'}`}>
-      <AppText variant="muted">
-        {draft.enabled
-          ? '공유한 디자인에 맞춰 첫 화면이 달라집니다.'
-          : '모든 링크가 표지부터 열립니다. 다시 켜면 디자인별 설정이 복원됩니다.'}
-      </AppText>
-      <View style={styles.row}>
-        {[true, false].map(enabled => (
-          <ActionButton
-            key={String(enabled)}
-            style={styles.option}
-            variant={draft.enabled === enabled ? 'primary' : 'secondary'}
-            accessibilityState={{ selected: draft.enabled === enabled }}
-            onPress={() => {
-              if (draft.enabled !== enabled) onChange({ ...draft, enabled });
+    <SectionCard
+      title="인트로"
+      headerAction={(
+        <View style={styles.toggle}>
+          <AppText variant="caption" color={palette.textMuted}>전체 사용</AppText>
+          <Switch
+            accessibilityLabel="모든 디자인의 인트로 사용"
+            value={draft.enabled}
+            trackColor={{ false: palette.cardBorder, true: palette.buttonPrimary }}
+            thumbColor={palette.surface}
+            onValueChange={enabled => onChange({ ...draft, enabled })}
+          />
+        </View>
+      )}
+    >
+      <View style={styles.stack}>
+        <View ref={tabs} collapsable={false} accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: palette.buttonSecondary }]}>
+          {(['basic', 'video'] as const).map(group => {
+            const selected = currentTab === group;
+            const color = selected ? palette.surface : palette.text;
+            const title = group === 'basic' ? '일반' : '동영상';
+            return (
+              <Pressable key={group} accessibilityRole="tab" accessibilityLabel={title}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  setTab(group);
+                  setPanel(group === 'basic' ? 'basic' : null);
+                  showTabs();
+                }}
+                style={[styles.tab, selected && { backgroundColor: palette.buttonPrimary }]}>
+                <AppText color={color} style={styles.strong}>{title}</AppText>
+                {selected ? <Ionicons name="checkmark" size={16} color={color} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`적용 디자인, ${label}, 디자인 선택`}
+          accessibilityState={{ expanded: panel === 'design' }}
+          onPress={() => setPanel(panel === 'design' ? null : 'design')}
+          style={[manageStyles.dropdownButton, styles.design, { borderColor: palette.cardBorder }]}
+        >
+          <AppText variant="caption" color={palette.textMuted}>적용 디자인</AppText>
+          <AppText style={styles.designLabel}>{label}</AppText>
+          <Ionicons name={panel === 'design' ? 'chevron-up' : 'chevron-down'} color={palette.text} size={16} />
+        </Pressable>
+        {panel === 'design' ? (
+          <InvitationThemeActionList
+            selectOnly
+            themes={WEDDING_INTRO_DESIGNS}
+            currentTheme={design}
+            busy={previewing !== null}
+            onSelect={theme => {
+              if (isWeddingIntroDesign(theme)) {
+                setDesign(theme);
+                setTab(null);
+                onChangeDesign?.(theme);
+                showTabs();
+              }
               setPanel(null);
             }}
-          >
-            {enabled ? '디자인에 맞춤' : '사용 안 함'}
-          </ActionButton>
-        ))}
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${current}, 디자인 선택`}
-        accessibilityState={{ expanded: panel === 'design' }}
-        onPress={() => setPanel(panel === 'design' ? null : 'design')}
-        style={[manageStyles.dropdownButton, { backgroundColor: palette.buttonSecondary, borderColor: palette.buttonSecondary }]}
-      >
-        <View style={styles.summary}>
-          <AppText variant="cardTitle">{label}</AppText>
-          <AppText accessibilityLiveRegion="polite">{current}</AppText>
-        </View>
-        <Ionicons name={panel === 'design' ? 'chevron-up' : 'chevron-down'} color={palette.accent} size={18} />
-      </Pressable>
-      {panel === 'design' ? (
-        <InvitationThemeActionList
-          selectOnly
-          themes={WEDDING_INTRO_DESIGNS}
-          currentTheme={design}
-          busy={previewing !== null}
-          onSelect={theme => {
-            if (isWeddingIntroDesign(theme)) {
-              setDesign(theme);
-              onChangeDesign?.(theme);
-            }
-            setPanel(null);
-          }}
-        />
-      ) : null}
-      {changedHere ? (
-        <AppText variant="muted" accessibilityLiveRegion="polite">
-          마지막 저장값 · {label} · {savedLabel}
-        </AppText>
-      ) : null}
-      {changedElsewhere.length > 0 ? (
-        <AppText variant="muted">함께 저장할 디자인 · {changedElsewhere.map(getInvitationThemeLabel).join(', ')}</AppText>
-      ) : null}
-      <ActionButton fullWidth variant="secondary" disabled={previewing !== null}
-        loading={previewing === active} onPress={() => void preview(active)}>
-        예시 정보로 미리보기
-      </ActionButton>
-      {draft.enabled ? (
-        <>
-          <ActionButton
-            fullWidth
-            variant="secondary"
-            accessibilityState={{ expanded: optionsOpen }}
-            onPress={() => setPanel(optionsOpen ? null : isWeddingVideoChoice(active) ? 'video' : 'basic')}
-          >
-            {optionsOpen ? '디자인별 설정 접기' : '디자인별 설정'}
-          </ActionButton>
-          {optionsOpen ? (
-            <View style={styles.options}>
-              <AppText variant="muted">저장하면 {label} 링크에만 적용됩니다. 미리보기는 선택을 바꾸지 않습니다.</AppText>
-              <View style={styles.row}>
-                {(['basic', 'video'] as const).map(group => (
-                  <ActionButton key={group} style={styles.option}
-                    variant={panel === group ? 'primary' : 'secondary'}
-                    accessibilityState={{ selected: panel === group }} onPress={() => setPanel(group)}>
-                    {group === 'basic' ? '기본 연출' : '영상 연출'}
-                  </ActionButton>
-                ))}
-              </View>
-              <View accessibilityRole="radiogroup" accessibilityLabel={`${label} 첫 화면 연출`} style={styles.options}>
-                {visibleChoices.map(choice => {
-                  const selected = choice === active;
-                  const { opening, label: title, detail } = getWeddingIntroOption(design, choice);
-                  return (
-                    <View style={styles.choiceRow} key={choice}>
-                      <Pressable style={styles.choice} accessibilityRole="radio"
-                        accessibilityState={{ checked: selected }}
-                        accessibilityLabel={`${title} ${detail}`} onPress={() => choose(choice)}>
-                        <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'}
-                          size={20} color={selected ? palette.accent : palette.textMuted} />
-                        {opening.kind === 'video' && !failedPosters[choice] ? (
+          />
+        ) : null}
+        {!draft.enabled ? (
+          <AppText variant="caption" color={palette.textMuted}>모든 인트로가 꺼져 있어요. 미리보기는 가능합니다.</AppText>
+        ) : video !== videoTab ? (
+          <AppText variant="caption" color={palette.textMuted}>
+            현재 선택 · {describeWeddingIntro(design, active)}
+          </AppText>
+        ) : null}
+        {collapsed ? (
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`일반 인트로 선택, ${describeWeddingIntro(design, active)}`}
+              accessibilityState={{ expanded: false }}
+              style={[styles.choice, styles.basic, { backgroundColor: palette.surfaceMuted }]}
+              onPress={() => {
+                setPanel('basic');
+                showTabs();
+              }}
+            >
+              <AppText style={styles.fill}>{describeWeddingIntro(design, active)}</AppText>
+              <Ionicons name="chevron-down" size={16} color={palette.text} />
+            </Pressable>
+            {previewButton(active, getWeddingIntroOption(design, active).label)}
+          </View>
+        ) : (
+          <View accessibilityRole="radiogroup" accessibilityLabel={`${label} 인트로`} style={styles.stack}>
+            {choices.map(choice => {
+              const selected = draft.enabled && choice === active;
+              const { opening, label: title, detail } = getWeddingIntroOption(design, choice);
+              return (
+                <View key={choice} style={[styles.row, styles.item, {
+                  backgroundColor: selected ? palette.surfaceMuted : palette.surface,
+                  borderColor: selected ? palette.buttonPrimary : palette.cardBorder,
+                }]}>
+                  <Pressable style={styles.choice} accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`${title} ${detail}`.trim()} onPress={() => choose(choice)}>
+                    <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={19} color={selected ? palette.buttonPrimary : palette.textMuted} />
+                    {opening.kind === 'video' ? (
+                      <View style={[styles.poster, narrow && styles.posterNarrow, { backgroundColor: palette.surfaceMuted }]}>
+                        {failedPosters[choice] ? (
+                          <Ionicons name="film-outline" color={palette.textMuted} size={20} />
+                        ) : (
                           <Image source={{ uri: new URL(opening.poster, new URL(introAssetBaseUrl).origin).toString() }}
-                            style={[styles.poster, { backgroundColor: palette.surfaceMuted }]}
-                            onError={() => setFailedPosters(current => ({ ...current, [choice]: true }))}
-                            contentFit="cover" alt="" />
-                        ) : null}
-                        <View style={styles.summary}>
-                          <AppText variant="body">{title}</AppText>
-                          {detail ? <AppText variant="caption" color={palette.textMuted}>{detail}</AppText> : null}
-                        </View>
-                      </Pressable>
-                      <ActionButton variant="secondary" style={styles.preview}
-                        disabled={previewing !== null} loading={previewing === choice}
-                        accessibilityLabel={`${title} 미리보기`} onPress={() => void preview(choice)}>
-                        미리보기
-                      </ActionButton>
+                            style={StyleSheet.absoluteFill} contentFit="cover" alt=""
+                            onError={() => setFailedPosters(current => ({ ...current, [choice]: true }))} />
+                        )}
+                      </View>
+                    ) : null}
+                    <View style={styles.fill}>
+                      <AppText style={styles.strong}>{title}</AppText>
+                      {detail ? (
+                        <AppText variant="caption" color={palette.textMuted}>
+                          {detail}{selected ? ' · 선택됨' : ''}
+                        </AppText>
+                      ) : null}
                     </View>
-                  );
-                })}
-              </View>
-              {panel === 'basic' && active === 'envelope-tap' ? (
-                <AppText variant="muted">봉투를 누르면 곧바로 열립니다. 누르지 않아도 3초 안에 표지가 보입니다.</AppText>
-              ) : null}
-              <ActionButton variant="secondary" disabled={active === 'auto'} onPress={() => { choose('auto'); setPanel('basic'); }}>
-                추천값으로 되돌리기
-              </ActionButton>
-            </View>
-          ) : null}
-        </>
-      ) : null}
-    </Disclosure>
+                  </Pressable>
+                  {previewButton(choice, title)}
+                </View>
+              );
+            })}
+          </View>
+        )}
+        {!videoTab && active === 'envelope-tap' ? (
+          <AppText variant="caption">봉투를 누르면 곧바로 열립니다. 누르지 않아도 3초 안에 표지가 보입니다.</AppText>
+        ) : null}
+        {changedHere ? (
+          <AppText variant="caption" color={palette.textMuted} accessibilityLiveRegion="polite">
+            저장 전 · 이전 설정은 {savedLabel}입니다.
+          </AppText>
+        ) : null}
+        {changedElsewhere.length > 0 ? (
+          <AppText variant="caption">함께 저장할 디자인 · {changedElsewhere.map(getInvitationThemeLabel).join(', ')}</AppText>
+        ) : null}
+        {draft.enabled && active !== 'auto' ? (
+          <ActionButton fullWidth variant="secondary" onPress={() => choose('auto')}>추천값으로 되돌리기</ActionButton>
+        ) : null}
+      </View>
+    </SectionCard>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { flex: 1, gap: 4 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: APP_SPACING.xs },
-  option: { flexBasis: 120, flexGrow: 1, justifyContent: 'center', paddingHorizontal: APP_SPACING.xs },
-  options: { gap: APP_SPACING.sm },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: APP_SPACING.xs },
-  choice: {
-    flexGrow: 1, flexBasis: 148, minHeight: APP_CONTROL_MIN_HEIGHT,
-    flexDirection: 'row', alignItems: 'center', gap: APP_SPACING.xs,
+  fill: { flex: 1, minWidth: 0 },
+  strong: { fontWeight: '600' },
+  stack: { gap: APP_SPACING.xs },
+  toggle: { flexDirection: 'row', gap: 4, alignItems: 'center' },
+  tabs: { flexDirection: 'row', borderRadius: APP_BUTTON_RADIUS, padding: 3 },
+  tab: {
+    flex: 1, minHeight: APP_CONTROL_MIN_HEIGHT, borderRadius: APP_BUTTON_RADIUS - 2,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4,
   },
-  poster: { width: 45, height: 80 },
-  preview: { paddingHorizontal: APP_SPACING.xs },
+  design: { paddingVertical: 6, paddingHorizontal: APP_SPACING.sm },
+  designLabel: { flex: 1, fontWeight: '600', textAlign: 'right' },
+  row: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  item: { padding: 6, borderWidth: 1, borderRadius: APP_BUTTON_RADIUS },
+  choice: { flex: 1, minHeight: APP_CONTROL_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  basic: { paddingHorizontal: APP_SPACING.xs, borderRadius: APP_BUTTON_RADIUS },
+  poster: { width: 38, height: 66, borderRadius: 5, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  posterNarrow: { width: 32, height: 54 },
+  preview: {
+    minHeight: APP_CONTROL_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 2, paddingHorizontal: 6, borderRadius: APP_BUTTON_RADIUS - 2,
+  },
 });

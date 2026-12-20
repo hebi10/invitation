@@ -113,7 +113,9 @@ function DraftReader({ dashboard, form, design, availableDesigns, session, url, 
     const signal = batch.signal;
     void (async () => {
       const config = buildConfigFromForm(snapshot);
-      const { photos, content } = prepareLiveDraft(config, snapshot.dashboard.page.features.showCountdown);
+      const { photos, content } = prepareLiveDraft(
+        config, snapshot.dashboard.page.features.showCountdown, snapshot.form.weddingIntro,
+      );
       const deviceId = photos.length ? await getOrCreateMobileDeviceId() : '';
       let missing = 0;
       let remaining = MAX_PREVIEW_BASE64;

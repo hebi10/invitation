@@ -166,7 +166,7 @@ export const EDITOR_STEPS: EditorStep[] = [
   {
     key: 'music',
     title: '인트로와 음악',
-    description: '첫 화면 연출과 배경음악을 설정해 주세요.',
+    description: '청첩장을 열 때 나올 인트로와 배경음악을 골라 주세요.',
   },
   {
     key: 'settings',

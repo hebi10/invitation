@@ -12,6 +12,7 @@ const workflow = read('.github/workflows/mobile-captures.yml');
 
 assert.match(workspace, /useWindowDimensions/);
 assert.match(workspace, /const compactLayout = width < 360 \|\| \(width < 390 && fontScale > 1\)/);
+assert.match(workspace, /height < 680 && \(stepKey === 'images' \|\| stepKey === 'music'\)/);
 assert.match(workspace, /compactPublicationLabel/);
 assert.match(workspace, /numberOfLines=\{statusTone === 'danger' \? 2 : 1\}/);
 assert.match(workspace, /styles\.headerNarrow/);
@@ -65,15 +66,15 @@ assert.match(fixture, /키보드 열기 대기/);
 assert.match(fixture, /키보드 표시 중/);
 assert.match(fixture, /compactFooter=/);
 assert.match(fixture, /내용 저장/);
-assert.match(fixture, /footer=\{<ActionButton.*>저장 후 다음<\/ActionButton>/);
+assert.match(fixture, /footer=\{<ActionButton.*>다음<\/ActionButton>/);
 
 assert.match(capture, /shutil\.copyfile\(KEYBOARD_FIXTURE, KEYBOARD_ROUTE\)/);
 assert.match(capture, /wait_screen\(\s*'editor-keyboard-ready', 'design-check-keyboard'/);
 assert.match(capture, /keyboard_input = next\(/);
 assert.match(capture, /tap\(keyboard_input\)/);
-assert.match(capture, /\['청첩장 편집', '키보드 확인 입력', '저장 후 다음'\]/);
-assert.match(capture, /audit_visible_action\(name, screen_tree, '저장 후 다음'\)/);
-assert.match(capture, /audit_visible_action\('editor-keyboard-ready', keyboard_tree, '저장 후 다음'\)/);
+assert.match(capture, /\['청첩장 편집', '키보드 확인 입력', '다음'\]/);
+assert.match(capture, /audit_visible_action\(name, screen_tree, '다음'\)/);
+assert.match(capture, /audit_visible_action\('editor-keyboard-ready', keyboard_tree, '다음'\)/);
 assert.match(capture, /wait_screen\(\s*'editor-keyboard', 'design-check-keyboard'/);
 assert.match(capture, /timeout=45, launch=False/);
 assert.match(capture, /VERIFIED\['keyboard_capture'\]/);

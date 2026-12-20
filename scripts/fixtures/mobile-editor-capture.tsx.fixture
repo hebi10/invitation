@@ -8,7 +8,7 @@ import { manageStyles } from '../features/manage/manageStyles';
 import { InvitationEditorWorkspace } from '../components/manage/InvitationEditorWorkspace';
 import { ManageEditorStepContent } from '../features/manage/components/ManageEditorStepContent';
 import { EDITOR_STEPS, EMPTY_FORM, type ManageFormState } from '../features/manage/shared';
-import { createWeddingIntroSettings } from '../lib/weddingIntro';
+import { createWeddingIntroSettings, getWeddingIntroOption } from '../lib/weddingIntro';
 import { parseInvitationIntroChoice } from '../lib/invitationIntroCatalog';
 
 function resolveCaptureStepIndex(value?: string) {
@@ -47,20 +47,22 @@ export default function DesignCheck() {
     const introPresetId = parseInvitationIntroChoice(introStyle, 'birthday') ?? undefined;
     setForm((current) => ({ ...current, introStyle: legacyIntroStyle, introPresetId }));
   }, [requestedStep]);
+  const [previewLabel, setPreviewLabel] = useState('');
+  useEffect(() => { setPreviewLabel(''); }, [step]);
   const isLastStep = step === EDITOR_STEPS.length - 1;
   const showSaveError = requestedStep === 'save-error';
   return <InvitationEditorWorkspace visible onClose={() => router.replace('/')} title={EDITOR_STEPS[step].title}
     description={EDITOR_STEPS[step].description}
-    status={showSaveError ? '저장 실패 · 입력은 유지됩니다' : '샘플 청첩장 · 변경 사항 없음'}
+    status={showSaveError ? '저장 실패 · 입력은 유지됩니다' : previewLabel || '샘플 청첩장 · 변경 사항 없음'}
     statusTone={showSaveError ? 'danger' : 'neutral'} publicationLabel="현재 저장 상태 · 비공개 설정" steps={EDITOR_STEPS} activeStepIndex={step}
-    onSelectStep={setStep} onPreview={() => {}} onSaveCurrent={() => {}} busy={false}
+    onSelectStep={setStep} onPreview={() => {}} onPreviewDraft={() => {}} onSaveCurrent={() => {}} busy={false}
     compactFooter={<ActionButton fullWidth onPress={() => {}}>내용 저장</ActionButton>}
     compactNavigationFooter={<View style={manageStyles.actionRow}>
       <ActionButton variant="secondary" style={manageStyles.actionHalfButton}
         onPress={() => setStep(Math.max(0, step - 1))}>{step === 0 ? '내용 저장' : isLastStep ? '미리보기' : '이전'}</ActionButton>
       <ActionButton style={manageStyles.actionHalfButton}
         onPress={() => setStep(Math.min(EDITOR_STEPS.length - 1, step + 1))}>
-        {isLastStep ? '저장 완료' : '저장 후 다음'}
+        {isLastStep ? '저장 완료' : '다음'}
       </ActionButton>
     </View>}
     footer={<>
@@ -69,10 +71,10 @@ export default function DesignCheck() {
           onPress={() => setStep(Math.max(0, step - 1))}>{step === 0 ? '내용 저장' : isLastStep ? '미리보기' : '이전'}</ActionButton>
         <ActionButton style={manageStyles.actionHalfButton}
           onPress={() => setStep(Math.min(EDITOR_STEPS.length - 1, step + 1))}>
-          {isLastStep ? form.published ? '저장 후 공개' : '저장 완료' : '저장 후 다음'}
+          {isLastStep ? form.published ? '저장 후 공개' : '저장 완료' : '다음'}
         </ActionButton>
       </View>
-      <AppText variant="caption" color={palette.textMuted}>내용 저장은 현재 공개 상태를 유지합니다.</AppText>
+      <AppText variant="caption" color={palette.textMuted}>{isLastStep ? '공개 설정은 이 단계의 최종 저장에서만 적용됩니다.' : '저장 없이 이동하려면 위의 목차를 눌러 주세요.'}</AppText>
     </>}>
     {showSaveError ? (
       <AppText variant="caption" color={palette.danger} accessibilityRole="alert">
@@ -81,7 +83,8 @@ export default function DesignCheck() {
     ) : null}
     <ManageEditorStepContent stepKey={EDITOR_STEPS[step].key} form={form} eventType={legacyEvent ? 'birthday' : 'wedding'} savedPublished={false}
       weddingIntroEditor={{ initialDesign: 'simple', saved: createWeddingIntroSettings(),
-        onChange: weddingIntro => setForm(current => ({ ...current, weddingIntro })), onPreview: async () => {} }}
+        onChange: weddingIntro => { setPreviewLabel(''); setForm(current => ({ ...current, weddingIntro })); },
+        onPreview: async (theme, choice) => { setPreviewLabel(getWeddingIntroOption(theme, choice).label + ' 예시'); } }}
       onReviewStep={key => setStep(EDITOR_STEPS.findIndex(item => item.key === key))}
       savedIntroPresetId={parseInvitationIntroChoice(requestedStep?.startsWith('intro-') ? requestedStep.slice('intro-'.length) : undefined, 'birthday')}
       hasUnknownSavedIntroPreset={false} introAssetBaseUrl="http://127.0.0.1:19999/"

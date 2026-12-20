@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 
 import {
   Pressable,
@@ -16,6 +16,7 @@ type SectionCardProps = PropsWithChildren<{
   title: string;
   description?: string;
   badge?: string;
+  headerAction?: ReactNode;
   badgeTone?: 'accent' | 'success' | 'notice' | 'neutral';
   onPress?: () => void;
   variant?: 'default' | 'hero' | 'emphasis';
@@ -26,6 +27,7 @@ export function SectionCard({
   title,
   description,
   badge,
+  headerAction,
   badgeTone = 'accent',
   onPress,
   variant = 'default',
@@ -75,7 +77,7 @@ export function SectionCard({
 
   const cardContent = (
     <>
-      <View style={[styles.header, isHero ? styles.heroHeader : null]}>
+      <View style={[styles.header, isHero ? styles.heroHeader : null, headerAction ? styles.withAction : null]}>
         <View style={styles.copy}>
           <Text
             accessibilityRole="header"
@@ -97,6 +99,7 @@ export function SectionCard({
             </Text>
           ) : null}
         </View>
+        {headerAction}
         {badge ? (
           <View
             style={[
@@ -160,6 +163,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
   },
+  withAction: { alignItems: 'center' },
   heroHeader: {
     gap: 16,
   },

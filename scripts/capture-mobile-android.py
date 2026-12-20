@@ -280,7 +280,7 @@ def wait_screen(name, path, expected, timeout=180, launch=True):
                 screenshot(name)
                 VERIFIED['captures'].append({'file': f'{name}.png', 'route': '/' + path,
                                               'verified_text': expected,
-                                              'fixture': path == 'design-check'})
+                                              'fixture': path.partition('?')[0] == 'design-check'})
                 save_manifest()
                 print(f'검증·캡처 완료: {name}', flush=True)
                 return tree
@@ -296,6 +296,31 @@ def wait_screen(name, path, expected, timeout=180, launch=True):
         time.sleep(2)
     (OUT / f'{name}-timeout.xml').write_text(last_xml)
     raise RuntimeError(f'{name}: 실제 앱 문구 {expected!r}를 제한 시간 안에 확인하지 못했습니다.')
+
+
+def capture_wedding_videos(tree, route):
+    def press(current, label):
+        audit_visible_action('editor-music', current, label)
+        action = next(node for node in current.iter('node')
+                      if node.get('clickable') == 'true' and node.get('content-desc') == label)
+        if not tap(action):
+            raise RuntimeError(f'인트로 동작을 실행하지 못했습니다. {label}')
+
+    press(tree, '동영상')
+    labels = ['햇살 속 버진로드', '한지 원앙', '달빛 왈츠']
+    videos = wait_screen('editor-wedding-videos', route, [label + ' 미리보기' for label in labels],
+                         timeout=45, launch=False)
+    for label in labels:
+        audit_visible_action('editor-wedding-videos', videos, label + ' 미리보기')
+    press(videos, '한지 원앙 5초')
+    selected = wait_screen('editor-wedding-selected', route, ['5초 · 선택됨', '저장 전'],
+                           timeout=45, launch=False)
+    press(selected, '달빛 왈츠 미리보기')
+    preview = wait_screen('editor-wedding-preview', route, ['달빛 왈츠 예시', '5초 · 선택됨'],
+                          timeout=45, launch=False)
+    if not any(node.get('content-desc') == '한지 원앙 5초' and node.get('checked') == 'true'
+               for node in preview.iter('node')):
+        raise RuntimeError('미리보기는 선택한 한지 원앙 인트로를 바꾸지 않아야 합니다.')
 
 
 def capture_keyboard(tree):
@@ -381,7 +406,7 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '5,000원 결제하기')
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
-                    audit_visible_action(name, screen_tree, '저장 후 다음')
+                    audit_visible_action(name, screen_tree, '다음')
                 elif label == 'preview':
                     for action in ('미리보기', '이 디자인 링크 복사', '카카오톡 카드 공유'):
                         audit_visible_action(name, screen_tree, action)
@@ -526,9 +551,9 @@ def main():
                 raise RuntimeError('editor-family-filled: 저장된 혼주 이름을 펼쳐진 입력창에서 확인하지 못했습니다.')
             keyboard_tree = wait_screen(
                 'editor-keyboard-ready', 'design-check-keyboard',
-                ['청첩장 편집', '키보드 확인 입력', '저장 후 다음'],
+                ['청첩장 편집', '키보드 확인 입력', '다음'],
             )
-            audit_visible_action('editor-keyboard-ready', keyboard_tree, '저장 후 다음')
+            audit_visible_action('editor-keyboard-ready', keyboard_tree, '다음')
             keyboard_input = next(
                 (node for node in keyboard_tree.iter('node')
                  if node.get('class') == 'android.widget.EditText'
@@ -552,11 +577,16 @@ def main():
                 ('editor-schedule', 'schedule', ['청첩장 편집', '예식 일정']),
                 ('editor-location', 'location', ['청첩장 편집', '예식장 주소', '입력한 주소로 위치 검색']),
                 ('editor-greeting', 'greeting', ['청첩장 편집', '인사말']),
-                ('editor-images', 'images', ['청첩장 편집', '대표 이미지']),
-                ('editor-music', 'music', ['청첩장 편집', '첫 화면 연출', '배경음악 설정']),
+                ('editor-images', 'images', ['청첩장 편집', '대표 이미지', '다음']),
+                ('editor-music', 'music', ['청첩장 편집', '인트로', '일반', '동영상', '배경음악 설정']),
                 ('editor-review', 'settings', ['청첩장 편집', '공개 필수', '두 분의 이름']),
             ]:
-                wait_screen(name, f'design-check?step={step}', expected)
+                route = f'design-check?step={step}'
+                step_tree = wait_screen(name, route, expected)
+                if step == 'images':
+                    audit_visible_action(name, step_tree, '다음')
+                if step == 'music':
+                    capture_wedding_videos(step_tree, route)
             intro_tree = wait_screen(
                 'editor-intro-closed', 'design-check?step=intro',
                 ['인트로 GIF (선택)', '공유 제목과 설명'],
