@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { SAMPLE_INVITATION_PATH, SAMPLE_WEDDING_COVER, sampleWeddingPage } from '@/config/homeWeddingSample';
 import { getInvitationThemeLabel } from '@/lib/invitationThemes';
@@ -27,7 +26,7 @@ export default function IntroComparisonPage() {
           <Link key={id} className={styles.item} prefetch={false} data-video-preview={id}
             href={SAMPLE_INVITATION_PATH + '?theme=simple&intro=' + id}
             aria-label={label + ' 재생'}>
-            <Image className={styles.poster} src={poster} width={720} height={1280} alt="" />
+            <img className={styles.poster} src={poster} width={720} height={1280} alt="" loading="lazy" decoding="async" />
             <div className={styles.caption}>
               <div><h3>{label}</h3><p>무음 · {duration / 1000}초</p></div>
               <span aria-hidden="true">재생</span>

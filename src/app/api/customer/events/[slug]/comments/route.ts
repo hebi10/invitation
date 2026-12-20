@@ -10,6 +10,7 @@ import {
   verifyCustomerUid,
 } from '@/server/customerApiAuth';
 import { listCustomerEventGuestbookComments } from '@/server/customerEventsService';
+import { CustomerEventClaimError } from '@/server/customerEventClaimPolicy';
 
 export async function GET(
   request: Request,
@@ -23,9 +24,9 @@ export async function GET(
     return NextResponse.json({
       success: true,
       comments,
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
-    if (error instanceof CustomerApiAuthError) {
+    if (error instanceof CustomerApiAuthError || error instanceof CustomerEventClaimError) {
       return toSafeHttpErrorResponse(error);
     }
 
@@ -34,7 +35,6 @@ export async function GET(
       message === '로그인한 계정에 연결된 청첩장만 관리할 수 있습니다.' ? 403 : 500;
     const responseMessage = status >= 500 ? GENERIC_SERVER_ERROR_MESSAGE : message;
 
-    console.error('[api/customer/events/comments] failed to load comments', error);
     return NextResponse.json({ error: responseMessage }, { status });
   }
 }

@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { View, type TextInput } from 'react-native';
 
+import { automaticWeddingCopy } from '../../editorReadiness';
+import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
 import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
 import { SectionCard } from '../../../../components/SectionCard';
@@ -36,6 +38,8 @@ export function BasicEditorStep({
   onUpdatePersonField,
   onUpdateParentField,
 }: BasicEditorStepProps) {
+  const { palette } = useVisualPreferences();
+  const automatic = automaticWeddingCopy(form);
   const brideInput = useRef<TextInput>(null);
   const hasExistingFamilyInformation = ([form.groom, form.bride] as ManagePersonState[])
     .some((person) => [
@@ -46,7 +50,7 @@ export function BasicEditorStep({
 
   return (
     <>
-      <SectionCard title="두 분의 이름" description="표지에 표시할 이름을 입력해 주세요." compact>
+      <SectionCard title="두 분의 이름" compact>
         <View style={manageStyles.twoColumnRow}>
           <TextField
             label="신랑 이름 (필수)"
@@ -68,15 +72,24 @@ export function BasicEditorStep({
             containerStyle={manageStyles.halfField}
           />
         </View>
-        <TextField
-          label="청첩장 제목"
-          value={form.weddingIntro !== undefined && form.displayName === '신랑 입력 전 · 신부 입력 전' ? '' : form.displayName}
-          onChangeText={(value) => onUpdateField('displayName', value)}
-          placeholder="예: 김도윤 · 이서연 결혼합니다"
-          helperText={form.weddingIntro !== undefined
-            ? '목록에 표시되는 제목입니다. 자동으로 채워진 제목도 수정할 수 있습니다.'
-            : '목록에 표시되는 제목입니다.'}
-        />
+        <View style={{ gap: 4 }}>
+          <TextField
+            label="청첩장 제목"
+            labelVariant="cardTitle"
+            value={form.weddingIntro !== undefined && form.displayName === '신랑 입력 전 · 신부 입력 전' ? '' : form.displayName}
+            onChangeText={(value) => onUpdateField('displayName', value)}
+            placeholder="예: 김도윤 · 이서연 결혼합니다"
+            helperText={automatic.displayName
+              ? '이름을 바꾸면 제목도 바뀝니다.'
+              : '직접 입력한 제목은 이름을 바꿔도 유지됩니다.'}
+          />
+          {automatic.displayName ? (
+            <AppText variant="caption" color={palette.accent}
+              style={{ position: 'absolute', right: 0, top: 0, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2, backgroundColor: palette.accentSoft }}>
+              자동
+            </AppText>
+          ) : null}
+        </View>
       </SectionCard>
       <Disclosure
         title="청첩장 소개 (선택)"
@@ -89,7 +102,7 @@ export function BasicEditorStep({
           placeholder="예: 소중한 분들을 초대합니다"
         />
         <TextField
-          label="소개 글 (선택)"
+          label={automatic.description ? '소개 글 (선택) · 자동' : '소개 글 (선택)'}
           value={form.description}
           onChangeText={(value) => onUpdateField('description', value)}
           placeholder="청첩장에 대한 설명을 입력해 주세요"

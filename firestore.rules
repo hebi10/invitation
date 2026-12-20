@@ -236,12 +236,14 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow read: if isAdmin() || isEventOwnerById(eventId) || (
+        // Customer moderation goes through the verified owner API, including the 30-day recovery policy.
+        allow read: if isAdmin() || (
           canReadPublicEvent(eventId) &&
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('featureFlags', {}).get('showGuestbook', true) == true &&
           canReadPublicGuestbookComment(resource.data)
         );
         allow create: if false;
-        allow update, delete: if isAdmin() || isEventOwnerById(eventId);
+        allow update, delete: if isAdmin();
       }
 
       match /linkTokens/{tokenId} {

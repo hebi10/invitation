@@ -50,15 +50,19 @@ function mountManageHook<T>(name: string, api: object = {}) {
 
 {
   const renderGuestbook = mountManageHook<ReturnType<typeof useGuestbook>>('useGuestbook');
-  const show = (slug: string) => renderGuestbook({ dashboard: {
-    page: { slug }, commentsIncluded: true, comments: [{ author: slug, message: '축하합니다' }],
-  } });
-  show('first').openGuestbookModal();
+  const show = (slug: string) => renderGuestbook({ scope: slug, comments: [
+    { author: slug, message: '축하합니다', status: 'public' },
+    { author: '비공개', message: '숨김', status: 'hidden' },
+  ] });
   show('first').setGuestbookSearchQuery('first');
   assert.equal(show('first').guestbookPageComments.length, 1);
-  show('first').closeGuestbookModal();
-  show('second').openGuestbookModal();
+  show('first').setGuestbookSearchQuery('');
+  show('first').setFilter('hidden');
+  assert.equal(show('first').guestbookPageComments[0]?.author, '비공개');
+  show('first').setGuestbookSearchQuery('비공개');
+  show('second');
   const next = show('second');
+  assert.equal(next.filter, 'all');
   assert.equal(next.guestbookSearchQuery, '', 'A different invitation must not inherit a guest search');
   assert.equal(next.guestbookPageComments[0]?.author, 'second');
 }

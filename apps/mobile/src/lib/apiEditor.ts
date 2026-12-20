@@ -78,23 +78,13 @@ export async function checkMobileInvitationSlugAvailability(
 export async function fetchMobileInvitationDashboard(
   baseUrl: string,
   pageSlug: string,
-  token: string,
-  options: {
-    includeComments?: boolean;
-  } = {}
+  token: string
 ) {
-  const params = new URLSearchParams();
-  if (options.includeComments) {
-    params.set('includeComments', 'true');
-  }
-
   return readJsonResponse<MobileInvitationDashboard>(
     await fetchWithRetry(
       buildApiUrl(
         baseUrl,
-        `/api/mobile/client-editor/pages/${encodeURIComponent(pageSlug)}/dashboard${
-          params.size ? `?${params.toString()}` : ''
-        }`
+        `/api/mobile/client-editor/pages/${encodeURIComponent(pageSlug)}/dashboard`
       ),
       {
         headers: createHeaders(token),

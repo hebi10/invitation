@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Check actual opening timings, controls and cover handoff against local fictional invitations."""
 
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
 
-ORIGIN = "http://127.0.0.1:3000"
+ORIGIN = os.environ.get("INVITATION_INTRO_QA_BASE", "http://127.0.0.1:3000").rstrip("/")
 SAMPLE = ORIGIN + "/sample-invitation/"
 COMPARISON = SAMPLE + "intro-comparison/"
 OUT = Path("test-results/wedding-intro-comparison")
@@ -101,19 +102,53 @@ def run(browser):
             assert "intro=" + video_id in link.get_attribute("href")
             link.click()
             video = page.locator("[data-opening=video] video")
-            expect(video).to_have_attribute("src", f"/assets/wedding-intro/{video_id}.mp4")
+            expect(video).to_have_attribute("src", f"/assets/wedding-intro/{video_id}.mp4?v=2")
             expect(video).to_have_js_property("muted", True)
             expect(video).to_have_js_property("playsInline", True)
             expect(video).to_have_js_property("paused", False)
             expect(video).to_have_js_property("videoHeight", 1280)
+            expect(video).to_have_js_property("duration", 5)
             expect(page.locator("[data-opening=video]")).not_to_contain_text("이서준")
+            skip = page.get_by_role("button", name="건너뛰기", exact=True)
+            assert skip.bounding_box()["height"] >= 44
+            assert skip.bounding_box()["width"] >= 44
             screenshot(page, video_id)
+            samples = video.evaluate("""video => new Promise(resolve => {
+              const layer = video.closest('[data-opening=video]');
+              const samples = [];
+              const start = performance.now();
+              function sample() {
+                if (!layer.isConnected || performance.now() - start > 6000) return resolve(samples);
+                const t = video.currentTime;
+                if (t >= 3.8) samples.push([t, Number(getComputedStyle(layer).opacity)]);
+                requestAnimationFrame(sample);
+              }
+              sample();
+            })""")
+            assert samples, f"{video_id} never reached the final second"
+            for target, opacity in [(4, 1), (4.5, .5), (4.93, 0)]:
+                t, value = min(samples, key=lambda row: abs(row[0] - target))
+                assert abs(t - target) < .12 and abs(value - opacity) < .15, (video_id, t, value)
             assert_unlocked(page)
+            print(video_id, "5s fade checked", flush=True)
             page.get_by_role("button", name="다시 보기").click()
             expect(video).to_be_visible()
             page.keyboard.press("Escape")
             assert_unlocked(page)
             page.goto(COMPARISON)
+
+        page.goto(SAMPLE + "?theme=simple&intro=video-waltz&qaMusic=1", wait_until="domcontentloaded")
+        page.get_by_role("dialog").get_by_role("button", name="건너뛰기", exact=True).click()
+        expect(page.locator("[data-opening=video]")).to_have_count(0, timeout=1000)
+        assert_unlocked(page)
+        page.locator('[data-wedding-music-state="paused"]').click()
+        expect(page.locator('[data-wedding-music-state="playing"]')).to_be_visible()
+        page.get_by_role("button", name="다시 보기", exact=True).click(timeout=3000)
+        expect(page.locator("[data-opening=video] video")).to_be_visible()
+        page.keyboard.press("Escape")
+        assert_unlocked(page)
+        page.locator('[data-wedding-music-state="playing"]').click()
+        expect(page.locator('[data-wedding-music-state="paused"]')).to_be_visible()
 
         page.goto(SAMPLE + "?theme=postcard&intro=envelope-tap", wait_until="domcontentloaded")
         page.get_by_role("button", name="봉투를 눌러 열어 주세요").click()

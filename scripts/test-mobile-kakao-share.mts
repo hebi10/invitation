@@ -183,6 +183,8 @@ const routeCardSection = routeChildren.find(child => child?.props?.['aria-label'
 const routeImage = (routeCardSection?.props.children as Array<{ props?: Record<string, unknown> }>).find(child => child?.props?.src);
 assert.ok(routeShareButton);
 assert.ok(routePublicLink);
+assert.equal(routeChildren.find(child => child?.props?.publicPath)?.props.publicPath, routePublicLink.props.href,
+  '카카오톡을 열 수 없을 때도 같은 디자인의 하객용 주소만 복사합니다.');
 assert.ok(routeImage);
 // The global CSS reset omits main. Without border-box the page's side padding
 // pushes both the image and the action past the right edge on a phone.

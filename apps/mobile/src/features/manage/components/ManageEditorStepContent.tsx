@@ -16,13 +16,13 @@ import type {
 import { BasicEditorStep } from './steps/BasicEditorStep';
 import { GreetingEditorStep } from './steps/GreetingEditorStep';
 import { ImagesEditorStep } from './steps/ImagesEditorStep';
-import { LocationEditorStep } from './steps/LocationEditorStep';
+import { LocationEditorStep, type AddressSelectionProps } from './steps/LocationEditorStep';
 import { MusicEditorStep } from './steps/MusicEditorStep';
 import { ScheduleEditorStep } from './steps/ScheduleEditorStep';
 import { SettingsEditorStep } from './steps/SettingsEditorStep';
 import { WeddingIntroEditor, type WeddingIntroEditorProps } from './steps/WeddingIntroEditor';
 
-type ManageEditorStepContentProps = {
+type ManageEditorStepContentProps = AddressSelectionProps & {
   stepKey: EditorStepKey;
   rowError?: EditorRowError;
   photoEditor?: Pick<ComponentProps<typeof ImagesEditorStep>,
@@ -112,6 +112,7 @@ export function ManageEditorStepContent({
   uploadingImageKind,
   uploadProgress,
   isSearchingAddress,
+  addressChoices, onChooseAddress, onCancelAddress,
   onUpdateField,
   onSetMapProviders,
   onUpdatePersonField,
@@ -154,6 +155,7 @@ export function ManageEditorStepContent({
           onSetMapProviders={onSetMapProviders}
           onSearchAddress={onSearchAddress}
           onOpenMapUrl={onOpenMapUrl}
+          addressChoices={addressChoices} onChooseAddress={onChooseAddress} onCancelAddress={onCancelAddress}
           isSearchingAddress={isSearchingAddress}
         />
       );

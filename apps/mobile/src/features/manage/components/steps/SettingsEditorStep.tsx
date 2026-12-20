@@ -13,9 +13,9 @@ import { getInvitationIntroPreset, listAvailableInvitationIntroPresets, listAvai
   parseInvitationIntroChoice, type InvitationIntroChoice, type InvitationIntroGroup,
   type InvitationIntroPresetId } from '../../../../lib/invitationIntroCatalog';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
+import { automaticWeddingCopy } from '../../editorReadiness';
 import { ShareCardPreview, WeddingReview } from '../WeddingReview';
 import type { EditorStepKey, ManageFormState, ManageStringFieldKey } from '../../shared';
-import { manageStyles } from '../../manageStyles';
 
 type SettingsEditorStepProps = {
   onReviewStep?: (key: EditorStepKey) => void;
@@ -201,76 +201,77 @@ function EventGifEditor({
 
 export function SettingsEditorStep(props: SettingsEditorStepProps) {
   const { palette } = useVisualPreferences();
+  const automatic = automaticWeddingCopy(props.form);
   const { form, eventType, savedPublished = form.published, onUpdateField, onSetPublished } = props;
+  const sharing = (
+    <SectionCard
+      title="공유 제목과 설명"
+      description="청첩장 링크를 전달할 때 보이는 글을 확인해 주세요."
+    >
+      <TextField
+        label={automatic.shareTitle ? '공유 제목 · 자동' : '공유 제목'}
+        value={form.shareTitle}
+        onChangeText={(value) => onUpdateField('shareTitle', value)}
+        placeholder="예: 박신랑 김신부 결혼식에 초대합니다."
+      />
+      <TextField
+        label={automatic.shareDescription ? '공유 설명 · 자동' : '공유 설명'}
+        value={form.shareDescription}
+        onChangeText={(value) => onUpdateField('shareDescription', value)}
+        placeholder="미리보기 카드에서 보일 설명을 입력해 주세요."
+        multiline
+      />
+      {eventType === 'wedding' ? (
+        <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images')} />
+      ) : null}
+    </SectionCard>
+  );
   return (
     <>
       {eventType === 'wedding'
-        ? <WeddingReview form={form} onReviewStep={props.onReviewStep} onPreviewDraft={props.onPreviewDraft} />
+        ? <WeddingReview form={form} savedPublished={savedPublished} onReviewStep={props.onReviewStep} onPreviewDraft={props.onPreviewDraft} />
         : <EventGifEditor {...props} />}
+      {eventType !== 'wedding' ? sharing : null}
       <SectionCard
-        title="공유 제목과 설명"
-        description="청첩장 링크를 전달할 때 보이는 글을 확인해 주세요."
+        compact title="공개 설정"
+        description="최종 저장을 눌러야 공개 설정이 바뀝니다."
       >
-        <TextField
-          label="공유 제목"
-          value={form.shareTitle}
-          onChangeText={(value) => onUpdateField('shareTitle', value)}
-          placeholder="예: 박신랑 김신부 결혼식에 초대합니다."
-        />
-        <TextField
-          label="공유 설명"
-          value={form.shareDescription}
-          onChangeText={(value) => onUpdateField('shareDescription', value)}
-          placeholder="미리보기 카드에서 보일 설명을 입력해 주세요."
-          multiline
-        />
-        {eventType === 'wedding' ? (
-          <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images')} />
-        ) : null}
-      </SectionCard>
-
-      <SectionCard
-        title="공개 여부 최종 확인"
-        description="공개 여부를 선택한 다음 화면 아래 저장 버튼을 눌러 적용합니다."
-      >
-        <View style={[styles.stateSummary, { backgroundColor: palette.surfaceMuted }]}>
-          <AppText variant="caption" color={palette.textMuted}>현재 저장된 공개 설정</AppText>
-          <AppText variant="title" color={palette.text}>
-            {savedPublished ? '공개' : '비공개'}
-          </AppText>
-          <AppText variant="muted" style={manageStyles.helperText}>
-            {savedPublished
-              ? '공개 중에는 내용 저장 시 하객 화면에도 바로 반영됩니다.'
-              : '실제 하객 노출 여부는 이용 기간 설정도 함께 확인합니다.'}
-          </AppText>
-        </View>
+        <AppText variant="caption" color={palette.textMuted}>
+          현재 {savedPublished ? '공개' : '비공개'} · 하객은 이용 기간 안에만 공개된 청첩장을 볼 수 있습니다.
+        </AppText>
 
         <View style={styles.publicActions}>
-          <ActionButton variant={form.published ? 'primary' : 'secondary'}
-            accessibilityState={{ selected: form.published }} onPress={() => onSetPublished(true)}
-            style={styles.publicAction}>
-            공개 선택
-          </ActionButton>
           <ActionButton variant={!form.published ? 'primary' : 'secondary'}
-            accessibilityState={{ selected: !form.published }} onPress={() => onSetPublished(false)}
-            style={styles.publicAction}>
-            비공개 선택
+            backgroundColor={!form.published ? palette.accentSoft : palette.surface}
+            borderColor={!form.published ? palette.accent : palette.cardBorder}
+            labelColor={!form.published ? palette.accent : palette.textMuted}
+            accessibilityLabel="비공개 선택" accessibilityState={{ selected: !form.published }}
+            onPress={() => onSetPublished(false)} style={styles.publicAction}>
+            {savedPublished ? '비공개로 전환' : '비공개 유지'}
+          </ActionButton>
+          <ActionButton variant={form.published ? 'primary' : 'secondary'}
+            backgroundColor={form.published ? palette.accentSoft : palette.surface}
+            borderColor={form.published ? palette.accent : palette.cardBorder}
+            labelColor={form.published ? palette.accent : palette.textMuted}
+            accessibilityLabel="하객에게 공개 선택" accessibilityState={{ selected: form.published }}
+            onPress={() => onSetPublished(true)} style={styles.publicAction}>
+            {savedPublished ? '공개 유지' : '하객에게 공개'}
           </ActionButton>
         </View>
         {form.published !== savedPublished ? (
           <View style={[styles.pendingState, { backgroundColor: palette.noticeSoft }]}>
             <AppText variant="caption" color={palette.notice}>
-              저장 예정: {form.published ? '공개' : '비공개'} · 아직 적용되지 않았습니다.
+              저장 예정: {form.published ? '‘저장 후 공개’를 눌러야 하객에게 보입니다.' : '‘비공개로 저장’을 눌러야 공개가 중단됩니다.'}
             </AppText>
           </View>
         ) : null}
       </SectionCard>
+      {eventType === 'wedding' ? sharing : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  stateSummary: { padding: 14, gap: 6 },
   introNotice: { padding: 12, gap: 6 },
   noneOption: { borderWidth: 1, padding: 14, gap: 8 },
   groupFilter: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

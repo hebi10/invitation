@@ -3,6 +3,8 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Linking, StyleSheet, View } from 'react-native';
 
+import { copyTextWithFallback } from '../../lib/textTransfer';
+import { ManualPlayUpdate } from '../../components/ManualPlayUpdate';
 import { ActionButton } from '../../components/ActionButton';
 import { AppScreen } from '../../components/AppScreen';
 import { AppText } from '../../components/AppText';
@@ -19,6 +21,8 @@ import { APP_SPACING } from '../../constants/uiTokens';
 import { useAppFeedback } from '../../contexts/AppFeedbackContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 
+const supportLink = 'mailto:sevim0104@naver.com';
+const supportAddress = supportLink.slice('mailto:'.length);
 const UPDATE_GUIDE_ITEMS = [
   '청첩장 본문이나 샘플 페이지 수정은 웹 배포만으로 반영될 수 있습니다.',
   '구매, 운영, 설정 같은 앱 화면 변경은 최신 앱 버전 설치가 필요합니다.',
@@ -39,7 +43,8 @@ export default function SettingsScreen() {
   const openHelpLink = (path: string) => {
     const href = path.startsWith('mailto:') ? path : new URL(path, apiBaseUrl).toString();
     void Linking.openURL(href).catch(() => {
-      showToast('안내 페이지를 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.', { tone: 'error' });
+      showToast(path.startsWith('mailto:') ? '메일 앱을 열 수 없습니다. 아래에서 문의 주소를 복사해 주세요.'
+        : '안내 페이지를 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.', { tone: 'error' });
     });
   };
 
@@ -154,6 +159,7 @@ export default function SettingsScreen() {
             <AppText style={styles.versionValue}>{buildVersion}</AppText>
           </View>
         </View>
+        <ManualPlayUpdate />
         <Disclosure
           title="업데이트 안내"
           description="새 기능이 보이지 않거나 오류가 계속될 때"
@@ -167,8 +173,13 @@ export default function SettingsScreen() {
       </SectionCard>
 
       <SectionCard title="문의·개인정보" description="문의 및 개인정보 처리에 관한 안내입니다.">
-        <ActionButton variant="secondary" onPress={() => openHelpLink('mailto:sevim0104@naver.com')} fullWidth>
+        <ActionButton variant="secondary" onPress={() => openHelpLink(supportLink)} fullWidth>
           고객 문의
+        </ActionButton>
+        <ActionButton variant="secondary" fullWidth onPress={() => void copyTextWithFallback(supportAddress)
+          .then(method => showToast(method === 'clipboard' ? '문의 주소를 복사했습니다.' : '공유창을 열었습니다.', { tone: 'success' }))
+          .catch(() => showToast('문의 주소를 복사하지 못했습니다. ' + supportAddress, { tone: 'error' }))}>
+          문의 주소 복사
         </ActionButton>
         <ActionButton variant="secondary" onPress={() => openHelpLink('/privacy/mobile-invitation/')} fullWidth>
           개인정보 처리방침

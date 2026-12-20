@@ -1,4 +1,5 @@
 import { getInvitationVisibility } from '../features/manage/invitationVisibility';
+import { describeServerInterruption, MobileApiError } from './apiErrors';
 import type { MobileSessionResponse } from './apiTypes';
 import type { LinkedInvitationCard } from './linkedInvitationCards';
 import { buildInvitationShareLinks } from './invitationShareLinks';
@@ -70,6 +71,9 @@ export async function getVerifiedMobileShareTarget(
         typeof page.published !== 'boolean' || typeof page.displayPeriod?.enabled !== 'boolean') {
       return unavailable;
     }
+    if (page.features?.shareMode === 'none') {
+      return { url: null, notice: '현재 공유가 제한된 청첩장입니다. 이용 상태를 확인해 주세요.' };
+    }
     if (page.publicAccess?.isPublic !== true) {
       return page.publicAccess?.isPublic === false
         ? { url: null, notice: '현재 하객에게 공개되지 않은 청첩장입니다. 공개 상태와 이용 기간을 확인해 주세요.' }
@@ -81,7 +85,8 @@ export async function getVerifiedMobileShareTarget(
     if ((dashboardPage?.config.eventType ?? 'wedding') !== 'wedding' ||
         !isWeddingInvitationThemeKey(page.defaultTheme)) return unavailable;
     return buildMobileDesignTarget(origin, page, action, now);
-  } catch {
-    return unavailable;
+  } catch (error) {
+    const interruption = error instanceof MobileApiError && describeServerInterruption(error.status, error.code);
+    return interruption ? { url: null, notice: interruption } : unavailable;
   }
 }

@@ -8,6 +8,7 @@ import { getInvitationThemeLabel } from '@/lib/invitationThemes';
 import { getServerInvitationPageBySlug } from '@/server/invitationPageServerService';
 import { projectPilotPublicInvitationMedia } from '@/server/invitationMediaProjection';
 
+import CopyGuestLink from '../../CopyGuestLink';
 import { buildMobileInvitationShareModel } from '../../shareModel';
 import styles from '../../share.module.css';
 
@@ -54,6 +55,7 @@ export default async function MobileInvitationSharePage({
         variant="minimal"
       />
       {!share.imageUrl ? <p className={styles.description}>대표 사진이 없어 주소로 공유됩니다. 앱에서 공유 카드 사진을 설정하면 이미지 카드를 보낼 수 있습니다.</p> : null}
+      <CopyGuestLink publicPath={share.publicPath} />
       <a href={share.publicPath} className={styles.link}>하객용 청첩장 확인</a>
       <p className={styles.description}>선택한 디자인의 공개 주소가 전달됩니다. 하객은 앱을 설치하지 않고 청첩장을 볼 수 있습니다.</p>
     </main>

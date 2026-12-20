@@ -84,16 +84,29 @@ async def check_weddings(browser):
               return v?.muted && v.currentTime > 0;
             }""", timeout=5000)
             await capture(page, "wedding-video")
-            await assert_body_open(page, timeout=3200)
-            assert clips and all(url.endswith("/video-aisle.mp4") for url in clips)
+            # Verify the actual guest overlay too. Preview-only timing could hide an old public limit.
+            await page.wait_for_function("""() => {
+              const layer = document.querySelector('[data-opening=video]');
+              const t = layer?.querySelector('video')?.currentTime;
+              return t >= 4.3 && t <= 4.7 && Math.abs(Number(getComputedStyle(layer).opacity) - .5) < .32;
+            }""", timeout=5500)
+            await assert_body_open(page, timeout=1300)
+            assert clips and all(url.endswith("/video-aisle.mp4?v=2") for url in clips)
             clips.clear()
             await page.reload(wait_until="load")
             await assert_body_open(page)
             assert not clips, "Repeat visits must not request a clip again"
-            await page.route("**/video-waltz.mp4", lambda route: route.abort())
+            await page.route("**/video-waltz.mp4?v=2", lambda route: route.abort())
             await page.goto(target(intro="video-waltz", slug="qa-video-error"), wait_until="domcontentloaded")
             await assert_body_open(page, timeout=2000)
-            assert clips and all(url.endswith("/video-waltz.mp4") for url in clips)
+            assert clips and all(url.endswith("/video-waltz.mp4?v=2") for url in clips)
+            clips.clear()
+
+            await page.goto(target(intro="video-hanji", slug="qa-video-stall"), wait_until="domcontentloaded")
+            await page.wait_for_function("document.querySelector('[data-opening=video] video')?.currentTime > 0")
+            await page.locator("[data-opening=video] video").evaluate("video => video.pause()")
+            await assert_body_open(page, timeout=5900)
+            assert clips and all(url.endswith("/video-hanji.mp4?v=2") for url in clips)
             clips.clear()
 
             await page.route("**/images/home-wedding/portrait.webp", lambda route: route.abort())
@@ -106,7 +119,7 @@ async def check_weddings(browser):
             await page.goto(target(intro="video-hanji", slug="qa-video-reduced"), wait_until="load")
             await assert_body_open(page)
             assert not clips, "Reduced motion must skip the video request"
-            CHECKS.append({"check": "wedding-video-return-error-reduced", "status": "pass"})
+            CHECKS.append({"check": "wedding-video-fade-return-error-stall-reduced", "status": "pass"})
             await page.goto(target(theme="postcard", slug="qa-wedding-reduced"), wait_until="domcontentloaded")
             await page.locator("[data-intro-design=postcard][data-opening=type][data-reduced=true]").wait_for()
             await assert_body_open(page)

@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 
 import {
   applyRateLimit,
@@ -72,6 +72,8 @@ function normalizePrimaryDocument(document: unknown) {
 
   return {
     addressName,
+    roadAddress: readString(roadAddress?.address_name),
+    parcelAddress: readString(address?.address_name),
     latitude,
     longitude,
   };
@@ -156,7 +158,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const primaryDocument = normalizePrimaryDocument(payload?.documents?.[0]);
+    const candidates = (Array.isArray(payload?.documents) ? payload.documents : [])
+      .slice(0, 5)
+      .map(normalizePrimaryDocument)
+      .filter(candidate => candidate !== null);
+    // Keep the top-level result for existing app and web clients.
+    const primaryDocument = candidates[0];
     if (!primaryDocument) {
       return NextResponse.json(
         { error: '입력한 주소에 해당하는 좌표를 찾지 못했습니다.' },
@@ -170,6 +177,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         query,
+        candidates,
         addressName: primaryDocument.addressName,
         latitude: primaryDocument.latitude,
         longitude: primaryDocument.longitude,

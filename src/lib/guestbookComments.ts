@@ -41,11 +41,13 @@ export function normalizeGuestbookCommentStatus(
   value: unknown,
   deleted: unknown = false
 ): GuestbookCommentStatus {
+  // Deleted legacy rows can still carry an old public status. Never publish those rows.
+  if (deleted === true) return 'pending_delete';
   if (value === 'public' || value === 'hidden' || value === 'pending_delete') {
     return value;
   }
 
-  return deleted === true ? 'pending_delete' : 'public';
+  return 'public';
 }
 
 export function readGuestbookCommentStatus(data: {

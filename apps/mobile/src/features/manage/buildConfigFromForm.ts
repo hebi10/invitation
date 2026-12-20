@@ -10,6 +10,7 @@ import type {
 } from '../../types/mobileInvitation';
 import { weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
 import { isSameWeddingIntro, readWeddingIntroDraft } from '../../lib/weddingIntro';
+import { editorWeddingCopy } from './editorReadiness';
 import { resolveWeddingDateTimeForSave } from './editorWeddingDateTime';
 import { applyWeddingPageEdits, getEditorPageData, getSimpleWeddingFields } from './weddingPageData';
 
@@ -268,9 +269,10 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
 
   // Cards authored separately on the web keep their own text until the user
   // explicitly changes the corresponding shared field in the app.
+  const copyForNames = (original.eventType ?? 'wedding') === 'wedding' ? editorWeddingCopy : weddingCopyForNames;
   const change = weddingCopyChanges(
-    weddingCopyForNames(original.couple.groom.name, original.couple.bride.name),
-    weddingCopyForNames(groomName, brideName)
+    copyForNames(original.couple.groom.name, original.couple.bride.name),
+    copyForNames(groomName, brideName)
   );
   const shareTitle = form.shareTitle.trim();
   const shareDescription = form.shareDescription.trim();

@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { designThemes, findGuideSamplePageUrl, getDesignPreview, guideSamplePages } from '../apps/mobile/src/constants/content.ts';
 import { getInvitationThemeLabel, getInvitationThemePreviewDescription, isWeddingInvitationThemeKey } from '../src/lib/invitationThemes.ts';
-import { isPhotoDesign, resolvePhotoCrop } from '../src/contracts/weddingPhoto.ts';
+import { getPhotoAspectRatio, isPhotoDesign, resolvePhotoCrop } from '../src/contracts/weddingPhoto.ts';
 
 const source = (filename: string) => readFileSync(path.join(process.cwd(), filename), 'utf8');
 
@@ -131,8 +131,11 @@ for (const [name, component, props, keys] of [
   type ImageProps = { source: number; cachePolicy?: string };
   const images: ImageProps[] = [];
   const frames: { design: string; uri: string; crop: { x: number } }[] = [];
+  const covers: string[] = [];
+  let offset = -1;
   const controls = new Map<string, { onPress: () => void; disabled: boolean }>();
-  const jsx = (type: unknown, props: ImageProps & { accessibilityLabel?: string; onPress: () => void; disabled: boolean }) => {
+  const jsx = (type: unknown, props: ImageProps & { testID?: string; accessibilityLabel?: string; onPress: () => void; disabled: boolean }) => {
+    if (props.testID?.startsWith('design-cover-')) covers.push(props.testID);
     if (type === Image) images.push(props);
     if (props.accessibilityLabel) controls.set(props.accessibilityLabel, props);
     if (typeof type === 'function') type(props);
@@ -143,15 +146,28 @@ for (const [name, component, props, keys] of [
   });
   runInNewContext(compiled.outputText, {
     exports: components,
-    require(id: string) {
+    require: function require(id: string) {
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      if (id === 'react') return {
+        useRef: () => ({ current: { scrollTo: (target: { x: number }) => { offset = target.x; } } }),
+        useState: () => [300, () => {}], useEffect: (run: () => void) => run(),
+      };
       if (id === 'expo-image') return { Image };
       if (id === 'react-native') return {
         StyleSheet: { create: (styles: unknown) => styles }, useWindowDimensions: () => ({ width: 390 }),
       };
       if (id.endsWith('/themePreviewImages')) return { themePreviewImages };
       if (id.endsWith('/invitationThemes')) return { getInvitationThemeLabel, getInvitationThemePreviewDescription, isWeddingInvitationThemeKey };
-      if (id.endsWith('/weddingPhoto')) return { isPhotoDesign, resolvePhotoCrop };
+      if (id.endsWith('/weddingPhoto')) return { getPhotoAspectRatio, isPhotoDesign, resolvePhotoCrop };
+      if (id.endsWith('.webp')) return { default: 101 };
+      if (id === './InvitationCoverCard') {
+        const card = ts.transpileModule(source('apps/mobile/src/features/manage/components/InvitationCoverCard.tsx'), {
+          compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+        });
+        const exports = {};
+        runInNewContext(card.outputText, { exports, require });
+        return exports;
+      }
       if (id.endsWith('/PhotoFrame')) return { PhotoFrame: (frame: typeof frames[number]) => frames.push(frame) };
       if (id.endsWith('/content')) return { findGuideSamplePageUrl, getDesignPreview, guideSamplePages };
       if (id.endsWith('/uiTokens')) return { APP_SPACING: {} };
@@ -170,31 +186,38 @@ for (const [name, component, props, keys] of [
     images.length = 0;
     components[name]({ themes: weddingKeys, currentTheme: 'simple', cover: null });
     assert.equal(images.length, 0, '사진이 없는 내 청첩장에 샘플을 대신 표시하면 안 됩니다.');
+    const surfaces = ['simple', ...weddingKeys].map(key => 'design-cover-' + key);
+    assert.deepEqual(covers, surfaces, '사진을 등록하지 않아도 모든 디자인의 표지와 선택한 표지를 구분해야 합니다.');
     const events: string[] = [];
     const cover = {
       uri: 'saved-photo',
       form: { photoLayout: { cover: { byDesign: { hanji: { x: 24, y: 46, zoom: 2, fit: 'cover' } } } } },
       fallback: { x: 60, y: 50, zoom: 1, fit: 'cover' },
     };
-    const render = (currentTheme: string, pending: string | null = null) => {
+    const render = (currentTheme: string, pending: string | null = null, canShare = true) => {
       controls.clear();
       frames.length = 0;
+      covers.length = 0;
       components.InvitationDesignModal({
         themes: weddingKeys, currentTheme, cover, pending,
+        visibility: { isPublic: canShare, label: canShare ? '공개 중' : '비공개' },
         onSelect: (key: string) => events.push('select-' + key),
         onPreview: () => events.push('preview-' + currentTheme),
         onShare: (kind: string) => events.push(kind + '-' + currentTheme),
       });
     };
     render('simple');
-    assert.deepEqual(frames.map(frame => frame.design), weddingKeys);
+    assert.deepEqual(covers, surfaces, '같은 사진으로 여섯 디자인을 각각 그려야 합니다.');
+    assert.deepEqual(frames.map(frame => frame.design), ['simple', ...weddingKeys]);
     assert.ok(frames.every(frame => frame.uri === cover.uri));
-    assert.deepEqual(frames.slice(0, 2).map(frame => frame.crop.x), [60, 24]);
+    assert.deepEqual(frames.slice(1, 3).map(frame => frame.crop.x), [60, 24]);
     assert.equal(images.length, 0);
     controls.get('기본형 선택')!.onPress();
     controls.get('전통 한지 선택')!.onPress();
     assert.deepEqual(events, ['select-simple', 'select-hanji']);
     render('hanji');
+    assert.equal(frames[0].design, 'hanji');
+    assert.equal(frames[0].crop.x, 24);
     controls.get('미리보기')!.onPress();
     controls.get('이 디자인 링크 복사')!.onPress();
     controls.get('카카오톡 카드 공유')!.onPress();
@@ -204,6 +227,12 @@ for (const [name, component, props, keys] of [
       assert.equal(controls.get('미리보기')!.disabled, true);
       assert.equal(controls.get('기본형 선택')!.disabled, true);
     }
+    render('hanji', null, false);
+    assert.equal(controls.has('카카오톡 카드 공유'), false);
+    assert.equal(controls.has('이 디자인 링크 복사'), false);
+    assert.equal(controls.get('미리보기')!.disabled, false);
+    render('postcard');
+    assert.ok(offset > 200, '엽서로 열면 가로 목록도 그 디자인까지 이동해야 합니다.');
     render('unknown');
     assert.equal(controls.get('미리보기')!.disabled, true);
     assert.equal(controls.has('카카오톡 카드 공유'), false);

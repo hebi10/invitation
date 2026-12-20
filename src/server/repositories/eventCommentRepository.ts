@@ -1,15 +1,101 @@
 import 'server-only';
-import { FieldPath, Timestamp } from 'firebase-admin/firestore';
+import { FieldPath, Timestamp, type DocumentSnapshot } from 'firebase-admin/firestore';
 import { decodeCommentCursor, encodeCommentCursor, paginateLegacyComments, readPublicCommentPage, type CommentPage, type CommentPageRequest } from '@/lib/guestbookPagination';
 
 import { getServerFirestore } from '../firebaseAdmin';
-import { buildEventCommentRecordFromEventDoc } from './eventReadThroughDtos';
+import { buildEventCommentRecordFromEventDoc, normalizeEventSummaryRecord } from './eventReadThroughDtos';
+import { isEventDeletionBlockingAccess } from '../eventDeletionPolicy';
+import { CustomerEventClaimError } from '../customerEventClaimPolicy';
+import {
+  buildGuestbookCommentStatusPatch,
+  isGuestbookCommentPendingPurge,
+  readGuestbookCommentScheduledDeleteAt,
+  readGuestbookCommentStatus,
+  type GuestbookCommentAction,
+} from '@/lib/guestbookComments';
 import {
   EVENTS_COLLECTION,
   resolveStoredEventBySlug,
 } from './eventRepository';
 
 const COMMENTS_COLLECTION = 'comments';
+type CommentTarget = { eventId: string; slug: string };
+
+// Older entries can omit these fields. Check every supplied value before the DTO merges slug and pageSlug.
+function belongsToEvent(target: CommentTarget, data: Record<string, unknown>) {
+  return (data.eventId == null || data.eventId === target.eventId) &&
+    (data.slug == null || data.slug === target.slug) &&
+    (data.pageSlug == null || data.pageSlug === target.slug);
+}
+
+function assertCommentOwner(ownerUid: string, target: CommentTarget, snapshot: DocumentSnapshot) {
+  const summary = snapshot.exists && normalizeEventSummaryRecord(snapshot.id, snapshot.data() ?? {});
+  if (!summary || !ownerUid || summary.ownerUid !== ownerUid || summary.eventId !== target.eventId ||
+      summary.slug !== target.slug || isEventDeletionBlockingAccess(summary.deletion)) {
+    throw new CustomerEventClaimError(403, 'different-owner', '로그인한 계정에 연결된 청첩장만 관리할 수 있습니다.');
+  }
+}
+
+export async function purgeExpiredOwnedEventComments(
+  ownerUid: string,
+  target: CommentTarget,
+  candidates: StoredEventCommentRecord[]
+) {
+  if (!candidates.length) return;
+  const db = getServerFirestore();
+  if (!db) throw new Error('Server Firestore is not available.');
+  const event = db.collection(EVENTS_COLLECTION).doc(target.eventId);
+  const collection = event.collection(COMMENTS_COLLECTION);
+  const batchSize = 100;
+  for (let start = 0; start < candidates.length; start += batchSize) {
+    const batch = candidates.slice(start, start + batchSize);
+    await db.runTransaction(async transaction => {
+      assertCommentOwner(ownerUid, target, await transaction.get(event));
+      const refs = batch.map(row => collection.doc(row.id));
+      const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+      const now = new Date();
+      snapshots.forEach((snapshot, index) => {
+        const data = snapshot.data();
+        // Inconsistent legacy flags can hide a row, but never authorize permanent removal.
+        if (!data || data.status !== 'pending_delete' || !belongsToEvent(target, data) ||
+            !isGuestbookCommentPendingPurge(data, now)) return;
+        const observed = readGuestbookCommentScheduledDeleteAt(batch[index].data);
+        if (observed && observed.getTime() === readGuestbookCommentScheduledDeleteAt(data)?.getTime()) {
+          transaction.delete(refs[index]);
+        }
+      });
+    });
+  }
+}
+
+// Check current ownership and the recovery deadline in the same transaction as the write.
+export async function moderateOwnedEventComment(
+  ownerUid: string,
+  target: CommentTarget,
+  commentId: string,
+  action: GuestbookCommentAction
+) {
+  const db = getServerFirestore();
+  if (!db) throw new Error('Server Firestore is not available.');
+  const id = commentId.trim();
+  if (!id || id.includes('/')) throw new Error('변경할 방명록을 찾을 수 없습니다.');
+  const event = db.collection(EVENTS_COLLECTION).doc(target.eventId);
+  const comment = event.collection(COMMENTS_COLLECTION).doc(id);
+  await db.runTransaction(async (transaction) => {
+    assertCommentOwner(ownerUid, target, await transaction.get(event));
+    const data = (await transaction.get(comment)).data();
+    const now = new Date();
+    if (!data || !belongsToEvent(target, data) || isGuestbookCommentPendingPurge(data, now)) {
+      throw new Error('변경할 방명록을 찾을 수 없습니다.');
+    }
+    const status = readGuestbookCommentStatus(data);
+    if (status === 'pending_delete' && action === 'hide') {
+      throw new CustomerEventClaimError(409, 'unavailable', '이미 삭제 예정인 방명록입니다. 목록을 다시 확인해 주세요.');
+    }
+    const patch = buildGuestbookCommentStatusPatch(action, now);
+    if (patch.status !== status) transaction.set(comment, { ...patch }, { merge: true });
+  });
+}
 
 export interface StoredEventCommentRecord {
   id: string;
@@ -63,13 +149,12 @@ async function fetchEventCommentsByPageSlug(pageSlug: string) {
     .collection(COMMENTS_COLLECTION)
     .get();
 
-  return snapshot.docs.map((docSnapshot) =>
-    buildEventCommentRecordFromEventDoc(
-      resolvedEvent.summary,
-      docSnapshot.id,
-      docSnapshot.data() ?? {}
-    )
-  );
+  return snapshot.docs.flatMap(doc => {
+    const data = doc.data();
+    return belongsToEvent(resolvedEvent.summary, data)
+      ? [buildEventCommentRecordFromEventDoc(resolvedEvent.summary, doc.id, data)]
+      : [];
+  });
 }
 
 async function fetchEventCommentById(pageSlug: string, commentId: string) {
@@ -90,15 +175,10 @@ async function fetchEventCommentById(pageSlug: string, commentId: string) {
     .doc(commentId)
     .get();
 
-  if (!snapshot.exists) {
-    return null;
-  }
-
-  return buildEventCommentRecordFromEventDoc(
-    resolvedEvent.summary,
-    snapshot.id,
-    snapshot.data() ?? {}
-  );
+  const data = snapshot.data();
+  return data && belongsToEvent(resolvedEvent.summary, data)
+    ? buildEventCommentRecordFromEventDoc(resolvedEvent.summary, snapshot.id, data)
+    : null;
 }
 
 async function createEventCommentOnly(
@@ -236,10 +316,12 @@ export const firestoreEventCommentRepository: EventCommentRepository = {
       return snapshot.docs.map(doc => {
         const data = doc.data();
         const date = data.createdAt as Timestamp;
-        return {
-          ...buildEventCommentRecordFromEventDoc(resolvedEvent.summary, doc.id, data),
-          cursor: encodeCommentCursor({ mode: 'ordered', id: doc.id, seconds: date.seconds, nanoseconds: date.nanoseconds }),
-        };
+        const cursor = encodeCommentCursor({ mode: 'ordered', id: doc.id, seconds: date.seconds, nanoseconds: date.nanoseconds });
+        // Preserve the scan cursor across rejected records without returning their contents.
+        if (!belongsToEvent(resolvedEvent.summary, data)) {
+          return { id: doc.id, pageSlug, cursor, data: { status: 'hidden' } };
+        }
+        return { ...buildEventCommentRecordFromEventDoc(resolvedEvent.summary, doc.id, data), cursor };
       });
     });
   },

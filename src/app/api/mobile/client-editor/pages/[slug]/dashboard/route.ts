@@ -4,9 +4,7 @@ import { DEFAULT_INVITATION_THEME } from '@/lib/invitationThemes';
 import {
   authorizeMobileClientEditorRequest,
   buildMissingMobileClientEditorPermissionError,
-  getServerGuestbookCommentCountByPageSlug,
   buildMobileInvitationLinks,
-  getServerGuestbookCommentsByPageSlug,
   hasMobileClientEditorPermission,
 } from '@/server/clientEditorMobileApi';
 import {
@@ -29,12 +27,9 @@ export async function GET(
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
   }
 
-  const requiredPermissions = includeComments
-    ? (['canViewDashboard', 'canManageGuestbook'] as const)
-    : ('canViewDashboard' as const);
-  if (!hasMobileClientEditorPermission(session.permissions, requiredPermissions)) {
+  if (includeComments || !hasMobileClientEditorPermission(session.permissions, 'canViewDashboard')) {
     return NextResponse.json(
-      { error: buildMissingMobileClientEditorPermissionError(requiredPermissions) },
+      { error: buildMissingMobileClientEditorPermissionError(includeComments ? 'canManageGuestbook' : 'canViewDashboard') },
       { status: 403 }
     );
   }
@@ -44,27 +39,17 @@ export async function GET(
     return NextResponse.json({ error: 'Invitation page was not found.' }, { status: 404 });
   }
 
-  const [displayPeriod, guestbookPayload, ticketCount] = await Promise.all([
+  const [displayPeriod, ticketCount] = await Promise.all([
     getServerInvitationPageDisplayPeriodSummary(pageSlug),
-    includeComments
-      ? getServerGuestbookCommentsByPageSlug(pageSlug).then((comments) => ({
-          comments,
-          commentCount: comments.length,
-          commentsIncluded: true,
-        }))
-      : getServerGuestbookCommentCountByPageSlug(pageSlug).then((commentCount) => ({
-          comments: [],
-          commentCount,
-          commentsIncluded: false,
-        })),
     getServerPageTicketCount(pageSlug),
   ]);
 
   return NextResponse.json({
     page,
-    comments: guestbookPayload.comments,
-    commentCount: guestbookPayload.commentCount,
-    commentsIncluded: guestbookPayload.commentsIncluded,
+    // Keep the editor response shape compatible without consulting guestbook data.
+    comments: [],
+    commentCount: 0,
+    commentsIncluded: false,
     permissions: session.permissions,
     links: buildMobileInvitationLinks(
       new URL(request.url).origin,

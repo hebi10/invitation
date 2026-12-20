@@ -55,10 +55,10 @@ async def check_wedding_previews(browser):
                   const v = document.querySelector('[data-opening=video] video');
                   return v?.muted && v.playsInline && v.currentTime > 0;
                 }""", timeout=5000)
-                assert await dialog.locator("video").get_attribute("src") == f"/assets/wedding-intro/{label}.mp4"
+                assert await dialog.locator("video").get_attribute("src") == f"/assets/wedding-intro/{label}.mp4?v=2"
             await page.wait_for_timeout(430)
             await capture(page, f"wedding-{label}-{width}.png", full_page=False)
-            await dialog.wait_for(state="detached", timeout=3500)
+            await dialog.wait_for(state="detached", timeout=5600 if kind == "video" else 3500)
             await page.locator(f"main[data-design='{theme}']:not([inert])").wait_for()
             replay = page.get_by_role("navigation", name="첫 화면 미리보기").get_by_role("button", name="다시 보기")
             await replay.click()

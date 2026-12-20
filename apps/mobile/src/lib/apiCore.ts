@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 
-import { MobileApiError, toUserFacingApiMessage } from './apiErrors';
+import { describeServerInterruption, MobileApiError, toUserFacingApiMessage } from './apiErrors';
 import { getOrCreateMobileDeviceId } from './storage';
 
 export const PRODUCTION_API_BASE_URL = 'https://invite.msgnote.kr';
@@ -213,7 +213,9 @@ export async function readJsonResponse<T>(response: Response): Promise<T> {
     | null;
 
   if (!response.ok) {
-    throw new MobileApiError(toUserFacingApiMessage(payload?.error), response.status);
+    const code = typeof payload?.code === 'string' ? payload.code : undefined;
+    const interruption = describeServerInterruption(response.status, code);
+    throw new MobileApiError(interruption ?? toUserFacingApiMessage(payload?.error), response.status, code);
   }
 
   return payload as T;

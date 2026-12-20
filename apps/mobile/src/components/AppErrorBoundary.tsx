@@ -1,3 +1,5 @@
+import * as Application from 'expo-application';
+import { screenErrorReport } from '../lib/customerSupport';
 import { router } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import React from 'react';
@@ -37,8 +39,10 @@ export class AppErrorBoundary extends React.Component<PropsWithChildren, AppErro
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('[mobile] uncaught app error', error, errorInfo);
+  componentDidCatch(error: Error) {
+    console.error('[mobile] uncaught app error', screenErrorReport(
+      error, Application.nativeApplicationVersion, Application.nativeBuildVersion,
+    ));
   }
 
   private handleRetry = () => {

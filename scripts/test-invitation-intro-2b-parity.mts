@@ -8,6 +8,7 @@ import {
   createWeddingIntroSettings, getWeddingIntroSettings, WEDDING_INTRO_DESIGNS, WEDDING_INTRO_CHOICES,
 } from '../src/lib/weddingIntroSettings.ts';
 import { buildManageFormFromDashboard } from '../apps/mobile/src/features/manage/shared.ts';
+import { editorFormForStorage } from '../apps/mobile/src/features/manage/editorReadiness.ts';
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm.ts';
 import { buildWeddingIntroSamplePreviewUrl } from '../apps/mobile/src/lib/weddingIntroPreview.ts';
 import type { MobileInvitationDashboard } from '../apps/mobile/src/types/mobileInvitation.ts';
@@ -47,7 +48,13 @@ for (const theme of WEDDING_INTRO_DESIGNS) {
 
   for (const choice of WEDDING_INTRO_CHOICES) {
     const edited = { ...pc, byDesign: { ...pc.byDesign, [theme]: choice } };
-    const outgoing = buildConfigFromForm({ dashboard, form: { ...form, weddingIntro: edited } });
+    const draft = { ...form, weddingIntro: edited, groom: { ...form.groom, name: '' } };
+    const privateForm = editorFormForStorage(draft, false);
+    assert.equal(privateForm.groom.name, '신랑 입력 전');
+    assert.equal(draft.groom.name, '', 'Saving a private draft keeps the visible name input blank');
+    assert.deepEqual(privateForm.weddingIntro, edited, 'Private draft placeholders preserve each intro choice');
+    assert.equal(editorFormForStorage(draft, true).groom.name, '', 'Public saves cannot add a placeholder');
+    const outgoing = buildConfigFromForm({ dashboard, form: editorFormForStorage({ ...form, weddingIntro: edited }, true) });
     assert.deepEqual(outgoing.weddingIntro, edited);
     const shared = mergeInvitationPageSeed(pcSaved, outgoing as Record<string, unknown>);
     assert.ok(shared);
@@ -96,7 +103,8 @@ assert.match(androidFormHook, /setWeddingIntro/);
 assert.match(androidFormHook, /markFormDirty\(\)/);
 assert.match(androidFormHook, /if \(form\.introPresetId === introPresetId\) return/);
 assert.match(androidFormHook, /introPresetId \}\)/);
-assert.match(androidFormHook, /buildConfigFromForm\(\{ dashboard, form \}\)/);
+assert.match(androidFormHook, /const storedForm = editorFormForStorage\(form, savePolicy\.published\)/);
+assert.match(androidFormHook, /buildConfigFromForm\(\{ dashboard, form: storedForm \}\)/);
 assert.match(androidFormHook, /expectedVersion: formVersionRef\.current/);
 assert.match(androidOps, /config: trustedConfig/);
 assert.match(androidOps, /version: saved\.version/);

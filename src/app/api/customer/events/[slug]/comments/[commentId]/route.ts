@@ -56,11 +56,10 @@ export async function DELETE(
     }
 
     const message = getInternalErrorReason(error);
-    const status =
-      message === '로그인한 계정에 연결된 청첩장만 관리할 수 있습니다.' ? 403 : 500;
+    const status = message === '로그인한 계정에 연결된 청첩장만 관리할 수 있습니다.' ? 403
+      : message === '변경할 방명록을 찾을 수 없습니다.' ? 404 : 500;
     const responseMessage = status >= 500 ? GENERIC_SERVER_ERROR_MESSAGE : message;
 
-    console.error('[api/customer/events/comments] failed to delete comment', error);
     return NextResponse.json({ error: responseMessage }, { status });
   }
 }

@@ -11,13 +11,14 @@ import type { InvitationPageSeed } from '../src/types/invitationPage';
 type Data = Record<string, unknown>;
 type Snapshot = { id: string; exists: boolean; data(): Data | undefined };
 type Reference = { path: string; id: string; collection(name: string): { doc(id: string): Reference; get(): Promise<{ docs: Snapshot[] }> }; get(): Promise<Snapshot>; set(data: Data): Promise<Map<string, Data>>; update(data: Data): Promise<Map<string, Data>> };
-type Transaction = { get(reference: Reference): Promise<Snapshot>; set(reference: Reference, data: Data): void };
+type Transaction = { get(reference: Reference): Promise<Snapshot>; set(reference: Reference, data: Data): void; delete(reference: Reference): void };
 type ClientTransaction = { get(reference: Reference): Promise<Omit<Snapshot, 'exists'> & { exists(): boolean }>; set: Transaction['set'] };
 const records = new Map<string, Data>();
 const nativeRequire = createRequire(import.meta.url);
 const modules = new Map<string, { exports: unknown }>();
 let pending = Promise.resolve();
 let afterSummaryRead: (() => void) | null = null;
+let beforeTransaction: (() => void) | null = null;
 let afterEditableRead: (() => void) | null = null;
 let unfilteredEventReads = 0;
 let sendRequest: typeof fetch = async () => { throw new Error('Unexpected network request.'); };
@@ -63,17 +64,24 @@ const db = {
   collection,
   runTransaction(callback: (transaction: Transaction) => Promise<unknown>) {
     const result = pending.then(async () => {
-      const writes: Array<[string, Data]> = [];
+      const interleave = beforeTransaction;
+      beforeTransaction = null;
+      interleave?.();
+      const writes: Array<[string, Data | null]> = [];
       const result = await callback({
         get: (reference: Reference) => Promise.resolve(snapshot(reference.path)),
         set: (reference: Reference, data: Data) => { writes.push([reference.path, structuredClone(data)]); },
+        delete: (reference: Reference) => { writes.push([reference.path, null]); },
       });
       if (!writes.length && afterEditableRead) {
         const interleave = afterEditableRead;
         afterEditableRead = null;
         interleave();
       }
-      for (const [documentPath, data] of writes) records.set(documentPath, { ...records.get(documentPath), ...data });
+      for (const [documentPath, data] of writes) {
+        if (data === null) records.delete(documentPath);
+        else records.set(documentPath, { ...records.get(documentPath), ...data });
+      }
       return result;
     });
     pending = result.then(() => undefined, () => undefined);
@@ -379,7 +387,13 @@ for (const [id, status, scheduledDeleteAt] of [
 ] as const) {
   records.set(`${commentPath}/${id}`, { author: '고객', message: id, pageSlug: config.slug, status, scheduledDeleteAt, createdAt: now });
 }
+const expiredPath = `${commentPath}/expired-comment`;
+const expired = records.get(expiredPath)!;
+await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'expired-comment', 'restore'));
+await assert.rejects(customerService.listCustomerEventGuestbookComments('other-owner', config.slug));
+assert.equal(records.get(expiredPath), expired, 'A mutation or non-owner read must never trigger cleanup');
 const managedComments = await customerService.listCustomerEventGuestbookComments('owner', config.slug);
+assert.equal(records.has(expiredPath), false, 'A verified owner list must clean up expired pending comments');
 assert.equal(managedComments.length, 3, 'Customer manager must list recoverable deleted comments and omit expired comments.');
 assert.equal(managedComments.some((comment) => comment.id === 'recoverable-comment'), true);
 await customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'public-comment', 'hide');
@@ -388,8 +402,57 @@ await customerService.updateCustomerEventGuestbookCommentStatus('owner', config.
 assert.equal(records.get(`${commentPath}/recoverable-comment`)?.status, 'public');
 assert.equal(records.get(`${commentPath}/recoverable-comment`)?.scheduledDeleteAt, null);
 await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('other-owner', config.slug, 'hidden-comment', 'restore'));
-await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'expired-comment', 'restore'));
-assert.equal(records.get(`${commentPath}/expired-comment`)?.status, 'pending_delete');
+records.set(`${commentPath}/other-page`, { message: 'other', slug: config.slug, pageSlug: 'different-wedding', status: 'hidden' });
+assert.equal((await customerService.listCustomerEventGuestbookComments('owner', config.slug)).length, 3);
+await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'other-page', 'restore'));
+await assert.rejects(customerService.scheduleDeleteCustomerEventGuestbookComment('owner', config.slug, 'other-page'));
+assert.equal(records.get(`${commentPath}/other-page`)?.status, 'hidden');
+await customerService.scheduleDeleteCustomerEventGuestbookComment('owner', config.slug, 'hidden-comment');
+const pendingComment = records.get(`${commentPath}/hidden-comment`)!;
+assert.equal(pendingComment.status, 'pending_delete');
+assert.equal(Number(pendingComment.scheduledDeleteAt) - Number(pendingComment.deletedAt), 30 * 86400000);
+await customerService.scheduleDeleteCustomerEventGuestbookComment('owner', config.slug, 'hidden-comment');
+assert.equal(records.get(`${commentPath}/hidden-comment`), pendingComment, 'Retries must not move the recovery deadline');
+await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'hidden-comment', 'hide'));
+assert.equal(records.get(`${commentPath}/hidden-comment`)?.status, 'pending_delete');
+await customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'hidden-comment', 'restore');
+assert.equal(records.get(`${commentPath}/hidden-comment`)?.status, 'public');
+afterSummaryRead = () => { afterSummaryRead = () => {
+  records.set(eventPath, { ...records.get(eventPath), ownerUid: 'new-owner' });
+}; };
+await assert.rejects(customerService.updateCustomerEventGuestbookCommentStatus('owner', config.slug, 'hidden-comment', 'hide'));
+assert.equal(records.get(`${commentPath}/hidden-comment`)?.status, 'public', 'Re-check ownership at commit');
+records.set(eventPath, { ...records.get(eventPath), ownerUid: 'owner' });
+const ownerList = () => customerService.listCustomerEventGuestbookComments('owner', config.slug);
+const otherExpired = { ...expired, slug: config.slug, pageSlug: 'different-wedding' };
+records.set(`${commentPath}/other-expired`, otherExpired);
+for (const changed of [
+  { ...expired, status: 'public', scheduledDeleteAt: null },
+  { ...expired, status: 'public', deleted: true },
+  { ...expired, status: 'hidden' },
+  { ...expired, scheduledDeleteAt: new Date('2099-01-01') },
+  { ...expired, scheduledDeleteAt: new Date('2021-01-01') },
+  { ...expired, eventId: 'different-event' },
+  otherExpired,
+]) {
+  records.set(expiredPath, expired);
+  beforeTransaction = () => { records.set(expiredPath, changed); };
+  await ownerList();
+  assert.equal(records.get(expiredPath), changed, 'A restored, rescheduled or mismatched record must not be removed');
+}
+assert.equal(records.get(`${commentPath}/other-expired`), otherExpired);
+for (const reassigned of [{ ownerUid: 'new-owner' }, { slug: 'different-wedding' }, {
+  deletion: { status: 'pending', jobId: 'sample', requestedAt: now.toISOString(), currentStep: 'block-access' },
+}]) {
+  const original = records.get(eventPath)!;
+  records.set(expiredPath, expired);
+  beforeTransaction = () => { records.set(eventPath, { ...original, ...reassigned }); };
+  await assert.rejects(ownerList());
+  assert.equal(records.get(expiredPath), expired, 'Ownership, page and deletion state must be checked at cleanup');
+  records.set(eventPath, original);
+}
+await ownerList();
+assert.equal(records.has(expiredPath), false);
 // Both save transactions must use the stored URL eligibility, even when old editors omit it.
 for (const save of [repository.saveContentBySlug, clientRepository.saveClientEventContentBySlug]) {
   for (const access of ['base-only', 'six-designs', undefined] as const) {

@@ -66,11 +66,18 @@ class PlayUpdatesModule : Module() {
       val preview = preview()?.let { if (it == "cancelled" || it == "failed") "available" else it }
       val manager = if (preview == null) manager() else null
       if (manager == null) {
-        promise.resolve(preview ?: "none")
+        if (preview != null) promise.resolve(preview)
+        else promise.reject("PLAY_UNAVAILABLE", "Google Play is unavailable", null)
       } else {
         manager.appUpdateInfo
-          .addOnSuccessListener { promise.resolve(updateState(it)) }
-          .addOnFailureListener { promise.resolve("none") }
+          .addOnSuccessListener {
+            if (it.updateAvailability() == UpdateAvailability.UNKNOWN) {
+              promise.reject("PLAY_UNKNOWN", "Update state is unknown", null)
+            } else {
+              promise.resolve(updateState(it))
+            }
+          }
+          .addOnFailureListener { promise.reject("PLAY_UNAVAILABLE", "Update check failed", it) }
       }
     }.runOnQueue(Queues.MAIN)
     AsyncFunction("prepareUpdate") { installing: Boolean, promise: Promise ->

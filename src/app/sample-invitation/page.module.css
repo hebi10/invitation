@@ -49,5 +49,10 @@
   cursor: pointer;
 }
 .previewBar button { font-weight: 700; }
+.sample:has([data-wedding-music-state]) .previewBar {
+  padding-right: max(72px, calc(env(safe-area-inset-right, 0px) + 68px));
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
 .previewBar :is(a,button):is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
 .previewBar span { color: #73695d; font-size: .8125rem; }

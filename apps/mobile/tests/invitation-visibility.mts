@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 
+import { MobileApiError } from '../src/lib/apiErrors';
 import { getInvitationVisibility } from '../src/features/manage/invitationVisibility';
 
 const now = Date.parse('2026-11-03T12:00:00Z');
@@ -108,6 +109,14 @@ for (const target of [{ kind: 'base' }, { kind: 'copy', theme: 'simple' }, { kin
   }, now);
   assert.equal(offline.url, null);
   assert.ok(offline.notice);
+  for (const [code, expected] of [['MAINTENANCE', /점검/], [undefined, /잠시/]] as const) {
+    const result = await sharing.getVerifiedMobileShareTarget(origin, linked, target, async () => {
+      throw new MobileApiError('sensitive error details', 503, code);
+    }, now);
+    assert.equal(result.url, null);
+    assert.match(result.notice, expected);
+    assert.doesNotMatch(result.notice, /sensitive/);
+  }
   const other = { ...linked, session: { ...session, pageSlug: 'other' } };
   assert.equal((await sharing.getVerifiedMobileShareTarget(origin, other, target, async () => latest, now)).url, null);
 }

@@ -1,5 +1,14 @@
+export function describeServerInterruption(status: number, code?: unknown) {
+  if (status === 503 && (code === 'MAINTENANCE' || code === 'maintenance')) {
+    return '서비스 점검 중입니다. 점검이 끝난 뒤 다시 시도해 주세요.';
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return '서버에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+  }
+}
+
 export class MobileApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(message: string, public readonly status: number, public readonly code?: string) {
     super(message);
     this.name = 'MobileApiError';
   }

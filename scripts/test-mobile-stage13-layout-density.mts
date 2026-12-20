@@ -32,16 +32,18 @@ assert.match(summary, /coverCompact: \{ width: 64, height: 84 \}/);
 assert.doesNotMatch(gallery, /<ScrollView\b|snapToInterval=/,
   '기본형 미리보기 한 장은 스크롤 없이 열려야 합니다.');
 assert.match(preview, /getInvitationThemePreviewDescription\(theme\)/);
-assert.match(preview, /thumbnail: \{ width: 108 \}/, '표지 높이는 각 디자인의 사진 비율을 따릅니다.');
-assert.match(preview, /thumbnailCompact: \{ width: 84 \}/);
+assert.match(preview, /thumbnail: \{ width: 62 \}/, '표지 높이는 각 디자인의 사진 비율을 따릅니다.');
+assert.match(preview, /shortSheet \? name :/, '작은 화면에서는 날짜를 제목에서 분리합니다.');
+assert.match(preview, /shortSheet && dateLabel/, '분리한 날짜도 화면에서 계속 표시합니다.');
+assert.match(preview, /thumbnailCompact: \{ width: 52 \}/);
 assert.match(editor, /compactNavigationFooter \?\? footer/);
 assert.match(editor, /keyboardVisible \? compactFooter : compactLayout/);
-assert.match(manage, /compactNavigationFooter=\{<View/);
+assert.match(manage, /compactNavigationFooter=\{stepNavigation\}/);
 assert.match(fixture, /compactNavigationFooter=\{<View/);
-assert.match(manage, /invitationForm\.isLastEditorStep\s*\?\s*getEditorFinalActionLabel\([^)]+\)\s*:\s*'다음'/);
-assert.equal(manage.match(/\{stepActionLabel\}/g)?.length, 2,
+assert.match(manage, /invitationForm\.isLastEditorStep\s*\?\s*getEditorFinalActionLabel\([^)]+\)\s*:\s*'저장 후 다음'/);
+assert.equal(manage.match(/\{stepNavigation\}/g)?.length, 2,
   '일반 화면과 좁은 화면에서 같은 단계 이동 문구를 사용해야 합니다.');
-assert.equal(fixture.match(/: '다음'\}/g)?.length, 2);
+assert.equal(fixture.match(/: '저장 후 다음'\}/g)?.length, 2);
 assert.match(payment, /label="구성"/);
 assert.match(payment, /formatPrice\(totalPrice\)/);
 assert.match(payment, /onRecover/);

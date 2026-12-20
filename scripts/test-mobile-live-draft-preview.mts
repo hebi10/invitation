@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import * as weddingDateTime from '../src/contracts/weddingDateTime';
+import { getInvitationVisibility } from '../apps/mobile/src/features/manage/invitationVisibility';
 import { previewPageUrl, isPreviewBridgeEvent, isPreviewMessageSource } from '../src/contracts/mobileDraftPreview';
 import { prepareLiveDraft, readPreviewPhoto } from '../apps/mobile/src/features/manage/liveDraftPreview';
 import { getWeddingDateTimeInputError } from '../apps/mobile/src/features/manage/editorWeddingDateTime';
@@ -106,7 +108,8 @@ const coverHook = ts.transpileModule(readFileSync(
 ), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const saved = {
   permissions: { canViewDashboard: true },
-  page: { slug: 'example', config: seed, features: { maxGalleryImages: 18 }, defaultTheme: 'simple' },
+  displayPeriod: { enabled: false },
+  page: { slug: 'example', published: true, config: seed, features: { maxGalleryImages: 18 }, defaultTheme: 'simple' },
 };
 const card = { slug: 'example', defaultTheme: 'garden', session: {
   pageSlug: 'example', token: 'fake', expiresAt: Math.floor(Date.now() / 1000) + 1200,
@@ -115,6 +118,7 @@ let state: unknown = null;
 let effect: () => () => void;
 let dashboardReads = 0;
 const hooks: Record<string, (base: string, target: object | null, dashboard: object) => {
+  visibility: { label: string; isPublic: boolean };
   cover: { uri: string; form: { groom: { name: string } } } | null;
 }> = {};
 runInNewContext(coverHook, {
@@ -124,6 +128,8 @@ runInNewContext(coverHook, {
       useState: () => [state, (value: unknown) => { state = value; }],
       useEffect: (callback: typeof effect) => { effect = callback; },
     };
+    if (id.endsWith('/weddingDateTime')) return weddingDateTime;
+    if (id.endsWith('/invitationVisibility')) return { getInvitationVisibility };
     if (id.endsWith('/api')) return { fetchMobileInvitationDashboard: async (...args: string[]) => {
       dashboardReads++;
       assert.deepEqual(args, [baseUrl, 'example', 'fake']);
@@ -149,6 +155,8 @@ async function loadCover(target: object, dashboard: object) {
   return cover;
 }
 assert.equal((await loadCover(card, saved))?.uri, 'data:image/jpeg;base64,/9j/');
+assert.equal(hooks.useInvitationSendCover(baseUrl, card, saved).visibility.isPublic, true);
+assert.equal(hooks.useInvitationSendCover(baseUrl, null, saved).visibility.isPublic, false);
 assert.equal(dashboardReads, 0);
 assert.equal(calls, 4);
 assert.equal(renderCover(null, saved), null);
@@ -168,6 +176,15 @@ renderCover(card, unrelated);
 effect()();
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(state, null, '닫힌 모달의 늦은 응답을 재사용할 수 없습니다.');
+for (const [page, displayPeriod] of [
+  [{ ...saved.page, published: false }, saved.displayPeriod],
+  [{ ...saved.page, features: { ...saved.page.features, shareMode: 'none' } }, saved.displayPeriod],
+  [saved.page, { enabled: true, startDate: '2020-01-01', endDate: '2020-12-31' }],
+]) {
+  const blocked = { ...saved, page, displayPeriod };
+  await loadCover(card, blocked);
+  assert.equal(hooks.useInvitationSendCover(baseUrl, card, blocked).visibility.isPublic, false);
+}
 
 const native = readFileSync('apps/mobile/src/features/manage/components/LiveDraftPreview.tsx','utf8');
 const web = readFileSync('src/app/mobile-draft-preview/MobileDraftPreviewClient.tsx','utf8');
