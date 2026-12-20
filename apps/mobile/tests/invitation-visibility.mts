@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 
-import { MobileApiError } from '../src/lib/apiErrors';
 import { getInvitationVisibility } from '../src/features/manage/invitationVisibility';
 
 const now = Date.parse('2026-11-03T12:00:00Z');
@@ -30,7 +30,11 @@ for (const incompletePeriod of [
 
 console.log('mobile invitation visibility tests passed');
 
-const sharing = await import('../src/lib/invitationSharing');
+// Keep the fixture and the app in one module graph. Node 20 + tsx can load
+// separate constructors for the same .ts class through ESM and CommonJS.
+const loadMobile = createRequire(import.meta.url);
+const sharing = loadMobile('../src/lib/invitationSharing.ts') as typeof import('../src/lib/invitationSharing');
+const { MobileApiError } = loadMobile('../src/lib/apiErrors.ts') as typeof import('../src/lib/apiErrors');
 assert.equal(typeof sharing.getMobilePublicLinkTarget, 'function', '주소 복사 시에도 공개 기간을 확인해야 합니다.');
 const origin = 'https://invite.msgnote.kr';
 const card = { slug: 'wedding', publicUrl: origin + '/wedding', published: true, displayPeriod: period };

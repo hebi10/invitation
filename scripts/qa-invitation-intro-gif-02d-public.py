@@ -120,8 +120,22 @@ async def check_weddings(browser):
             await assert_body_open(page)
             assert not clips, "Reduced motion must skip the video request"
             CHECKS.append({"check": "wedding-video-fade-return-error-stall-reduced", "status": "pass"})
+            # The reduced-motion scene lasts only 380 ms. Like UI-07-B, start observing
+            # before navigation so a slow hydration or a gap in polling cannot miss it.
+            await page.add_init_script("""(() => {
+              const observer = new MutationObserver(() => {
+                const scene = document.querySelector(
+                  '[role=dialog][data-intro-design=postcard][data-opening=type][data-reduced=true]'
+                );
+                if (!scene || !scene.offsetWidth || !scene.offsetHeight ||
+                    getComputedStyle(scene).visibility !== 'visible') return;
+                window.reducedPostcardVisible = true;
+                observer.disconnect();
+              });
+              observer.observe(document, {subtree: true, childList: true, attributes: true});
+            })()""")
             await page.goto(target(theme="postcard", slug="qa-wedding-reduced"), wait_until="domcontentloaded")
-            await page.locator("[data-intro-design=postcard][data-opening=type][data-reduced=true]").wait_for()
+            await page.wait_for_function("window.reducedPostcardVisible === true", timeout=10000)
             await assert_body_open(page)
             CHECKS.append({"check": "wedding-reduced-motion", "status": "pass"})
         assert not gifs, "Wedding openings must never request old GIFs"
