@@ -126,8 +126,12 @@ def screenshot(name):
 
 
 def hierarchy():
-    adb('shell', 'uiautomator', 'dump', '/sdcard/mobile-capture.xml', timeout=15)
-    result = adb('exec-out', 'cat', '/sdcard/mobile-capture.xml')
+    path = '/sdcard/mobile-capture.xml'
+    dump = adb('shell', 'uiautomator', 'dump', path, timeout=15)
+    # Android 35는 화면이 안정되지 않아도 종료 코드 0을 반환하고 이전 XML을 남긴다.
+    if not dump.stdout.rstrip().endswith(f'dumped to: {path}'.encode()):
+        raise ET.ParseError('uiautomator가 현재 화면 XML을 저장하지 못했습니다.')
+    result = adb('exec-out', 'cat', path)
     xml = result.stdout.decode('utf-8')
     return ET.fromstring(xml), xml
 

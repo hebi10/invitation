@@ -1,6 +1,7 @@
 """Exercise Expo Go menu handling without starting an emulator or a server."""
 import importlib.util
 from pathlib import Path
+from subprocess import CompletedProcess
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -63,6 +64,23 @@ class ExpoMenuTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, '앱 오류'):
                 capture.wait_screen('settings', 'settings', ['화면 설정'], launch=False)
         self.adb.assert_not_called()
+
+    def test_failed_dump_does_not_read_a_previous_screens_xml(self):
+        self.adb.side_effect = [
+            CompletedProcess([], 0, b'', b'ERROR: could not get idle state.'),
+            CompletedProcess([], 0, b'<hierarchy><node text="previous"/></hierarchy>', b''),
+        ]
+        with self.assertRaisesRegex(ET.ParseError, 'uiautomator'):
+            capture.hierarchy()
+        self.assertEqual(self.adb.call_count, 1)
+
+    def test_successful_dump_reads_the_current_screen(self):
+        self.adb.side_effect = [
+            CompletedProcess([], 0, b'UI hierchary dumped to: /sdcard/mobile-capture.xml\n', b''),
+            CompletedProcess([], 0, b'<hierarchy><node text="current"/></hierarchy>', b''),
+        ]
+        tree, _ = capture.hierarchy()
+        self.assertEqual(tree[0].get('text'), 'current')
 
     def test_first_density_change_does_not_relaunch_the_loading_fixture(self):
         self.adb.return_value.stdout = b'Physical size: 1440x3120'
