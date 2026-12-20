@@ -3,6 +3,20 @@ import { CENTER_CROP, type PhotoCrop, type PhotoDesign, type PhotoSettings } fro
 export type PhotoSize = { width: number; height: number };
 export type PhotoTouch = { x: number; y: number; distance: number };
 
+type LoadedPhotoSize = PhotoSize & { uri: string };
+
+// Android can alternate between adjacent decoded pixel sizes as the crop resizes the image.
+// Preserve object identity so the same photo does not start a layout/load feedback loop.
+export function resolveLoadedPhotoSize(
+  current: LoadedPhotoSize | null, uri: string, { width, height }: PhotoSize,
+): LoadedPhotoSize | null {
+  if (!(width > 0 && height > 0)) return current;
+  if (current?.uri === uri && Math.abs(current.width - width) <= 1 && Math.abs(current.height - height) <= 1) {
+    return current;
+  }
+  return { uri, width, height };
+}
+
 function clamp(value: number, max: number) {
   return Math.max(0, Math.min(value, max));
 }

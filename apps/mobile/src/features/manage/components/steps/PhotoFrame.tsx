@@ -1,5 +1,5 @@
 import { Image as ExpoImage } from 'expo-image';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image as NativeImage, StyleSheet, Text, View, type GestureResponderEvent, type ImageStyle,
   type StyleProp,
@@ -9,7 +9,7 @@ import { ProtectedEditorImage } from '../../../../components/ProtectedEditorImag
 import { isStableNativeMediaReference } from '../../../../lib/nativeEditorMedia';
 import { getPhotoAspectRatio, PHOTO_RATIOS, type PhotoCrop, type PhotoDesign } from '../../../../lib/weddingPhoto';
 import { getWeddingSchedulePreview } from '../../editorWeddingDateTime';
-import { framePhoto, movePhoto, type PhotoSize, type PhotoTouch } from '../../photoControls';
+import { framePhoto, movePhoto, resolveLoadedPhotoSize, type PhotoSize, type PhotoTouch } from '../../photoControls';
 import type { PhotoGuide } from '../../photoGuides';
 import { isTemporaryImagePreviewUrl, type ManageFormState } from '../../shared';
 
@@ -117,6 +117,9 @@ export function PhotoFrame({ uri, alt, design, crop, guide, cover, thumbnail, on
   const [loaded, setLoaded] = useState<(PhotoSize & { uri: string }) | null>(null);
   const start = useRef<{ point: PhotoTouch; crop: PhotoCrop } | null>(null);
   const source = loaded?.uri === uri ? loaded : null;
+  useEffect(() => {
+    if (source) onReady?.(source.width / source.height);
+  }, [source, onReady]);
   const customRatio = getPhotoAspectRatio(crop);
   const position = !cover?.textPosition || cover.textPosition === 'theme'
     ? design === 'magazine' ? 'bottom' : 'below' : cover.textPosition;
@@ -148,12 +151,7 @@ export function PhotoFrame({ uri, alt, design, crop, guide, cover, thumbnail, on
     ]} onLayout={({ nativeEvent: { layout } }) => setFrame({ width: layout.width, height: layout.height })}>
       <PreviewImage uri={uri} alt={alt} fit={crop.fit}
         style={rect ? { position: 'absolute', ...rect } : styles.loading}
-        onSize={({ width, height }) => {
-          if (!(width > 0 && height > 0)) return;
-          setLoaded(current => current?.uri === uri && current.width === width && current.height === height
-            ? current : { uri, width, height });
-          onReady?.(width / height);
-        }} />
+        onSize={size => setLoaded(current => resolveLoadedPhotoSize(current, uri, size))} />
       {source && cover && !customRatio && frame.width > 0 && (
         <CoverGuide width={frame.width} design={design} position={position} form={cover.form} />
       )}

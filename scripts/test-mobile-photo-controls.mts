@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  framePhoto, movePhoto, updatePhotoSettings, gridTarget, photoWithFit,
+  framePhoto, movePhoto, resolveLoadedPhotoSize, updatePhotoSettings, gridTarget, photoWithFit,
 } from '../apps/mobile/src/features/manage/photoControls';
 import { fitPhotoWidth, getPhotoGuides, resolvePhotoGuide } from '../apps/mobile/src/features/manage/photoGuides';
 import { PHOTO_ASPECTS, resolvePhotoCrop, withPhotoAspect } from '../src/contracts/weddingPhoto.ts';
+
+// Reproduce the alternating Android decoder sizes from the 320dp magazine thumbnail.
+const portrait = { uri: 'cover-a', width: 225, height: 337 };
+const rounded = { width: 225, height: 338 };
+assert.deepEqual(resolveLoadedPhotoSize(null, portrait.uri, portrait), portrait);
+assert.equal(resolveLoadedPhotoSize(portrait, portrait.uri, rounded), portrait);
+assert.equal(resolveLoadedPhotoSize({ ...rounded, uri: portrait.uri }, portrait.uri, portrait)?.height, 338);
+assert.deepEqual(resolveLoadedPhotoSize(portrait, 'cover-b', rounded), { ...rounded, uri: 'cover-b' });
+const landscape = { width: 338, height: 225 };
+assert.deepEqual(resolveLoadedPhotoSize(portrait, portrait.uri, landscape), { ...landscape, uri: portrait.uri });
+assert.equal(resolveLoadedPhotoSize(portrait, portrait.uri, { width: 0, height: 0 }), portrait);
 
 const square = { width: 800, height: 800 };
 const frame = { width: 250, height: 400 };
