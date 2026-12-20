@@ -2,14 +2,14 @@ import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { getStoredString, setStoredString } from '../../../lib/storage';
-import { encodeEditorDraft, restoreEditorDraft } from '../editorDraft';
+import { encodeEditorDraft, reviewEditorDraft } from '../editorDraft';
 import type { ManageFormState } from '../shared';
 
 type Options = {
   open: boolean; apiBaseUrl: string; slug?: string; identity?: string;
   baseline: ManageFormState; form: ManageFormState; dirty: boolean; version?: number; step: number;
 };
-type Saved = NonNullable<ReturnType<typeof restoreEditorDraft>>;
+type Saved = NonNullable<ReturnType<typeof reviewEditorDraft>>;
 type Store = { scope: string; key: string; draft?: Saved };
 
 // SecureStore writes must finish in order even if the editor is closed and reopened.
@@ -44,9 +44,9 @@ export function useEditorRecovery({ open, apiBaseUrl, slug, identity, baseline, 
       const raw = await getStoredString(name, sensitive);
       if (!active) return;
       const { baseline: saved, version: rev } = latest.current;
-      const restored = raw && rev !== undefined ? restoreEditorDraft(raw, saved, rev) : null;
+      const restored = raw && rev !== undefined ? reviewEditorDraft(raw, saved, rev, name) : null;
       if (raw && !restored) {
-        setError('이전 임시본은 저장 버전이 다르거나 보관 기간이 지나 적용하지 않았습니다.');
+        setError('이전 임시본이 만료되었거나 내용을 확인할 수 없습니다.');
         pending = setStoredString(name, null, sensitive).catch(() => {});
       }
       setStore({ scope, key: name, draft: restored ?? undefined });
@@ -78,7 +78,7 @@ export function useEditorRecovery({ open, apiBaseUrl, slug, identity, baseline, 
     const flush = () => {
       if (queued.current !== flush) return;
       queued.current = undefined;
-      write(encodeEditorDraft(baseline, form, version, step));
+      write(encodeEditorDraft(baseline, form, version, step, Date.now(), key));
     };
     revision.current++;
     setSavedLocally(false);

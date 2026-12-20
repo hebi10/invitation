@@ -70,6 +70,25 @@
   flex-shrink: 0;
 }
 
+.copyLink {
+  width: 100%;
+  min-height: 48px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.manualLink {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+}
+
 .link {
   display: block;
   margin: 20px 0;

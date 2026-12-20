@@ -90,15 +90,15 @@ def check_wedding(page):
         editor.get_by_role("button", name=f"{name} 재생", exact=True).click()
         video = frame.locator('[data-preview="true"] video')
         expect(video).to_be_visible()
-        expect(video).to_have_attribute("src", f"/assets/wedding-intro/video-{clip}.mp4")
+        expect(video).to_have_attribute("src", f"/assets/wedding-intro/video-{clip}.mp4?v=2")
         expect(video).to_have_js_property("muted", True)
         expect(video).to_have_js_property("videoWidth", 720)
         expect(video).to_have_js_property("paused", False)
         if clip != "waltz":
             frame.locator('[data-preview="true"]').get_by_role("button", name="건너뛰기").click()
-        expect(video).to_have_count(0)
+        expect(video).to_have_count(0, timeout=6000 if clip == "waltz" else 1000)
         check_values(page, tap, "사용 안 함", 2)
-    selected = "한지 원앙 · 2.4초"
+    selected = "한지 원앙 · 5초"
     editor.get_by_role("radio", name="한지 원앙").check()
     check_values(page, selected, "사용 안 함", 2)
     editor.get_by_role("button", name="기본 연출", exact=True).click()

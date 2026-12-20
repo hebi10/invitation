@@ -6,12 +6,29 @@ import type { EditorStepKey, ManageFormState } from './shared';
 const placeholders = ['신랑 · 신부', '신랑 ♥ 신부', '신랑 입력 전 · 신부 입력 전'];
 const defaultDescriptions = ['신랑 입력 전님과 신부 입력 전님의 모바일 청첩장입니다.', '신랑님과 신부님의 모바일 청첩장입니다.'];
 
+// A blank input, a private draft marker and the default role in generated copy represent the same missing name.
+export function editorWeddingCopy(groomName: string, brideName: string) {
+  const groom = ['신랑', '신랑 입력 전'].includes(groomName.trim()) ? '' : groomName.trim();
+  const bride = ['신부', '신부 입력 전'].includes(brideName.trim()) ? '' : brideName.trim();
+  return { complete: Boolean(groom && bride), ...weddingCopyForNames(groom, bride) };
+}
+
 function namesOf(form: ManageFormState) {
-  const groom = form.groom.name.trim();
-  const bride = form.bride.name.trim();
+  return editorWeddingCopy(form.groom.name, form.bride.name);
+}
+
+export function automaticWeddingCopy(form: ManageFormState) {
+  const names = namesOf(form);
+  const wedding = form.weddingIntro !== undefined;
+  const title = (value: string) => wedding && (!value.trim() || placeholders.includes(value.trim()) ||
+    [names.title, names.webTitle].includes(value.trim()));
+  const description = (value: string) => wedding && (!value.trim() || defaultDescriptions.includes(value.trim()) ||
+    [names.description, names.webDescription].includes(value.trim()));
   return {
-    complete: !['', '신랑', '신랑 입력 전'].includes(groom) && !['', '신부', '신부 입력 전'].includes(bride),
-    ...weddingCopyForNames(groom, bride),
+    displayName: title(form.displayName),
+    shareTitle: title(form.shareTitle),
+    description: description(form.description),
+    shareDescription: description(form.shareDescription),
   };
 }
 
@@ -20,20 +37,35 @@ export function suggestWeddingCopy(form: ManageFormState, previous: ManageFormSt
   if (form.weddingIntro === undefined) return form;
   const old = namesOf(previous);
   const next = namesOf(form);
-  if (!next.complete && !old.complete) return form;
   const change = weddingCopyChanges(old, next);
+  const automatic = automaticWeddingCopy(previous);
   const title = (text: string) => !text.trim() || placeholders.includes(text.trim())
     ? next.complete ? next.title : '' : change.title(text);
   const description = (text: string) => !text.trim() || defaultDescriptions.includes(text.trim())
     ? next.complete ? next.description : '' : change.description(text);
   return {
     ...form,
-    displayName: title(form.displayName),
-    shareTitle: title(form.shareTitle),
+    displayName: automatic.displayName ? title(form.displayName) : form.displayName,
+    shareTitle: automatic.shareTitle ? title(form.shareTitle) : form.shareTitle,
     greetingAuthor: change.title(form.greetingAuthor),
-    description: description(form.description),
-    shareDescription: description(form.shareDescription),
+    description: automatic.description ? description(form.description) : form.description,
+    shareDescription: automatic.shareDescription ? description(form.shareDescription) : form.shareDescription,
   };
+}
+
+// Keep the existing private draft placeholders in storage, never on a public save.
+export function editorFormForStorage(form: ManageFormState, published: boolean): ManageFormState {
+  if (published || form.weddingIntro === undefined) return form;
+  return {
+    ...form,
+    groom: { ...form.groom, name: form.groom.name.trim() || '신랑 입력 전' },
+    bride: { ...form.bride, name: form.bride.name.trim() || '신부 입력 전' },
+  };
+}
+
+export function canSaveEditorNames(form: ManageFormState, published: boolean) {
+  if (form.weddingIntro !== undefined) return !published || namesOf(form).complete;
+  return Boolean(form.groom.name.trim() && form.bride.name.trim());
 }
 
 export function getEditorContactError(form: ManageFormState) {
@@ -51,7 +83,7 @@ export function weddingReadiness(form: ManageFormState) {
   const rows: { label: string; value: string; step: EditorStepKey }[] = [
     { label: names.complete ? '두 분의 이름과 제목' : '두 분의 이름', value: validNames ? names.title : '', step: 'basic' },
     { label: '예식 일시', value: getWeddingSchedulePreview(form)?.label ?? '', step: 'schedule' },
-    { label: '예식장', value: form.venue.trim(), step: 'schedule' },
+    { label: '예식장', value: form.venue.trim() ? [form.venue.trim(), form.ceremonyLocation.trim()].filter(Boolean).join(' · ') : '', step: 'schedule' },
     { label: '주소', value: form.ceremonyAddress.trim(), step: 'location' },
   ];
   const missing = rows.filter(row => !row.value);

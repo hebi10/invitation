@@ -12,6 +12,7 @@ import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type MobileInvi
 import { useVisualPreferences } from '../contexts/PreferencesContext';
 import { PaymentConfirmModal } from '../features/create/components/PaymentConfirmModal';
 import { EditorPreparingModal } from '../features/manage/components/EditorPreparingModal';
+import { useGuestbook } from '../features/manage/hooks/useGuestbook';
 import { GuestbookModal } from '../features/manage/components/GuestbookModal';
 import { InvitationDesignModal } from '../features/manage/components/InvitationThemeActionList';
 import { OnboardingModal } from '../features/manage/components/OnboardingModal';
@@ -28,7 +29,7 @@ const sampleComments: MobileGuestbookComment[] = [
     message: '두 분의 결혼을 진심으로 축하드립니다.',
     pageSlug: 'sample-wedding',
     status: 'public',
-    createdAt: '2026-11-04T09:00:00+09:00',
+    createdAt: '2027-03-04T09:00:00+09:00',
     hiddenAt: null,
     deletedAt: null,
     scheduledDeleteAt: null,
@@ -40,8 +41,8 @@ const sampleComments: MobileGuestbookComment[] = [
     message: '결혼식 날 뵙겠습니다.',
     pageSlug: 'sample-wedding',
     status: 'hidden',
-    createdAt: '2026-11-04T11:00:00+09:00',
-    hiddenAt: '2026-11-04T12:00:00+09:00',
+    createdAt: '2027-03-04T11:00:00+09:00',
+    hiddenAt: '2027-03-04T12:00:00+09:00',
     deletedAt: null,
     scheduledDeleteAt: null,
     restoredAt: null,
@@ -52,10 +53,10 @@ const sampleComments: MobileGuestbookComment[] = [
     message: '행복한 가정 이루세요.',
     pageSlug: 'sample-wedding',
     status: 'pending_delete',
-    createdAt: '2026-11-03T09:00:00+09:00',
+    createdAt: '2027-03-03T09:00:00+09:00',
     hiddenAt: null,
-    deletedAt: '2026-11-04T12:00:00+09:00',
-    scheduledDeleteAt: '2026-12-04T12:00:00+09:00',
+    deletedAt: '2027-03-04T12:00:00+09:00',
+    scheduledDeleteAt: '2027-04-03T12:00:00+09:00',
     restoredAt: null,
   },
 ];
@@ -84,16 +85,21 @@ function ModalKeyboardDesignCheck() {
   );
 }
 
-function SendInvitationCheck({ withPhoto }: { withPhoto: boolean }) {
-  const [theme, select] = useState<MobileInvitationThemeKey>(withPhoto ? 'simple' : 'hanji');
+function SendInvitationCheck({ withPhoto, initial }: { withPhoto: boolean; initial?: string }) {
+  const [theme, select] = useState<MobileInvitationThemeKey>(
+    WEDDING_INVITATION_THEME_KEYS.find(key => key === initial) ?? (withPhoto ? 'simple' : 'hanji')
+  );
   const [previews, setPreviews] = useState(0);
   return (
     <InvitationDesignModal
       name="김도윤 · 이서연 결혼식"
+      visibility={{ isPublic: true, label: '공개 중' }}
+      dateLabel="2027. 4. 17. 토요일"
       themes={WEDDING_INVITATION_THEME_KEYS}
       currentTheme={theme}
       cover={withPhoto ? {
         uri: Image.resolveAssetSource(weddingPortrait).uri,
+        caption: '김도윤 · 이서연',
         form: { ...EMPTY_FORM, groom: { ...EMPTY_FORM.groom, name: '김도윤' }, bride: { ...EMPTY_FORM.bride, name: '이서연' } },
         fallback: { x: 50, y: 50, zoom: 1, fit: 'cover' },
       } : null}
@@ -106,6 +112,26 @@ function SendInvitationCheck({ withPhoto }: { withPhoto: boolean }) {
       onClose={noop}
     />
   );
+}
+
+function GuestbookCheck({ kind }: { kind: string }) {
+  const [entries, setEntries] = useState<MobileGuestbookComment[]>(() => kind === 'guestbook' ? []
+    : kind === 'guestbook-filled' ? sampleComments : [
+        ...sampleComments, ...Array.from({ length: 6 }, (_, index) => ({
+          ...sampleComments[0], id: `long-comment-${index}`, author: `하객 ${index + 1}`,
+          message: '두 분의 결혼을 진심으로 축하드립니다. 따뜻하고 행복한 앞날을 응원합니다.',
+        })),
+      ]);
+  const view = useGuestbook({ scope: kind, comments: entries });
+  const change = (id: string, status: MobileGuestbookComment['status']) =>
+    setEntries(rows => rows.map(entry => entry.id === id ? { ...entry, status } : entry));
+  return <GuestbookModal visible invitationName="김도윤 · 이서연 결혼식" eventDate="2027. 4. 17."
+    totalCount={entries.length} filteredCount={view.filteredCount} comments={view.guestbookPageComments}
+    searchQuery={view.guestbookSearchQuery} onChangeSearchQuery={view.setGuestbookSearchQuery}
+    filter={view.filter} counts={view.counts} onChangeFilter={view.setFilter}
+    page={view.guestbookPage} totalPages={view.guestbookTotalPages} onChangePage={view.setGuestbookPage}
+    canRefresh onClose={noop} onRefresh={noop} onHideComment={id => change(id, 'hidden')}
+    onRestoreComment={id => change(id, 'public')} onScheduleDeleteComment={id => change(id, 'pending_delete')} />;
 }
 
 export default function ModalDesignCheck() {
@@ -141,8 +167,8 @@ export default function ModalDesignCheck() {
     />;
   }
 
-  if (kind === 'preview' || kind === 'share') {
-    return <SendInvitationCheck key={kind} withPhoto={kind === 'preview'} />;
+  if (kind === 'preview' || kind === 'share' || kind?.startsWith('preview-')) {
+    return <SendInvitationCheck key={kind} withPhoto={kind !== 'share'} initial={kind.split('-')[1]} />;
   }
 
   if (kind === 'onboarding' || kind === 'onboarding-last' || kind === 'onboarding-error') {
@@ -157,26 +183,7 @@ export default function ModalDesignCheck() {
   }
 
   if (kind === 'guestbook' || kind === 'guestbook-filled' || kind === 'guestbook-long') {
-    return <GuestbookModal
-      visible totalCount={kind === 'guestbook-long' ? 9 : kind === 'guestbook-filled' ? 3 : 0}
-      filteredCount={kind === 'guestbook-long' ? 9 : kind === 'guestbook-filled' ? 3 : 0}
-      comments={kind === 'guestbook-long'
-        ? [
-            ...sampleComments,
-            ...Array.from({ length: 6 }, (_, index) => ({
-              ...sampleComments[0],
-              id: `long-comment-${index}`,
-              author: `하객 ${index + 1}`,
-              message: '두 분의 결혼을 진심으로 축하드립니다. 따뜻하고 행복한 앞날을 응원합니다.',
-            })),
-          ]
-        : kind === 'guestbook-filled' ? sampleComments : []}
-      searchQuery=""
-      page={1} totalPages={1} canRefresh onClose={noop}
-      onChangeSearchQuery={noop} onChangePage={noop}
-      onHideComment={noop} onScheduleDeleteComment={noop}
-      onRestoreComment={noop} onRefresh={noop}
-    />;
+    return <GuestbookCheck key={kind} kind={kind} />;
   }
 
   return <PaymentConfirmModal

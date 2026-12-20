@@ -13,7 +13,6 @@ import {
   adjustMobileInvitationTicketCount,
   extendMobileInvitationDisplayPeriod,
   fetchMobileInvitationDashboard,
-  manageMobileInvitationComment,
   saveMobileInvitationPageConfig,
   setMobileInvitationDisplayPeriod,
   setMobileInvitationPublishedState,
@@ -24,8 +23,6 @@ import { MobileApiError } from '../lib/apiErrors';
 import type {
   MobileDisplayPeriodSummary,
   MobileEditableInvitationPageConfig,
-  MobileGuestbookComment,
-  MobileGuestbookCommentAction,
   MobileInvitationDashboard,
   MobileInvitationLinks,
   MobileInvitationSeed,
@@ -37,7 +34,6 @@ import { useAuth } from './AuthContext';
 import { usePreferences } from './PreferencesContext';
 
 export type RefreshInvitationDashboardOptions = {
-  includeComments?: boolean;
   onLoaded?: (dashboard: MobileInvitationDashboard) => void;
 };
 
@@ -73,11 +69,6 @@ type InvitationOpsContextValue = {
     targetToken: string,
     amount: number
   ) => Promise<{ sourceTicketCount: number; targetTicketCount: number } | null>;
-  manageComment: (
-    commentId: string,
-    action: MobileGuestbookCommentAction
-  ) => Promise<MobileGuestbookComment | null>;
-  deleteComment: (commentId: string) => Promise<boolean>;
 };
 
 const InvitationOpsContext = createContext<InvitationOpsContextValue | null>(null);
@@ -258,10 +249,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
       const nextDashboard = await fetchMobileInvitationDashboard(
         apiBaseUrl,
         session.pageSlug,
-        session.token,
-        {
-          includeComments: options.includeComments,
-        }
+        session.token
       );
 
       if (!isCurrentSession() || nextDashboard.page.slug !== session.pageSlug) return false;
@@ -647,73 +635,6 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
     [apiBaseUrl, getHighRiskToken, isCurrentSession, reportAuthError, session]
   );
 
-  const applyManagedComment = useCallback(
-    (nextComment: MobileGuestbookComment) => {
-      patchDashboard((current) => {
-        if (!current.commentsIncluded) {
-          return current;
-        }
-
-        const hasExistingComment = current.comments.some(
-          (comment) => comment.id === nextComment.id
-        );
-
-        return {
-          ...current,
-          comments: hasExistingComment
-            ? current.comments.map((comment) =>
-                comment.id === nextComment.id ? nextComment : comment
-              )
-            : [nextComment, ...current.comments],
-        };
-      });
-    },
-    [patchDashboard]
-  );
-
-  const manageComment = useCallback(
-    async (commentId: string, action: MobileGuestbookCommentAction) => {
-      if (!session) {
-        reportAuthError('청첩장을 연동해야 방명록을 관리할 수 있습니다.');
-        return null;
-      }
-
-      try {
-        const response = await manageMobileInvitationComment(
-          apiBaseUrl,
-          session.pageSlug,
-          commentId,
-          session.token,
-          action
-        );
-
-        if (!isCurrentSession()) return null;
-        if (response.comment) {
-          applyManagedComment(response.comment);
-        }
-
-        return response.comment ?? null;
-      } catch (error) {
-        if (!isCurrentSession()) return null;
-        reportAuthError(
-          error instanceof Error
-            ? error.message
-            : '방명록 상태를 변경하지 못했습니다.'
-        );
-        return null;
-      }
-    },
-    [apiBaseUrl, applyManagedComment, isCurrentSession, reportAuthError, session]
-  );
-
-  const deleteComment = useCallback(
-    async (commentId: string) => {
-      const updatedComment = await manageComment(commentId, 'scheduleDelete');
-      return Boolean(updatedComment);
-    },
-    [manageComment]
-  );
-
   const derivedDashboard = useMemo(() => {
     if (dashboard && dashboard.page.slug === session?.pageSlug) {
       return dashboard;
@@ -767,13 +688,9 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
       setDisplayPeriod,
       adjustTicketCount,
       transferTicketCount,
-      manageComment,
-      deleteComment,
     }),
     [
       dashboardLoading,
-      manageComment,
-      deleteComment,
       derivedDashboard,
       derivedPageSummary,
       refreshDashboard,

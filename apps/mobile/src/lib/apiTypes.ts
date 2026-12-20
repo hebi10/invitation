@@ -2,7 +2,6 @@ import type { MobileClientEditorPermissions } from '../../../../src/types/mobile
 import type {
   MobileCustomerAuthSession,
   MobileEditableInvitationPageConfig,
-  MobileGuestbookComment,
   MobileHighRiskSessionSummary,
   MobileInvitationLinks,
   MobileMusicCategory,
@@ -89,8 +88,3 @@ export interface MobileLinkTokenRevokeResponse {
   purpose: 'mobile-login';
   revokedCount: number;
 }
-
-export type MobileCommentMutationResponse = {
-  success: boolean;
-  comment: MobileGuestbookComment | null;
-};

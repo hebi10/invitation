@@ -9,6 +9,7 @@ import { WEDDING_INVITATION_THEME_KEYS } from '../src/lib/invitationThemes.ts';
 import {
   WEDDING_INTRO_DESIGNS, WEDDING_INTRO_CHOICES, createWeddingIntroSettings, getWeddingIntroSettings,
   parseWeddingIntroSettings, resolveWeddingOpening, weddingOpeningKey, shouldPlayWeddingOpening,
+  describeWeddingIntro, getWeddingIntroOption, weddingVideoOpacity,
 } from '../src/lib/weddingIntroSettings.ts';
 
 assert.deepEqual(WEDDING_INTRO_DESIGNS, WEDDING_INVITATION_THEME_KEYS);
@@ -25,19 +26,43 @@ for (const [id, label] of videos) {
   const video = resolveWeddingOpening('simple', id);
   assert.ok(video.kind === 'video');
   assert.equal(video.label, label);
-  assert.equal(video.duration, 2400);
-  const mp4 = readFileSync('public' + video.src);
+  assert.equal(video.duration, 5000);
+  for (const url of [video.src, video.first, video.poster]) {
+    assert.match(url, /\?v=\d+$/, 'Reused file names must bypass caches of the 2.4s assets');
+  }
+  const mp4 = readFileSync('public' + video.src.split('?')[0]);
   assert.ok(mp4.length < 1_000_000 && mp4.includes('ftyp') && mp4.includes('avc1'));
+  // The bundled H.264 clips use version-zero movie headers and one silent video track.
+  const header = mp4.indexOf('mvhd');
+  assert.ok(header > 0 && mp4[header + 4] === 0);
+  assert.equal(mp4.readUInt32BE(header + 20) / mp4.readUInt32BE(header + 16), 5, id);
+  assert.equal(mp4.includes('soun'), false, 'The clip must not compete with the chosen music');
+  assert.equal(mp4.readUInt32BE(mp4.indexOf('stsz') + 12), 120, id);
   for (const path of [video.first, video.poster]) {
-    assert.equal(readFileSync('public' + path).toString('ascii', 8, 12), 'WEBP');
+    assert.equal(readFileSync('public' + path.split('?')[0]).toString('ascii', 8, 12), 'WEBP');
   }
   for (const theme of WEDDING_INTRO_DESIGNS) {
     const draft = { ...fresh, byDesign: { ...fresh.byDesign, [theme]: id } };
     assert.deepEqual(parseWeddingIntroSettings(draft), draft);
+    const choice = getWeddingIntroSettings({ weddingIntro: draft }).byDesign[theme];
+    assert.equal(describeWeddingIntro(theme, choice), label + ' · 5초');
+    assert.equal(getWeddingIntroOption(theme, choice).detail, '5초');
     assert.equal(resolveWeddingOpening(theme, id), video);
     assert.notEqual(resolveWeddingOpening(theme, 'auto').kind, 'video');
   }
 }
+// A 300ms startup delay must not make the transition begin early.
+assert.equal(weddingVideoOpacity(0, 300), 1);
+assert.equal(weddingVideoOpacity(4000, 4300), 1);
+assert.equal(weddingVideoOpacity(4500, 4800), 0.5);
+assert.equal(weddingVideoOpacity(5000, 5300), 0);
+assert.equal(weddingVideoOpacity(5010, 5310), 0);
+const opacity = [4000, 4250, 4500, 4750, 5000].map(ms => weddingVideoOpacity(ms, ms));
+assert.ok(opacity.slice(1).every((value, i) => value < opacity[i]));
+// A stalled player fades to the cover before the public page's 5.6s safety limit.
+assert.equal(weddingVideoOpacity(1200, 4600), 1);
+assert.equal(weddingVideoOpacity(1200, 5100), 0.5);
+assert.equal(weddingVideoOpacity(1200, 5600), 0);
 for (const invalid of ['video-unknown', '/video.mp4', 'https://example.com/movie.mp4', { src: 'video-aisle' }]) {
   assert.equal(parseWeddingIntroSettings({ ...fresh, byDesign: { ...fresh.byDesign, simple: invalid } }), null);
 }
@@ -87,6 +112,10 @@ for (const theme of WEDDING_INTRO_DESIGNS) {
     else {
       assert.match(html,/data-wedding-intro-pending/);
       assert.match(html, /<noscript>/);
+      if (choice.startsWith('video-')) {
+        assert.ok(html.includes('data-video="' + choice + '"'), 'Use scene colours even while waiting for playback');
+        assert.doesNotMatch(html, /<video|\.mp4|\.webp/, 'Do not fetch media prior to the visit and motion checks');
+      }
     }
   }
 }

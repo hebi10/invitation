@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useDialogLayer } from '@/hooks/useDialogLayer';
 import type { InvitationPage } from '@/types/invitationPage';
 import {
   getWeddingIntroSettings, resolveWeddingOpening, shouldPlayWeddingOpening, weddingOpeningKey,
+  weddingVideoOpacity, WEDDING_VIDEO_TIMING,
   type WeddingIntroDesign, type WeddingIntroChoice, type WeddingOpening,
 } from '@/lib/weddingIntroSettings';
 import WeddingOpeningScene from './WeddingOpeningScene';
@@ -72,7 +73,7 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
     }
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const video = opening.kind === 'video';
-    if (video && !preview && media.matches) {
+    if (video && !preview && (media.matches || document.hidden)) {
       close();
       return;
     }
@@ -80,9 +81,9 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
     const withPhoto = opening.kind === 'magazine' || opening.kind === 'garden';
     const fallback = resolveWeddingOpening(theme, 'type');
     setReduced(media.matches);
-    // A preview can wait for a tap or a slow connection. Guests never wait past the opening cap.
-    const limit = video && preview ? 12000 : media.matches ? 400 : Math.min(2970, opening.duration + 600);
-    const timeout = window.setTimeout(close, limit);
+    // Video deadlines start in the player so the preview can wait for a tap.
+    const timeout = video ? undefined
+      : window.setTimeout(close, media.matches ? 400 : Math.min(2970, opening.duration + 600));
     const onHide = () => { if (document.hidden) close(); };
     window.addEventListener('pagehide', close);
     window.addEventListener('hashchange', close);
@@ -164,6 +165,7 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
   const duration = reduced ? 380 : opened ? 1700 : scene?.duration;
   return (
     <div ref={dialog} className={styles.layer} data-intro-design={theme} data-opening={scene?.kind}
+      data-video={video ? opening.id : undefined}
       data-wedding-intro-pending={scene ? undefined : true} data-opened={opened || undefined}
       data-reduced={reduced || undefined} data-preview={preview || undefined}
       style={{ '--duration': (duration ?? 0) + 'ms' } as CSSProperties}
@@ -171,9 +173,11 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
       onClick={manual ? undefined : close}>
       {!scene ? <noscript><style>{'[data-wedding-intro-pending]{display:none!important}'}</style></noscript> : null}
       <div className={video ? styles.videoStage : styles.stage} tabIndex={-1} data-dialog-initial-focus>
-        <button type="button" className={video ? styles.videoSkip : styles.skip} onClick={close}>건너뛰기</button>
+        <button type="button" className={video ? styles.videoSkip : styles.skip} onClick={close}>
+          {video ? <span>건너뛰기</span> : '건너뛰기'}
+        </button>
         {scene?.kind === 'video' ? (
-          <OpeningVideo scene={scene} preview={preview} reduced={reduced} close={close} />
+          <OpeningVideo scene={scene} layer={dialog} preview={preview} reduced={reduced} close={close} />
         ) : scene ? <WeddingOpeningScene page={page} theme={theme} kind={scene.kind}
           photo={photo} opened={opened} onOpen={manual ? () => setOpened(true) : undefined} /> : null}
       </div>
@@ -183,22 +187,44 @@ function OpeningPlayer({ theme, imageUrl, page, preview = false, opening, visitK
 
 interface VideoProps {
   scene: Extract<WeddingOpening, { kind: 'video' }>;
+  layer: RefObject<HTMLDivElement | null>;
   preview: boolean;
   reduced: boolean;
   close: () => void;
 }
 
-function OpeningVideo({ scene, preview, reduced, close }: VideoProps) {
+function OpeningVideo({ scene, layer, preview, reduced, close }: VideoProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [needsTap, setNeedsTap] = useState(reduced);
 
   useEffect(() => {
     const player = video.current;
-    if (!player) return;
+    const overlay = layer.current;
+    if (!player || !overlay) return;
     let disposed = false;
-    const deadline = preview ? undefined : window.setTimeout(close, 400);
-    const clearDeadline = () => window.clearTimeout(deadline);
-    player.addEventListener('playing', clearDeadline, { once: true });
+    const { duration, fade, startup, previewWait, stallAllowance } = WEDDING_VIDEO_TIMING;
+    let deadline = window.setTimeout(close, preview ? previewWait : startup);
+    let start = performance.now();
+    let fadeTimer: number | undefined;
+    let frame = 0;
+
+    // Fade the whole layer, including the margins and controls, over the live cover.
+    // Only sample frames during the transition. A delayed start must not cut it short.
+    const revealCover = () => {
+      const opacity = weddingVideoOpacity(player.currentTime * 1000, performance.now() - start);
+      overlay.style.opacity = String(opacity);
+      if (opacity > 0) frame = requestAnimationFrame(revealCover);
+      else close();
+    };
+    const onStart = () => {
+      window.clearTimeout(deadline);
+      if (preview) start = performance.now();
+      const elapsed = performance.now() - start;
+      if (!preview && elapsed > startup) return close();
+      deadline = window.setTimeout(close, duration + stallAllowance - elapsed);
+      fadeTimer = window.setTimeout(revealCover, duration - fade - player.currentTime * 1000);
+    };
+    player.addEventListener('playing', onStart, { once: true });
     if (!reduced) {
       player.play().catch(() => {
         if (disposed) return;
@@ -208,11 +234,13 @@ function OpeningVideo({ scene, preview, reduced, close }: VideoProps) {
     }
     return () => {
       disposed = true;
-      clearDeadline();
-      player.removeEventListener('playing', clearDeadline);
+      window.clearTimeout(deadline);
+      window.clearTimeout(fadeTimer);
+      cancelAnimationFrame(frame);
+      player.removeEventListener('playing', onStart);
       player.pause();
     };
-  }, [preview, reduced, close]);
+  }, [preview, reduced, close, layer]);
 
   return (
     <>

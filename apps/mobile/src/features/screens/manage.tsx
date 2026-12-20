@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Linking, View } from 'react-native';
 import { formatWeddingDateTimeLabel, isValidWeddingDateTime } from '../../../../../src/contracts/weddingDateTime';
 
+import { EditorChangePicker } from '../manage/components/EditorChangePicker';
 import { EditorPreparingModal } from '../manage/components/EditorPreparingModal';
-import { GuestbookModal } from '../manage/components/GuestbookModal';
 import { LinkedInvitationsSection } from '../manage/components/LinkedInvitationsSection';
 import { InvitationDesignModal, type DesignFeedback } from '../manage/components/InvitationThemeActionList';
 import { LiveDraftPreview } from '../manage/components/LiveDraftPreview';
@@ -19,7 +19,6 @@ import { useAddressSearch } from '../manage/hooks/useAddressSearch';
 import { getWeddingSchedulePreview } from '../manage/editorWeddingDateTime';
 import { formatDisplayPeriod } from '../manage/linkedInvitationDisplay';
 import { getEditorFinalActionLabel } from '../manage/editorSavePolicy';
-import { useGuestbook } from '../manage/hooks/useGuestbook';
 import { useImageUpload } from '../manage/hooks/useImageUpload';
 import { useEditorRecovery } from '../manage/hooks/useEditorRecovery';
 import { useInvitationSendCover } from '../manage/hooks/useInvitationSendCover';
@@ -83,7 +82,6 @@ export default function ManageScreen() {
   const {
     dashboard,
     dashboardLoading,
-    manageComment,
     pageSummary,
     refreshDashboard,
     saveCurrentPageConfig,
@@ -96,7 +94,17 @@ export default function ManageScreen() {
   const [isIssuingAppLink, setIsIssuingAppLink] = useState(false);
   const [isRevokingAppLink, setIsRevokingAppLink] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [savedNextSteps, setSavedNextSteps] = useState(false);
+  const [savedNextSteps, setSavedNextSteps] = useState<{
+    uid?: string; slug: string; version: number; theme: MobileInvitationThemeKey;
+  } | null>(null);
+  const [listTab, setListTab] = useState<'owned' | 'linked'>(() =>
+    customerSession?.uid || !session ? 'owned' : 'linked');
+  const activeCustomer = useRef(customerSession?.uid);
+  activeCustomer.current = customerSession?.uid;
+  useEffect(() => {
+    setListTab(customerSession?.uid ? 'owned' : 'linked');
+    setAdvancedExpanded(false);
+  }, [customerSession?.uid]);
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const [selection, setSelection] = useState<InvitationThemeSelection | null>(null);
   const [designFeedback, setDesignFeedback] = useState<DesignFeedback | null>(null);
@@ -118,11 +126,23 @@ export default function ManageScreen() {
   });
 
   const { openEditorModal, closeEditorModal, editorModalVisible, formPageSlug } = invitationForm;
+  const editorIdentity = useRef({ apiBaseUrl, uid: customerSession?.uid, token: session?.token });
+  if (!editorModalVisible && !invitationForm.editorPreparingVisible) {
+    editorIdentity.current = { apiBaseUrl, uid: customerSession?.uid, token: session?.token };
+  }
+  const sameEditor = editorIdentity.current.apiBaseUrl === apiBaseUrl &&
+    editorIdentity.current.uid === customerSession?.uid && editorIdentity.current.token === session?.token;
+  const pendingPrivate = invitationForm.savedPublished && !invitationForm.form.published;
+  const showOwned = listTab === 'owned' || (!session && !customerSession?.uid);
   useEffect(() => {
-    if (!editorModalVisible || formPageSlug === session?.pageSlug) return;
+    setSavedNextSteps(null);
+    setNotice('');
+  }, [session?.pageSlug, customerSession?.uid, apiBaseUrl]);
+  useEffect(() => {
+    if (!editorModalVisible || (sameEditor && formPageSlug === session?.pageSlug)) return;
     closeEditorModal();
     setConfirmDiscard(false);
-  }, [editorModalVisible, formPageSlug, session?.pageSlug, closeEditorModal]);
+  }, [editorModalVisible, sameEditor, formPageSlug, session?.pageSlug, closeEditorModal]);
   useEffect(() => { setShowDraftPreview(false); }, [invitationForm.editorModalVisible, session?.pageSlug]);
   useEffect(() => {
     if (!editSlug || !session?.pageSlug) return;
@@ -163,7 +183,7 @@ export default function ManageScreen() {
     setSelection(null);
     setDesignFeedback(null);
     closePreviewLinkModal();
-  }, [session?.pageSlug, closePreviewLinkModal]);
+  }, [apiBaseUrl, session?.token, session?.pageSlug, customerSession?.uid, closePreviewLinkModal]);
 
   useEffect(() => {
     if (!designSlug || !session?.pageSlug || editSlug) return;
@@ -187,7 +207,7 @@ export default function ManageScreen() {
   const editorDesign = isWeddingIntroDesign(editorTheme) ? editorTheme : 'simple';
   const pageData = dashboard?.page.config.pageData;
   const cover = pageData?.themeOverrides?.simple?.weddingCover ?? pageData?.weddingCover;
-  const matchingEditor = Boolean(dashboard?.permissions.canEditInvitation &&
+  const matchingEditor = Boolean(sameEditor && dashboard?.permissions.canEditInvitation &&
     invitationForm.formPageSlug === dashboard.page.slug && session?.pageSlug === dashboard.page.slug);
   const chooseDesign = (theme: WeddingIntroDesign) => {
     if (dashboard) setSelection({ slug: dashboard.page.slug, theme });
@@ -236,14 +256,6 @@ export default function ManageScreen() {
     step: invitationForm.editorStepIndex,
   });
   const recoveryPending = recovery.checking || Boolean(recovery.draft);
-  const guestbook = useGuestbook({
-    dashboard,
-    dashboardLoading,
-    refreshDashboard: (options) =>
-      invitationForm.requestDashboardSync(undefined, options),
-    manageComment,
-    setNotice,
-  });
 
   const handleCloseEditorModal = async (discard = false) => {
     if (recoveryPending) {
@@ -305,10 +317,12 @@ export default function ManageScreen() {
     setNotice('');
     setIsEditorFinalizing(true);
     try {
+      let version: number | undefined;
       const saved = await invitationForm.persistForm({
+        onSavedVersion: value => { version = value; },
         notice: '청첩장 내용을 저장했습니다.',
         suppressNotice: true,
-        applyPublicationChange,
+        applyPublicationChange: applyPublicationChange && invitationForm.isLastEditorStep,
       });
 
       if (!saved) {
@@ -320,7 +334,15 @@ export default function ManageScreen() {
       if (close) {
         invitationForm.closeEditorModal();
         setConfirmDiscard(false);
-        setSavedNextSteps(true);
+        if (version !== undefined && session && activeSession.current?.token === session.token &&
+            activeCustomer.current === customerSession?.uid) {
+          setSavedNextSteps({
+            uid: customerSession?.uid, slug: session.pageSlug, version,
+            theme: activeLinkedInvitationCard?.slug === session.pageSlug
+              ? getSelectedInvitationTheme(activeLinkedInvitationCard, selection, editorTheme)
+              : editorTheme,
+          });
+        }
       } else if (advance) {
         invitationForm.setEditorStepIndex(current => Math.min(EDITOR_STEPS.length - 1, current + 1));
       }
@@ -359,7 +381,7 @@ export default function ManageScreen() {
   const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
   const stepActionLabel = invitationForm.isLastEditorStep
     ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published)
-    : '다음';
+    : '저장 후 다음';
 
   const {
     extensionModalVisible,
@@ -412,7 +434,7 @@ export default function ManageScreen() {
       const { url, notice } = await getVerifiedMobileShareTarget(
         apiBaseUrl, card, action, validateMobileClientEditorSession
       );
-      if (activeSession.current?.token !== session?.token) return;
+      if (activeSession.current?.token !== session?.token || activeCustomer.current !== customerSession?.uid) return;
       if (!url) {
         inform(notice);
         return;
@@ -430,11 +452,11 @@ export default function ManageScreen() {
         return;
       }
       const method = await copyTextWithFallback(url);
-      const copied = action.kind === 'base' ? '기본 주소를 복사했습니다.' : '이 디자인의 하객용 링크를 복사했습니다.';
+      const copied = action.kind === 'base' ? '기본 디자인 주소를 복사했습니다.' : '이 디자인의 하객용 링크를 복사했습니다.';
       inform(method === 'clipboard' ? copied : '이 기기에서는 복사 대신 공유창을 열었습니다.', 'success');
     } catch {
       inform(action.kind === 'kakao'
-        ? '카카오톡 공유 화면을 열지 못했습니다. 네트워크 연결을 확인해 주세요.'
+        ? '카카오톡 공유 화면을 열지 못했습니다. 선택한 디자인의 링크를 복사해 보내 주세요.'
         : '청첩장 주소를 전달하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setPendingAction(null);
@@ -552,11 +574,6 @@ export default function ManageScreen() {
     );
   };
 
-  const handleOpenUrl = () => {
-    if (activeLinkedInvitationCard) handleOpenDesign(activeLinkedInvitationCard);
-    else setNotice('열 수 있는 청첩장 링크를 먼저 확인해 주세요.');
-  };
-
   const handleOpenMapUrl = async () => {
     if (!invitationForm.mapPreviewUrl) {
       setNotice('지도 링크를 먼저 확인해 주세요.');
@@ -615,7 +632,7 @@ export default function ManageScreen() {
     setPendingAction('preview');
     try {
       const targetUrl = await createPrivatePreviewUrl(apiBaseUrl, card.slug, previewSession.token, themeKey);
-      if (activeSession.current?.token !== session?.token) return;
+      if (activeSession.current?.token !== session?.token || activeCustomer.current !== customerSession?.uid) return;
       try {
         await WebBrowser.openBrowserAsync(targetUrl, {
           enableDefaultShareMenuItem: false,
@@ -636,11 +653,40 @@ export default function ManageScreen() {
   };
 
   const { conflictChanges } = invitationForm;
+  const stepNavigation = (
+    <View style={manageStyles.actionRow}>
+      <ActionButton
+        variant="secondary"
+        style={manageStyles.actionHalfButton}
+        disabled={isEditorBusy || (invitationForm.isFirstEditorStep && addressSearch.isSearchingAddress)}
+        onPress={() => {
+          if (invitationForm.isFirstEditorStep) {
+            void handleSaveEditor({ close: false, applyPublicationChange: false });
+          } else if (invitationForm.isLastEditorStep && openDraft) {
+            openDraft();
+          } else {
+            invitationForm.setEditorStepIndex(current => Math.max(0, current - 1));
+          }
+        }}
+      >
+        {invitationForm.isFirstEditorStep ? '내용 저장' : invitationForm.isLastEditorStep && openDraft ? '미리보기' : '이전'}
+      </ActionButton>
+      <ActionButton
+        style={manageStyles.actionHalfButton}
+        loading={isEditorBusy}
+        disabled={addressSearch.isSearchingAddress}
+        onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
+          ? {} : { close: false, advance: true, applyPublicationChange: false })}
+      >
+        {stepActionLabel}
+      </ActionButton>
+    </View>
+  );
   const conflictRecovery = invitationForm.hasSaveConflict ? (
     <View style={{ gap: 8 }}>
       <ModalFeedback palette={palette} tone="notice">
         {conflictChanges?.hasOverlappingChanges
-          ? '같은 항목을 두 곳에서 수정했습니다. 내 입력을 적용하면 겹친 항목에는 이 기기의 값이 들어갑니다. 저장은 별도로 진행합니다.'
+          ? '같은 항목을 두 곳에서 수정했습니다. 두 값을 비교하고 적용할 항목을 선택하세요. 저장은 별도로 진행합니다.'
           : '다른 곳에서 먼저 저장했습니다. 최신 저장본에 내 수정 사항을 다시 적용할 수 있습니다.'}
       </ModalFeedback>
       {conflictChanges ? (
@@ -653,9 +699,8 @@ export default function ManageScreen() {
           >
             최신 저장본 미리보기
           </ActionButton> : null}
-          <ActionButton onPress={invitationForm.applySaveConflict} disabled={isOpeningPreview} fullWidth>
-            {conflictChanges.hasOverlappingChanges ? '겹친 항목에 내 입력 적용' : '최신본에 내 입력 적용'}
-          </ActionButton>
+          <EditorChangePicker latest={conflictChanges.latest} proposed={conflictChanges.form}
+            onApply={invitationForm.applySaveConflict} />
         </>
       ) : (
         <ActionButton onPress={() => void invitationForm.reviewSaveConflict()} loading={dashboardLoading} fullWidth>
@@ -674,7 +719,7 @@ export default function ManageScreen() {
         {needsDashboard ? (
           <SectionCard
             title={dashboardLoading ? '운영 데이터를 불러오는 중' : '청첩장 정보를 확인해 주세요'}
-            description="페이지 설정과 방명록, 공개 링크를 서버에서 확인하고 있습니다."
+            description="페이지 설정과 공개 링크를 서버에서 확인하고 있습니다."
           >
             {dashboardLoading ? <View style={manageStyles.loadingRow} accessibilityLiveRegion="polite">
               <ActivityIndicator size="small" color={palette.accent} />
@@ -719,20 +764,48 @@ export default function ManageScreen() {
           </View>
         ) : null}
 
-        {savedNextSteps && dashboard ? <SectionCard title="내용을 저장했습니다."
+        {savedNextSteps && activeLinkedInvitationCard && dashboard &&
+          savedNextSteps.uid === customerSession?.uid &&
+          savedNextSteps.slug === session?.pageSlug &&
+          savedNextSteps.slug === activeLinkedInvitationCard.slug &&
+          savedNextSteps.slug === dashboard.page.slug &&
+          savedNextSteps.version === dashboard.page.version ? <SectionCard title="내용을 저장했습니다."
           description="저장된 내용을 미리보기에서 확인한 뒤 하객에게 공유하세요.">
-          <ActionButton variant="secondary" loading={isOpeningPreview} onPress={handleOpenUrl}>저장 결과 미리보기</ActionButton>
+          <View style={manageStyles.actionRow}>
+            <ActionButton variant="secondary" style={manageStyles.actionHalfButton}
+              loading={isOpeningPreview} onPress={() => void handleOpenThemeLink(activeLinkedInvitationCard, savedNextSteps.theme)}>
+              저장본 미리보기
+            </ActionButton>
+            <ActionButton style={manageStyles.actionHalfButton} disabled={Boolean(pendingAction)}
+              onPress={() => {
+                setSelection({ slug: savedNextSteps.slug, theme: savedNextSteps.theme });
+                handleOpenDesign(activeLinkedInvitationCard);
+              }}>보내기</ActionButton>
+          </View>
         </SectionCard> : null}
 
-        {customerSession?.uid ? <AccountInvitationsSection refreshKey={accountListRefreshKey} /> : null}
+        {session || customerSession?.uid ? (
+          <View style={manageStyles.actionRow}>
+            <ActionButton style={manageStyles.actionHalfButton} variant={showOwned ? 'primary' : 'secondary'}
+              accessibilityState={{ selected: showOwned }} onPress={() => setListTab('owned')}>
+              내 청첩장
+            </ActionButton>
+            <ActionButton style={manageStyles.actionHalfButton} variant={showOwned ? 'secondary' : 'primary'}
+              accessibilityState={{ selected: !showOwned }} onPress={() => setListTab('linked')}>
+              기기 연동
+            </ActionButton>
+          </View>
+        ) : null}
+        {showOwned ? (
+          <AccountInvitationsSection key={customerSession?.uid ?? 'login'} refreshKey={accountListRefreshKey} />
+        ) : null}
 
-        <LinkedInvitationsSection
+        {!showOwned ? <LinkedInvitationsSection
           activeLinkedInvitationCard={activeLinkedInvitationCard}
           additionalLinkedInvitationCards={additionalLinkedInvitationCards}
           palette={palette}
           hasDashboard={Boolean(dashboard)}
           dashboardPublicUrl={dashboard?.links.publicUrl ?? null}
-          dashboardCommentCount={dashboard?.commentCount ?? 0}
           dashboardPublished={dashboard?.page.published ?? false}
           dashboardWeddingDate={dashboardWeddingDate}
           dashboardCoverImageUrl={dashboard?.page.config.pageData?.coverImageThumbnailUrl || dashboard?.page.config.metadata?.images?.wedding || null}
@@ -746,12 +819,11 @@ export default function ManageScreen() {
           onRecoverPendingPurchase={openExtensionModal}
           onCopyPublicUrl={(card) => void handleShare(card, { kind: 'base' })}
           onOpenInApp={() => void handleOpenInApp()}
-          onOpenGuestbook={guestbook.openGuestbookModal}
           onRefresh={() => void handleRefreshManageScreen()}
           onActivateLinkedInvitation={(card) => void handleActivateLinkedInvitation(card)}
-        />
+        /> : null}
 
-        {!needsDashboard && !activeLinkedInvitationCard && draftsReady && drafts.length === 0 ? (
+        {!showOwned && !needsDashboard && !activeLinkedInvitationCard && draftsReady && drafts.length === 0 ? (
           <SectionCard
             title="이 기기에 연결된 청첩장이 없습니다"
             description="고객 계정에서 기존 청첩장을 불러오거나 새 청첩장을 만들어 보세요."
@@ -768,9 +840,7 @@ export default function ManageScreen() {
           </SectionCard>
         ) : null}
 
-        {!customerSession?.uid ? <AccountInvitationsSection /> : null}
-
-        <DraftInvitationsSection />
+        {showOwned ? <DraftInvitationsSection /> : null}
 
         <ActionButton variant="secondary" onPress={() => setAdvancedExpanded(value => !value)}>
           {advancedExpanded ? '기기 연동 설정 접기' : '다른 기기·청첩장 연동 설정'}
@@ -820,12 +890,12 @@ export default function ManageScreen() {
       </AppScreen>
 
       <EditorPreparingModal
-        visible={invitationForm.editorPreparingVisible}
+        visible={sameEditor && invitationForm.editorPreparingVisible}
         message={invitationForm.editorPreparingMessage}
       />
 
       <InvitationEditorWorkspace
-        visible={invitationForm.editorModalVisible && formPageSlug === session?.pageSlug}
+        visible={sameEditor && invitationForm.editorModalVisible && formPageSlug === session?.pageSlug}
         onClose={() => void handleCloseEditorModal()}
         title={!isWedding && invitationForm.currentEditorStep.key === 'music' ? '배경음악' : invitationForm.currentEditorStep.title}
         description={!isWedding && invitationForm.currentEditorStep.key === 'music'
@@ -839,6 +909,7 @@ export default function ManageScreen() {
         focusOnRowError={Boolean(invitationForm.rowError)}
         completionLabel={readiness?.label}
         published={invitationForm.savedPublished}
+        pendingPrivate={pendingPrivate}
         onPreviewDraft={openDraft}
         activeStepIndex={invitationForm.editorStepIndex}
         onSelectStep={invitationForm.setEditorStepIndex}
@@ -857,32 +928,19 @@ export default function ManageScreen() {
         busy={isEditorBusy || isOpeningPreview}
         compactFooter={<ActionButton fullWidth loading={isEditorBusy} disabled={addressSearch.isSearchingAddress}
           onPress={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}>내용 저장</ActionButton>}
-        compactNavigationFooter={<View style={manageStyles.actionRow}>
-          <ActionButton
-            variant="secondary"
-            style={manageStyles.actionHalfButton}
-            disabled={invitationForm.isFirstEditorStep || isEditorBusy}
-            onPress={() => invitationForm.setEditorStepIndex(current => Math.max(0, current - 1))}
-          >이전</ActionButton>
-          <ActionButton
-            style={manageStyles.actionHalfButton}
-            loading={isEditorBusy}
-            disabled={addressSearch.isSearchingAddress}
-            onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
-              ? {} : { close: false, advance: true, applyPublicationChange: false })}
-          >
-            {stepActionLabel}
-          </ActionButton>
-        </View>}
+        compactNavigationFooter={stepNavigation}
         confirmation={recovery.checking ? <AppText>기기의 임시본을 확인하고 있습니다.</AppText> :
           recovery.draft ? <View style={{ gap: 8 }}>
-            <AppText accessibilityRole="alert">이 기기에 저장하지 않은 편집 내용이 있습니다. 이어서 작성할까요?</AppText>
+            <AppText accessibilityRole="alert">{recovery.draft.stale
+              ? '다른 곳에서 저장한 내용이 있습니다. 임시본을 비교해 주세요.'
+              : '이 기기에 저장하지 않은 편집 내용이 있습니다. 이어서 작성할까요?'}</AppText>
             <AppText variant="caption" color={palette.textMuted}>
               {new Date(recovery.draft.savedAt).toLocaleString('ko-KR')} · 7일 내 복구 가능 · 공개 설정은 현재 상태로 유지됩니다.
             </AppText>
-            <ActionButton fullWidth onPress={() => {
+            <EditorChangePicker latest={invitationForm.formBaseline} proposed={recovery.draft.form} recovery skipped={recovery.draft.skipped}
+              onApply={chosen => {
               if (!recovery.draft) return;
-              invitationForm.setForm(recovery.draft.form);
+              invitationForm.setForm(chosen);
               invitationForm.setEditorStepIndex(recovery.draft.step);
               recovery.choose(true);
               const review = [
@@ -890,16 +948,25 @@ export default function ManageScreen() {
                 recovery.draft.needsAccountReview && '이전 임시본에서 계좌를 구분할 수 없어 원문을 보존했습니다. 축의금 계좌를 확인해 주세요.',
               ].filter(Boolean).join(' ');
               setNotice(review || '기기 임시본을 불러왔습니다. 사진과 내용을 확인한 뒤 저장해 주세요.');
-            }}>이어서 작성</ActionButton>
+            }} />
             <ActionButton fullWidth variant="secondary" onPress={() => recovery.choose(false)}>임시본 버리고 저장본 열기</ActionButton>
           </View> : confirmDiscard ? <View style={{ gap: 8 }}>
           <ModalFeedback palette={palette} tone="notice">
             {imageUpload.failedUploads.length
               ? '올리지 못한 사진이 있습니다. 닫으면 재시도 목록이 사라집니다.'
-              : '저장하지 않은 변경사항이 있습니다. 공개 설정 변경은 최종 단계에서 적용합니다.'}
+              : pendingPrivate
+                ? '현재 공개 중입니다. 비공개로 저장하면 하객이 더 이상 볼 수 없습니다.'
+                : '저장하지 않은 변경사항이 있습니다. 공개 설정 변경은 최종 단계에서 적용합니다.'}
           </ModalFeedback>
-          <ActionButton onPress={() => void handleSaveEditor({ applyPublicationChange: false })} loading={isEditorBusy} disabled={addressSearch.isSearchingAddress} fullWidth>
-            내용 저장 후 닫기
+          <ActionButton onPress={() => {
+            if (pendingPrivate && !invitationForm.isLastEditorStep) {
+              setConfirmDiscard(false);
+              invitationForm.setEditorStepIndex(EDITOR_STEPS.length - 1);
+              return;
+            }
+            void handleSaveEditor({ applyPublicationChange: pendingPrivate });
+          }} loading={isEditorBusy} disabled={addressSearch.isSearchingAddress} fullWidth>
+            {pendingPrivate ? (invitationForm.isLastEditorStep ? '비공개로 저장' : '비공개 전환 확인하기') : '내용 저장 후 닫기'}
           </ActionButton>
           <ActionButton variant="secondary" onPress={() => setConfirmDiscard(false)} disabled={isEditorBusy} fullWidth>
             계속 편집
@@ -909,25 +976,7 @@ export default function ManageScreen() {
           </ActionButton>
         </View> : undefined}
         footer={<>
-          <View style={manageStyles.actionRow}>
-            <ActionButton
-              variant="secondary"
-              style={manageStyles.actionHalfButton}
-              disabled={invitationForm.isFirstEditorStep || isEditorBusy}
-              onPress={() => invitationForm.setEditorStepIndex(current => Math.max(0, current - 1))}
-            >
-              이전
-            </ActionButton>
-            <ActionButton
-              style={manageStyles.actionHalfButton}
-              loading={isEditorBusy}
-              disabled={addressSearch.isSearchingAddress}
-              onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
-                ? {} : { close: false, advance: true, applyPublicationChange: false })}
-            >
-              {stepActionLabel}
-            </ActionButton>
-          </View>
+          {stepNavigation}
           <AppText variant="caption" color={palette.textMuted}>
             {invitationForm.isLastEditorStep
               ? '공개 설정은 이 단계의 최종 저장에서만 적용됩니다.'
@@ -990,6 +1039,9 @@ export default function ManageScreen() {
           uploadingImageKind={imageUpload.uploadingImageKind}
           uploadProgress={imageUpload.uploadProgress}
           isSearchingAddress={addressSearch.isSearchingAddress}
+          addressChoices={addressSearch.choices}
+          onChooseAddress={addressSearch.chooseAddress}
+          onCancelAddress={addressSearch.cancelSearch}
           onUpdateField={invitationForm.updateField}
           onSetMapProviders={invitationForm.setMapProviders}
           onUpdatePersonField={invitationForm.updatePersonField}
@@ -1009,33 +1061,13 @@ export default function ManageScreen() {
           onSelectMusicTrack={musicLibrary.handleSelectMusicTrack}
         />
 
-        {showDraftPreview && openDraft && invitationForm.editorModalVisible && dashboard ? (
+        {sameEditor && showDraftPreview && openDraft && invitationForm.editorModalVisible && dashboard ? (
           <LiveDraftPreview
             form={invitationForm.form} dashboard={dashboard} design={editorDesign}
             availableDesigns={WEDDING_INTRO_DESIGNS} onClose={() => setShowDraftPreview(false)}
           />
         ) : null}
       </InvitationEditorWorkspace>
-
-      <GuestbookModal
-        visible={guestbook.guestbookModalVisible}
-        totalCount={dashboard?.commentCount ?? 0}
-        filteredCount={guestbook.guestbookFilteredSortedComments.length}
-        comments={guestbook.guestbookPageComments}
-        searchQuery={guestbook.guestbookSearchQuery}
-        page={guestbook.guestbookPage}
-        totalPages={guestbook.guestbookTotalPages}
-        canRefresh={canRequestDashboardSync}
-        onClose={guestbook.closeGuestbookModal}
-        onChangeSearchQuery={guestbook.setGuestbookSearchQuery}
-        onChangePage={guestbook.setGuestbookPage}
-        onHideComment={guestbook.handleHideComment}
-        onScheduleDeleteComment={guestbook.handleScheduleDeleteComment}
-        onRestoreComment={guestbook.handleRestoreComment}
-        onRefresh={() =>
-          void invitationForm.requestDashboardSync(undefined, { includeComments: true })
-        }
-      />
 
       <PeriodExtensionModal
         visible={extensionModalVisible}
@@ -1054,6 +1086,14 @@ export default function ManageScreen() {
         <InvitationDesignModal
           name={previewLinkTargetCard.displayName.trim() || '연동된 청첩장'}
           themes={previewLinkThemeKeys}
+          visibility={sendCover.visibility}
+          dateLabel={sendCover.dateLabel}
+          onEdit={previewLinkTargetCard.slug === dashboard?.page.slug && dashboard.permissions.canEditInvitation
+            ? step => {
+              closePreviewLinkModal();
+              void openEditorModal(EDITOR_STEPS.findIndex(item => item.key === step));
+            }
+            : undefined}
           cover={sendCover.cover}
           coverMessage={sendCover.message}
           currentTheme={selectedTheme}

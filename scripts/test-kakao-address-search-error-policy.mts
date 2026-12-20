@@ -35,6 +35,7 @@ const { default: ts } = await import('typescript');
 const { runInNewContext } = await import('node:vm');
 const source = fs.readFileSync('apps/mobile/src/features/manage/hooks/useAddressSearch.ts', 'utf8');
 const hookModule = {};
+let choices = [];
 const requests = [];
 const notices = [];
 let loading = false;
@@ -49,7 +50,7 @@ runInNewContext(ts.transpileModule(source, {
       useRef: value => ({ current: value }),
       useLayoutEffect: setup => { invalidate = setup(); },
       useCallback: fn => fn,
-      useState: value => [value, next => { loading = next; }],
+      useState: value => [value, next => { if (Array.isArray(value)) choices = next; else loading = next; }],
     };
     if (id.endsWith('/api')) return {
       fetchMobileKakaoAddressSearch: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
@@ -123,4 +124,23 @@ requests[4].reject(new Error('이전 편집 화면 오류'));
 await closed;
 assert.equal(notices.length, 2);
 assert.equal(loading, false);
-console.log('주소 수정, 중복 요청, 역순 응답, 편집 종료 검증 통과');
+const candidates = [
+  { roadAddress: '중앙로 1', parcelAddress: '중앙동 1번지', addressName: '중앙로 1', latitude: 35, longitude: 127 },
+  { roadAddress: '중앙로 2', parcelAddress: '중앙동 2번지', addressName: '중앙로 2', latitude: 37, longitude: 128 },
+];
+const search = handleSearchAddress('B 도로명');
+requests[5].resolve({ ...candidates[0], candidates });
+await search;
+assert.equal(form.ceremonyAddress, 'B 도로명', '후보가 여러 개면 선택하기 전에 주소를 바꾸지 않습니다.');
+assert.equal(choices[1].parcelAddress, '중앙동 2번지');
+addressSearch.cancelSearch();
+assert.equal(choices.length, 0);
+assert.equal(form.ceremonyAddress, 'B 도로명');
+const retry = handleSearchAddress('B 도로명');
+requests[6].resolve({ ...candidates[0], candidates });
+await retry;
+addressSearch.chooseAddress(choices[1]);
+assert.equal(form.ceremonyAddress, '중앙로 2');
+assert.equal(form.kakaoLongitude, '128');
+assert.equal(choices.length, 0);
+console.log('주소 수정, 중복 요청, 역순 응답, 편집 종료 및 후보 선택·취소 검증 통과');

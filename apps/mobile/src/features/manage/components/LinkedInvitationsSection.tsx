@@ -32,7 +32,6 @@ type LinkedInvitationsSectionProps = {
   palette: AppPalette;
   hasDashboard: boolean;
   dashboardPublicUrl: string | null;
-  dashboardCommentCount: number;
   dashboardPublished: boolean;
   dashboardWeddingDate?: string;
   dashboardCoverImageUrl?: string | null;
@@ -46,7 +45,6 @@ type LinkedInvitationsSectionProps = {
   onRecoverPendingPurchase: () => void;
   onCopyPublicUrl: (card: LinkedInvitationCard) => void;
   onOpenInApp: () => void;
-  onOpenGuestbook: () => void;
   onRefresh: () => void;
   onActivateLinkedInvitation: (card: LinkedInvitationCard) => void;
 };
@@ -115,7 +113,6 @@ export function LinkedInvitationsSection({
   palette,
   hasDashboard,
   dashboardPublicUrl,
-  dashboardCommentCount,
   dashboardPublished,
   dashboardWeddingDate,
   dashboardCoverImageUrl,
@@ -129,7 +126,6 @@ export function LinkedInvitationsSection({
   onRecoverPendingPurchase,
   onCopyPublicUrl,
   onOpenInApp,
-  onOpenGuestbook,
   onRefresh,
   onActivateLinkedInvitation,
 }: LinkedInvitationsSectionProps) {
@@ -138,7 +134,7 @@ export function LinkedInvitationsSection({
   return (
     <SectionCard
       title="기기 연동 청첩장"
-      description="현재 관리 중인 청첩장과 이 기기에 연결한 다른 청첩장입니다. 고객 계정의 전체 목록과 별도로 표시됩니다."
+      description="방명록은 소유 계정으로 로그인해 ‘내 청첩장’에서 관리하세요. 계정 연결이 필요하면 담당자에게 7일 안에 한 번 쓸 수 있는 고객 연결 링크를 요청하세요."
       badge={`${1 + additionalLinkedInvitationCards.length}개`}
       badgeTone="neutral"
     >
@@ -165,12 +161,6 @@ export function LinkedInvitationsSection({
                   </ActionButton>
                 ) : null}
               </View>
-            </View>
-            <View style={styles.group}>
-              <AppText variant="caption" color={palette.textMuted}>방명록 · {dashboardCommentCount}개</AppText>
-              <ActionButton variant="secondary" onPress={onOpenGuestbook} fullWidth>
-                방명록 관리
-              </ActionButton>
             </View>
             <View style={styles.group}>
               <AppText variant="caption" color={palette.textMuted}>기기 연동·동기화</AppText>
@@ -208,9 +198,10 @@ export function LinkedInvitationsSection({
             <ActionButton
               variant="secondary"
               onPress={() => onCopyPublicUrl(activeLinkedInvitationCard)}
+              disabled={!getInvitationVisibility(dashboardPublished, activeLinkedInvitationCard.displayPeriod).isPublic}
               fullWidth
             >
-              기본 주소 복사
+              기본 디자인 주소 복사
             </ActionButton>
           </View>
         ) : (
@@ -246,10 +237,10 @@ export function LinkedInvitationsSection({
               <ActionButton
                 variant="secondary"
                 onPress={() => onCopyPublicUrl(item)}
-                disabled={Boolean(activatingLinkedInvitationSlug)}
+                disabled={Boolean(activatingLinkedInvitationSlug) || !getInvitationVisibility(item.published, item.displayPeriod).isPublic}
                 style={styles.action}
               >
-                기본 주소 복사
+                기본 디자인 주소 복사
               </ActionButton>
               <ActionButton
                 variant="secondary"

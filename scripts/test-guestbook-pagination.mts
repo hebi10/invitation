@@ -16,7 +16,12 @@ assert.throws(() => parseCommentPageRequest(new URLSearchParams('limit=5&cursor=
 assert.throws(() => parseCommentPageRequest(new URLSearchParams('limit=5.5')));
 assert.deepEqual(parseCommentPageRequest(new URLSearchParams('limit=5')), { limit: 5, cursor: null });
 
+const deletedConflict = { status: 'public', deleted: true };
+assert.equal(guestbook.isGuestbookCommentVisibleToPublic(deletedConflict), false);
+assert.equal(guestbook.readGuestbookCommentStatus(deletedConflict), 'pending_delete');
+assert.equal(guestbook.isGuestbookCommentPendingPurge(deletedConflict), false, '복구 기한이 없으면 자동으로 정리하지 않습니다.');
 const records = [
+  { id: '0', data: deletedConflict },
   { id: 'a', data: { status: 'hidden' } },
   { id: 'b', data: {} }, // Legacy status/date absent must remain visible.
   { id: 'c', data: { status: 'public', createdAt: new Date(0) } },
@@ -62,6 +67,7 @@ const route = {} as { GET: (request: Request) => Promise<Response>; POST: (reque
 let paginatedReads = 0;
 let legacyReads = 0;
 let published = true;
+let showGuestbook = true;
 let period: EventSummaryRecord['displayPeriod'] = null;
 let deletion: EventSummaryRecord['deletion'] = null;
 let visibilityDates: { displayStartAt?: Date; displayEndAt?: Date } = {};
@@ -76,7 +82,7 @@ runInNewContext(ts.transpileModule(readFileSync('src/app/api/guestbook/comments/
   if (name.endsWith('/invitationPublicAccess')) return access;
   if (name.endsWith('/requestRateLimit')) return { applyScopedRateLimit: async () => ({ allowed: true }), buildRateLimitHeaders: () => ({}) };
   if (name.endsWith('/invitationPagePersistence')) return { normalizeInvitationPageSlugInput: (slug: string) => slug };
-  if (name.endsWith('/eventRepository')) return { resolveStoredEventBySlug: async () => ({ summary: { published, visibility: { published, ...visibilityDates }, displayPeriod: period, deletion } }) };
+  if (name.endsWith('/eventRepository')) return { resolveStoredEventBySlug: async () => ({ summary: { published, featureFlags: { showGuestbook }, visibility: { published, ...visibilityDates }, displayPeriod: period, deletion } }) };
   if (name.endsWith('/eventCommentRepository')) return { firestoreEventCommentRepository: {
     isAvailable: () => true,
     listByPageSlug: async () => { legacyReads++; return [comment]; },
@@ -109,6 +115,10 @@ const post = (message = '축하합니다', author = '하객') => route.POST(new 
 }));
 assert.equal((await post()).status, 403, 'Private events cannot accept comments');
 published = true;
+showGuestbook = false;
+assert.equal((await route.GET(new Request('https://example.test/api/guestbook/comments?pageSlug=sample&limit=5'))).status, 403);
+assert.equal((await post()).status, 403, 'An invitation without guestbook cannot accept messages');
+showGuestbook = true;
 const before = new Date(Date.now() - 60000);
 const after = new Date(Date.now() + 60000);
 for (const blocked of [

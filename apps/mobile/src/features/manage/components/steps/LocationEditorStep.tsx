@@ -5,6 +5,7 @@ import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
 import { SectionCard } from '../../../../components/SectionCard';
 import { TextField } from '../../../../components/TextField';
+import type { MobileAddressChoice } from '../../../../types/mobileInvitation';
 import { APP_BUTTON_RADIUS } from '../../../../constants/uiTokens';
 import { usePreferences } from '../../../../contexts/PreferencesContext';
 import {
@@ -16,7 +17,13 @@ import {
 } from '../../shared';
 import { GuideRowsEditor, useRowsDisclosure, type EditorRowError } from '../DelimitedRowsEditor';
 
-type LocationEditorStepProps = {
+export type AddressSelectionProps = {
+  addressChoices?: MobileAddressChoice[];
+  onChooseAddress?: (choice: MobileAddressChoice) => void;
+  onCancelAddress?: () => void;
+};
+
+type LocationEditorStepProps = AddressSelectionProps & {
   form: ManageFormState;
   rowError?: EditorRowError;
   mapPreviewUrl: string;
@@ -40,6 +47,7 @@ export function LocationEditorStep({
   onSearchAddress,
   onOpenMapUrl,
   isSearchingAddress,
+  addressChoices, onChooseAddress, onCancelAddress,
 }: LocationEditorStepProps) {
   const { palette } = usePreferences();
   const venue = [form.venue.trim(), form.ceremonyLocation.trim()].filter(Boolean).join(' · ');
@@ -74,6 +82,20 @@ export function LocationEditorStep({
         >
           입력한 주소로 위치 검색
         </ActionButton>
+        {addressChoices?.length ? (
+          <View style={{ gap: 8 }}>
+            <AppText accessibilityLiveRegion="polite">검색 결과 {addressChoices.length}개 · 예식장 주소를 선택해 주세요.</AppText>
+            {addressChoices.map((choice, index) => (
+              <Pressable key={choice.addressName + index}
+                accessibilityRole="button" onPress={() => onChooseAddress?.(choice)}
+                style={{ padding: 12, gap: 4, borderWidth: 1, borderRadius: APP_BUTTON_RADIUS, borderColor: palette.cardBorder }}>
+                <AppText>{choice.roadAddress ? '도로명  ' + choice.roadAddress : choice.addressName}</AppText>
+                {choice.parcelAddress ? <AppText variant="caption" color={palette.textMuted}>지번  {choice.parcelAddress}</AppText> : null}
+              </Pressable>
+            ))}
+            <ActionButton variant="secondary" onPress={onCancelAddress} fullWidth>취소하고 입력한 주소 유지</ActionButton>
+          </View>
+        ) : null}
       </SectionCard>
 
       <SectionCard title="지도 연결 확인" compact>

@@ -104,7 +104,8 @@ export async function GET(request: Request) {
     );
   }
 
-  if (!getEventSummaryPublicAccessState(resolvedEvent.summary).isPublic) {
+  if (!getEventSummaryPublicAccessState(resolvedEvent.summary).isPublic ||
+      resolvedEvent.summary.featureFlags.showGuestbook === false) {
     return NextResponse.json(
       { error: '현재 방명록을 조회할 수 없는 청첩장입니다.' },
       { status: 403 }
@@ -128,8 +129,8 @@ export async function GET(request: Request) {
       comments,
       ...(page ? { nextCursor: page.nextCursor, hasMore: page.hasMore } : {}),
     });
-  } catch (error) {
-    console.error('[guestbook/comments] failed to list comments', error);
+  } catch {
+    console.error('[guestbook/comments] failed to list comments');
     return NextResponse.json(
       { error: '방명록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' },
       { status: 500 }
@@ -180,7 +181,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!getEventSummaryPublicAccessState(resolvedEvent.summary).isPublic) {
+  if (!getEventSummaryPublicAccessState(resolvedEvent.summary).isPublic ||
+      resolvedEvent.summary.featureFlags.showGuestbook === false) {
     return NextResponse.json(
       { error: '현재 방명록을 작성할 수 없는 청첩장입니다.' },
       { status: 403 }
@@ -206,8 +208,8 @@ export async function POST(request: Request) {
         headers: buildRateLimitHeaders(rateLimitResult),
       }
     );
-  } catch (error) {
-    console.error('[guestbook/comments] failed to create comment', error);
+  } catch {
+    console.error('[guestbook/comments] failed to create comment');
     return NextResponse.json(
       { error: '방명록을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.' },
       { status: 500 }

@@ -38,7 +38,7 @@ export default function KeyboardDesignCheck() {
       onPreview={() => {}}
       onSaveCurrent={() => {}}
       busy={false}
-      footer={<ActionButton fullWidth onPress={() => {}}>다음</ActionButton>}
+      footer={<ActionButton fullWidth onPress={() => {}}>저장 후 다음</ActionButton>}
       compactFooter={(
         <View style={{ gap: 8 }}>
           <AppText variant="caption" color={palette.textMuted} accessibilityLiveRegion="polite">

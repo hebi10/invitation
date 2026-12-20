@@ -17,6 +17,16 @@ const playUpdates = Platform.OS === 'android'
   : null;
 const launchSession = createPlayUpdateSession();
 
+// A manual check should not consume the one-off launch prompt.
+export async function readPlayUpdate(): Promise<PlayUpdateState | 'unknown'> {
+  if (!playUpdates) return 'unknown';
+  try {
+    return await playUpdates.getState();
+  } catch {
+    return 'unknown';
+  }
+}
+
 const updateCopy = {
   available: {
     title: '업데이트가 있어요',

@@ -22,7 +22,7 @@ import type {
 import { buildConfigFromForm } from '../buildConfigFromForm';
 import { rebaseEditorDraft, rebaseWeddingEditorDraft, resolveEditorSavePolicy } from '../editorSavePolicy';
 import type { EditorRowError } from '../components/DelimitedRowsEditor';
-import { getEditorContactError, suggestWeddingCopy, weddingReadiness } from '../editorReadiness';
+import { canSaveEditorNames, editorFormForStorage, getEditorContactError, suggestWeddingCopy, weddingReadiness } from '../editorReadiness';
 import { readEditorRows, validateEditorRows } from '../editorDelimitedRows';
 import { getWeddingDateTimeInputError, readWeddingDateTimeInputs } from '../editorWeddingDateTime';
 import {
@@ -335,7 +335,7 @@ export function useInvitationForm({
     [clearAuthError, dashboardLoading, refreshDashboard, setNotice]
   );
 
-  const openEditorModal = useCallback(async () => {
+  const openEditorModal = useCallback(async (initialStep = 0) => {
     if (dashboardLoading || editorModalVisible || editorPreparingVisible || onboardingVisible) {
       return;
     }
@@ -365,7 +365,7 @@ export function useInvitationForm({
 
       hydrateForm(target.dashboard);
       await new Promise((resolve) => setTimeout(resolve, 120));
-      setEditorStepIndex(0);
+      setEditorStepIndex(EDITOR_STEPS[initialStep] ? initialStep : 0);
       setEditorModalVisible(true);
     } finally {
       setEditorPreparingVisible(false);
@@ -397,6 +397,7 @@ export function useInvitationForm({
 
   const persistForm = useCallback(
     async (options: {
+      onSavedVersion?: (version: number | undefined) => void;
       closeOnSuccess?: boolean;
       notice?: string;
       suppressNotice?: boolean;
@@ -415,10 +416,13 @@ export function useInvitationForm({
       }
 
       setRowError(undefined);
-      const groomName = form.groom.name.trim();
-      const brideName = form.bride.name.trim();
+      const savePolicy = resolveEditorSavePolicy({
+        savedPublished,
+        requestedPublished: form.published,
+        applyPublicationChange: options.applyPublicationChange ?? true,
+      });
 
-      if (!groomName || !brideName) {
+      if (!canSaveEditorNames(form, savePolicy.published)) {
         setSaveFailed(true);
         setEditorStepIndex(0);
         setNotice('신랑과 신부 이름은 비워둘 수 없습니다.');
@@ -461,12 +465,8 @@ export function useInvitationForm({
         }
       }
 
-      const nextConfig = buildConfigFromForm({ dashboard, form });
-      const savePolicy = resolveEditorSavePolicy({
-        savedPublished,
-        requestedPublished: form.published,
-        applyPublicationChange: options.applyPublicationChange ?? true,
-      });
+      const storedForm = editorFormForStorage(form, savePolicy.published);
+      const nextConfig = buildConfigFromForm({ dashboard, form: storedForm });
 
       if (savePolicy.requiresPublishConfirmation && form.weddingIntro !== undefined) {
         const [first] = weddingReadiness(form).missing;
@@ -522,6 +522,7 @@ export function useInvitationForm({
       }
 
       formVersionRef.current = savedVersion;
+      options.onSavedVersion?.(savedVersion);
       let savedForm = { ...form, published: savePolicy.published };
       if (form.legacyWeddingDateTimeLabel) {
         const { legacyWeddingDateTimeLabel } = readWeddingDateTimeInputs(nextConfig);
@@ -579,9 +580,10 @@ export function useInvitationForm({
     return { ...changes, latest };
   }, [conflictDashboard, form, formBaseline]);
 
-  const applySaveConflict = useCallback(() => {
+  const applySaveConflict = useCallback((chosen?: ManageFormState) => {
     if (!conflictDashboard || !conflictChanges || formPageSlugRef.current !== conflictDashboard.page.slug) return;
-    const { form: rebased, latest } = conflictChanges;
+    const { latest } = conflictChanges;
+    const rebased = chosen ?? conflictChanges.form;
     setFormBaseline(latest);
     formVersionRef.current = conflictDashboard.page.version;
     setFormState(rebased);
@@ -593,7 +595,7 @@ export function useInvitationForm({
     setConflictDashboard(null);
     setSaveFailed(false);
     clearAuthError();
-    setNotice('최신 저장본에 내 변경사항을 적용했습니다. 내용을 확인한 뒤 저장해 주세요.');
+    setNotice('선택한 내용을 편집창에 적용했습니다. 내용을 확인한 뒤 저장해 주세요.');
   }, [clearAuthError, conflictChanges, conflictDashboard, setNotice, updateSavedIntroPreset]);
 
   const handleSave = useCallback(async () => {

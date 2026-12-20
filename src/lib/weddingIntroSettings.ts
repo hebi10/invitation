@@ -16,11 +16,26 @@ export type WeddingVideoChoice = keyof typeof videoLabels;
 
 // Only the ID is persisted. Web and native both use the same fixed media catalog.
 const videoIds = Object.keys(videoLabels) as WeddingVideoChoice[];
+const videoRevision = '?v=2';
+export const WEDDING_VIDEO_TIMING = {
+  duration: 5000, fade: 1000, startup: 400, previewWait: 12000, stallAllowance: 600,
+} as const;
+
+export function weddingVideoOpacity(playbackMs: number, elapsedMs: number) {
+  // Follow the media clock unless buffering would carry the clip past the safety limit.
+  const { duration, fade, stallAllowance } = WEDDING_VIDEO_TIMING;
+  const remaining = duration - Math.max(playbackMs, elapsedMs - stallAllowance);
+  const t = Math.max(0, Math.min(1, remaining / fade));
+  return t * t * (3 - 2 * t);
+}
+
 export const WEDDING_INTRO_VIDEOS = videoIds.map(id => {
   const base = '/assets/wedding-intro/' + id;
   return {
-    id, label: videoLabels[id], kind: 'video', duration: 2400,
-    src: base + '.mp4', first: base + '-first.webp', poster: base + '-poster.webp',
+    id, label: videoLabels[id], kind: 'video', duration: WEDDING_VIDEO_TIMING.duration,
+    src: base + '.mp4' + videoRevision,
+    first: base + '-first.webp' + videoRevision,
+    poster: base + '-poster.webp' + videoRevision,
   } as const;
 });
 

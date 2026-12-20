@@ -27,19 +27,19 @@
 .layer[data-intro-design='garden'] { --paper: #f5f6f0; --ink: #24372c; --accent: #45614b; }
 .layer[data-intro-design='postcard'] { --paper: #f8efe9; --ink: #382423; --accent: #8d474b; }
 .layer[data-wedding-intro-pending] { animation: pending 1ms 2600ms forwards; }
-.layer[data-opening] { animation: reveal 350ms ease-in calc(var(--duration) - 350ms) both; }
+.layer[data-opening]:where(:not([data-video])) { animation: reveal 350ms ease-in calc(var(--duration) - 350ms) both; }
 .layer[data-opening='magazine'], .layer[data-opening='garden'] {
   animation-duration: 245ms;
   animation-delay: calc(var(--duration) - 245ms);
 }
 .layer[data-opening='envelope']:not([data-opened]) { animation: none; }
 .layer[data-opened] { animation: reveal 400ms ease-in 1300ms both; }
-.videoStage, .stage {
+.stage, .videoStage {
   position: relative;
   container-type: size;
-  width: min(100%,430px);
   height: 100%;
 }
+.stage { width: min(100%,430px); }
 .layer[data-intro-design='hanji'] .stage {
   background: linear-gradient(#f9f7e9aa,#f9f7e9aa), url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
 }
@@ -56,7 +56,7 @@
   font-family: var(--sans);
 }
 .layer button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.layer .videoSkip, .layer .skip {
+.layer .skip {
   position: absolute;
   top: max(env(safe-area-inset-top), 10px);
   right: max(env(safe-area-inset-right), 12px);
@@ -68,17 +68,76 @@
   font-weight: 600;
   letter-spacing: -.02em;
 }
+/* Extend the scene colours into any unused space. The video stays entirely
+   inside the viewport, including the original mark in the lower corner. */
+.layer[data-video='video-aisle'] { background: linear-gradient(#2e3a24 10%, #3c4b28 90%); }
+.layer[data-video='video-hanji'] { background: linear-gradient(#cbb295 10%, #5b4331 90%); }
+.layer[data-video='video-waltz'] { background: linear-gradient(#0d192b 10%, #2a272b 90%); }
+.videoStage {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
 .videoStage:focus { outline: none; }
 .video {
   display: block;
   width: 100%;
   height: 100%;
+  width: min(100%, 56.25cqb);
+  height: min(100%, calc(100cqi * 16 / 9));
   object-fit: contain;
   pointer-events: none;
+  --edge: min(32px, 6%);
+  -webkit-mask-image: var(--blend);
+  mask-image: var(--blend);
 }
-.layer .videoSkip, .layer .videoPlay {
+@container (aspect-ratio < 9/16) {
+  .video { --blend: linear-gradient(transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); }
+}
+@container (aspect-ratio > 9/16) {
+  .video { --blend: linear-gradient(to right, transparent, #000 var(--edge), #000 calc(100% - var(--edge)), transparent); }
+}
+.layer .videoSkip {
+  position: absolute;
+  z-index: 5;
+  top: calc(env(safe-area-inset-top, 0px) + 11px);
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: .875rem;
+  font-weight: 500;
+  letter-spacing: -.02em;
   color: #fff;
-  background: rgb(0 0 0 / 70%);
+  border-radius: 999px;
+}
+.videoSkip span, .layer .videoPlay {
+  border: 1px solid rgb(255 255 255 / 42%);
+  border-radius: 999px;
+  color: #fff;
+  background: rgb(26 31 38 / 64%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+}
+.videoSkip span {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding-inline: 14px;
+  line-height: 1.4;
+}
+.videoSkip span::after {
+  content: '';
+  width: .42em;
+  height: .42em;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.layer .videoSkip:focus-visible {
+  box-shadow: 0 0 0 6px rgb(0 0 0 / 62%);
 }
 .layer .videoPlay {
   position: absolute;
@@ -499,9 +558,7 @@
   .prompt { inset: auto 0 1cqb; }
   .layer[data-opening='envelope'] .letterButton { position: static; }
 }
-.layer[data-reduced] { animation: reveal 220ms ease-in 150ms both; }
-/* Keep the cover hidden for the whole clip, including any buffering. */
-.layer[data-opening='video'] { animation: none; }
+.layer[data-reduced]:where(:not([data-video])) { animation: reveal 220ms ease-in 150ms both; }
 .layer[data-reduced] .stage *, .layer[data-reduced] .stage ::before, .layer[data-reduced] .stage ::after,
 .layer[data-still] .stage *, .layer[data-still] .stage ::before, .layer[data-still] .stage ::after {
   animation: none;

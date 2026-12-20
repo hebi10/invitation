@@ -23,6 +23,7 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
   focusOnRowError?: boolean;
   completionLabel?: string;
   published?: boolean;
+  pendingPrivate?: boolean;
   onSaveCurrent?: () => void;
   saveDisabled?: boolean;
   busy: boolean;
@@ -36,7 +37,7 @@ export function InvitationEditorWorkspace({
   visible, onClose, title, description, status, statusTone, publicationLabel,
   steps, activeStepIndex, onSelectStep, onPreview, onSaveCurrent, busy, footer, compactFooter,
   compactNavigationFooter, confirmation, children, onPreviewDraft,
-  focusOnRowError, completionLabel, published, saveDisabled,
+  focusOnRowError, completionLabel, published, pendingPrivate, saveDisabled,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
   const { width } = useWindowDimensions();
@@ -124,7 +125,7 @@ export function InvitationEditorWorkspace({
             )
           ) : null}
           {keyboardVisible && published ? (
-            <AppText variant="caption" color={palette.notice}>공개 중 · 저장하면 하객 화면에 바로 반영됩니다.</AppText>
+            <AppText variant="caption" color={palette.notice}>공개 중 · 저장한 내용은 하객에게 바로 보입니다.</AppText>
           ) : null}
           {!keyboardVisible ? <View style={styles.navigation}>
             <ActionButton
@@ -145,14 +146,13 @@ export function InvitationEditorWorkspace({
               accessibilityRole="progressbar"
               accessibilityLabel="청첩장 편집 진행 단계"
               accessibilityValue={{ min: 1, max: steps.length, now: activeStepIndex + 1 }}
-              style={[styles.progressTrack, { backgroundColor: palette.surfaceMuted }]}
+              style={styles.progressTrack}
             >
-              <View
-                style={[styles.progressFill, {
-                  backgroundColor: palette.accent,
-                  width: `${((activeStepIndex + 1) / steps.length) * 100}%`,
-                }]}
-              />
+              {steps.map((step, index) => (
+                <View key={step.key} style={[styles.progressFill, {
+                  backgroundColor: index <= activeStepIndex ? palette.accent : palette.cardBorder,
+                }]} />
+              ))}
             </View>
           ) : null}
         </View>
@@ -203,6 +203,18 @@ export function InvitationEditorWorkspace({
             },
           ]}
         >
+          {!confirmation && published && !keyboardVisible && (
+            <AppText variant="caption" color={palette.notice} accessibilityLiveRegion="polite">
+              {pendingPrivate && activeStepIndex === steps.length - 1
+                ? '‘비공개로 저장’을 눌러야 하객에게 보이지 않습니다.'
+                : '저장한 내용은 하객에게 바로 보입니다.'}
+            </AppText>
+          )}
+          {pendingPrivate && !confirmation && !keyboardVisible && activeStepIndex !== steps.length - 1 ? (
+            <ActionButton variant="secondary" onPress={() => onSelectStep(steps.length - 1)} disabled={busy} fullWidth>
+              7단계에서 비공개 먼저 적용하기
+            </ActionButton>
+          ) : null}
           {confirmation ?? (keyboardVisible ? compactFooter : compactLayout ? (compactNavigationFooter ?? footer) : footer)}
         </View>
       </KeyboardAvoidingView>
@@ -228,8 +240,8 @@ const styles = StyleSheet.create({
   publicationLabel: { flexShrink: 1 },
   navigation: { flexDirection: 'row', flexWrap: 'wrap', gap: APP_SPACING.xs },
   contentsButton: { flexGrow: 1, minWidth: 0 },
-  progressTrack: { height: 4, overflow: 'hidden' },
-  progressFill: { height: '100%' },
+  progressTrack: { height: 5, flexDirection: 'row', gap: 4, overflow: 'hidden' },
+  progressFill: { flex: 1, height: '100%', borderRadius: 4 },
   scroll: { flex: 1 },
   scrollContent: {
     width: '100%',

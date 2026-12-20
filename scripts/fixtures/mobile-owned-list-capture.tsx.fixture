@@ -41,7 +41,7 @@ export default function AccountListDesignCheck() {
         {visibleCount === 0 ? (
           <AppText>계정에 등록된 청첩장이 없습니다</AppText>
         ) : (
-          <AccountOwnedWeddingCards items={visibleEvents} onOpen={() => {}} />
+          <AccountOwnedWeddingCards items={visibleEvents} onOpenGuestbook={() => {}} onOpen={() => {}} />
         )}
       </SectionCard>
     </AppScreen>

@@ -37,7 +37,8 @@ for (const theme of themes) {
     const pending = html.match(/<div[^>]+data-wedding-intro-pending="true"[^>]*>/)?.[0];
     assert.ok(pending?.includes(`data-intro-design="${theme}"`), theme + ' intro');
     assert.ok(pending?.includes('data-preview="true"'));
-    assert.match(html, /tabindex="-1" data-dialog-initial-focus[^>]*><button[^>]*>건너뛰기/);
+    const skip = html.match(/tabindex="-1" data-dialog-initial-focus[^>]*><button[^>]*>(.*?)<\/button>/)?.[1];
+    assert.equal(skip?.replace(/<\/?span>/g, ''), '건너뛰기', 'The first button must still skip the opening');
     const content = renderToStaticMarkup(React.createElement(WeddingOpeningScene, {
       page, theme, kind, photo: '', still: true,
       onOpen: choice === 'envelope-tap' ? () => {} : undefined,

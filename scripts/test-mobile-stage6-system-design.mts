@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { describeServerInterruption } from '../apps/mobile/src/lib/apiErrors';
+import { describeManualUpdate, screenErrorReport } from '../apps/mobile/src/lib/customerSupport';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
@@ -70,6 +72,7 @@ function readAppInfo(nativeBuildVersion: string | null, expoGo = false) {
   runInNewContext(settingsCode, {
     exports: screen,
     require(id: string) {
+      if (id === '../../lib/textTransfer') return {};
       if (id === 'expo') return { isRunningInExpoGo: () => expoGo };
       if (id === 'expo-application') return { nativeApplicationVersion: '1.0.5', nativeBuildVersion };
       if (id === 'expo-constants') return { default: { expoConfig: { version: '1.0.4', android: { versionCode: 11 } } } };
@@ -91,6 +94,23 @@ assert.deepEqual(readAppInfo('36811'), ['1.0.5', '36811']);
 assert.deepEqual(readAppInfo(null), ['1.0.5', '확인 불가']);
 assert.deepEqual(readAppInfo('99999', true), ['1.0.4', 'Expo Go']);
 assert.match(settings, /UPDATE_GUIDE_ITEMS/);
+assert.match(settings, /<ManualPlayUpdate/);
+assert.match(settings, /문의 주소 복사/);
+assert.match(error, /screenErrorReport\(/);
+assert.doesNotMatch(error, /console\.error\([^\n]+error, errorInfo/);
+assert.equal(describeManualUpdate('none').available, false);
+assert.match(describeManualUpdate('none').label, /최신/);
+assert.equal(describeManualUpdate('available').available, true);
+assert.equal(describeManualUpdate('store').available, true);
+assert.match(describeManualUpdate('ready').label, /설치/);
+assert.match(describeManualUpdate('downloading').label, /다운로드/);
+assert.match(describeManualUpdate('unknown').label, /확인하지 못/);
+assert.match(describeServerInterruption(503, 'MAINTENANCE')!, /점검/);
+assert.match(describeServerInterruption(503)!, /잠시/);
+assert.equal(describeServerInterruption(400), undefined);
+const syntheticError = Object.assign(new Error('sensitive-input'), { name: 'sensitive-input' });
+assert.deepEqual(screenErrorReport(syntheticError, '1.0.5', '12'), { kind: 'Error', version: '1.0.5', build: '12' });
+assert.equal(screenErrorReport(new TypeError('private'), null, null).kind, 'TypeError');
 assert.doesNotMatch(settings, /borderTopWidth|borderBottomWidth/);
 assert.match(preferences, /PREFERENCES_STORAGE_KEY/);
 assert.match(preferences, /setStoredJson\(PREFERENCES_STORAGE_KEY, next\)/);

@@ -361,11 +361,24 @@ await expectDenied(
   ),
   'owned event content product tier'
 );
-await expectAllowed(
+const guestbookPath = 'events/event-1/comments/comment-1';
+const guestbookRef = db.doc(guestbookPath);
+await guestbookRef.update({ status: 'public', deleted: false, scheduledDeleteAt: null });
+await expectAllowed(await restGet(guestbookPath), 'public guestbook entry');
+await db.doc('events/event-1').update({ 'featureFlags.showGuestbook': false });
+await expectDenied(await restGet(guestbookPath), 'disabled guestbook');
+await db.doc('events/event-1').update({ 'featureFlags.showGuestbook': true });
+for (const status of ['hidden', 'pending_delete']) {
+  await guestbookRef.update({ status });
+  await expectDenied(await restGet(guestbookPath), 'non-public entry');
+  await expectDenied(await restGet(guestbookPath, 'owner-1'), 'owner must use the verified guestbook API');
+  await expectAllowed(await restGet(guestbookPath, 'admin-1'), 'admin moderation');
+}
+await expectDenied(
   await restPatch('events/event-1/comments/comment-1', { status: 'hidden' }, 'owner-1'),
   'owned comment direct update by owner'
 );
-await expectAllowed(
+await expectDenied(
   await restDelete('events/event-1/comments/comment-1', 'owner-1'),
   'owned comment direct delete by owner'
 );

@@ -3,7 +3,6 @@ import 'server-only';
 import type { EventTypeKey } from '@/lib/eventTypes';
 import { getCustomerEventPresentation } from '@/lib/customerEventPresentation';
 import {
-  buildGuestbookCommentStatusPatch,
   isGuestbookCommentPendingPurge,
   isGuestbookCommentVisibleToManager,
   readGuestbookCommentStatus,
@@ -45,7 +44,11 @@ import {
 } from './invitationPageServerService';
 import { listStoredEventSummaries } from './repositories/eventRepository';
 import { resolveStoredEventBySlug } from './repositories/eventRepository';
-import { firestoreEventCommentRepository } from './repositories/eventCommentRepository';
+import {
+  firestoreEventCommentRepository,
+  moderateOwnedEventComment,
+  purgeExpiredOwnedEventComments,
+} from './repositories/eventCommentRepository';
 import { getInvitationPublicationReviewState, type EventSummaryRecord } from './repositories/eventReadThroughDtos';
 import { claimStoredEventOwnership } from './repositories/customerEventClaimRepository';
 import { isEventDeletionBlockingAccess } from './eventDeletionPolicy';
@@ -231,7 +234,7 @@ function buildCustomerGuestbookCommentSummary(
 async function requireOwnedEventSummary(ownerUid: string, pageSlug: string) {
   await assertCustomerEventAccessAvailable(pageSlug);
   const ownership = await getCustomerEventOwnershipSnapshot(ownerUid, pageSlug);
-  if (ownership.status !== 'owner') {
+  if (ownership.status !== 'owner' || ownership.summary.slug !== pageSlug.trim()) {
     throw new Error('로그인한 계정에 연결된 청첩장만 관리할 수 있습니다.');
   }
 
@@ -530,11 +533,21 @@ export async function listCustomerEventGuestbookComments(
   pageSlug: string
 ) {
   const summary = await requireOwnedEventSummary(ownerUid, pageSlug);
+  if (!firestoreEventCommentRepository.isAvailable()) throw new Error('Server Firestore is not available.');
+  const comments = (await firestoreEventCommentRepository.listByPageSlug(summary.slug))
+    .filter(comment => comment.eventId === summary.eventId && comment.pageSlug === summary.slug);
   const now = new Date();
-  const comments = await firestoreEventCommentRepository.listByPageSlug(summary.slug);
-
+  await purgeExpiredOwnedEventComments(
+    ownerUid,
+    summary,
+    comments.filter(comment => isGuestbookCommentPendingPurge(comment.data, now))
+  );
+  const current = await requireOwnedEventSummary(ownerUid, pageSlug);
+  if (current.eventId !== summary.eventId) {
+    throw new CustomerEventClaimError(409, 'unavailable', '청첩장이 변경되었습니다. 목록을 다시 확인해 주세요.');
+  }
   return comments
-    .filter((comment) => isGuestbookCommentVisibleToManager(comment.data, now))
+    .filter(comment => isGuestbookCommentVisibleToManager(comment.data, now))
     .map((comment) =>
       buildCustomerGuestbookCommentSummary(comment.id, summary.slug, comment.data)
     )
@@ -560,20 +573,7 @@ export async function updateCustomerEventGuestbookCommentStatus(
     throw new Error('변경할 방명록과 상태를 확인해 주세요.');
   }
 
-  const comment = await firestoreEventCommentRepository.findByPageSlugAndId(
-    summary.slug,
-    normalizedCommentId
-  );
-  const now = new Date();
-  if (!comment || isGuestbookCommentPendingPurge(comment.data, now)) {
-    throw new Error('변경할 방명록을 찾을 수 없습니다.');
-  }
-
-  await firestoreEventCommentRepository.updateByPageSlugAndId(
-    summary.slug,
-    normalizedCommentId,
-    { ...buildGuestbookCommentStatusPatch(action, now) }
-  );
+  await moderateOwnedEventComment(ownerUid, summary, normalizedCommentId, action);
 }
 
 export async function scheduleDeleteCustomerEventGuestbookComment(
@@ -582,22 +582,5 @@ export async function scheduleDeleteCustomerEventGuestbookComment(
   commentId: string
 ) {
   const summary = await requireOwnedEventSummary(ownerUid, pageSlug);
-  const normalizedCommentId = commentId.trim();
-  if (!normalizedCommentId) {
-    throw new Error('삭제할 방명록을 선택해 주세요.');
-  }
-
-  const comment = await firestoreEventCommentRepository.findByPageSlugAndId(
-    summary.slug,
-    normalizedCommentId
-  );
-  if (!comment || isGuestbookCommentPendingPurge(comment.data, new Date())) {
-    throw new Error('삭제할 방명록을 찾을 수 없습니다.');
-  }
-
-  await firestoreEventCommentRepository.updateByPageSlugAndId(
-    summary.slug,
-    normalizedCommentId,
-    { ...buildGuestbookCommentStatusPatch('scheduleDelete', new Date()) }
-  );
+  await moderateOwnedEventComment(ownerUid, summary, commentId, 'scheduleDelete');
 }

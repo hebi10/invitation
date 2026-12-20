@@ -61,8 +61,17 @@ export interface MobileMusicCategory {
   tracks: MobileMusicTrack[];
 }
 
+export interface MobileAddressChoice {
+  addressName: string;
+  roadAddress?: string;
+  parcelAddress?: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface MobileKakaoAddressSearchResult {
   query: string;
+  candidates?: MobileAddressChoice[];
   addressName: string;
   latitude: number;
   longitude: number;

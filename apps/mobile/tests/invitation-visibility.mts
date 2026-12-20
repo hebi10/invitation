@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 
 import { getInvitationVisibility } from '../src/features/manage/invitationVisibility';
 
@@ -29,7 +30,11 @@ for (const incompletePeriod of [
 
 console.log('mobile invitation visibility tests passed');
 
-const sharing = await import('../src/lib/invitationSharing');
+// Keep the fixture and the app in one module graph. Node 20 + tsx can load
+// separate constructors for the same .ts class through ESM and CommonJS.
+const loadMobile = createRequire(import.meta.url);
+const sharing = loadMobile('../src/lib/invitationSharing.ts') as typeof import('../src/lib/invitationSharing');
+const { MobileApiError } = loadMobile('../src/lib/apiErrors.ts') as typeof import('../src/lib/apiErrors');
 assert.equal(typeof sharing.getMobilePublicLinkTarget, 'function', '주소 복사 시에도 공개 기간을 확인해야 합니다.');
 const origin = 'https://invite.msgnote.kr';
 const card = { slug: 'wedding', publicUrl: origin + '/wedding', published: true, displayPeriod: period };
@@ -108,6 +113,14 @@ for (const target of [{ kind: 'base' }, { kind: 'copy', theme: 'simple' }, { kin
   }, now);
   assert.equal(offline.url, null);
   assert.ok(offline.notice);
+  for (const [code, expected] of [['MAINTENANCE', /점검/], [undefined, /잠시/]] as const) {
+    const result = await sharing.getVerifiedMobileShareTarget(origin, linked, target, async () => {
+      throw new MobileApiError('sensitive error details', 503, code);
+    }, now);
+    assert.equal(result.url, null);
+    assert.match(result.notice, expected);
+    assert.doesNotMatch(result.notice, /sensitive/);
+  }
   const other = { ...linked, session: { ...session, pageSlug: 'other' } };
   assert.equal((await sharing.getVerifiedMobileShareTarget(origin, other, target, async () => latest, now)).url, null);
 }

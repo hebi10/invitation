@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { getOwnedInvitationStatus } from '../features/manage/ownedInvitationPresentation';
-import { WEDDING_INVITATION_THEME_KEYS } from '../lib/invitationThemes';
+import { OwnerGuestbook } from '../features/manage/components/OwnerGuestbook';
 import { listMobileCustomerInvitations } from '../lib/apiAccount';
 import { createOwnedInvitationListRequestGate } from '../lib/ownedInvitationListRequestGate';
 import type { MobileCustomerOwnedEvent } from '../types/mobileInvitation';
@@ -35,6 +35,10 @@ export function AccountInvitationsSection({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [items, setItems] = useState<MobileCustomerOwnedEvent[]>([]);
+  const [listOwner, setListOwner] = useState<string | null>(null);
+  const [guestbookTarget, setGuestbookTarget] = useState<{
+    uid: string; eventId: string; slug: string;
+  } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -46,6 +50,7 @@ export function AccountInvitationsSection({
 
   const refreshAccountList = useCallback(async (forceRefresh = false) => {
     const ownerUid = customerSession?.uid ?? null;
+    setGuestbookTarget(null);
     if (!ownerUid) {
       loadGateRef.current.invalidate();
       setItems([]);
@@ -66,7 +71,10 @@ export function AccountInvitationsSection({
       if (!isCurrent()) return;
       if (!token) throw new Error('로그인 상태가 만료되었습니다. 다시 로그인해 주세요.');
       const owned = await listMobileCustomerInvitations(apiBaseUrl, token);
-      if (isCurrent()) setItems(owned);
+      if (isCurrent()) {
+        setListOwner(ownerUid);
+        setItems(owned);
+      }
     } catch (failure) {
       if (isCurrent()) {
         setError(failure instanceof Error ? failure.message : '계정 청첩장 목록을 불러오지 못했습니다.');
@@ -123,6 +131,7 @@ export function AccountInvitationsSection({
 
   const signOut = async () => {
     loadGateRef.current.invalidate();
+    setGuestbookTarget(null);
     setItems([]);
     setLoaded(false);
     setLoading(false);
@@ -193,20 +202,21 @@ export function AccountInvitationsSection({
     );
   }
 
+  const ownedItems = listOwner === customerSession.uid ? items : [];
+  const guestbookInvitation = guestbookTarget?.uid === customerSession.uid
+    ? ownedItems.find(item => item.eventId === guestbookTarget.eventId && item.slug === guestbookTarget.slug)
+    : undefined;
+
   return (
     <SectionCard
       title="내 청첩장"
-      description="고객 계정에 등록된 전체 목록입니다. 다른 기기에서 만든 청첩장도 함께 표시됩니다."
-      badge={loaded && !error ? `${items.length}개` : undefined}
+      badge={loaded && !error ? `${ownedItems.length}개` : undefined}
     >
       <View style={styles.accountRow}>
         <View style={styles.accountHeading}>
           <AppText variant="caption" color={palette.textMuted} style={styles.accountEmail} selectable>
             {customerSession.email}
           </AppText>
-          {loaded && !error ? (
-            <AppText variant="caption" color={palette.textMuted}>총 {items.length}개 · 고객 계정에 등록된 목록</AppText>
-          ) : null}
         </View>
         <View style={styles.accountActions}>
           <ActionButton
@@ -255,12 +265,26 @@ export function AccountInvitationsSection({
         </View>
       ) : null}
       <AccountOwnedWeddingCards
-        items={items}
+        items={ownedItems}
+        onOpenGuestbook={item => {
+          setError('');
+          setGuestbookTarget({ uid: customerSession.uid, eventId: item.eventId, slug: item.slug });
+        }}
         currentSlug={session?.pageSlug}
         openingSlug={openingSlug}
         busy={isAuthenticating || loading}
         onOpen={(slug, action) => void openInvitation(slug, action)}
       />
+      {guestbookInvitation ? (
+        <OwnerGuestbook
+          key={`${customerSession.uid}:${guestbookInvitation.eventId}:${guestbookInvitation.slug}`}
+          invitation={guestbookInvitation}
+          onClose={reason => {
+            setGuestbookTarget(null);
+            if (reason) setError(reason);
+          }}
+        />
+      ) : null}
       <ActionButton
         variant="secondary"
         fullWidth
@@ -278,12 +302,14 @@ export function AccountOwnedWeddingCards({
   currentSlug,
   openingSlug,
   busy,
+  onOpenGuestbook,
   onOpen,
 }: {
   items: MobileCustomerOwnedEvent[];
   currentSlug?: string | null;
   openingSlug?: string | null;
   busy?: boolean;
+  onOpenGuestbook: (item: MobileCustomerOwnedEvent) => void;
   onOpen: (slug: string, action?: 'edit' | 'design') => void;
 }) {
   const { palette } = usePreferences();
@@ -307,28 +333,33 @@ export function AccountOwnedWeddingCards({
             selected={isSelected}
             compact
           >
-            <AppText variant="caption" color={palette.textMuted}>
-              사용 가능한 디자인 · {WEDDING_INVITATION_THEME_KEYS.length}종
-            </AppText>
-            <AppText variant="caption" color={palette.textMuted} selectable>
-              청첩장 주소 · /{item.slug}
-            </AppText>
             <View style={styles.cardActions}>
               <ActionButton
                 style={styles.cardAction}
+                variant="secondary"
+                accessibilityLabel={`${item.displayName || item.title || item.slug} 편집`}
                 loading={openingSlug === item.slug}
                 disabled={Boolean(openingSlug) || busy}
                 onPress={() => onOpen(item.slug)}
               >
-                {isSelected ? '내용 수정' : '관리·수정'}
+                편집
               </ActionButton>
               <ActionButton
                 variant="secondary"
-                style={[styles.cardAction, styles.sendAction]}
+                style={styles.cardAction}
+                disabled={Boolean(openingSlug) || busy}
+                accessibilityLabel={`${item.displayName || item.title || item.slug} 방명록`}
+                onPress={() => onOpenGuestbook(item)}
+              >
+                방명록
+              </ActionButton>
+              <ActionButton
+                style={styles.cardAction}
+                accessibilityLabel={`${item.displayName || item.title || item.slug} 보내기`}
                 disabled={Boolean(openingSlug) || busy}
                 onPress={() => onOpen(item.slug, 'design')}
               >
-                청첩장 보내기
+                보내기
               </ActionButton>
             </View>
           </InvitationSummaryCard>
@@ -341,10 +372,9 @@ export function AccountOwnedWeddingCards({
 const styles = StyleSheet.create({
   list: { gap: 12 },
   cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cardAction: { flexGrow: 1, flexBasis: 118, minWidth: 108 },
-  sendAction: { flexBasis: 144 },
-  accountRow: { gap: 12 },
-  accountHeading: { gap: 4 },
+  cardAction: { flexGrow: 1, flexBasis: 64, minWidth: 60, paddingHorizontal: 4 },
+  accountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  accountHeading: { flexGrow: 1, flexBasis: 124 },
   accountActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   accountEmail: { flexShrink: 1 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -55,10 +55,11 @@ VERIFIED = {'environment': 'Android API 35 / Expo Go 55.0.7',
 class CaptureApiHandler(BaseHTTPRequestHandler):
     # 연결 확인과 공개 정지 포스터만 제공한다. 인증·저장·결제 API는 제공하지 않는다.
     def do_GET(self):
-        poster_match = re.fullmatch(r'/assets/invitation-intro/(poster|intro-(?:0[2-9]|1[0-2]))\.webp', self.path)
-        video_poster = re.fullmatch(r'/assets/wedding-intro/video-(aisle|hanji|waltz)-poster\.webp', self.path)
+        asset_path = self.path.partition('?')[0]
+        poster_match = re.fullmatch(r'/assets/invitation-intro/(poster|intro-(?:0[2-9]|1[0-2]))\.webp', asset_path)
+        video_poster = re.fullmatch(r'/assets/wedding-intro/video-(aisle|hanji|waltz)-poster\.webp', asset_path)
         if poster_match or video_poster:
-            payload = (ROOT / 'public' / self.path.lstrip('/')).read_bytes()
+            payload = (ROOT / 'public' / asset_path.lstrip('/')).read_bytes()
             self.send_response(200)
             self.send_header('Content-Type', 'image/webp')
             self.send_header('Content-Length', str(len(payload)))
@@ -376,7 +377,7 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '5,000원 결제하기')
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
-                    audit_visible_action(name, screen_tree, '다음')
+                    audit_visible_action(name, screen_tree, '저장 후 다음')
                 elif label == 'preview':
                     for action in ('미리보기', '이 디자인 링크 복사', '카카오톡 카드 공유'):
                         audit_visible_action(name, screen_tree, action)
@@ -521,9 +522,9 @@ def main():
                 raise RuntimeError('editor-family-filled: 저장된 혼주 이름을 펼쳐진 입력창에서 확인하지 못했습니다.')
             keyboard_tree = wait_screen(
                 'editor-keyboard-ready', 'design-check-keyboard',
-                ['청첩장 편집', '키보드 확인 입력', '다음'],
+                ['청첩장 편집', '키보드 확인 입력', '저장 후 다음'],
             )
-            audit_visible_action('editor-keyboard-ready', keyboard_tree, '다음')
+            audit_visible_action('editor-keyboard-ready', keyboard_tree, '저장 후 다음')
             keyboard_input = next(
                 (node for node in keyboard_tree.iter('node')
                  if node.get('class') == 'android.widget.EditText'
