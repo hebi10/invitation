@@ -54,6 +54,13 @@ assert.deepEqual(content.gallery, [0, 1]);
 assert.equal(content.pageData.greetingMessage, '저장 전 문구');
 assert.deepEqual(content.pageData.photoLayout, seed.pageData.photoLayout);
 assert.deepEqual(content.weddingIntro, intro);
+const legacyIntroSeed = { ...seed, weddingIntro: undefined, introStyle: 'light' as const };
+assert.equal(prepareLiveDraft(legacyIntroSeed, true).content.weddingIntro.enabled, true);
+assert.equal(prepareLiveDraft(legacyIntroSeed, true, null).content.weddingIntro.enabled, false,
+  'A read-only unsupported intro must not re-enable an old intro in the live preview');
+const draftIntro = createWeddingIntroSettings();
+draftIntro.byDesign.simple = 'video-hanji';
+assert.deepEqual(prepareLiveDraft(legacyIntroSeed, true, draftIntro).content.weddingIntro, draftIntro);
 assert.doesNotMatch(JSON.stringify(content), /not-for-preview|example|token=|\/api\/public|https:/);
 assert.throws(() => prepareLiveDraft({...seed, weddingDateTime: undefined}, true));
 const second = { common: { ...CENTER_CROP, x: 23, y: 40, zoom: 1.5 } };

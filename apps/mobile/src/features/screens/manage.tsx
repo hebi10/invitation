@@ -381,7 +381,7 @@ export default function ManageScreen() {
   const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
   const stepActionLabel = invitationForm.isLastEditorStep
     ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published)
-    : '저장 후 다음';
+    : '다음';
 
   const {
     extensionModalVisible,
@@ -401,7 +401,7 @@ export default function ManageScreen() {
       const url = buildWeddingIntroSamplePreviewUrl(apiBaseUrl, theme, choice);
       await WebBrowser.openBrowserAsync(url, { controlsColor: palette.accent });
     } catch {
-      setNotice('첫 화면 미리보기를 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
+      setNotice('인트로 미리보기를 열지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
     }
   };
 
@@ -675,6 +675,7 @@ export default function ManageScreen() {
         style={manageStyles.actionHalfButton}
         loading={isEditorBusy}
         disabled={addressSearch.isSearchingAddress}
+        accessibilityHint={invitationForm.isLastEditorStep ? undefined : '저장하고 다음 단계로 이동합니다.'}
         onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
           ? {} : { close: false, advance: true, applyPublicationChange: false })}
       >

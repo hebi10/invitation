@@ -16,7 +16,11 @@ function person({ name, order, phone, father, mother }: MobileInvitationPerson) 
 
 // "photos" stays native. The WebView receives only display fields and numeric positions,
 // never the dashboard, editor session, original URLs, share metadata or storage tokens.
-export function prepareLiveDraft(config: MobileInvitationSeed, showCountdown: boolean) {
+export function prepareLiveDraft(
+  config: MobileInvitationSeed,
+  showCountdown: boolean,
+  draftIntro = config.weddingIntro,
+) {
   if (!isValidWeddingDateTime(config.weddingDateTime)) throw new Error('예식 날짜와 시간을 확인해 주세요.');
   const { year, month, day, hour, minute } = config.weddingDateTime;
   const data = getEditorPageData(config);
@@ -40,7 +44,9 @@ export function prepareLiveDraft(config: MobileInvitationSeed, showCountdown: bo
     date: config.date, venue: simple?.venueName ?? config.venue, groomName: config.groomName, brideName: config.brideName,
     couple: { groom: person(config.couple.groom), bride: person(config.couple.bride) },
     weddingDateTime: { year, month, day, hour, minute, ...time },
-    weddingIntro: getWeddingIntroSettings(config),
+    // The save payload omits unsupported settings. Keep the editor's explicit null
+    // so an old introStyle cannot turn the opening back on in preview.
+    weddingIntro: getWeddingIntroSettings({ ...config, weddingIntro: draftIntro }),
     showCountdown,
     pageData: {
       subtitle: data.subtitle, venueName: data.venueName,

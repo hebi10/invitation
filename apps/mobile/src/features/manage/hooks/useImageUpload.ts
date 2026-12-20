@@ -2,7 +2,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import * as FileSystem from 'expo-file-system/legacy';
-import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import type * as ImagePicker from 'expo-image-picker';
 
 import {
   deleteMobileInvitationImages,
@@ -17,6 +18,7 @@ import type {
   MobileInvitationDashboard,
   MobileSessionSummary,
 } from '../../../types/mobileInvitation';
+import { pickEditorImages } from '../pickEditorImages';
 import {
   buildUploadFileName,
   moveArrayItem,
@@ -59,26 +61,6 @@ type UploadableImageAsset = Pick<
   'uri' | 'width' | 'height' | 'mimeType' | 'fileSize'
 >;
 
-type ImageManipulatorModule = {
-  SaveFormat?: {
-    JPEG?: string;
-    PNG?: string;
-    WEBP?: string;
-  };
-  manipulateAsync?: (
-    uri: string,
-    actions: Array<{ resize: { width?: number; height?: number } }>,
-    saveOptions: {
-      compress?: number;
-      format?: string;
-    }
-  ) => Promise<{
-    uri: string;
-    width: number;
-    height: number;
-  }>;
-};
-
 type UseImageUploadOptions = {
   apiBaseUrl: string;
   dashboard: MobileInvitationDashboard | null;
@@ -110,34 +92,8 @@ function dedupePaths(paths: string[]) {
   );
 }
 
-function hasMediaLibraryAccess(permission: ImagePicker.MediaLibraryPermissionResponse) {
-  return permission.granted || permission.accessPrivileges === 'limited';
-}
-
 function formatMegabytes(bytes: number) {
   return `${(bytes / BYTES_PER_MB).toFixed(bytes >= 10 * BYTES_PER_MB ? 0 : 1)}MB`;
-}
-
-function loadImageManipulator(): ImageManipulatorModule | null {
-  try {
-    const dynamicRequire = Function('return require')() as (id: string) => unknown;
-    const imageManipulatorModule = dynamicRequire('expo-image-manipulator') as
-      | ImageManipulatorModule
-      | { default?: ImageManipulatorModule };
-
-    if (
-      imageManipulatorModule &&
-      typeof imageManipulatorModule === 'object' &&
-      'default' in imageManipulatorModule &&
-      imageManipulatorModule.default
-    ) {
-      return imageManipulatorModule.default;
-    }
-
-    return imageManipulatorModule as ImageManipulatorModule;
-  } catch {
-    return null;
-  }
 }
 
 async function getAssetFileSize(asset: UploadableImageAsset) {
@@ -181,22 +137,6 @@ function buildResizeAction(asset: UploadableImageAsset) {
     : { resize: { height: CLIENT_TARGET_IMAGE_LONG_EDGE } };
 }
 
-function getManipulatorSaveOptions(
-  imageManipulator: ImageManipulatorModule
-) {
-  if (imageManipulator.SaveFormat?.WEBP) {
-    return {
-      format: imageManipulator.SaveFormat.WEBP,
-      mimeType: 'image/webp',
-    };
-  }
-
-  return {
-    format: imageManipulator.SaveFormat?.JPEG ?? 'jpeg',
-    mimeType: 'image/jpeg',
-  };
-}
-
 async function optimizeAssetForUpload(
   asset: ImagePicker.ImagePickerAsset,
   mimeType: string
@@ -218,37 +158,19 @@ async function optimizeAssetForUpload(
     };
   }
 
-  const imageManipulator = loadImageManipulator();
-  if (!imageManipulator?.manipulateAsync) {
-    if (isOverServerImageLimit(asset, initialFileSize)) {
-      throw new Error(
-        `이미지가 너무 큽니다. ${formatMegabytes(CLIENT_MAX_IMAGE_FILE_SIZE_BYTES)} 이하, 긴 변 ${CLIENT_MAX_IMAGE_DIMENSION}px 이하의 이미지로 다시 선택해 주세요.`
-      );
-    }
-
-    return {
-      uri: asset.uri,
-      width: asset.width,
-      height: asset.height,
-      mimeType: asset.mimeType,
-      fileSize: initialFileSize ?? asset.fileSize,
-    };
-  }
-
-  const saveOptions = getManipulatorSaveOptions(imageManipulator);
-  const manipulated = await imageManipulator.manipulateAsync(
+  const manipulated = await ImageManipulator.manipulateAsync(
     asset.uri,
     resizeAction ? [resizeAction] : [],
     {
       compress: CLIENT_IMAGE_MANIPULATOR_QUALITY,
-      format: saveOptions.format,
+      format: ImageManipulator.SaveFormat.WEBP,
     }
-  );
+  ).catch(() => { throw new Error('사진을 처리하지 못했습니다. 다른 사진을 선택해 주세요.'); });
   const optimizedAsset = {
     uri: manipulated.uri,
     width: manipulated.width,
     height: manipulated.height,
-    mimeType: saveOptions.mimeType,
+    mimeType: 'image/webp',
     fileSize: undefined,
   } satisfies UploadableImageAsset;
   const optimizedFileSize = await getAssetFileSize(optimizedAsset);
@@ -263,20 +185,6 @@ async function optimizeAssetForUpload(
     ...optimizedAsset,
     fileSize: optimizedFileSize ?? undefined,
   };
-}
-
-function toMediaLibraryPermissionMessage(
-  permission: ImagePicker.MediaLibraryPermissionResponse
-) {
-  if (hasMediaLibraryAccess(permission)) {
-    return '';
-  }
-
-  if (!permission.canAskAgain) {
-    return '사진 보관함 권한이 꺼져 있습니다. 기기 설정에서 사진 접근을 허용한 뒤 다시 시도해 주세요.';
-  }
-
-  return '이미지 선택을 위해 사진 보관함 접근 권한을 허용해 주세요.';
 }
 
 function createFormDataUploadPayload(
@@ -360,31 +268,6 @@ function buildTrackedUploadedImage(
     thumbnailPath: uploaded.thumbnailPath,
     uploadSessionId,
   };
-}
-
-async function openImageLibraryWithPermissionRecovery(
-  options: ImagePicker.ImagePickerOptions
-) {
-  try {
-    return await ImagePicker.launchImageLibraryAsync(options);
-  } catch (error) {
-    const currentPermission = await ImagePicker.getMediaLibraryPermissionsAsync();
-    if (hasMediaLibraryAccess(currentPermission)) {
-      throw error;
-    }
-
-    if (!currentPermission.canAskAgain) {
-      throw new Error(toMediaLibraryPermissionMessage(currentPermission));
-    }
-
-    const requestedPermission =
-      await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!hasMediaLibraryAccess(requestedPermission)) {
-      throw new Error(toMediaLibraryPermissionMessage(requestedPermission));
-    }
-
-    return ImagePicker.launchImageLibraryAsync(options);
-  }
 }
 
 function toUploadErrorMessage(error: unknown) {
@@ -648,14 +531,15 @@ export function useImageUpload({
       try {
         let pending = failures.current.get(assetKind) ?? [];
         if (!retry) {
-          const picker = await openImageLibraryWithPermissionRecovery({
+          setNotice('');
+          const assets = await pickEditorImages({
             mediaTypes: 'images',
             allowsMultipleSelection: assetKind === 'gallery',
             selectionLimit: limit,
             quality: CLIENT_IMAGE_PICKER_QUALITY,
-          });
-          if (picker.canceled || !isCurrent()) return;
-          pending = picker.assets.slice(0, limit).map((asset, index) => ({ asset, position: index + 1 }));
+          }, isCurrent);
+          if (!isCurrent()) return;
+          pending = assets.slice(0, limit).map((asset, index) => ({ asset, position: index + 1 }));
         }
         if (!pending.length) return;
         if (pending.length > limit) {

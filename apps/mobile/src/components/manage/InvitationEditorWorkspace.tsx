@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,6 +6,8 @@ import { APP_SPACING } from '../../constants/uiTokens';
 import { useVisualPreferences } from '../../contexts/PreferencesContext';
 import { ActionButton } from '../ActionButton';
 import { AppText } from '../AppText';
+
+export const EditorScrollContext = createContext<((anchor: View) => void) | null>(null);
 
 type InvitationEditorWorkspaceProps = PropsWithChildren<{
   visible: boolean;
@@ -40,11 +42,22 @@ export function InvitationEditorWorkspace({
   focusOnRowError, completionLabel, published, pendingPrivate, saveDisabled,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const stepKey = steps[activeStepIndex]?.key;
   const insets = useSafeAreaInsets();
-  const compactLayout = width < 360 || (width < 390 && fontScale > 1);
+  const compactLayout = width < 360 || (width < 390 && fontScale > 1)
+    || (height < 680 && (stepKey === 'images' || stepKey === 'music'));
+  const compactHeader = compactLayout || (stepKey === 'music' && width < 420);
   const compactPublicationLabel = publicationLabel.replace(/^현재 저장 상태\s*·\s*/, '');
   const scrollRef = useRef<ScrollView>(null);
+  // ScrollView types require a non-null innerViewRef. Check it again after layout.
+  const contentRef = useRef<View>(null!);
+  const reveal = (anchor: View) => {
+    if (!contentRef.current) return;
+    anchor.measureLayout(contentRef.current, (_, y) => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - APP_SPACING.xs), animated: true });
+    });
+  };
   const [contentsOpen, setContentsOpen] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -83,7 +96,7 @@ export function InvitationEditorWorkspace({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[styles.screen, { backgroundColor: palette.background, paddingTop: insets.top }]}
       >
-        <View style={[styles.header, compactLayout ? styles.headerNarrow : null, { backgroundColor: palette.surface }]}>
+        <View style={[styles.header, compactHeader ? styles.headerNarrow : null, { backgroundColor: palette.surface }]}>
           <View style={styles.topRow}>
             <AppText variant={compactLayout ? 'body' : 'title'} accessibilityRole="header" style={styles.heading}>
               청첩장 편집
@@ -133,7 +146,7 @@ export function InvitationEditorWorkspace({
               accessibilityLabel={`전체 목차, 현재 ${activeStepIndex + 1}단계 ${title}`}
               accessibilityState={{ expanded: contentsOpen }} style={styles.contentsButton}
             >
-              {compactLayout
+              {compactHeader
                 ? `${activeStepIndex + 1} / ${steps.length} · 목차${contentsOpen ? ' 접기' : ''}`
                 : `${activeStepIndex + 1} / ${steps.length} · ${title} ${contentsOpen ? '접기' : '목차'}`}
             </ActionButton>
@@ -158,8 +171,8 @@ export function InvitationEditorWorkspace({
         </View>
 
         <ScrollView
-          ref={scrollRef} style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, compactLayout ? styles.scrollContentNarrow : null]}
+          ref={scrollRef} innerViewRef={contentRef} style={styles.scroll}
+          contentContainerStyle={[styles.scrollContent, compactHeader ? styles.scrollContentNarrow : null]}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
@@ -187,9 +200,11 @@ export function InvitationEditorWorkspace({
             {compactLayout && completionLabel ? (
               <AppText variant="caption" color={palette.textMuted}>{completionLabel}</AppText>
             ) : null}
-            {!compactLayout && !keyboardVisible ? <AppText variant="muted">{description}</AppText> : null}
+            {!compactHeader && !keyboardVisible ? <AppText variant="muted">{description}</AppText> : null}
           </View>
-          <View pointerEvents={busy ? 'none' : 'auto'} style={styles.fields}>{children}</View>
+          <EditorScrollContext.Provider value={reveal}>
+            <View pointerEvents={busy ? 'none' : 'auto'} style={styles.fields}>{children}</View>
+          </EditorScrollContext.Provider>
         </ScrollView>
 
         <View

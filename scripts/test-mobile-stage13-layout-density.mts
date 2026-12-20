@@ -40,10 +40,10 @@ assert.match(editor, /compactNavigationFooter \?\? footer/);
 assert.match(editor, /keyboardVisible \? compactFooter : compactLayout/);
 assert.match(manage, /compactNavigationFooter=\{stepNavigation\}/);
 assert.match(fixture, /compactNavigationFooter=\{<View/);
-assert.match(manage, /invitationForm\.isLastEditorStep\s*\?\s*getEditorFinalActionLabel\([^)]+\)\s*:\s*'저장 후 다음'/);
+assert.match(manage, /invitationForm\.isLastEditorStep\s*\?\s*getEditorFinalActionLabel\([^)]+\)\s*:\s*'다음'/);
 assert.equal(manage.match(/\{stepNavigation\}/g)?.length, 2,
   '일반 화면과 좁은 화면에서 같은 단계 이동 문구를 사용해야 합니다.');
-assert.equal(fixture.match(/: '저장 후 다음'\}/g)?.length, 2);
+assert.equal(fixture.match(/: '다음'\}/g)?.length, 2);
 assert.match(payment, /label="구성"/);
 assert.match(payment, /formatPrice\(totalPrice\)/);
 assert.match(payment, /onRecover/);

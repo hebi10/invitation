@@ -160,11 +160,15 @@ const webRoute = readFileSync('src/app/mobile-gif-intro-preview/page.tsx', 'utf8
 const stepContent = readFileSync('apps/mobile/src/features/manage/components/ManageEditorStepContent.tsx', 'utf8');
 assert.match(stepContent, /case 'music':[\s\S]+eventType === 'wedding'[\s\S]+<WeddingIntroEditor[\s\S]+<MusicEditorStep/);
 assert.match(settings, /eventType === 'wedding'[\s\S]+<WeddingReview[\s\S]+<EventGifEditor/);
-assert.match(wedding, /첫 화면 연출/);
+assert.match(wedding, /<SectionCard[\s\S]+title="인트로"/);
+assert.doesNotMatch(wedding, /<Disclosure|디자인에 맞춤|사용 안 함|첫 화면 연출|디자인별 설정/);
+assert.match(wedding, /accessibilityRole="tab"/);
+assert.match(wedding, /accessibilityRole="radio"/);
+assert.match(wedding, /<Switch/);
 assert.match(wedding, /예시 정보로 미리보기/);
 assert.match(wedding, /추천값으로 되돌리기/);
-assert.match(wedding, /기본 연출/);
-assert.match(wedding, /영상 연출/);
+assert.match(wedding, /일반/);
+assert.match(wedding, /동영상/);
 assert.match(wedding, /opening\.kind === 'video'[\s\S]*opening\.poster/);
 assert.match(wedding, /onPreview\(design, choice\)/, 'Preview the requested choice without selecting it');
 assert.match(wedding, /onPress=\{\(\) => void preview\(choice\)\}/);

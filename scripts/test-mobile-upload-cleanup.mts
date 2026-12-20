@@ -107,17 +107,71 @@ const gallery = Array.from({ length: 18 }, (_, i) => ({
   uri: 'file:///fixture-' + i + '.webp', width: 640, height: 480, fileSize: 4096, mimeType: 'image/webp',
 }));
 let selection = gallery;
+let notice = '';
+let launchError = '';
+let permissionQueries = 0;
+let documentCalls = 0;
+let documentOptions;
+let documentError = false;
+let cancelDocument = false;
+let expireOn = '';
+const nativeModules = {
+  'react-native': {
+    Platform: { OS: 'android' },
+    Image: { getSize: async uri => {
+      assert.match(uri, /^file:\/\/\//);
+      return { width: 640, height: 480 };
+    } },
+  },
+  'expo-image-picker': {
+    launchImageLibraryAsync: async () => {
+      if (expireOn === 'launch') unmount();
+      if (launchError) throw new Error(launchError);
+      return { canceled: !selection.length, assets: selection };
+    },
+    getMediaLibraryPermissionsAsync: async () => {
+      permissionQueries++;
+      return { granted: true };
+    },
+  },
+  'expo-document-picker': {
+    getDocumentAsync: async options => {
+      documentCalls++;
+      documentOptions = options;
+      if (expireOn === 'document') unmount();
+      if (documentError) throw new Error('java.lang.ActivityNotFoundException');
+      if (cancelDocument) return { canceled: true, assets: null };
+      return { canceled: false, assets: selection.map(({ uri, mimeType, fileSize: size }) =>
+        ({ uri, mimeType, size, name: uri.split('/').pop() })) };
+    },
+  },
+};
 runInNewContext(ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, {
-  exports: hook, FormData,
+  exports: hook, FormData, Error,
   require(id) {
     if (id === 'react') return {
       useRef: value => ({ current: value }), useCallback: fn => fn, useState: value => [value, () => {}],
       useLayoutEffect: effect => { unmount = effect(); },
     };
-    if (id === 'expo-image-picker') return { launchImageLibraryAsync: async () => ({ assets: selection }) };
-    if (id === 'expo-file-system/legacy') return {};
+    if (id in nativeModules) return nativeModules[id];
+    if (id === '../pickEditorImages') {
+      const picker = {};
+      runInNewContext(ts.transpileModule(
+        readFileSync('apps/mobile/src/features/manage/pickEditorImages.ts', 'utf8'),
+        { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+      ).outputText, { exports: picker, Error, require: key => nativeModules[key] });
+      return picker;
+    }
+    if (id === 'expo-image-manipulator') return {
+      SaveFormat: { WEBP: 'webp' },
+      manipulateAsync: async (uri, _, options) => {
+        assert.equal(options.format, 'webp');
+        return { uri: uri + '.webp', width: 640, height: 480 };
+      },
+    };
+    if (id === 'expo-file-system/legacy') return { getInfoAsync: async () => ({ exists: true, size: 4096 }) };
     if (id.endsWith('/shared')) return {
       buildUploadFileName: () => 'fixture.webp',
       moveArrayItem: (items, from, to) => {
@@ -152,7 +206,7 @@ runInNewContext(ts.transpileModule(source, {
 });
 const editor = hook.useImageUpload({
   dashboard: { page: { slug, features: { maxGalleryImages: gallery.length } } },
-  session: { pageSlug: slug }, galleryPreviewItems: [], setForm: update => { form = update(form); }, setNotice() {},
+  session: { pageSlug: slug }, galleryPreviewItems: [], setForm: update => { form = update(form); }, setNotice(value) { notice = value; },
 });
 await editor.handleUploadImage('gallery');
 assert.equal(form.galleryImages.length, 18);
@@ -231,3 +285,60 @@ await editor.handleUploadImage('gallery');
 assert.equal(form.galleryImages.length, 0, 'A delayed upload must not edit a different invitation');
 assert.equal(staged.size, 12, 'An obsolete upload is cleaned up with the original editor session');
 console.log('18-photo discard, selective retry, frame order and interrupted cleanup checks passed');
+
+changesSession = false;
+selection = [];
+const baseline = uploadedCount;
+await editor.handleUploadImage('cover');
+assert.equal(documentCalls, 0, 'Canceling the photo picker never opens another picker');
+assert.equal(uploadedCount, baseline);
+launchError = "Call to function 'ExponentImagePicker.launchImageLibraryAsync' has been rejected. " +
+  'Caused by: java.lang.IllegalStateException: Attempting to launch an unregistered ActivityResultLauncher';
+selection = [{ ...gallery[0], uri: 'file:///photo.jpg', mimeType: 'image/jpeg' }];
+await editor.handleUploadImage('cover');
+assert.equal(documentCalls, 1, 'An unregistered launcher must use a separate Android picker');
+assert.equal(permissionQueries, 0);
+assert.deepEqual({ ...documentOptions }, { type: 'image/*', multiple: false, copyToCacheDirectory: true });
+assert.equal(uploadedCount, baseline + 1);
+assert.equal(form.coverImageUrl, uploadedNames.at(-1));
+const lastCover = form.coverImageUrl;
+documentError = true;
+await editor.handleUploadImage('cover');
+assert.match(notice, /파일 앱/);
+assert.doesNotMatch(notice, /Exception|launch|java|Expo/);
+documentError = false;
+cancelDocument = true;
+await editor.handleUploadImage('cover');
+assert.equal(notice, '');
+assert.equal(form.coverImageUrl, lastCover);
+cancelDocument = false;
+selection = [...gallery, gallery[0]];
+await editor.handleUploadImage('gallery');
+assert.match(notice, /18장/);
+assert.equal(uploadedCount, baseline + 1);
+selection = gallery.slice(0, 2);
+await editor.handleUploadImage('gallery');
+assert.equal(documentOptions.multiple, true);
+assert.equal(uploadedCount, baseline + 3);
+assert.equal(form.galleryImages.length, 2);
+selection = [{ ...gallery[0], mimeType: 'text/plain' }];
+await editor.handleUploadImage('cover');
+assert.match(notice, /사진/);
+selection = gallery.slice(0, 1);
+const beforeExpiry = documentCalls;
+const registeredError = launchError;
+launchError = 'java.lang.RuntimeException: could not start picker';
+await editor.handleUploadImage('cover');
+assert.match(notice, /사진/);
+assert.doesNotMatch(notice, /Exception|launch|java|Expo/);
+assert.equal(documentCalls, beforeExpiry, 'Unrelated failures must not open another picker');
+launchError = registeredError;
+expireOn = 'launch';
+await editor.handleUploadImage('cover');
+assert.equal(documentCalls, beforeExpiry);
+expireOn = 'document';
+await editor.handleUploadImage('cover');
+assert.equal(documentCalls, beforeExpiry + 1);
+assert.equal(uploadedCount, baseline + 3);
+assert.equal(form.coverImageUrl, lastCover);
+console.log('Android photo recovery, cancellation, validation and session change checks passed');
