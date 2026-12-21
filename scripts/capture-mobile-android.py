@@ -366,7 +366,7 @@ def capture_responsive_views():
         (360, [
             ('guide', 'guide', ['마이페이지', '고객 계정 로그인']),
             ('settings', 'settings', ['설정', '화면 설정']),
-            ('create', 'create', ['청첩장 만들기', '5,000원']),
+            ('create', 'create', ['청첩장 만들기', '앱에서 이메일로 로그인']),
         ]),
         (390, [
             ('editor', 'design-check', ['청첩장 편집', '기본 정보']),
@@ -407,6 +407,18 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
                     audit_visible_action(name, screen_tree, '다음')
+                elif width_dp == 360 and label == 'create':
+                    audit_visible_action(name, screen_tree, '앱에서 이메일로 로그인')
+                    scroll = screen_tree.find(f".//node[@package='{PACKAGE}'][@scrollable='true']")
+                    scroll_bounds = scroll.get('bounds', '') if scroll is not None else ''
+                    bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', scroll_bounds)
+                    if not bounds:
+                        raise RuntimeError(f'{name}: 가격 카드로 이동할 스크롤 영역을 찾지 못했습니다.')
+                    left, top, right, bottom = map(int, bounds.groups())
+                    x = str((left + right) // 2)
+                    inset = (bottom - top) // 4
+                    adb('shell', 'input', 'swipe', x, str(bottom - inset), x, str(top + inset), '450')
+                    wait_screen(f'{name}-price', route, ['프리미엄 청첩장', '5,000원'], timeout=45, launch=False)
                 elif label == 'preview':
                     for action in ('미리보기', '이 디자인 링크 복사', '카카오톡 카드 공유'):
                         audit_visible_action(name, screen_tree, action)
