@@ -49,7 +49,7 @@ export function CreationCompletedView({ onStartEditing }: CreationCompletedViewP
           <AppText>생성일부터 {INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월</AppText>
         </View>
         <AppText variant="caption" color={palette.textMuted}>
-          아직 하객에게 공개되지 않았습니다. 내용을 작성하고 미리본 뒤 공개 여부를 설정할 수 있습니다.
+          7단계에서 ‘저장 후 공개’를 누르면 하객이 볼 수 있습니다. 나중에 공개하려면 ‘비공개 유지’를 선택해 저장하세요.
         </AppText>
       </SectionCard>
       <SectionCard title="이제 청첩장을 완성해 주세요">

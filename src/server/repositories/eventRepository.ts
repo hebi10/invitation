@@ -102,6 +102,7 @@ export interface EventRepository {
   findEditableBySlug(pageSlug: string): Promise<{
     registry: InvitationPageRegistryRecord;
     content: StoredInvitationPageConfigRecord | null;
+    defaultToPublic?: boolean;
   } | null>;
   findDisplayPeriodBySlug(
     pageSlug: string
@@ -125,6 +126,7 @@ export interface EventRepository {
   setPublicationBySlug(pageSlug: string, input: EventPublicationInput): Promise<void>;
   saveContentBySlug(input: {
     expectedVersion: number;
+    defaultToPublic?: boolean;
     customerOwnerUid?: string;
     requestPublicationReview?: boolean;
     requireSeparatePublicationReview?: boolean;
@@ -883,6 +885,7 @@ export async function clearEventOwnerBySlug(pageSlug: string) {
         ownerEmail: null,
         ownerDisplayName: null,
         publicationReview: null,
+        defaultToPublic: false,
         updatedAt: now,
       },
       { merge: true }
@@ -958,6 +961,8 @@ export const firestoreEventRepository: EventRepository = {
       if (!summary) return null;
       return {
         registry: buildInvitationPageRegistryRecordFromEventSummary(summary),
+        defaultToPublic: !summary.published && !summary.billingAccessHeld && !summary.publicationReview &&
+          summary.eventType === 'wedding' && eventSnapshot.data()?.defaultToPublic === true,
         content: contentSnapshot.exists
           ? buildInvitationPageConfigRecordFromEventContent(summary, contentSnapshot.data() ?? {})
           : null,
@@ -1092,6 +1097,9 @@ export const firestoreEventRepository: EventRepository = {
       if ((published && current?.published !== true) || input.restoreSample) {
         transaction.set(eventRef, { publicationReview: null }, { merge: true });
       }
+      if (eventSnapshot.data()?.defaultToPublic === true && (input.published !== undefined || input.restoreSample)) {
+        transaction.set(eventRef, { defaultToPublic: false }, { merge: true });
+      }
       if (!index) {
         transaction.set(indexRef, {
           slug: normalizedPageSlug, eventId, eventType: summary.eventType,
@@ -1197,6 +1205,13 @@ export const firestoreEventRepository: EventRepository = {
       });
       if (!summary) throw new Error('Failed to build event content summary.');
       await writeEventSummaryMirror(transaction, summary, now);
+      // Only creation can set this editor preference. A content-only save leaves it
+      // alone, and an explicit choice (including staying private) consumes it.
+      if (!eventSnapshot.exists && !contentSnapshot.exists && !published && eventType === 'wedding' && input.defaultToPublic) {
+        transaction.set(eventRef, { defaultToPublic: true }, { merge: true });
+      } else if (eventSnapshot.data()?.defaultToPublic === true && (input.published !== undefined || requestReview)) {
+        transaction.set(eventRef, { defaultToPublic: false }, { merge: true });
+      }
       if (requestReview) {
         transaction.set(eventRef, {
           publicationReview: {

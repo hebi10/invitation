@@ -211,6 +211,7 @@ export interface MobileEditableInvitationPageConfig {
   slug: string;
   config: MobileInvitationSeed;
   published: boolean;
+  defaultToPublic?: boolean;
   defaultTheme: MobileInvitationThemeKey;
   productTier: MobileInvitationProductTier;
   features: MobileInvitationFeatureFlags;

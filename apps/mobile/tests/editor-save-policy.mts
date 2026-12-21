@@ -11,6 +11,7 @@ assert.equal(typeof getEditorFinalActionLabel, 'function', '작은 화면에서�
 assert.equal(getEditorFinalActionLabel(false, true), '저장 후 공개');
 assert.equal(getEditorFinalActionLabel(true, false), '비공개로 저장');
 assert.equal(getEditorFinalActionLabel(false, false), '저장 완료');
+assert.equal(getEditorFinalActionLabel(false, false, true), '비공개로 저장', '첫 저장에서 선택한 비공개를 명시합니다.');
 
 const initial = { title: '처음 제목', greeting: '처음 인사말', photos: ['a'], thumbnails: ['a-small'] };
 const draft = { ...initial, title: '기기에서 입력한 제목', photos: ['b'] };
@@ -52,12 +53,14 @@ for (const savedPublished of [false, true]) {
     const contentOnly = resolveEditorSavePolicy({ savedPublished, requestedPublished, applyPublicationChange: false });
     assert.equal(contentOnly.published, savedPublished, '내용 저장은 현재 공개 상태를 유지해야 합니다.');
     assert.equal(contentOnly.hasPendingPublicationChange, savedPublished !== requestedPublished);
-    assert.equal(contentOnly.requiresPublishConfirmation, false);
+    assert.equal(contentOnly.publicationUpdate, undefined);
+    assert.equal(contentOnly.isPublishing, false);
 
     const finalSave = resolveEditorSavePolicy({ savedPublished, requestedPublished, applyPublicationChange: true });
     assert.equal(finalSave.published, requestedPublished, '최종 저장에서 선택한 공개 상태를 적용해야 합니다.');
     assert.equal(finalSave.hasPendingPublicationChange, false);
-    assert.equal(finalSave.requiresPublishConfirmation, !savedPublished && requestedPublished);
+    assert.equal(finalSave.publicationUpdate, requestedPublished);
+    assert.equal(finalSave.isPublishing, !savedPublished && requestedPublished);
   }
 }
 

@@ -15,12 +15,14 @@ export function resolveEditorSavePolicy({
   const published = applyPublicationChange ? requestedPublished : savedPublished;
   return {
     published,
+    publicationUpdate: applyPublicationChange ? requestedPublished : undefined,
     hasPendingPublicationChange: published !== requestedPublished,
-    requiresPublishConfirmation: !savedPublished && published,
+    isPublishing: !savedPublished && published,
   };
 }
 
-export function getEditorFinalActionLabel(savedPublished: boolean, requestedPublished: boolean) {
+export function getEditorFinalActionLabel(savedPublished: boolean, requestedPublished: boolean, defaultToPublic = false) {
+  if (defaultToPublic && !requestedPublished) return '비공개로 저장';
   if (savedPublished === requestedPublished) return '저장 완료';
   return requestedPublished ? '저장 후 공개' : '비공개로 저장';
 }

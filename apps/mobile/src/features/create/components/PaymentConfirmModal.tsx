@@ -100,7 +100,7 @@ export function PaymentConfirmModal({
         />
       </View>
       <AppText variant="caption" color={palette.textMuted}>
-        결제가 확인되면 비공개 청첩장 초안이 생성됩니다. 신랑·신부 이름, 예식 정보와 사진은 이후 입력합니다.
+        결제 후 비공개 초안에 예식 정보를 입력합니다. 마지막 단계의 기본값은 공개이며 비공개로도 저장할 수 있습니다.
         이용 기간은 실제 생성일부터 {INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월이며 제작 기간도 포함됩니다.
       </AppText>
       {hasPendingPurchase ? (

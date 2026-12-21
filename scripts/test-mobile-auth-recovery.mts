@@ -92,13 +92,16 @@ assert.equal((await restore(new Error('unused'), true)).isReady, true, 'Secure s
 // Real provider callbacks must preserve A on a rejected B and ignore stale B after C wins.
 {
   let cursor = 0;
-  let value: { session: { pageSlug: string } | null; loginWithLinkToken: (token: string, options?: { signal: AbortSignal }) => Promise<boolean>; isAuthenticating: boolean; authError: string | null };
+  let value: { session: { pageSlug: string } | null; loginWithLinkToken: (token: string, options?: { signal: AbortSignal }) => Promise<boolean>; isAuthenticating: boolean; authError: string | null;
+    getPublicationToken: (slug: string) => Promise<string>; getHighRiskToken: (slug: string) => string | null };
   const slots: unknown[] = [];
   const writes: string[] = [];
   const finish: Record<string, { resolve: (result: unknown) => void; reject: (error: Error) => void }> = {};
   const timers = new Set<() => void>();
   let failStorage = false;
   let failCardCache = false;
+  let checks = 0;
+  let verify: (slug: string) => Promise<unknown> = async () => { throw new Error('다시 로그인해 주세요.'); };
   let persistedSlug: string | null = null;
   const delayedStorage = new Set<string>();
   const finishStorage: Record<string, () => void> = {};
@@ -116,7 +119,10 @@ assert.equal((await restore(new Error('unused'), true)).isReady, true, 'Secure s
       };
       if (id === 'react/jsx-runtime') { const element = (_type: unknown, props: { value?: typeof value }) => { if (props.value) value = props.value; return props; }; return { jsx: element, jsxs: element }; }
       if (id === './PreferencesContext') return { usePreferences: () => ({ apiBaseUrl: 'https://example.test', isReady: true }) };
-      if (id === '../lib/api') return { exchangeMobileClientEditorLinkToken: (_base: string, token: string) => new Promise((resolve, reject) => { finish[token] = { resolve, reject }; }) };
+      if (id === '../lib/api') return {
+        exchangeMobileClientEditorLinkToken: (_base: string, token: string) => new Promise((resolve, reject) => { finish[token] = { resolve, reject }; }),
+        verifyMobileClientEditorHighRiskSession: (_base: string, slug: string) => { checks++; return verify(slug); },
+      };
       if (id === '../lib/storage') return { setStoredJson: async (_key: string, session: { pageSlug: string } | null) => {
         if (failStorage) throw new Error('Keychain write failed');
         if (session && delayedStorage.has(session.pageSlug)) {
@@ -204,5 +210,31 @@ assert.equal((await restore(new Error('unused'), true)).isReady, true, 'Secure s
   assert.equal(await newestAfterStorage, true);
   render(); assert.equal(value!.session?.pageSlug, 'newest-after-storage');
   assert.equal(persistedSlug, 'newest-after-storage', 'An older write cannot finish last and replace the newest persisted session');
+
+  const slug = 'newest-after-storage';
+  assert.equal(typeof value!.getPublicationToken, 'function');
+  await assert.rejects(value!.getPublicationToken('wrong-page'));
+  assert.equal(checks, 0);
+  await assert.rejects(value!.getPublicationToken(slug));
+  assert.equal(value!.getHighRiskToken(slug), null, 'Verification failure cannot grant publication.');
+  const verified = { verified: true, session: { pageSlug: slug, token: 'recent', expiresAt: Date.now() + 600000 } };
+  verify = async () => ({ verified: true, session: { ...verified.session, expiresAt: Date.now() - 1 } });
+  await assert.rejects(value!.getPublicationToken(slug));
+  verify = async () => ({ verified: true, session: { ...verified.session, pageSlug: 'wrong-page' } });
+  await assert.rejects(value!.getPublicationToken(slug));
+  assert.equal(value!.getHighRiskToken(slug), null);
+  verify = async () => verified;
+  assert.equal(await value!.getPublicationToken(slug), 'recent');
+  assert.equal(await value!.getPublicationToken(slug), 'recent');
+  assert.equal(checks, 4, 'The retry verifies silently and the next publish reuses valid proof.');
+  const change = value!.loginWithLinkToken('next'); finish.next.resolve(response('next')); await change; render();
+  assert.equal(value!.getHighRiskToken(slug), null);
+  let complete!: (response: unknown) => void;
+  verify = () => new Promise(resolve => { complete = resolve; });
+  const duringChange = value!.getPublicationToken('next');
+  const again = value!.loginWithLinkToken('other'); finish.other.resolve(response('other')); await again; render();
+  complete({ verified: true, session: { ...verified.session, pageSlug: 'next' } });
+  await assert.rejects(duringChange);
+  assert.equal(value!.getHighRiskToken('next'), null, 'Late verification must not contaminate a different editor.');
 }
 console.log('mobile authentication transient-error recovery checks passed');

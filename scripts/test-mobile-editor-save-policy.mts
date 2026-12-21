@@ -74,7 +74,13 @@ response = Response.json({ code: publicationCode, error: backendMessage }, { sta
 await assert.rejects(publish, { status: 422, message: /공개.*필수 정보/ });
 
 response = Response.json({ error: 'Recent authentication is required for this action.' }, { status: 403 });
-await assert.rejects(publish, { status: 403, message: /로그인 세션을 다시 확인/ });
+await assert.rejects(publish, (error: unknown) => {
+  assert.ok(error instanceof MobileApiError);
+  assert.equal(error.status, 403);
+  assert.doesNotMatch(error.message, /민감한 작업|로그인 세션/);
+  assert.match(error.message, /다시 로그인/);
+  return true;
+});
 
 response = Response.json({ success: true, version: 4 });
 assert.deepEqual(await save(false), { success: true, version: 4 });

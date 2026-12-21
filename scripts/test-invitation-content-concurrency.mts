@@ -44,9 +44,10 @@ function snapshot(documentPath: string) {
   const value = structuredClone(records.get(documentPath));
   return { id: documentPath.split('/').at(-1)!, exists: Boolean(value), data: () => value };
 }
-function collection(name: string, condition?: { field: string; value: unknown }) {
+function collection(name: string, condition?: { field: string; value: unknown }, limit?: number) {
   return {
     doc: (id: string) => ref(`${name}/${id}`),
+    limit: (count: number) => collection(name, condition, count),
     where: (field: string, operator: string, value: unknown) => {
       assert.equal(operator, '==');
       return collection(name, { field, value });
@@ -56,7 +57,7 @@ function collection(name: string, condition?: { field: string; value: unknown })
       return { docs: [...records.keys()]
         .filter((key) => key.startsWith(`${name}/`) && key.split('/').length === name.split('/').length + 1)
         .filter((key) => !condition || records.get(key)?.[condition.field] === condition.value)
-        .map(snapshot) };
+        .slice(0, limit).map(snapshot) };
     },
   };
 }
@@ -531,4 +532,44 @@ for (const save of [service.saveServerInvitationPageConfig, clientService.saveIn
 await assert.rejects(service.saveServerInvitationPageConfig({ ...omitted, weddingIntro: opening },
   { expectedVersion: 24, customerOwnerUid: 'other-owner' }), (error: { status?: number }) => error.status === 403);
 assert.equal(records.get(contentPath)?.version, 24);
+
+// A new mobile invitation has a default editor choice, never a public placeholder.
+assert.notEqual(initial.defaultToPublic, true, 'Existing private invitations keep their visibility.');
+for (const choice of ['private', 'public', 'toggle'] as const) {
+  const draft = await service.createServerInvitationPageDraftFromSeed({
+    seedSlug: getAllWeddingPageSeeds()[0].slug, slugBase: 'mobile-initial-' + choice,
+    groomName: '신랑 입력 전', brideName: '신부 입력 전', defaultToPublic: true,
+  });
+  const read = () => service.getServerEditableInvitationPageConfig(draft.slug);
+  const guestPage = () => service.getServerInvitationPageBySlug(draft.slug);
+  const created = await read();
+  assert.equal(created?.published, false);
+  assert.equal(await guestPage(), null);
+  assert.equal(created?.defaultToPublic, true);
+  await assert.rejects(service.saveServerInvitationPageConfig(draft.config, {
+    published: true, allowFirstPublication: true, expectedVersion: draft.version,
+  }), (error: { status?: number }) => error.status === 422);
+  const complete = { ...ready, slug: draft.slug };
+  const partial = await service.saveServerInvitationPageConfig(complete, { expectedVersion: draft.version });
+  assert.equal((await read())?.published, false, 'A complete intermediate save is still private.');
+  assert.equal(await guestPage(), null);
+  assert.equal((await read())?.defaultToPublic, true, 'Reopening a draft keeps the first choice.');
+  await assert.rejects(service.saveServerInvitationPageConfig(complete, {
+    published: true, allowFirstPublication: false, expectedVersion: partial.version,
+  }), (error: { status?: number }) => error.status === 403);
+  assert.equal((await read())?.published, false);
+  if (choice === 'toggle') {
+    await service.setServerInvitationPagePublished(draft.slug, true, { allowFirstPublication: true });
+  } else {
+    await service.saveServerInvitationPageConfig(complete, {
+      published: choice === 'public', allowFirstPublication: choice === 'public', expectedVersion: partial.version,
+    });
+  }
+  assert.equal((await read())?.published, choice !== 'private');
+  assert.notEqual((await read())?.defaultToPublic, true);
+  assert.equal((await guestPage())?.slug, choice === 'private' ? undefined : draft.slug);
+  await service.setServerInvitationPagePublished(draft.slug, false);
+  assert.equal(await guestPage(), null);
+  assert.notEqual((await read())?.defaultToPublic, true, 'Explicit privacy must survive a later edit.');
+}
 console.log('invitation content concurrency checks passed');

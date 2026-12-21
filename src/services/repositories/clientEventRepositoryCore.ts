@@ -515,6 +515,7 @@ export async function updateClientEventVisibilityBySlug(
     if (payload.published !== undefined) {
       patch.published = payload.published;
       patch['visibility.published'] = payload.published;
+      if (data.defaultToPublic === true) patch.defaultToPublic = false;
     }
     if (payload.displayPeriodEnabled !== undefined) {
       const start = payload.displayPeriodEnabled ? payload.displayPeriodStart : null;
@@ -825,6 +826,7 @@ export async function saveClientEventContentBySlug(input: {
       supportedVariants: readSupportedVariants(config),
       featureFlags: config.features ?? {},
       published, defaultTheme, visibility: { ...eventData.visibility, published },
+      ...(eventData.defaultToPublic === true && input.published !== undefined && { defaultToPublic: false }),
       hasCustomConfig: true, hasCustomContent: true, lastSavedAt: now, updatedAt: now,
       version: (typeof eventData.version === 'number' ? eventData.version : 0) + 1,
     }, { merge: true });

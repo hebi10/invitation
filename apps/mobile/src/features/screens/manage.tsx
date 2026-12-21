@@ -132,7 +132,7 @@ export default function ManageScreen() {
   }
   const sameEditor = editorIdentity.current.apiBaseUrl === apiBaseUrl &&
     editorIdentity.current.uid === customerSession?.uid && editorIdentity.current.token === session?.token;
-  const pendingPrivate = invitationForm.savedPublished && !invitationForm.form.published;
+  const pendingPrivate = invitationForm.formBaseline.published && !invitationForm.form.published;
   const showOwned = listTab === 'owned' || (!session && !customerSession?.uid);
   useEffect(() => {
     setSavedNextSteps(null);
@@ -380,7 +380,7 @@ export default function ManageScreen() {
   const schedule = getWeddingSchedulePreview(invitationForm.form, displayPeriod);
   const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
   const stepActionLabel = invitationForm.isLastEditorStep
-    ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published)
+    ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published, invitationForm.formBaseline.published)
     : '다음';
 
   const {
@@ -955,7 +955,7 @@ export default function ManageScreen() {
           <ModalFeedback palette={palette} tone="notice">
             {imageUpload.failedUploads.length
               ? '올리지 못한 사진이 있습니다. 닫으면 재시도 목록이 사라집니다.'
-              : pendingPrivate
+              : pendingPrivate && invitationForm.savedPublished
                 ? '현재 공개 중입니다. 비공개로 저장하면 하객이 더 이상 볼 수 없습니다.'
                 : '저장하지 않은 변경사항이 있습니다. 공개 설정 변경은 최종 단계에서 적용합니다.'}
           </ModalFeedback>
@@ -967,7 +967,7 @@ export default function ManageScreen() {
             }
             void handleSaveEditor({ applyPublicationChange: pendingPrivate });
           }} loading={isEditorBusy} disabled={addressSearch.isSearchingAddress} fullWidth>
-            {pendingPrivate ? (invitationForm.isLastEditorStep ? '비공개로 저장' : '비공개 전환 확인하기') : '내용 저장 후 닫기'}
+            {pendingPrivate ? (invitationForm.isLastEditorStep ? '비공개로 저장' : '비공개 저장 확인하기') : '내용 저장 후 닫기'}
           </ActionButton>
           <ActionButton variant="secondary" onPress={() => setConfirmDiscard(false)} disabled={isEditorBusy} fullWidth>
             계속 편집

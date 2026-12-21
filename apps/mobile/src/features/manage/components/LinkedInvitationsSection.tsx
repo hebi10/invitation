@@ -152,7 +152,7 @@ export function LinkedInvitationsSection({
             <View style={styles.group}>
               <AppText variant="caption" color={palette.textMuted}>공개·노출 기간</AppText>
               <View style={styles.actions}>
-                <ActionButton variant="secondary" onPress={onTogglePublished} style={styles.action}>
+                <ActionButton variant="secondary" disabled={!canRequestDashboardSync} onPress={onTogglePublished} style={styles.action}>
                   {dashboardPublished ? '비공개로 전환' : '공개로 전환'}
                 </ActionButton>
                 {pendingExtensionSlug === activeLinkedInvitationCard.slug ? (
