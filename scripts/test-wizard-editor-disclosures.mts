@@ -11,6 +11,7 @@ const { PersonEditorCard, GuideSectionPanel, AccountSectionPanel } = await impor
   '../src/app/page-wizard/pageWizardEditorPanels.tsx'
 );
 const { default: BasicStep } = await import('../src/app/page-wizard/steps/BasicStep.tsx');
+const { default: ExtraStep } = await import('../src/app/page-wizard/steps/ExtraStep.tsx');
 const noop = () => {};
 const openDisclosures = (html: string) => (html.match(/<details[^>]*\bopen(?:=|\s|>)/g) ?? []).length;
 
@@ -58,6 +59,16 @@ for (const field of ['bank', 'accountNumber', 'accountHolder'] as const) {
 }
 
 const config = createInitialWizardConfig('wedding');
+const accountStep = renderToStaticMarkup(React.createElement(ExtraStep, {
+  formState: config, previewFormState: config, mode: 'accounts', updateForm: noop,
+  onAccountChange: noop, onAccountAdd: noop, onAccountRemove: noop,
+  onGuideAdd: noop, onGuideChange: noop, onGuideRemove: noop, onGuideTemplateApply: noop,
+}));
+assert.equal(openDisclosures(accountStep), 2, '신랑측과 신부측의 첫 계좌를 바로 입력할 수 있어야 합니다.');
+assert.equal((accountStep.match(/<input[^>]*inputMode="numeric"/gi) ?? []).length, 2);
+assert.doesNotMatch(accountStep, /항목 삭제하기|등록된 계좌가 없습니다/);
+assert.deepEqual(config.pageData?.giftInfo?.groomAccounts, []);
+assert.deepEqual(config.pageData?.giftInfo?.brideAccounts, []);
 const renderNames = (groom: string, bride: string) => {
   config.couple.groom.name = groom;
   config.couple.bride.name = bride;

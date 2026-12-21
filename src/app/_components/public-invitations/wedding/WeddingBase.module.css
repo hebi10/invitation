@@ -1203,6 +1203,11 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   background: var(--input-surface);
 }
 
+.page[data-design='simple'] .baseCalendar [aria-current='date'] {
+  outline: 2px solid var(--control-line);
+  outline-offset: -2px;
+}
+
 .page[data-design='simple'] .ceremonySection > button {
   margin-top: 8px;
   border-color: var(--line);

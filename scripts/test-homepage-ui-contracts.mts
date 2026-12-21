@@ -75,12 +75,29 @@ async function renderSample(query: Record<string, string>) {
   }
 }
 
+function checkSampleSections(markup: string, label: string) {
+  const book = markup.split('id="wedding-guestbook"')[1]?.split('</section>')[0] ?? '';
+  assert(/role="status"[^>]*>예시 청첩장에서는 방명록을 작성할 수 없습니다/.test(book),
+    label + ' 예시 방명록의 작성 제한을 알려야 합니다.');
+  assert(!/<form\b|<input\b|<textarea\b|type="submit"|남겨 주세요|축하하기|글 남기기/.test(book),
+    label + ' 예시 방명록에서 글을 작성하거나 등록할 수 없어야 합니다.');
+  assert((book.match(/<article\b/g) ?? []).length === 3, label + ' 예시 글 세 건은 유지해야 합니다.');
+  const gift = markup.split('id="wedding-accounts"')[1]?.split('</section>')[0] ?? '';
+  assert(markup.includes('href="#wedding-accounts"') && gift.includes('송금할 수 없') &&
+    (gift.match(/가상은행/g) ?? []).length === 2 && (gift.match(/000-000-000000/g) ?? []).length === 2,
+    label + ' 양측에 가상 계좌와 송금 불가 안내가 필요합니다.');
+  assert(['신랑측', '신부측'].every(side => gift.includes(side + ' 마음 전하실 곳')) &&
+    (gift.match(/<details\b/g) ?? []).length === 2 && !/<details[^>]*\bopen/.test(gift),
+    label + ' 예시 계좌도 신랑측과 신부측을 따로 펼쳐야 합니다.');
+}
+
 for (const scenario of [
   { query: {}, expectedServiceLinks: true, label: 'standalone sample' },
   { query: { embed: '1' }, expectedServiceLinks: false, label: 'embedded preview' },
   { query: { embed: '0' }, expectedServiceLinks: true, label: 'non-embedded sample' },
 ]) {
   const markup = await renderSample(scenario.query);
+  checkSampleSections(markup, scenario.label);
   assert(
     markup.includes('aria-label="청첩장 디자인 선택"') === scenario.expectedServiceLinks,
     `${scenario.label}: only standalone samples offer design comparison.`
@@ -103,6 +120,7 @@ for (const { themeKey } of guideSamplePages) {
   const url = new URL(findGuideSamplePageUrl(themeKey, 'premium')!);
   const query = Object.fromEntries(url.searchParams);
   const markup = await renderSample(query);
+  checkSampleSections(markup, themeKey);
   const metadata = await generateMetadata({ searchParams: Promise.resolve(query) });
   assert(String(metadata.title).includes('이서준') && String(metadata.title).includes('김하은'),
     `${themeKey}: the browser title should be the demo couple's invitation.`);

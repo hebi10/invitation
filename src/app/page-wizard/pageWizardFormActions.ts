@@ -319,6 +319,11 @@ export function createWizardFormActions({ eventType, updateForm }: {
     value: string
   ) => {
     updateForm((draft) => {
+      if (eventType === 'wedding' && draft.pageData && index === 0 && value) {
+        draft.pageData.giftInfo ??= {};
+        const accounts = draft.pageData.giftInfo[kind] ??= [];
+        if (!accounts.length) accounts.push(createEmptyAccount());
+      }
       const account = draft.pageData?.giftInfo?.[kind]?.[index];
       if (!account) {
         return;

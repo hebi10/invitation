@@ -1,7 +1,10 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useContext, useRef } from 'react';
+import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { ActionButton } from '../../../../components/ActionButton';
 import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
+import { EditorScrollContext } from '../../../../components/manage/InvitationEditorWorkspace';
 import { SectionCard } from '../../../../components/SectionCard';
 import { TextField } from '../../../../components/TextField';
 import type { ManageFieldUpdater, ManageFormState } from '../../shared';
@@ -20,14 +23,30 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
   const previewWidth = Math.min(width, 430) - gutter * 2;
   const message = form.greetingMessage.replace(/<br\s*\/?>/gi, '\n').trim();
   const author = form.greetingAuthor.trim();
+  const isWedding = form.weddingIntro !== undefined;
+  const reveal = useContext(EditorScrollContext);
+  const accountSection = useRef<View>(null);
   const accounts = useRowsDisclosure(
-    Boolean(form.giftMessage.trim() || form.groomAccounts.length || form.brideAccounts.length),
+    isWedding || Boolean(form.giftMessage.trim() || form.groomAccounts.length || form.brideAccounts.length),
     rowError?.field === 'groomAccounts' || rowError?.field === 'brideAccounts' ? rowError : undefined
   );
+  const showAccounts = () => {
+    Keyboard.dismiss();
+    accounts.onExpandedChange(true);
+    requestAnimationFrame(() => {
+      if (accountSection.current) reveal?.(accountSection.current);
+    });
+  };
 
   return (
     <>
-      <SectionCard title="하객에게 전할 인사말" compact>
+      <SectionCard title="하객에게 전할 인사말" compact
+        headerAction={isWedding && reveal ? (
+          <ActionButton variant="secondary" onPress={showAccounts} accessibilityHint="축의금 계좌 입력란으로 이동합니다">
+            계좌번호 입력
+          </ActionButton>
+        ) : undefined}
+      >
         <TextField
           label="인사말"
           value={form.greetingMessage}
@@ -54,25 +73,27 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
         </View>
       ) : null}
 
-      <Disclosure
-        title="축의금·계좌 정보 (선택)"
-        description="하객에게 공개할 계좌만 입력해 주세요."
-        {...accounts}
-      >
-        <TextField
-          label="축의금 안내 문구"
-          value={form.giftMessage}
-          onChangeText={(value) => onUpdateField('giftMessage', value)}
-          placeholder="예: 계좌번호 안내가 필요하신 분들을 위해 준비했습니다"
-          multiline
-        />
-        <AccountRowsEditor label="신랑측 계좌"
-          error={rowError?.field === 'groomAccounts' ? rowError : undefined}
-          value={form.groomAccounts} onChange={value => onUpdateField('groomAccounts', value)} />
-        <AccountRowsEditor label="신부측 계좌"
-          error={rowError?.field === 'brideAccounts' ? rowError : undefined}
-          value={form.brideAccounts} onChange={value => onUpdateField('brideAccounts', value)} />
-      </Disclosure>
+      <View ref={accountSection} collapsable={false}>
+        <Disclosure
+          title="축의금·계좌 정보 (선택)"
+          description="하객에게 공개할 계좌만 입력해 주세요."
+          {...accounts}
+        >
+          <AccountRowsEditor label="신랑측 계좌" showFirstRow={isWedding}
+            error={rowError?.field === 'groomAccounts' ? rowError : undefined}
+            value={form.groomAccounts} onChange={value => onUpdateField('groomAccounts', value)} />
+          <AccountRowsEditor label="신부측 계좌" showFirstRow={isWedding}
+            error={rowError?.field === 'brideAccounts' ? rowError : undefined}
+            value={form.brideAccounts} onChange={value => onUpdateField('brideAccounts', value)} />
+          <TextField
+            label="축의금 안내 문구 (선택)"
+            value={form.giftMessage}
+            onChangeText={(value) => onUpdateField('giftMessage', value)}
+            placeholder="계좌 앞에 보여줄 안내 문구를 입력해 주세요"
+            multiline
+          />
+        </Disclosure>
+      </View>
     </>
   );
 }

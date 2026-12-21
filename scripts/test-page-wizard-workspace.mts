@@ -364,4 +364,6 @@ assert.equal(buildWizardSections(setupOnlySteps, 'wedding').length, 1);
 assert.equal(getWizardSteps({ eventType: 'wedding', includeSetupSteps: false }).some(step => ['theme', 'slug', 'eventType'].includes(step.key)), false, '주소별 내용 편집에는 시작 설정이 없습니다.');
 
 const workspaceSource = readFileSync(new URL('../src/app/page-wizard/PageWizardWorkspace.tsx', import.meta.url), 'utf8');
+assert.match(workspaceSource, /handleSectionSelect\('accounts'\)[\s\S]*?계좌번호 입력·수정[\s\S]*?<summary>추가 내용 확인·수정/,
+  '최종 확인에서 추가 내용을 펼치지 않아도 계좌 입력으로 바로 이동할 수 있어야 합니다.');
 assert.doesNotMatch(workspaceSource, /inert=\{/, '팝업 배경 차단은 useDialogLayer 한 곳에서 관리해야 종료 후 입력이 복구됩니다.');

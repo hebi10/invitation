@@ -23,9 +23,9 @@ manifest = {
     "cases": [],
 }
 
-def capture(page, theme, label):
+def capture(page, theme, label, selector=GUESTBOOK):
     path = OUT / (theme + "-" + label + ".png")
-    page.locator(GUESTBOOK).screenshot(path=str(path), animations="disabled", timeout=30000)
+    page.locator(selector).screenshot(path=str(path), animations="disabled", timeout=30000)
     return {
         "name": path.name,
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -120,6 +120,27 @@ def exercise(page, theme):
     assert not form.is_visible(), "Space must collapse the authoring form"
     return {"demo_submissions": 3, "pagination_roundtrip": True, "keyboard_summary": True}
 
+def check_guest_sample(page, theme, screenshots):
+    query = urlencode({"theme": theme, "view": "guest", "intro": "none"})
+    response = page.goto(BASE + "/sample-invitation/?" + query, wait_until="domcontentloaded", timeout=90000)
+    assert response and response.status == 200
+    book = page.locator(GUESTBOOK)
+    book.get_by_text("예시 청첩장에서는 방명록을 작성할 수 없습니다.", exact=True).wait_for(state="visible")
+    assert book.locator("form, input, textarea, [type=submit]").count() == 0
+    assert book.locator("article").count() == 3
+    page.evaluate("document.fonts.ready")
+    page.add_style_tag(content="nextjs-portal { display: none !important; }")
+    screenshots.append(capture(page, theme, "390-guest-read-only"))
+    gift = page.locator("#wedding-accounts")
+    assert gift.get_by_text("실제로 송금할 수 없습니다.", exact=False).is_visible()
+    sides = gift.locator("details")
+    assert sides.count() == 2 and gift.locator("details[open]").count() == 0
+    for side in sides.all():
+        side.locator("summary").click()
+        assert side.get_by_text("가상은행", exact=True).is_visible()
+        assert side.get_by_text("000-000-000000", exact=True).is_visible()
+    screenshots.append(capture(page, theme, "390-guest-accounts", "#wedding-accounts"))
+
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
     try:
@@ -151,6 +172,7 @@ with sync_playwright() as p:
                         if width == 390 and not zoom:
                             row["interaction"] = exercise(page, theme)
                             row["screenshots"].append(capture(page, theme, "390-after-pagination"))
+                            check_guest_sample(page, theme, row["screenshots"])
                         assert not errors, errors
                         row["passed"] = True
                         print("UI09_04_OK", theme, width, "zoom200" if zoom else "normal", flush=True)

@@ -37,7 +37,15 @@ const guestbookAction: Partial<Record<InvitationThemeKey, string>> = {
   postcard: '축하 편지 남기기',
 };
 
-export default function WeddingBase({ state, theme, demoComments, showMap = true, sampleMap = false }: WeddingThemeRendererProps & { theme: InvitationThemeKey; demoComments?: Comment[]; showMap?: boolean; sampleMap?: boolean }) {
+export default function WeddingBase({
+  state, theme, demoComments, readOnlyGuestbook = false, showMap = true, sampleMap = false,
+}: WeddingThemeRendererProps & {
+  theme: InvitationThemeKey;
+  demoComments?: Comment[];
+  readOnlyGuestbook?: boolean;
+  showMap?: boolean;
+  sampleMap?: boolean;
+}) {
   useImmediateWeddingPageReveal(state);
   const pageRef = useRef<HTMLElement>(null);
   useWeddingMotion(pageRef, theme);
@@ -244,7 +252,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
         <a href="#wedding-guestbook" onClick={() => {
           const book = pageRef.current?.querySelector('#wedding-guestbook details');
           if (book instanceof HTMLDetailsElement) book.open = true;
-        }}><span aria-hidden="true">♡{magazine ? ' CONGRATS' : null}</span>축하하기</a>
+        }}><span aria-hidden="true">♡{magazine ? ' CONGRATS' : null}</span>{readOnlyGuestbook ? '방명록 보기' : '축하하기'}</a>
       ) : null}
     </nav>
   ) : null;
@@ -389,6 +397,7 @@ export default function WeddingBase({ state, theme, demoComments, showMap = true
           <GuestbookThemed
             pageSlug={page.slug}
             demoComments={demoComments}
+            readOnly={readOnlyGuestbook}
             styles={styles}
             title={<>{sectionLabel('Guestbook')}{hanji ? '축하의 말씀' : '방명록'}</>}
             subtitle="두 사람에게 따뜻한 한마디를 남겨 주세요."

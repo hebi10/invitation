@@ -13,8 +13,8 @@ export type EditorRowError = {
   column: number;
 };
 
-export function useRowsDisclosure(hasEntries: boolean, error?: EditorRowError) {
-  const [expanded, onExpandedChange] = useState(hasEntries || Boolean(error));
+export function useRowsDisclosure(initiallyExpanded: boolean, error?: EditorRowError) {
+  const [expanded, onExpandedChange] = useState(initiallyExpanded || Boolean(error));
   useEffect(() => {
     if (error) onExpandedChange(true);
   }, [error]);
@@ -29,11 +29,16 @@ type RowLabels = {
 
 type AccountRowsEditorProps = RowLabels & {
   value: MobileInvitationAccountItem[];
+  showFirstRow?: boolean;
   onChange: (value: MobileInvitationAccountItem[]) => void;
 };
 
-export function AccountRowsEditor({ value, onChange, ...labels }: AccountRowsEditorProps) {
+export function AccountRowsEditor({ value: accounts, showFirstRow, onChange, ...labels }: AccountRowsEditorProps) {
+  // Keep the empty row out of the draft until the first keystroke.
+  const placeholder = showFirstRow && accounts.length === 0;
+  const value = placeholder ? appendEditorRow(accounts) : accounts;
   return <RowsEditor {...labels} fields={['은행', '계좌번호', '예금주']} rows={readEditorRows(value)}
+    placeholderRow={placeholder}
     onCellChange={(row, column, next) => onChange(updateEditorCell(value, row, column, next))}
     onRemove={row => onChange(removeEditorRow(value, row))}
     onAdd={() => onChange(appendEditorRow(value))} />;
@@ -55,13 +60,14 @@ export function GuideRowsEditor({ value, onChange, ...labels }: GuideRowsEditorP
 type RowsEditorProps = RowLabels & {
   rows: string[][];
   fields: readonly string[];
+  placeholderRow?: boolean;
   multilineColumn?: number;
   onCellChange: (row: number, column: number, text: string) => void;
   onRemove: (row: number) => void;
   onAdd: () => void;
 };
 
-function RowsEditor({ label, rows, fields, examples, error, multilineColumn, onCellChange, onRemove, onAdd }: RowsEditorProps) {
+function RowsEditor({ label, rows, fields, examples, error, placeholderRow, multilineColumn, onCellChange, onRemove, onAdd }: RowsEditorProps) {
   const { palette } = useVisualPreferences();
   const invalidInput = useRef<TextInput>(null);
   useEffect(() => {
@@ -72,7 +78,7 @@ function RowsEditor({ label, rows, fields, examples, error, multilineColumn, onC
 
   return (
     <View style={styles.group}>
-      <AppText accessibilityRole="header" style={styles.title}>{label} ({rows.length}/3)</AppText>
+      <AppText accessibilityRole="header" style={styles.title}>{label} ({placeholderRow ? 0 : rows.length}/3)</AppText>
       {rows.map((cells, row) => (
         <View key={row} style={[styles.row, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
           <AppText variant="caption" style={styles.rowTitle}>{label} {row + 1}</AppText>
@@ -91,11 +97,11 @@ function RowsEditor({ label, rows, fields, examples, error, multilineColumn, onC
               onChangeText={next => onCellChange(row, column, next)}
             />
           ))}
-          <ActionButton variant="secondary" onPress={() => onRemove(row)}
-            accessibilityLabel={`${label} ${row + 1}번째 항목 삭제`}>이 항목 삭제</ActionButton>
+          {!placeholderRow ? <ActionButton variant="secondary" onPress={() => onRemove(row)}
+            accessibilityLabel={`${label} ${row + 1}번째 항목 삭제`}>이 항목 삭제</ActionButton> : null}
         </View>
       ))}
-      {rows.length < 3 ? <ActionButton variant="secondary" onPress={onAdd}>
+      {!placeholderRow && rows.length < 3 ? <ActionButton variant="secondary" onPress={onAdd}>
         {label} 추가
       </ActionButton> : null}
     </View>

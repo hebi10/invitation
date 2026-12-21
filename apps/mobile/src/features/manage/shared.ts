@@ -156,7 +156,7 @@ export const EDITOR_STEPS: EditorStep[] = [
   {
     key: 'greeting',
     title: '인사말과 계좌',
-    description: '초대 문구를 적고, 계좌를 안내할 분을 선택해 주세요.',
+    description: '인사말을 작성하고 필요하면 축의금 계좌를 입력해 주세요.',
   },
   {
     key: 'images',
