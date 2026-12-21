@@ -189,8 +189,8 @@ assert.match(form, /updateSavedIntroPreset\(conflictDashboard\.page\.config\.int
   'Rebasing a draft reads the saved choice from the latest version');
 const closeEditor = form.match(/const closeEditorModal = useCallback\(\(\) => \{([^}]+)\}/)?.[1] ?? '';
 assert.match(closeEditor, /setIsContentDirty\(false\)/, 'Closing the editor clears draft content changes');
-assert.match(form, /const isFormDirty = isContentDirty \|\| form\.published !== savedPublished/,
-  'A pending publication change has its own dirty state');
+assert.match(form, /const isFormDirty = isContentDirty \|\| form\.published !== formBaseline\.published/,
+  'Only a change from the initial editor selection marks the publication setting as dirty');
 assert.match(screen, /WebBrowser\.openBrowserAsync\(url/, 'Use existing Android browser preview flow');
 assert.match(webPreview, /prefers-reduced-motion/);
 assert.match(webPreview, /preset\.posterSrc/);

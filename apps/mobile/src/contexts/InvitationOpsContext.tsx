@@ -140,6 +140,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
   const {
     clearAuthError,
     getHighRiskToken,
+    getPublicationToken,
     session,
     initialDashboardSeed,
     consumeInitialDashboardSeed,
@@ -301,6 +302,10 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           slug: session.pageSlug,
         };
 
+        const publicationToken = options.published === true && !dashboard?.page.published
+          ? await getPublicationToken(session.pageSlug)
+          : undefined;
+        if (!isCurrentSession()) return null;
         const saved = await saveMobileInvitationPageConfig(
           apiBaseUrl,
           session.pageSlug,
@@ -308,10 +313,10 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           {
             config: trustedConfig,
             expectedVersion: options.expectedVersion,
-            published: options.published ?? dashboard?.page.published,
+            published: options.published,
             defaultTheme: options.defaultTheme ?? dashboard?.page.defaultTheme,
           },
-          getHighRiskToken(session.pageSlug) ?? undefined
+          publicationToken
         );
 
         if (!isCurrentSession()) return null;
@@ -324,6 +329,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
               ? { ...trustedConfig, weddingIntro: current.page.config.weddingIntro }
               : trustedConfig,
             published: options.published ?? current.page.published,
+            defaultToPublic: options.published === undefined && current.page.defaultToPublic,
             defaultTheme: options.defaultTheme ?? current.page.defaultTheme,
           },
         }));
@@ -344,7 +350,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
       clearAuthError,
       dashboard?.page.defaultTheme,
       dashboard?.page.published,
-      getHighRiskToken,
+      getPublicationToken,
       isCurrentSession,
       patchDashboard,
       reportAuthError,
@@ -359,16 +365,19 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
         return false;
       }
 
+      clearAuthError();
       setDashboardLoading(true);
 
       try {
+        const publicationToken = published ? await getPublicationToken(session.pageSlug) : undefined;
+        if (!isCurrentSession()) return false;
         await setMobileInvitationPublishedState(
           apiBaseUrl,
           session.pageSlug,
           session.token,
           published,
           dashboard.page.defaultTheme,
-          getHighRiskToken(session.pageSlug) ?? undefined
+          publicationToken
         );
 
         if (!isCurrentSession()) return false;
@@ -377,6 +386,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           page: {
             ...current.page,
             published,
+            defaultToPublic: false,
           },
         }));
         return true;
@@ -390,7 +400,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
         if (isCurrentSession()) setDashboardLoading(false);
       }
     },
-    [apiBaseUrl, dashboard, getHighRiskToken, isCurrentSession, patchDashboard, reportAuthError, session]
+    [apiBaseUrl, clearAuthError, dashboard, getPublicationToken, isCurrentSession, patchDashboard, reportAuthError, session]
   );
 
   const setVariantAvailability = useCallback(

@@ -156,6 +156,7 @@ export async function POST(request: Request) {
       groomName,
       brideName,
       published: false,
+      defaultToPublic: true,
       defaultTheme,
       productTier,
       initialDisplayPeriodMonths: INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS,

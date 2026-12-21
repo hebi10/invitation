@@ -237,6 +237,7 @@ export async function fulfillServerMobilePageCreationPurchase(
       groomName: input.groomKoreanName,
       brideName: input.brideKoreanName,
       published: false,
+      defaultToPublic: true,
       defaultTheme,
       productTier: DEFAULT_INVITATION_PRODUCT_TIER,
       initialDisplayPeriodMonths: INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS,

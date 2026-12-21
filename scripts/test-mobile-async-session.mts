@@ -101,7 +101,13 @@ const slots: unknown[] = [];
 let cursor = 0;
 let value: Record<string, unknown>;
 let authError: string | null = null;
+const publicationProofs: (string | undefined)[] = [];
+let canVerify = false;
 let auth = { session: { pageSlug: 'page-a', token: 'token-a' }, initialDashboardSeed: null,
+  getPublicationToken: async (slug: string) => {
+    if (!canVerify) throw new Error('다시 로그인해 주세요.');
+    return 'proof-' + slug;
+  },
   consumeInitialDashboardSeed() {}, reportAuthError(message: string) { authError = message; },
   clearAuthError() { authError = null; }, getHighRiskToken: () => null };
 const finishRequests: Record<string, (dashboard: unknown) => void> = {};
@@ -126,8 +132,15 @@ runInNewContext(source, { exports, Error, require(id: string) {
   if (id === '../lib/apiErrors') return { MobileApiError };
   if (id === '../lib/api') return {
     fetchMobileInvitationDashboard: (_base: string, slug: string) => new Promise(resolve => { finishRequests[slug] = resolve; }),
-    saveMobileInvitationPageConfig: async () => {
+    setMobileInvitationPublishedState: async (_url: string, _slug: string, _editor: string, _published: boolean, _theme: string, proof?: string) => {
+      publicationProofs.push(proof);
+    },
+    saveMobileInvitationPageConfig: async (_url: string, _slug: string, _editor: string, payload: { published?: boolean }, proof?: string) => {
       saves += 1;
+      if (payload.published !== undefined) {
+        publicationProofs.push(proof);
+        return { success: true, version: 2 };
+      }
       await new Promise<void>(resolve => { finishSave = resolve; });
       if (saveError) throw saveError;
       return { success: true, version: 1 };
@@ -176,6 +189,27 @@ const successfulRetry = saveC({ slug: 'page-c' }, { expectedVersion: 0 });
 (finishSave as () => void)();
 assert.equal((await successfulRetry as { version: number }).version, 1);
 assert.equal(authError, null, 'Successful retry clears the previous failure notice.');
+const reloadC = (value!.refreshDashboard as () => Promise<boolean>)();
+finishRequests['page-c']({ page: { slug: 'page-c', published: false, defaultToPublic: true, config: { slug: 'page-c' } },
+  permissions: { canManagePublication: true } });
+await reloadC;
+render();
+const publishC = () => (value!.saveCurrentPageConfig as (config: object, options: object) => Promise<SaveResult>)(
+  { slug: 'page-c' }, { expectedVersion: 1, published: true });
+const toggle = (publish: boolean) => (value!.setPublishedState as (published: boolean) => Promise<boolean>)(publish);
+assert.equal(await publishC(), null);
+assert.equal(await toggle(true), false);
+assert.deepEqual(publicationProofs, [], 'Failed verification must not submit either mutation.');
+canVerify = true;
+assert.equal((await publishC() as { version: number }).version, 2);
+render();
+assert.notEqual((value!.dashboard as { page: { defaultToPublic?: boolean } }).page.defaultToPublic, true);
+canVerify = false;
+assert.equal(await toggle(false), true, 'Going private never needs additional verification.');
+render();
+canVerify = true;
+assert.equal(await toggle(true), true);
+assert.deepEqual(publicationProofs, ['proof-page-c', undefined, 'proof-page-c']);
 // Keep an A form open while the active dashboard changes to B.
 {
   const formSlots: unknown[] = [];
@@ -183,8 +217,7 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   const effects: (() => void)[] = [];
   let saved = 0;
   let saveResult: SaveResult = null;
-  let confirmPublication = true;
-  const publishedAttempts: boolean[] = [];
+  const publishedAttempts: (boolean | undefined)[] = [];
   const attemptedVersions: number[] = [];
   const form = { published: false, displayName: 'Original title', greetingMessage: 'Original greeting', groom: { name: 'Groom A' }, bride: { name: 'Bride A' }, galleryImages: [],
     galleryImageThumbnailUrls: [], coverImageThumbnailUrl: '', coverImageUrl: '', kakaoMarkerTitle: '', venue: '', ceremonyAddress: '',
@@ -200,7 +233,6 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
       useRef(initial: unknown) { const slot = index++; return formSlots[slot] ??= { current: initial }; },
       useCallback: (fn: unknown) => fn, useMemo: (fn: () => unknown) => fn(), useEffect: (fn: () => void) => effects.push(fn),
     };
-    if (id === '../../../contexts/AuthContext') return { useAuth: () => ({ runHighRiskAction: async (_options: unknown, action: () => Promise<boolean>) => confirmPublication ? action() : false }) };
     if (id === '@react-navigation/native') return { useIsFocused: () => false };
     if (id === '../../../lib/invitationIntroCatalog') return { parseInvitationIntroChoice };
     if (id === '../editorSavePolicy') return { rebaseEditorDraft, resolveEditorSavePolicy };
@@ -214,11 +246,14 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
     throw new Error(`Unexpected module ${id}`);
   } });
   const pageConfig: { date: string; greetingMessage?: string } = { date: '' };
-  let dashboard = { page: { slug: 'page-a', published: false, version: 7, config: pageConfig }, permissions: { canEditInvitation: false } };
+  let dashboard = {
+    page: { slug: 'page-a', published: false, version: 7, config: pageConfig, defaultToPublic: undefined as boolean | undefined },
+    permissions: { canEditInvitation: false, canManagePublication: true },
+  };
   function renderForm() {
     index = 0;
     const result = (formExports.useInvitationForm as (options: object) => {
-      openEditorModal: () => Promise<void>; editorModalVisible: boolean; persistForm: (options: object) => Promise<boolean>;
+      openEditorModal: () => Promise<void>; closeEditorModal: () => void; editorModalVisible: boolean; persistForm: (options: object) => Promise<boolean>;
       setPublished: (value: boolean) => void; isFormDirty: boolean; isContentDirty: boolean;
       savedPublished: boolean; saveFailed: boolean; form: typeof form; hasSaveConflict: boolean;
       updateField: (field: string, value: string | { title: string; content: string }[]) => void;
@@ -230,7 +265,7 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
         options?.onLoaded?.(dashboard);
         return true;
       },
-      saveCurrentPageConfig: async (_config: unknown, options: { expectedVersion: number; published: boolean }) => {
+      saveCurrentPageConfig: async (_config: unknown, options: { expectedVersion: number; published?: boolean }) => {
         saved++; attemptedVersions.push(options.expectedVersion); publishedAttempts.push(options.published); return saveResult;
       },
       setPublishedState: async () => true, setNotice() {},
@@ -240,8 +275,9 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   }
   await renderForm().openEditorModal();
   assert.equal(renderForm().editorModalVisible, false, 'Viewing an invitation cannot grant edit access.');
-  dashboard = { ...dashboard, permissions: { canEditInvitation: true } };
+  dashboard = { ...dashboard, permissions: { canEditInvitation: true, canManagePublication: true } };
   await renderForm().openEditorModal();
+  assert.equal(renderForm().form.published, false, 'Existing private invitations stay private.');
   renderForm().updateField('wreathGuide', [{ title: '', content: '확인이 필요한 임시본' }]);
   assert.equal(await renderForm().persistForm({}), false);
   assert.equal(attemptedVersions.length, 0, 'An incomplete guide must not overwrite saved content.');
@@ -249,27 +285,23 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   assert.equal(renderForm().rowError?.column, 0);
   renderForm().updateField('wreathGuide', [{ title: '접수', content: '1층\n안내 데스크 | 로비' }]);
   assert.equal(renderForm().rowError, undefined);
-  dashboard = { ...dashboard, page: { slug: 'page-a', published: false, version: 8, config: pageConfig } };
+  dashboard = { ...dashboard, page: { ...dashboard.page, version: 8 } };
   assert.equal(await renderForm().persistForm({}), false);
   assert.deepEqual(attemptedVersions, [7], 'A background dashboard refresh must not replace the version of the open draft.');
   assert.equal(await renderForm().persistForm({}), false);
   assert.deepEqual(attemptedVersions, [7, 7], 'A failed save must retain the original edit version.');
   saved = 0;
-  dashboard = { ...dashboard, page: { slug: 'page-b', published: false, version: 1, config: pageConfig } };
+  dashboard = { ...dashboard, page: { ...dashboard.page, slug: 'page-b', version: 1 } };
   assert.equal(await renderForm().persistForm({}), false, 'An open A form must not save against the newly selected B dashboard');
   assert.equal(saved, 0);
-  dashboard = { ...dashboard, page: { slug: 'page-a', published: false, version: 8, config: pageConfig } };
+  dashboard = { ...dashboard, page: { ...dashboard.page, slug: 'page-a', version: 8 } };
   saveResult = { version: 8 };
   renderForm().setPublished(true);
   assert.equal(await renderForm().persistForm({ applyPublicationChange: false }), true);
-  assert.equal(publishedAttempts.at(-1), false, 'An intermediate save must keep the stored public state.');
+  assert.equal(publishedAttempts.at(-1), undefined, 'An intermediate save must not write visibility.');
   assert.equal(renderForm().savedPublished, false);
   assert.equal(renderForm().isFormDirty, true, 'The pending publication change must remain unsaved.');
   assert.equal(renderForm().isContentDirty, false, 'The pending publication change does not block preview of saved content.');
-  confirmPublication = false;
-  assert.equal(await renderForm().persistForm({ applyPublicationChange: true }), false);
-  assert.equal(renderForm().saveFailed, false, 'Cancelling public confirmation must not be shown as a save failure.');
-  confirmPublication = true;
   saveResult = { version: 9 };
   assert.equal(await renderForm().persistForm({ applyPublicationChange: true }), true);
   assert.equal(publishedAttempts.at(-1), true);
@@ -286,7 +318,7 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   const attemptedBeforeReview = attemptedVersions.length;
   assert.equal(await renderForm().persistForm({}), false);
   assert.equal(attemptedVersions.length, attemptedBeforeReview, 'Conflict cannot retry silently against a stale version.');
-  dashboard = { ...dashboard, page: { slug: 'page-a', published: true, version: 10, config: { ...pageConfig, greetingMessage: 'New server greeting' } } };
+  dashboard = { ...dashboard, page: { ...dashboard.page, published: true, version: 10, config: { ...pageConfig, greetingMessage: 'New server greeting' } } };
   await renderForm().reviewSaveConflict();
   assert.equal(renderForm().form.greetingMessage, 'Original greeting', 'Review must keep the user draft until they apply it.');
   renderForm().applySaveConflict();
@@ -295,5 +327,38 @@ assert.equal(authError, null, 'Successful retry clears the previous failure noti
   saveResult = { version: 11 };
   assert.equal(await renderForm().persistForm({}), true);
   assert.equal(attemptedVersions.at(-1), 10, 'An explicit re-application saves against the reviewed server version.');
+
+  renderForm().closeEditorModal();
+  dashboard = { ...dashboard, page: { ...dashboard.page, slug: 'fresh', published: false, defaultToPublic: true } };
+  await renderForm().openEditorModal();
+  assert.equal(renderForm().form.published, true, 'New drafts should preselect public in the editor.');
+  assert.equal(renderForm().savedPublished, false);
+  assert.equal(renderForm().isFormDirty, false, 'Opening a new draft is not an edit.');
+  assert.equal(await renderForm().persistForm({ applyPublicationChange: false }), true);
+  assert.equal(publishedAttempts.at(-1), undefined);
+  assert.equal(renderForm().form.published, true);
+  assert.equal(renderForm().isFormDirty, false);
+  saveResult = 'conflict';
+  assert.equal(await renderForm().persistForm({ applyPublicationChange: false }), false);
+  dashboard = { ...dashboard, page: { ...dashboard.page, version: 12 } };
+  await renderForm().reviewSaveConflict();
+  renderForm().applySaveConflict();
+  assert.equal(renderForm().form.published, true, 'Another intermediate edit should not reset the initial choice.');
+  assert.equal(renderForm().savedPublished, false, 'Reviewing a conflict must not grant guest access.');
+  saveResult = { version: 13 };
+  assert.equal(await renderForm().persistForm({ applyPublicationChange: true }), true);
+  assert.equal(publishedAttempts.at(-1), true, 'A new invitation defaults to publishing on final save.');
+  renderForm().closeEditorModal();
+  dashboard = { ...dashboard, page: { ...dashboard.page, slug: 'another-fresh' } };
+  await renderForm().openEditorModal();
+  renderForm().setPublished(false);
+  assert.equal(renderForm().isFormDirty, true);
+  assert.equal(await renderForm().persistForm({ applyPublicationChange: true }), true);
+  assert.equal(publishedAttempts.at(-1), false, 'Explicit private overrides the first selection.');
+  assert.equal(renderForm().isFormDirty, false);
+  renderForm().closeEditorModal();
+  dashboard = { ...dashboard, permissions: { canEditInvitation: true, canManagePublication: false } };
+  await renderForm().openEditorModal();
+  assert.equal(renderForm().form.published, false, 'An editor without permission must not default to public.');
 }
 console.log('mobile async session isolation checks passed');

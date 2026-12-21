@@ -72,6 +72,7 @@ type AuthContextValue = {
   highRiskSession: MobileHighRiskSessionSummary | null;
   customerSession: MobileCustomerAuthSession | null;
   getHighRiskToken: (pageSlug?: string | null) => string | null;
+  getPublicationToken: (pageSlug: string) => Promise<string>;
   isAuthenticated: boolean;
   isCustomerAuthenticated: boolean;
   isAuthenticating: boolean;
@@ -217,6 +218,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
 
       try {
+        const revision = customerAuthRevisionRef.current;
         const currentCustomerSession = customerSessionRef.current;
         const customerIdToken =
           currentCustomerSession && !hasCustomerSessionExpired(currentCustomerSession)
@@ -229,6 +231,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
           customerIdToken
         );
 
+        if (session.token !== activeSessionRef.current?.token || revision !== customerAuthRevisionRef.current ||
+            !response.verified || response.session?.pageSlug !== session.pageSlug ||
+            !response.session.token || !Number.isFinite(response.session.expiresAt) ||
+            hasHighRiskSessionExpired(response.session)) {
+          return { verified: false, error: '권한을 확인하지 못했습니다. 다시 시도해 주세요.' } as const;
+        }
         updateHighRiskSession(response.session);
         return {
           verified: true,
@@ -246,7 +254,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         } as const;
       }
     },
-    [apiBaseUrl, hasCustomerSessionExpired, session, updateHighRiskSession]
+    [apiBaseUrl, hasCustomerSessionExpired, hasHighRiskSessionExpired, session, updateHighRiskSession]
   );
 
   const getHighRiskToken = useCallback(
@@ -271,6 +279,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
     },
     [hasHighRiskSessionExpired, session?.pageSlug, updateHighRiskSession]
   );
+
+  // The editor's “저장 후 공개” and “공개로 전환” buttons already express intent.
+  // Keep the server's recent-auth check without opening the link-management modal.
+  const getPublicationToken = useCallback(async (pageSlug: string) => {
+    if (!session || session.pageSlug !== pageSlug || session.token !== activeSessionRef.current?.token) {
+      throw new Error('공개할 청첩장을 다시 열어 주세요.');
+    }
+    const cached = getHighRiskToken(pageSlug);
+    if (cached) return cached;
+    const result = await verifyHighRiskAccess();
+    if (!result.verified) throw new Error(result.error);
+    return result.session.token;
+  }, [getHighRiskToken, session, verifyHighRiskAccess]);
 
   const hydrateSession = useCallback(
     async (
@@ -909,6 +930,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       highRiskSession,
       customerSession,
       getHighRiskToken,
+      getPublicationToken,
       isAuthenticated: Boolean(session),
       isCustomerAuthenticated: Boolean(customerSession),
       isAuthenticating,
@@ -942,6 +964,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       customerAuthError,
       customerSession,
       getHighRiskToken,
+      getPublicationToken,
       highRiskSession,
       initialDashboardSeed,
       isAuthenticating,

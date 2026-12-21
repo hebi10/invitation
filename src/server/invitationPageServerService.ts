@@ -83,6 +83,7 @@ export interface ServerEditableInvitationPageConfig {
   slug: string;
   config: InvitationPageSeed;
   published: boolean;
+  defaultToPublic?: boolean;
   defaultTheme: InvitationThemeKey;
   productTier: InvitationProductTier;
   features: InvitationFeatureFlags;
@@ -98,6 +99,7 @@ export interface ServerCreateInvitationPageDraftInput {
   groomName?: string;
   brideName?: string;
   published?: boolean;
+  defaultToPublic?: boolean;
   defaultTheme?: InvitationThemeKey;
   productTier?: InvitationProductTier;
   initialDisplayPeriodMonths?: number;
@@ -587,6 +589,7 @@ export async function getServerEditableInvitationPageConfig(
         normalizeEventTypeKey(sourceRecord.page.eventType, DEFAULT_EVENT_TYPE)),
     },
     published: sourceRecord.page.published,
+    ...(editableRecord?.defaultToPublic && { defaultToPublic: true }),
     defaultTheme: registryRecord?.defaultTheme ?? DEFAULT_INVITATION_THEME,
     productTier,
     features,
@@ -688,6 +691,7 @@ export async function createServerInvitationPageDraftFromSeed(
     config,
     expectedVersion: 0,
     published: input.published ?? false,
+    defaultToPublic: input.defaultToPublic,
     defaultTheme,
     seedSourceSlug: seed.slug,
     createdAt: now,

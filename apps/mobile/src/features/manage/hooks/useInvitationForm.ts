@@ -8,7 +8,6 @@ import {
   type SetStateAction,
 } from 'react';
 
-import { useAuth } from '../../../contexts/AuthContext';
 import type { RefreshInvitationDashboardOptions, SaveInvitationConfigResult } from '../../../contexts/InvitationOpsContext';
 import { useIsFocused } from '@react-navigation/native';
 import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
@@ -55,6 +54,13 @@ function hasContentChanges(draft: ManageFormState, baseline: ManageFormState) {
   return JSON.stringify({ ...draft, published: baseline.published }) !== JSON.stringify(baseline);
 }
 
+function buildEditorBaseline(dashboard: MobileInvitationDashboard) {
+  const saved = buildManageFormFromDashboard(dashboard);
+  // A new invitation's initial selection is separate from the saved guest visibility.
+  return dashboard.page.defaultToPublic && dashboard.permissions.canManagePublication
+    ? { ...saved, published: true } : saved;
+}
+
 type UseInvitationFormOptions = {
   dashboard: MobileInvitationDashboard | null;
   pendingManageOnboarding: PendingManageOnboarding | null;
@@ -85,7 +91,6 @@ export function useInvitationForm({
   setPublishedState,
   setNotice,
 }: UseInvitationFormOptions) {
-  const { runHighRiskAction } = useAuth();
   const isFocused = useIsFocused();
   const [form, setFormState] = useState<ManageFormState>(EMPTY_FORM);
   const [formBaseline, setFormBaseline] = useState(EMPTY_FORM);
@@ -109,7 +114,7 @@ export function useInvitationForm({
   const [conflictDashboard, setConflictDashboard] = useState<MobileInvitationDashboard | null>(null);
 
   const isEditingForm = editorModalVisible || onboardingVisible;
-  const isFormDirty = isContentDirty || form.published !== savedPublished;
+  const isFormDirty = isContentDirty || form.published !== formBaseline.published;
   const isFormHydrationLocked =
     editorModalVisible || editorPreparingVisible || onboardingVisible || isSaving;
 
@@ -129,9 +134,9 @@ export function useInvitationForm({
     setSaveFailed(false);
     setHasSaveConflict(false);
     setConflictDashboard(null);
-    const savedForm = nextDashboard ? buildManageFormFromDashboard(nextDashboard) : EMPTY_FORM;
-    setFormBaseline(savedForm);
-    setFormState(savedForm);
+    const initialForm = nextDashboard ? buildEditorBaseline(nextDashboard) : EMPTY_FORM;
+    setFormBaseline(initialForm);
+    setFormState(initialForm);
     setIsContentDirty(false);
   }, [updateSavedIntroPreset]);
 
@@ -468,7 +473,7 @@ export function useInvitationForm({
       const storedForm = editorFormForStorage(form, savePolicy.published);
       const nextConfig = buildConfigFromForm({ dashboard, form: storedForm });
 
-      if (savePolicy.requiresPublishConfirmation && form.weddingIntro !== undefined) {
+      if (savePolicy.isPublishing && form.weddingIntro !== undefined) {
         const [first] = weddingReadiness(form).missing;
         if (first) {
           setSaveFailed(true);
@@ -479,51 +484,31 @@ export function useInvitationForm({
         }
       }
 
-      let saveAttempted = false;
-      let savedVersion: number | undefined;
-      const performSave = async () => {
-        saveAttempted = true;
-        setIsSaving(true);
-        try {
-          const result = await saveCurrentPageConfig(nextConfig, {
-            expectedVersion: formVersionRef.current,
-            published: savePolicy.published,
-            defaultTheme: form.defaultTheme,
-          });
-          if (result === 'conflict') {
-            setHasSaveConflict(true);
-            setConflictDashboard(null);
-            setNotice('다른 곳에서 먼저 저장했습니다. 작성한 내용은 그대로 있습니다. 최신 저장본을 확인해 주세요.');
-            return false;
-          }
-          savedVersion = result?.version;
-          return result !== null;
-        } finally {
-          setIsSaving(false);
+      let result: SaveInvitationConfigResult;
+      setIsSaving(true);
+      try {
+        result = await saveCurrentPageConfig(nextConfig, {
+          expectedVersion: formVersionRef.current,
+          published: savePolicy.publicationUpdate,
+          defaultTheme: form.defaultTheme,
+        });
+      } finally {
+        setIsSaving(false);
+      }
+      if (result === 'conflict' || !result) {
+        if (result === 'conflict') {
+          setHasSaveConflict(true);
+          setConflictDashboard(null);
+          setNotice('다른 곳에서 먼저 저장했습니다. 작성한 내용은 그대로 있습니다. 최신 저장본을 확인한 뒤 다시 적용해 주세요.');
         }
-      };
-
-      const saved =
-        savePolicy.requiresPublishConfirmation
-          ? await runHighRiskAction(
-              {
-                title: '청첩장을 공개할까요?',
-                description:
-                  '공개 전환은 하객에게 바로 노출되는 민감한 작업입니다. 로그인 세션을 다시 확인한 뒤 저장합니다.',
-                confirmLabel: '저장하고 공개',
-              },
-              performSave
-            )
-          : await performSave();
-
-      if (!saved) {
-        setSaveFailed(saveAttempted);
+        setSaveFailed(true);
         return false;
       }
 
+      const savedVersion = result.version;
       formVersionRef.current = savedVersion;
       options.onSavedVersion?.(savedVersion);
-      let savedForm = { ...form, published: savePolicy.published };
+      let savedForm = { ...form, published: savePolicy.publicationUpdate ?? formBaseline.published };
       if (form.legacyWeddingDateTimeLabel) {
         const { legacyWeddingDateTimeLabel } = readWeddingDateTimeInputs(nextConfig);
         setFormState(current => ({ ...current, legacyWeddingDateTimeLabel }));
@@ -553,7 +538,6 @@ export function useInvitationForm({
       formBaseline,
       hasSaveConflict,
       onboardingVisible,
-      runHighRiskAction,
       saveCurrentPageConfig,
       savedPublished,
       setNotice,
@@ -573,7 +557,7 @@ export function useInvitationForm({
 
   const conflictChanges = useMemo(() => {
     if (!conflictDashboard) return null;
-    const latest = buildManageFormFromDashboard(conflictDashboard);
+    const latest = buildEditorBaseline(conflictDashboard);
     const changes = formBaseline.weddingIntro
       ? rebaseWeddingEditorDraft(formBaseline, form, latest, RELATED_EDITOR_FIELDS)
       : rebaseEditorDraft(formBaseline, form, latest, RELATED_EDITOR_FIELDS);
@@ -587,7 +571,7 @@ export function useInvitationForm({
     setFormBaseline(latest);
     formVersionRef.current = conflictDashboard.page.version;
     setFormState(rebased);
-    setSavedPublished(latest.published);
+    setSavedPublished(conflictDashboard.page.published);
     updateSavedIntroPreset(conflictDashboard.page.config.introPresetId);
     setLastSavedAt(conflictDashboard.page.lastSavedAt ?? null);
     setIsContentDirty(hasContentChanges(rebased, latest));
@@ -641,17 +625,7 @@ export function useInvitationForm({
         return;
       }
     }
-    const changed = nextPublished
-      ? await runHighRiskAction(
-          {
-            title: '청첩장을 공개할까요?',
-            description:
-              '공개 전환은 하객이 바로 볼 수 있는 민감한 작업입니다. 로그인 세션을 다시 확인한 뒤 진행합니다.',
-            confirmLabel: '공개하기',
-          },
-          () => setPublishedState(true)
-        )
-      : await setPublishedState(false);
+    const changed = await setPublishedState(nextPublished);
 
     if (changed) {
       setPublished(nextPublished);
@@ -661,7 +635,7 @@ export function useInvitationForm({
           : '페이지를 비공개 상태로 전환했습니다.'
       );
     }
-  }, [dashboard, runHighRiskAction, setNotice, setPublished, setPublishedState]);
+  }, [dashboard, setNotice, setPublished, setPublishedState]);
 
   return {
     form,

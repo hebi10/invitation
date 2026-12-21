@@ -89,7 +89,7 @@ assert.throws(() => interpret({
 assert.throws(() => interpret(consumedPurchase, { ...receipt, appUserId: 'other-user' }, { allowConsumed: true }), /계정/,
   'Consumed receipts must remain bound to the original payer');
 
-let created: { productTier: string; initialDisplayPeriodMonths: number } | undefined;
+let created: { productTier: string; initialDisplayPeriodMonths: number; published: boolean; defaultToPublic: boolean } | undefined;
 let fulfilled = 0;
 let verifiedCount = 0;
 let failedMarks = 0;
@@ -160,6 +160,8 @@ assert.equal(verifiedCount, 1);
 assert.equal(fulfilled, 1);
 assert.equal(created?.productTier, 'premium');
 assert.equal(created?.initialDisplayPeriodMonths, 6);
+assert.equal(created?.published, false, '결제만으로 빈 초안을 노출하지 않습니다.');
+assert.equal(created?.defaultToPublic, true, '새 청첩장의 최종 저장은 공개를 기본으로 제안합니다.');
 failAfterFulfillment = true;
 await assert.rejects(create('https://example.test', receipt, {
   slugBase: 'created-page', groomKoreanName: '신랑', brideKoreanName: '신부', theme: 'simple', ownerUid: appUserId,

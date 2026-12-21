@@ -127,6 +127,16 @@ assert.deepEqual(Object.keys(writes[0]).sort(), ['published', 'updatedAt', 'visi
 assert.equal(writes.length, 1);
 
 seed();
+records.get(eventPath)!.defaultToPublic = true;
+const extended = new Date('2027-11-01');
+await periods.setDisplayPeriod('design-test', start, extended, true);
+assert.equal((records.get(eventPath)!.displayPeriod as Data).endDate?.valueOf(), extended.valueOf());
+assert.equal(records.get(eventPath)?.published, false);
+assert.equal(records.get(eventPath)?.defaultToPublic, true, '기간 연장은 첫 공개 선택을 바꾸지 않습니다.');
+await clientEventRepository.updateClientEventVisibilityBySlug('design-test', { published: false });
+assert.equal(records.get(eventPath)?.defaultToPublic, false, '관리자가 지정한 비공개는 그대로 유지합니다.');
+
+seed();
 await periods.deleteDisplayPeriod('design-test');
 saved = records.get(eventPath)!;
 assert.equal(saved.published, false, '기간 해제로 비공개 이벤트가 공개되면 안 됩니다.');
