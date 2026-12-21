@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Keyboard, Linking, StyleSheet, View } from 'react-native';
 
 import { usePreferences } from '../contexts/PreferencesContext';
 import { ActionButton } from './ActionButton';
@@ -13,14 +13,15 @@ export function AccountHelpLinks() {
   const openAccountPage = async (path: '/signup' | '/forgot-password') => {
     if (opening) return;
     setOpening(true);
+    Keyboard.dismiss();
     try {
       const accountUrl = new URL(path, apiBaseUrl);
       accountUrl.searchParams.set('from', 'mobile');
       const url = accountUrl.toString();
       try {
-        await WebBrowser.openBrowserAsync(url, { controlsColor: palette.accent, createTask: true });
+        // Keep the Android tab on the app's back stack so closing it returns to the form.
+        await WebBrowser.openBrowserAsync(url, { controlsColor: palette.accent, createTask: false });
       } catch {
-        if (!await Linking.canOpenURL(url)) throw new Error('unsupported-url');
         await Linking.openURL(url);
       }
     } catch {
@@ -32,6 +33,9 @@ export function AccountHelpLinks() {
 
   return (
     <View style={styles.container}>
+      <AppText variant="caption" color={palette.textMuted}>
+        가입이나 비밀번호 재설정을 마치면 브라우저를 닫고 앱에서 로그인해 주세요.
+      </AppText>
       <View style={styles.actions}>
         <ActionButton
           variant="secondary"
@@ -52,9 +56,6 @@ export function AccountHelpLinks() {
           비밀번호 재설정
         </ActionButton>
       </View>
-      <AppText variant="caption" color={palette.textMuted}>
-        회원가입·비밀번호 재설정은 브라우저에서 진행합니다. 이메일 인증까지 마친 후 앱으로 돌아와 로그인해 주세요.
-      </AppText>
     </View>
   );
 }
