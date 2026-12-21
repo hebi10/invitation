@@ -49,6 +49,16 @@ for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard
 const dateFeatureCss = read(
   'src/app/_components/public-invitations/shared/PublicInvitationDateFeature.module.css'
 );
+const simplePalette = [...activeThemeCss[0].matchAll(/\.page\[data-design='simple'\]\s*\{([^}]+)\}/g)]
+  .map(match => match[1]).join('\n');
+const dayMarker = activeThemeCss[0].match(/\.page\[data-design='simple'\] \.baseCalendar \[aria-current='date'\]\s*\{([^}]+)\}/)?.[1] ?? '';
+const ringToken = dayMarker.match(/outline:\s*2px solid var\(--([\w-]+)\)/)?.[1];
+assert.ok(ringToken, '기본형 예식일은 배경색이 어두워져도 원의 윤곽이 보여야 합니다.');
+const ring = lastHexToken(simplePalette, ringToken)!;
+const lightCard = lastHexToken(simplePalette, 'input-surface')!;
+assert.ok(contrastRatio(ring, lightCard) >= 3 && contrastRatio(ring, '#211e1b') >= 3);
+assert.ok(contrastRatio(lastHexToken(simplePalette, 'accent')!, lightCard) >= 4.5);
+assert.match(dayMarker, /outline-offset:\s*-2px/, '예식일 표시가 옆 날짜로 넘어가지 않아야 합니다.');
 const storedContentCss = read(
   'src/app/_components/public-invitations/shared/WeddingStoredContent.module.css'
 );

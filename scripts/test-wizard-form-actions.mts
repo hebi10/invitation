@@ -106,6 +106,24 @@ guides.actions.handleGuideRemove('venueGuide', 1);
 assert.deepEqual(guides.draft.pageData!.venueGuide.map(item => item.title), ['기존 안내', '교통']);
 
 const accounts = editor();
+const accountsValid = () => buildStepValidation('extra', 'simple', accounts.draft, {} as Parameters<typeof buildStepValidation>[3]).valid;
+assert.ok(accountsValid(), '양측 계좌를 모두 비워 둘 수 있습니다.');
+accounts.actions.handleAccountChange('brideAccounts', 0, 'accountNumber', '001-002-030');
+assert.equal(accounts.draft.pageData?.giftInfo?.brideAccounts?.[0]?.accountNumber, '001-002-030',
+  '추가 버튼을 누르지 않고 첫 계좌번호부터 입력할 수 있습니다.');
+assert.equal(accountsValid(), false, '은행과 예금주가 빠진 계좌는 저장할 수 없습니다.');
+accounts.actions.handleAccountChange('brideAccounts', 0, 'bank', '가상은행');
+accounts.actions.handleAccountChange('brideAccounts', 0, 'accountHolder', '신부');
+assert.ok(accountsValid());
+const gift = prepareWizardConfigForSave(accounts.draft, 'example').pageData?.giftInfo;
+assert.deepEqual(gift?.groomAccounts, []);
+assert.deepEqual(gift?.brideAccounts, [{ bank: '가상은행', accountNumber: '001-002-030', accountHolder: '신부' }]);
+accounts.actions.handleAccountRemove('brideAccounts', 0);
+assert.deepEqual(accounts.draft.pageData?.giftInfo?.brideAccounts, []);
+accounts.draft.pageData!.giftInfo = undefined;
+accounts.actions.handleAccountChange('groomAccounts', 0, 'bank', '가상은행');
+assert.equal(accounts.draft.pageData?.giftInfo?.groomAccounts?.[0].bank, '가상은행',
+  '저장된 계좌 설정이 없는 기존 청첩장에서도 첫 입력을 유지해야 합니다.');
 accounts.draft.pageData!.giftInfo = { groomAccounts: [], brideAccounts: [] };
 for (let count = 0; count < 4; count += 1) accounts.actions.handleAccountAdd('groomAccounts');
 assert.equal(accounts.draft.pageData!.giftInfo.groomAccounts!.length, 3);

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { BankAccount, PersonInfo } from '@/types/invitationPage';
+import { createEmptyAccount } from './pageWizardEditorUtils';
 
 import styles from './pageWizardEditorPanels.module.css';
 
@@ -70,6 +71,7 @@ interface GuideSectionPanelProps {
 
 interface AccountSectionPanelProps {
   kind: 'groomAccounts' | 'brideAccounts';
+  showFirstRow?: boolean;
   title: string;
   description: string;
   accounts: BankAccount[];
@@ -385,6 +387,7 @@ export function GuideSectionPanel({
 
 export function AccountSectionPanel({
   kind,
+  showFirstRow,
   title,
   description,
   accounts,
@@ -394,6 +397,19 @@ export function AccountSectionPanel({
   onChange,
 }: AccountSectionPanelProps) {
   const canAdd = !disabled && accounts.length < MAX_REPEATABLE_ITEMS;
+  const placeholder = showFirstRow && accounts.length === 0;
+  const rows = placeholder ? [createEmptyAccount()] : accounts;
+  const requirement = placeholder ? 'optional' : 'required';
+  const addButton = !placeholder && (
+    <button
+      type="button"
+      className={`${styles.ghostButton} ${styles.panelHeaderButton}`}
+      onClick={() => onAdd(kind)}
+      disabled={!canAdd}
+    >
+      {accounts.length > 0 ? '부모님 계좌 추가하기' : '계좌 추가하기'}
+    </button>
+  );
 
   return (
     <div className={styles.subCard}>
@@ -405,40 +421,19 @@ export function AccountSectionPanel({
             현재 {accounts.length} / {MAX_REPEATABLE_ITEMS}개
           </p>
         </div>
-        <button
-          type="button"
-          className={`${styles.ghostButton} ${styles.panelHeaderButton}`}
-          onClick={() => onAdd(kind)}
-          disabled={!canAdd}
-        >
-          {accounts.length > 0 ? '부모님 계좌 추가하기' : '계좌 추가하기'}
-        </button>
+        {!showFirstRow && addButton}
       </div>
 
       <div className={styles.stackColumn}>
-        {accounts.length > 0 ? (
-          accounts.map((account, index) => (
+        {rows.length > 0 ? (
+          rows.map((account, index) => (
             <RepeatableEditor key={`${kind}-${index}`}
               title={[account.accountHolder, account.bank].filter(Boolean).join(' · ') || `계좌 ${index + 1}`}
               summary={account.accountNumber || '은행명, 계좌번호, 예금주를 입력해 주세요.'}
               initiallyOpen={!account.bank.trim() || !account.accountNumber.trim() || !account.accountHolder.trim()}>
-              <div className={styles.subCardHeader}>
-                <div>
-                  <h4 className={styles.nestedCardTitle}>계좌 {index + 1}</h4>
-                </div>
-                <button
-                  type="button"
-                  className={styles.textButton}
-                  onClick={() => onRemove(kind, index)}
-                  disabled={disabled}
-                >
-                  항목 삭제하기
-                </button>
-              </div>
-
               <div className={styles.fieldGrid}>
                 <label className={styles.field}>
-                  {renderFieldMeta('은행명', 'required')}
+                  {renderFieldMeta('은행명', requirement)}
                   <input
                     className={styles.input}
                     value={account.bank}
@@ -453,7 +448,7 @@ export function AccountSectionPanel({
                 <label className={styles.field}>
                   {renderFieldMeta(
                     '계좌번호',
-                    'required',
+                    requirement,
                     '숫자만 입력해도 됩니다. 앞자리 0을 포함해 정확히 적어 주세요.'
                   )}
                   <input
@@ -469,7 +464,7 @@ export function AccountSectionPanel({
                 </label>
 
                 <label className={`${styles.field} ${styles.fieldWide}`}>
-                  {renderFieldMeta('예금주', 'required')}
+                  {renderFieldMeta('예금주', requirement)}
                   <input
                     className={styles.input}
                     value={account.accountHolder}
@@ -481,11 +476,23 @@ export function AccountSectionPanel({
                   />
                 </label>
               </div>
+              {!placeholder && (
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  aria-label={`${title} ${index + 1}번째 항목 삭제하기`}
+                  onClick={() => onRemove(kind, index)}
+                  disabled={disabled}
+                >
+                  항목 삭제하기
+                </button>
+              )}
             </RepeatableEditor>
           ))
         ) : (
           <div className={styles.emptyCard}>등록된 계좌가 없습니다.</div>
         )}
+        {showFirstRow && addButton}
       </div>
     </div>
   );

@@ -21,7 +21,13 @@ const sampleState: WeddingPageReadyState = {
   isLoading: false, setIsLoading: () => {}, isRefreshingPage: false, refreshPage: async () => {}, imagesLoading: false,
   heroImageUrl: SAMPLE_WEDDING_COVER, mainImageUrl: SAMPLE_WEDDING_COVER,
   galleryImageUrls: SAMPLE_WEDDING_IMAGES, galleryPreviewImageUrls: SAMPLE_WEDDING_IMAGES, preloadImages: [], adminNotice: null,
-  weddingDate: new Date('2027-04-17T14:00:00+09:00'), hasGiftAccounts: false, giftInfo: undefined,
+  weddingDate: new Date('2027-04-17T14:00:00+09:00'),
+  hasGiftAccounts: true,
+  giftInfo: {
+    groomAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신랑' }],
+    brideAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신부' }],
+    message: '예시 계좌입니다. 실제로 송금할 수 없습니다.',
+  },
 };
 
 const sampleDirections = {
@@ -68,12 +74,6 @@ const qaState: WeddingPageReadyState = {
       groom: { ...sampleWeddingPage.couple.groom, phone: '000-0000-0000', father: { name: '이정호', relation: '아버지', phone: '000-0000-0000' } },
       bride: { ...sampleWeddingPage.couple.bride, phone: '000-0000-0000' },
     },
-  },
-  hasGiftAccounts: true,
-  giftInfo: {
-    groomAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신랑' }],
-    brideAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신부' }],
-    message: '화면 검수용 가상 계좌입니다. 실제 송금할 수 없습니다.',
   },
 };
 
@@ -260,12 +260,14 @@ function SampleContent({
     : baseMapState;
   const closingImageUrl = getClosingImage(mapState, theme);
   const sampleThemeName = getInvitationThemeLabel(theme);
+  // Only the development-only QA fixture exercises the writer with in-memory comments.
   const invitation = (
     <WeddingBase
       state={mapState}
       options={{ slug: sampleWeddingPage.slug, theme }}
       theme={theme}
       demoComments={sampleWeddingComments}
+      readOnlyGuestbook={!qaUI07}
       showMap={qaUI07 && qaUI07Map !== 'off'}
       sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView}
     />

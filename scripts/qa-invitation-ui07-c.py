@@ -115,6 +115,16 @@ def inspect_case(page, theme, width, variant, doubled, record):
     if variant != "empty":
         assert calendar.is_visible()
         assert calendar.locator('[aria-current="date"]').count() == 1
+        if theme == "simple":
+            ring = calendar.locator('[aria-current="date"]').evaluate("""el => {
+                const style = getComputedStyle(el);
+                return [style.outlineStyle, parseFloat(style.outlineWidth), style.outlineColor];
+            }""")
+            assert ring[0] == "solid" and ring[1] >= 2, ("wedding date outline", ring)
+            # Compare the rendered outline with the light card and the reported dark background.
+            card = calendar.evaluate("el => getComputedStyle(el).backgroundColor")
+            record["date_outline_contrast"] = [wcag_contrast(bg, ring[2]) for bg in (card, "rgb(33, 30, 27)")]
+            assert min(record["date_outline_contrast"]) >= 3, record["date_outline_contrast"]
         if width in (390, 1440) and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "calendar-inline", ceremony))
     # Contrast uses the nearest painted background, including the garden and magazine panels.

@@ -29,6 +29,7 @@ interface GuestbookThemedProps {
   /** Open the writer and message list together from a single invitation button. */
   bookAction?: string;
   demoComments?: Comment[];
+  readOnly?: boolean;
 }
 
 type StatusTone = 'success' | 'error';
@@ -67,6 +68,7 @@ export default function GuestbookThemed({
   collapsibleForm = false,
   bookAction,
   demoComments,
+  readOnly = false,
 }: GuestbookThemedProps) {
   const queryClient = useQueryClient();
 
@@ -79,7 +81,7 @@ export default function GuestbookThemed({
   const [pageCursors, setPageCursors] = useState<Array<string | null>>([null]);
   const [isMobile, setIsMobile] = useState(false);
   const [localComments, setLocalComments] = useState<Comment[]>([]);
-  const isDemo = demoComments !== undefined;
+  const isDemo = demoComments !== undefined || readOnly;
   const nameInputId = useId();
   const messageInputId = useId();
   const commentsQuery = useQuery({
@@ -92,7 +94,9 @@ export default function GuestbookThemed({
     gcTime: GUESTBOOK_GC_TIME_MS,
     refetchOnWindowFocus: false,
   });
-  const comments = isDemo ? [...localComments, ...(demoComments ?? [])] : commentsQuery.data?.comments ?? [];
+  const comments = isDemo
+    ? [...(readOnly ? [] : localComments), ...(demoComments ?? [])]
+    : commentsQuery.data?.comments ?? [];
 
   const commentsPerPage = 5;
   const totalPages = Math.max(1, Math.ceil(comments.length / commentsPerPage));
@@ -158,7 +162,7 @@ export default function GuestbookThemed({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (readOnly || isSubmitting) return;
 
     if (!name.trim() || !message.trim()) {
       showStatus('이름과 메시지를 입력해 주세요.', 'error');
@@ -282,7 +286,9 @@ export default function GuestbookThemed({
         <div className={styles.titleSection}>
           {titleContent}
         </div>
-        {!bookAction && description}
+        {readOnly ? (
+          <p className={styles.subtitle} role="status">예시 청첩장에서는 방명록을 작성할 수 없습니다.</p>
+        ) : !bookAction && description}
       </>
     );
 
@@ -529,6 +535,7 @@ export default function GuestbookThemed({
     }
     if (!isDemo && commentsQuery.isError && !commentsQuery.data) return null;
     if (currentComments.length === 0) {
+      if (readOnly) return null;
       if (!isDemo && (currentPage > 1 || commentsQuery.data?.hasMore)) {
         return <p>이 페이지에 표시할 메시지가 없습니다.{commentsQuery.data?.hasMore ? ' 다음 페이지를 확인해 주세요.' : ''}</p>;
       }
@@ -635,6 +642,15 @@ export default function GuestbookThemed({
       {renderPagination()}
     </>
   );
+
+  if (readOnly) {
+    return (
+      <section className={styles.container}>
+        {renderHeader()}
+        {messages}
+      </section>
+    );
+  }
 
   if (bookAction) {
     return (

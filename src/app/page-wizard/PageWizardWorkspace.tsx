@@ -216,7 +216,10 @@ export default function PageWizardWorkspace({
   const nextSection = getAdjacentWizardSection(sections, activeSection.id, 1);
   const reviewFacts = buildWizardReviewFacts(formState, getStepValidation('images').valid);
   const mainReviewFacts = reviewFacts.filter((fact, index) => index === 0 || ['일정', '장소', '주소', '대표 이미지'].includes(fact.label));
-  const additionalReviewFacts = reviewFacts.filter(fact => !mainReviewFacts.includes(fact));
+  const accountFact = sections.some(section => section.id === 'accounts')
+    ? reviewFacts.find(fact => fact.label === '계좌 안내')
+    : undefined;
+  const additionalReviewFacts = reviewFacts.filter(fact => fact !== accountFact && !mainReviewFacts.includes(fact));
   const activePreviewStep = useMemo(
     () => activeSection.steps.find((step) => Boolean(step.previewSection)) ?? null,
     [activeSection.steps]
@@ -385,6 +388,15 @@ export default function PageWizardWorkspace({
                 ))}
                 <div><dt>공개 설정</dt><dd>{published ? '켜짐' : '꺼짐'}</dd></div>
               </dl>
+              {accountFact ? (
+                <div className={styles.reviewChecks}>
+                  <button type="button" className={styles.reviewCheck} disabled={isSaving}
+                    onClick={() => handleSectionSelect('accounts')}>
+                    <strong>계좌번호 입력·수정</strong>
+                    <span>{accountFact.value}</span>
+                  </button>
+                </div>
+              ) : null}
               {formState.metadata.images.wedding ? (
                 <img className={styles.reviewImage} src={formState.metadata.images.wedding} alt="등록한 대표 이미지 확인" />
               ) : null}

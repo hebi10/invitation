@@ -95,6 +95,7 @@ export default function ExtraStep({
       <div className={panelStyles.accountSections}>
         <AccountSectionPanel
           kind="groomAccounts"
+          showFirstRow={formState.eventType === 'wedding'}
           title={isFirstBirthday ? '아빠 계좌' : '신랑측 계좌'}
           description="최대 3개까지 등록할 수 있습니다."
           accounts={formState.pageData?.giftInfo?.groomAccounts ?? []}
@@ -105,6 +106,7 @@ export default function ExtraStep({
         />
         <AccountSectionPanel
           kind="brideAccounts"
+          showFirstRow={formState.eventType === 'wedding'}
           title={isFirstBirthday ? '엄마 계좌' : '신부측 계좌'}
           description="최대 3개까지 등록할 수 있습니다."
           accounts={formState.pageData?.giftInfo?.brideAccounts ?? []}
