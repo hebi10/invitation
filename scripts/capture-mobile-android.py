@@ -499,7 +499,8 @@ def main():
             adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
             wait_screen('my-invitations', '', ['홈', *HOME_EXPECTED])
             wait_screen('login', 'login', ['기존 청첩장 연결', '기기 연동 안내'])
-            wait_screen('create', 'create', ['만들기', '고객 계정 로그인'])
+            create_tree = wait_screen('create', 'create', ['만들기', '고객 계정 로그인', '앱에서 이메일로 로그인'])
+            audit_visible_action('create', create_tree, '앱에서 이메일로 로그인')
             success_tree = wait_screen('create-success-fixture', 'design-check-create-success',
                                       ['제작 시작', '결제가 완료되었습니다', '새 청첩장 초안'])
             if any(node.get('content-desc') == '마이페이지에서 편집 시작'

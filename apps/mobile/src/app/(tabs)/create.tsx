@@ -313,24 +313,11 @@ export default function CreateScreen() {
             );
           })}
         </View>
-        <SectionCard compact title="프리미엄 청첩장" badge={`${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용`} badgeTone="neutral">
-          <AppText variant="display" style={styles.productPrice}>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
-          <View style={styles.summaryRow}>
-            <AppText variant="muted">기본형 청첩장으로 시작해 디자인 6종을 모두 확인하고 공유할 수 있습니다.</AppText>
-            <AppText style={styles.summaryStrong}>추가 요금 없음</AppText>
-          </View>
-          {!hasRecovery ? (
-            <AppText variant="caption" color={palette.textMuted}>
-              지금 만들면 예상 종료일은 {estimatedEndLabel}입니다. 한국 시간 기준이며 제작 기간을 포함합니다. 신규 연장은 제공하지 않습니다.
-            </AppText>
-          ) : null}
-        </SectionCard>
-
         {!customerSession ? (
           <SectionCard
             compact
             title="고객 계정 로그인"
-            description="로그인한 계정으로 청첩장을 구매하고 관리합니다."
+            description="이메일 인증을 마쳤다면 가입한 이메일과 비밀번호로 로그인해 주세요."
           >
             <TextField
               label="이메일"
@@ -358,7 +345,7 @@ export default function CreateScreen() {
               onPress={() => void signIn()}
               fullWidth
             >
-              로그인 후 결제 진행
+              앱에서 이메일로 로그인
             </ActionButton>
             {loginValidation || customerAuthError ? (
               <AppText color={palette.danger} accessibilityRole="alert">
@@ -381,6 +368,19 @@ export default function CreateScreen() {
             </ActionButton>
           </SectionCard>
         )}
+
+        <SectionCard compact title="프리미엄 청첩장" badge={`${INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS}개월 이용`} badgeTone="neutral">
+          <AppText variant="display" style={styles.productPrice}>{INVITATION_PREMIUM_PRICE_LABEL}</AppText>
+          <View style={styles.summaryRow}>
+            <AppText variant="muted">기본형 청첩장으로 시작해 디자인 6종을 모두 확인하고 공유할 수 있습니다.</AppText>
+            <AppText style={styles.summaryStrong}>추가 요금 없음</AppText>
+          </View>
+          {!hasRecovery ? (
+            <AppText variant="caption" color={palette.textMuted}>
+              지금 만들면 예상 종료일은 {estimatedEndLabel}입니다. 한국 시간 기준이며 제작 기간을 포함합니다. 신규 연장은 제공하지 않습니다.
+            </AppText>
+          ) : null}
+        </SectionCard>
 
         {customerSession && !isWebPreview && !canUseCheckout ? (
           <SectionCard

@@ -127,6 +127,49 @@ function mountScreen(source: string, signedIn = false) {
 }
 
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+{
+  const returnUrl = 'mobileinvitation://create';
+  const navigation: Array<[string, string]> = [];
+  let receiveUrl: ((event: { url: string }) => void) | undefined;
+  const exports: { useAppDeepLinkHandler?: () => void } = {};
+  const { outputText } = ts.transpileModule(read('apps/mobile/src/hooks/useAppDeepLinkHandler.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  });
+  runInNewContext(outputText, {
+    exports,
+    require(id: string) {
+      if (id === 'expo-router') return { useRouter: () => ({
+        replace: (href: string) => navigation.push(['replace', href]),
+        push: (href: string) => navigation.push(['push', href]),
+        navigate: (href: string) => navigation.push(['navigate', href]),
+      }) };
+      if (id === 'react') return {
+        useCallback: (fn: unknown) => fn,
+        useEffect: (fn: () => void) => fn(),
+        useRef: () => ({ current: null }),
+        useState: () => [false, () => {}],
+      };
+      if (id === 'react-native') return {
+        Platform: { OS: 'android' },
+        Linking: {
+          getInitialURL: async () => returnUrl,
+          addEventListener: (_event: string, listener: typeof receiveUrl) => { receiveUrl = listener; },
+        },
+      };
+      if (id.endsWith('/AppFeedbackContext')) return { useAppFeedback: () => ({ showToast() {} }) };
+      if (id.endsWith('/mobileAccountReturn')) return { MOBILE_ACCOUNT_RETURN_URL: returnUrl };
+      if (id.endsWith('/appDeepLink')) return { resolveAppDeepLink: () => ({ type: 'route', href: '/create' }) };
+      throw new Error(`Unexpected import: ${id}`);
+    },
+  });
+  exports.useAppDeepLinkHandler!();
+  await settle();
+  receiveUrl!({ url: returnUrl });
+  receiveUrl!({ url: returnUrl });
+  assert.deepEqual(navigation, [['replace', '/create'], ['navigate', '/create'], ['navigate', '/create']],
+    'The same signup or password-recovery link must focus the login screen on every return');
+}
+
 for (const source of [account, read('apps/mobile/src/app/(tabs)/create.tsx')]) {
   const screen = mountScreen(source);
   screen.render();

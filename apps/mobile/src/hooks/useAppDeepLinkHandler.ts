@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
+import { MOBILE_ACCOUNT_RETURN_URL } from '../../../../src/lib/mobileAccountReturn';
 import { useAppFeedback } from '../contexts/AppFeedbackContext';
 import { resolveAppDeepLink } from '../lib/appDeepLink';
 
@@ -14,7 +15,8 @@ export function useAppDeepLinkHandler() {
   const handleAppDeepLink = useCallback(
     (url: string, mode: 'replace' | 'push') => {
       const normalizedUrl = url.trim();
-      if (!normalizedUrl || lastHandledUrlRef.current === normalizedUrl) {
+      const isAccountReturn = normalizedUrl === MOBILE_ACCOUNT_RETURN_URL;
+      if (!normalizedUrl || (!isAccountReturn && lastHandledUrlRef.current === normalizedUrl)) {
         return;
       }
 
@@ -32,6 +34,11 @@ export function useAppDeepLinkHandler() {
 
       if (mode === 'replace') {
         router.replace(resolution.href);
+        return;
+      }
+
+      if (isAccountReturn) {
+        router.navigate(resolution.href);
         return;
       }
 
