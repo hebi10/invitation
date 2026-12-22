@@ -2,11 +2,12 @@
 
 한국어 이름은 **맞춤모청 - 모바일 청첩장 · 초대장 만들기**입니다. 앱 식별자는 `kr.msgnote.mobileinvitation`입니다. `app.config.ts`의 설치 이름과 `ko-KR/title.txt`의 제목은 같은 값을 사용합니다.
 
-## 2026년 12월 16일 등록 이미지
+## 2026년 12월 21일 휴대전화 설명 이미지
 
-- `ko-KR/feature-graphic.png`는 가상 신랑·신부의 아치 사진을 사용한 1024×500 RGB 소개 배너입니다. 배너와 설명 이미지 배경에 사용한 프롬프트는 `image-generation-prompts.txt`에 있습니다.
-- [휴대전화 스크린샷 8장](../../../store-assets/invitation/ko-KR/)은 1080×1920 RGB PNG입니다. 첫 장과 여섯 번째 장은 앱에 포함된 기본형·가든 보태니컬 표지를 사용합니다. 나머지는 [Android 검증 캡처](https://github.com/hebi10/invitation/actions/runs/49730863006)에서 디자인 목록, 이름 입력, 인트로와 음악, 오시는 길, 공유 및 방명록 화면을 가져왔습니다.
-- 화면에는 테스트용 이름과 사진만 사용합니다. [매니페스트](../../../store-assets/invitation/ko-KR/manifest.json)에 원본 캡처, 자른 범위, 출력 크기, 문구와 SHA-256을 기록합니다. 두 번째 이미지에는 앱 홈에서 청첩장 예시 여섯 장이 보이는 부분만 사용했습니다.
+- [한국어 설명 이미지 8장](../../../store-assets/invitation/ko-KR/)은 1080×1920 RGB PNG입니다. [Android API 35 검증 캡처 90건](https://github.com/hebi10/invitation/actions/runs/50708666460)에서 표지, 홈의 디자인 6종, 편집, 인트로 선택, 일정과 장소, 전통 한지 표지, 보내기, 방명록 화면을 골랐습니다. 4번에는 앱의 [인트로 포스터 3장](../../../public/assets/wedding-intro/)을 함께 배치했습니다.
+- 테스트용 예시만 사용했습니다. 2번은 홈의 기본 예시이며 나머지 화면의 이름과 사진은 편집 및 보내기 예시입니다. 7번은 여섯 디자인이 함께 보이는 840dp 환경의 보내기 창입니다. 실기기 설치나 카카오톡 수신을 확인한 자료로 사용하지 않습니다.
+- 내장 이미지 생성 도구로 배경 두 장을 만들고 원본 화면을 비율대로 배치했습니다. [프롬프트](image-generation-prompts.txt), [화면별 출처와 해시](../../../store-assets/invitation/ko-KR/manifest.json), [이미지 모아보기와 제작 자료](https://drive.google.com/drive/folders/169Nc6c3Fsjw1fweZHIWWIf2wXk8jOnlc)에서 확인할 수 있습니다. 매니페스트의 자르기 범위는 왼쪽과 위쪽 좌표를 포함하고 오른쪽과 아래쪽 좌표를 제외합니다.
+- 2026년 12월 16일의 `ko-KR/feature-graphic.png` 소개 배너(1024×500)와 앱 제목은 그대로 유지했습니다.
 
 ## 확인과 반영
 
