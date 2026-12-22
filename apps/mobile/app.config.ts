@@ -76,6 +76,8 @@ const config: ExpoConfig = {
     blockedPermissions: [
       'android.permission.CAMERA',
       'android.permission.RECORD_AUDIO',
+      // 연결 확인에는 ACCESS_NETWORK_STATE만 필요하므로 Wi-Fi 상세 정보 권한은 제외한다.
+      'android.permission.ACCESS_WIFI_STATE',
     ],
     adaptiveIcon: {
       foregroundImage: './assets/icon-v3.png',

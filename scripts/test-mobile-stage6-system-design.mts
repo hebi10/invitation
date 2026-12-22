@@ -145,6 +145,186 @@ assert.match(feedback, /accessibilityLabel=\{\x60\$\{toastToneLabel\}/);
 assert.match(feedback, /tone === 'error' \? 5000 : DEFAULT_TOAST_DURATION_MS/);
 assert.doesNotMatch(feedback, /borderTopWidth|borderBottomWidth/);
 
+// Exercise the provider with a connected phone and an unavailable music API.
+const feedbackCode = ts.transpileModule(feedback, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+type Connection = { type?: string; isConnected?: boolean; isInternetReachable?: boolean };
+const wifi = { type: 'WIFI', isConnected: true, isInternetReachable: true };
+const disconnected = { type: 'NONE', isConnected: false, isInternetReachable: false };
+const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+
+function mountFeedback(initial: Connection = wifi, os = 'android', version = 35) {
+  let readState = async () => initial;
+  let onNetwork: ((state: Connection) => void) | undefined;
+  let onAppState: ((state: string) => void) | undefined;
+  const timers = new Map<() => void, number>();
+  const cleanup: (() => void)[] = [];
+  const slots: unknown[] = [];
+  let cursor = 0;
+  let mounted = false;
+  let requests = 0;
+  const exports = {} as { AppFeedbackProvider: (props: object) => { value: {
+    isOffline: boolean; refreshConnectivity: () => Promise<void>;
+  } } };
+  const element = (_type: unknown, props: object) => props;
+  runInNewContext(feedbackCode, {
+    exports, AbortController,
+    fetch: async () => { requests++; return { ok: false, status: 503 }; },
+    setTimeout(fn: () => void, delay: number) { timers.set(fn, delay); return fn; },
+    clearTimeout(fn: () => void) { timers.delete(fn); },
+    require(id: string) {
+      if (id === 'react') return {
+        createContext: () => ({ Provider: 'provider' }),
+        useState(initial: unknown) {
+          const i = cursor++;
+          if (!mounted) slots[i] = initial;
+          return [slots[i], (value: unknown) => { slots[i] = value; }];
+        },
+        useRef(initial: unknown) { return slots[cursor++] ??= { current: initial }; },
+        useCallback: (fn: unknown) => fn, useMemo: (fn: () => unknown) => fn(),
+        useEffect(run: () => (() => void) | void) {
+          if (mounted) return;
+          const dispose = run();
+          if (dispose) cleanup.push(dispose);
+        },
+      };
+      if (id === 'react/jsx-runtime') return { jsx: element, jsxs: element };
+      if (id === 'react-native') return {
+        Platform: { OS: os, Version: version }, StyleSheet: { create: (styles: object) => styles },
+        AppState: {
+          currentState: 'active',
+          addEventListener(_name: string, fn: typeof onAppState) {
+            onAppState = fn;
+            return { remove() { onAppState = undefined; } };
+          },
+        },
+      };
+      if (id === 'expo-network') return {
+        NetworkStateType: { NONE: 'NONE', UNKNOWN: 'UNKNOWN' },
+        getNetworkStateAsync: () => readState(),
+        addNetworkStateListener(fn: typeof onNetwork) {
+          onNetwork = fn;
+          return { remove() { onNetwork = undefined; } };
+        },
+      };
+      if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0 }) };
+      if (id === './PreferencesContext') return { usePreferences: () => ({ palette: {} }) };
+      if (id === '../lib/api') return { normalizeApiBaseUrl: () => 'https://example.test' };
+      if (id === '../constants/uiTokens') return { APP_SPACING: {} };
+      if (id === '../components/AppText') return {};
+      throw new Error('Unexpected feedback dependency: ' + id);
+    },
+  });
+  function render() {
+    cursor = 0;
+    const { value } = exports.AppFeedbackProvider({});
+    mounted = true;
+    return value;
+  }
+  const { refreshConnectivity } = render();
+  return {
+    offline: () => render().isOffline, refreshConnectivity,
+    requests: () => requests,
+    readWith(fn: typeof readState) { readState = fn; },
+    change(state: Connection) { readState = async () => state; onNetwork!(state); },
+    appState(state: string) { onAppState!(state); },
+    async tick(elapsedMs = 2000) {
+      await settle();
+      for (const [fn, delay] of [...timers]) {
+        if (delay > elapsedMs) {
+          timers.set(fn, delay - elapsedMs);
+        } else {
+          timers.delete(fn);
+          fn();
+        }
+      }
+      await settle();
+    },
+    unmount() {
+      cleanup.forEach(dispose => dispose());
+      assert.equal(timers.size, 0);
+      assert.equal(onNetwork, undefined);
+      assert.equal(onAppState, undefined);
+    },
+  };
+}
+
+{
+  const phone = mountFeedback();
+  await settle();
+  assert.equal(phone.offline(), false, 'An HTTP 503 must not mark a connected phone offline');
+  assert.equal(phone.requests(), 0, 'Reading device connectivity must not probe the server');
+  phone.change(disconnected);
+  await phone.tick(1000);
+  assert.equal(phone.offline(), false, 'Wait for a network handoff before announcing a disconnect');
+  phone.change({ ...wifi, type: 'CELLULAR' });
+  await phone.tick();
+  assert.equal(phone.offline(), false);
+  phone.change(disconnected);
+  phone.readWith(async () => wifi);
+  await phone.tick();
+  assert.equal(phone.offline(), false, 'Recheck the device even if the recovery event was missed');
+  phone.change(disconnected);
+  await phone.tick();
+  assert.equal(phone.offline(), true, 'A sustained disconnect must show the banner');
+  phone.change(wifi);
+  assert.equal(phone.offline(), false, 'Recovery should clear the banner immediately');
+  phone.change({ ...disconnected, type: 'UNKNOWN' });
+  await phone.tick();
+  assert.equal(phone.offline(), false, 'An unknown network type is inconclusive');
+  phone.change({ ...wifi, isInternetReachable: false });
+  await phone.tick();
+  assert.equal(phone.offline(), false, 'Reachability alone does not mean the device disconnected');
+  phone.readWith(async () => { throw new Error('Network state unavailable'); });
+  await phone.refreshConnectivity();
+  await phone.tick();
+  assert.equal(phone.offline(), false);
+  phone.change(disconnected);
+  let finishCheck!: (state: Connection) => void;
+  phone.readWith(() => new Promise(resolve => { finishCheck = resolve; }));
+  await phone.tick();
+  phone.change(wifi);
+  finishCheck(disconnected);
+  await settle();
+  assert.equal(phone.offline(), false, 'A late check must not undo a newer recovery');
+  phone.change(disconnected);
+  phone.unmount();
+}
+
+{
+  const phone = mountFeedback(disconnected);
+  await phone.tick();
+  assert.equal(phone.offline(), true, 'Starting without a network must show the banner');
+  phone.appState('background');
+  phone.readWith(async () => wifi);
+  phone.appState('active');
+  await settle();
+  assert.equal(phone.offline(), false, 'Resume must pick up a missed network change');
+  phone.change(disconnected);
+  phone.appState('background');
+  await phone.tick();
+  assert.equal(phone.offline(), false, 'A pending check must stop in the background');
+  phone.unmount();
+}
+
+{
+  const legacy = mountFeedback({ ...disconnected, type: 'UNKNOWN' }, 'android', 28);
+  await legacy.tick();
+  assert.equal(legacy.offline(), true, 'Android 9 reports no active network as UNKNOWN');
+  legacy.change({ ...disconnected, type: 'UNKNOWN', isInternetReachable: true });
+  assert.equal(legacy.offline(), false);
+  legacy.unmount();
+  const web = mountFeedback({ ...wifi, type: 'UNKNOWN' }, 'web');
+  await settle();
+  assert.equal(web.offline(), false);
+  web.change(disconnected);
+  assert.equal(web.offline(), true, 'Web offline events still take effect immediately');
+  web.change({ ...wifi, type: 'UNKNOWN' });
+  assert.equal(web.offline(), false);
+  web.unmount();
+}
+
 assert.match(config, /icon: '\.\/assets\/icon-v3\.png'/);
 assert.match(config, /foregroundImage: '\.\/assets\/icon-v3\.png'/);
 assert.match(config, /image: '\.\/assets\/splash\.jpg'/);
