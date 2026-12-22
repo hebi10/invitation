@@ -48,12 +48,12 @@ PACKAGE = 'host.exp.exponent'
 PORT = 8092
 TOOLS_BUTTON_PENDING = False
 VERIFIED = {'environment': 'Android API 35 / Expo Go 55.0.7',
-            'uses_live_account': False, 'api_fixture': 'loopback music-library connectivity and static intro poster',
+            'uses_live_account': False, 'api_fixture': 'loopback music library and static intro posters',
             'captures': [], 'status': 'running'}
 
 
 class CaptureApiHandler(BaseHTTPRequestHandler):
-    # 연결 확인과 공개 정지 포스터만 제공한다. 인증·저장·결제 API는 제공하지 않는다.
+    # 빈 음악 목록과 공개 정지 포스터만 제공한다. 인증·저장·결제 API는 제공하지 않는다.
     def do_GET(self):
         asset_path = self.path.partition('?')[0]
         poster_match = re.fullmatch(r'/assets/invitation-intro/(poster|intro-(?:0[2-9]|1[0-2]))\.webp', asset_path)

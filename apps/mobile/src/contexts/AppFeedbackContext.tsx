@@ -1,6 +1,13 @@
+import {
+  addNetworkStateListener,
+  getNetworkStateAsync,
+  type NetworkState,
+  NetworkStateType,
+} from 'expo-network';
 import type { PropsWithChildren } from 'react';
 import {
   AccessibilityInfo,
+  AppState,
   Platform,
   StyleSheet,
   Vibration,
@@ -19,7 +26,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '../components/AppText';
 import { APP_SPACING } from '../constants/uiTokens';
-import { normalizeApiBaseUrl } from '../lib/api';
 
 import { usePreferences } from './PreferencesContext';
 
@@ -45,21 +51,34 @@ type AppFeedbackContextValue = {
 };
 
 const DEFAULT_TOAST_DURATION_MS = 2800;
-const CONNECTIVITY_MIN_POLL_INTERVAL_MS = 30000;
-const CONNECTIVITY_MAX_POLL_INTERVAL_MS = 120000;
-const CONNECTIVITY_REQUEST_TIMEOUT_MS = 6000;
+const OFFLINE_CONFIRM_DELAY_MS = 1500;
 const SUCCESS_VIBRATION_DURATION_MS = 12;
 const AppFeedbackContext = createContext<AppFeedbackContextValue | null>(null);
 
+async function readNetworkState() {
+  try {
+    return await getNetworkStateAsync();
+  } catch {
+    // 기기 상태를 읽지 못한 경우에는 연결 끊김을 확정할 수 없다.
+    return undefined;
+  }
+}
+
+function isDisconnected(state: NetworkState | undefined) {
+  if (state?.isConnected !== false || state.isInternetReachable !== false) return false;
+  // Android 9 이하에서 Expo SDK 55는 활성 네트워크가 없는 경우에도 UNKNOWN을 반환한다.
+  return state.type === NetworkStateType.NONE ||
+    (Platform.OS === 'android' && Platform.Version < 29 && state.type === NetworkStateType.UNKNOWN);
+}
+
 export function AppFeedbackProvider({ children }: PropsWithChildren) {
-  const { apiBaseUrl, palette } = usePreferences();
+  const { palette } = usePreferences();
   const insets = useSafeAreaInsets();
-  const isExpoWebPreview = Platform.OS === 'web';
   const [toast, setToast] = useState<AppToastState | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const dismissTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastSerialRef = useRef(0);
-  const connectivityDelayRef = useRef(CONNECTIVITY_MIN_POLL_INTERVAL_MS);
+  const offlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectivityRequestIdRef = useRef(0);
 
   const dismissToast = useCallback(() => {
@@ -109,119 +128,57 @@ export function AppFeedbackProvider({ children }: PropsWithChildren) {
     []
   );
 
-  const refreshConnectivity = useCallback(async () => {
-    const requestId = connectivityRequestIdRef.current + 1;
-    connectivityRequestIdRef.current = requestId;
+  const cancelConnectivityCheck = useCallback(() => {
+    connectivityRequestIdRef.current += 1;
+    if (offlineTimerRef.current !== null) {
+      clearTimeout(offlineTimerRef.current);
+      offlineTimerRef.current = null;
+    }
+  }, []);
 
-    if (isExpoWebPreview) {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setIsOffline(true);
-        connectivityDelayRef.current = Math.min(
-          connectivityDelayRef.current * 2,
-          CONNECTIVITY_MAX_POLL_INTERVAL_MS
-        );
-        return;
-      }
+  const refreshConnectivity = useCallback(async (event?: NetworkState) => {
+    cancelConnectivityCheck();
+    const requestId = connectivityRequestIdRef.current;
+    const state = event ?? await readNetworkState();
+    if (requestId !== connectivityRequestIdRef.current) return;
 
-      setIsOffline(false);
-      connectivityDelayRef.current = CONNECTIVITY_MIN_POLL_INTERVAL_MS;
+    const disconnected = isDisconnected(state);
+    if (!disconnected || Platform.OS === 'web') {
+      setIsOffline(disconnected);
       return;
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => {
-      controller.abort();
-    }, CONNECTIVITY_REQUEST_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(
-        `${normalizeApiBaseUrl(apiBaseUrl)}/api/mobile/client-editor/music-library`,
-        {
-          headers: {
-            Accept: 'application/json',
-          },
-          cache: 'no-store',
-          signal: controller.signal,
-        }
-      );
-
-      if (connectivityRequestIdRef.current !== requestId) {
-        return;
+    // Wi-Fi와 모바일 데이터 사이를 전환할 때는 두 연결이 잠시 모두 사라질 수 있다.
+    offlineTimerRef.current = setTimeout(async () => {
+      offlineTimerRef.current = null;
+      const current = await readNetworkState();
+      if (requestId === connectivityRequestIdRef.current) {
+        setIsOffline(isDisconnected(current));
       }
-
-      const nextIsOffline = !response.ok && response.status >= 500;
-      setIsOffline(nextIsOffline);
-      connectivityDelayRef.current = nextIsOffline
-        ? Math.min(connectivityDelayRef.current * 2, CONNECTIVITY_MAX_POLL_INTERVAL_MS)
-        : CONNECTIVITY_MIN_POLL_INTERVAL_MS;
-    } catch {
-      if (connectivityRequestIdRef.current !== requestId) {
-        return;
-      }
-
-      setIsOffline(true);
-      connectivityDelayRef.current = Math.min(
-        connectivityDelayRef.current * 2,
-        CONNECTIVITY_MAX_POLL_INTERVAL_MS
-      );
-    } finally {
-      clearTimeout(timeout);
-    }
-  }, [apiBaseUrl, isExpoWebPreview]);
+    }, OFFLINE_CONFIRM_DELAY_MS);
+  }, [cancelConnectivityCheck]);
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const scheduleConnectivityCheck = () => {
-      timer = setTimeout(() => {
-        void runConnectivityCheck();
-      }, connectivityDelayRef.current);
-    };
-
-    const runConnectivityCheck = async () => {
-      await refreshConnectivity();
-      if (!cancelled) {
-        scheduleConnectivityCheck();
+    let active = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+    const network = addNetworkStateListener(state => {
+      if (active) void refreshConnectivity(state);
+    });
+    const app = AppState.addEventListener('change', state => {
+      active = state === 'active';
+      if (active) {
+        void refreshConnectivity();
+      } else {
+        cancelConnectivityCheck();
       }
-    };
-
-    void runConnectivityCheck();
-
-    if (!isExpoWebPreview || typeof window === 'undefined') {
-      return () => {
-        cancelled = true;
-        if (timer) {
-          clearTimeout(timer);
-        }
-      };
-    }
-
-    const handleOnline = () => {
-      connectivityDelayRef.current = CONNECTIVITY_MIN_POLL_INTERVAL_MS;
-      setIsOffline(false);
-      void refreshConnectivity();
-    };
-    const handleOffline = () => {
-      connectivityDelayRef.current = Math.min(
-        connectivityDelayRef.current * 2,
-        CONNECTIVITY_MAX_POLL_INTERVAL_MS
-      );
-      setIsOffline(true);
-    };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    });
+    if (active) void refreshConnectivity();
 
     return () => {
-      cancelled = true;
-      if (timer) {
-        clearTimeout(timer);
-      }
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      cancelConnectivityCheck();
+      network.remove();
+      app?.remove();
     };
-  }, [isExpoWebPreview, refreshConnectivity]);
+  }, [cancelConnectivityCheck, refreshConnectivity]);
 
   useEffect(() => {
     return () => {
