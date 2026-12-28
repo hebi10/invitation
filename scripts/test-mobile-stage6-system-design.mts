@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import sharp from 'sharp';
 import ts from 'typescript';
 import { describeServerInterruption } from '../apps/mobile/src/lib/apiErrors';
 import { describeManualUpdate, screenErrorReport } from '../apps/mobile/src/lib/customerSupport';
@@ -326,11 +328,25 @@ function mountFeedback(initial: Connection = wifi, os = 'android', version = 35)
 }
 
 assert.match(config, /icon: '\.\/assets\/icon-v3\.png'/);
-assert.match(config, /foregroundImage: '\.\/assets\/icon-v3\.png'/);
+assert.match(config, /favicon: '\.\/assets\/icon-v3\.png'/);
 assert.match(config, /image: '\.\/assets\/splash\.jpg'/);
 for (const filename of ['apps/mobile/assets/icon-v3.png', 'apps/mobile/assets/splash.jpg']) {
   assert.ok(existsSync(filename) && statSync(filename).size > 0, filename);
 }
+
+// The approved Play A2 original supplies every pixel of the Android artwork.
+// 1254 / 1980 puts the cover in the central 68.4 dp of the 108 dp adaptive layer.
+const launcher = readFileSync('apps/mobile/assets/android-launcher-a2.png');
+assert.equal(createHash('sha256').update(launcher).digest('hex'),
+  '0064c583b8c99b2c5a03d1f0e84d0dd0644c59a9625d37d67d038e31bf867d35');
+const foreground = sharp('apps/mobile/assets/android-launcher-a2-foreground.png');
+const metadata = await foreground.metadata();
+assert.deepEqual([metadata.width, metadata.height, metadata.hasAlpha], [1980, 1980, true]);
+const expectedForeground = await sharp(launcher).ensureAlpha()
+  .extend({ top: 363, bottom: 363, left: 363, right: 363, background: '#00000000' })
+  .raw().toBuffer();
+assert.ok((await foreground.raw().toBuffer()).equals(expectedForeground),
+  'Adaptive foreground must preserve the complete A2 cover with transparent safe insets');
 
 for (const kind of ['dark', 'large', 'error', 'not-found', 'toast-error', 'toast-success', 'toast-notice', 'toast-neutral', 'loading'] as const) {
   assert.ok(fixture.includes(`kind === '${kind}'`), `system fixture missing ${kind}`);
