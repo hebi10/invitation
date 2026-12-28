@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getPublicKakaoJavaScriptKey } from '@/lib/publicRuntimeConfig';
 import type { InvitationShareMode } from '@/types/invitationPage';
 
+import CopyGuestLink from '../mobile-share/CopyGuestLink';
+import styles from './WeddingShareFooter.module.css';
 import {
   buildKakaoShareImageCandidates,
   buildKakaoCardSharePayload as buildCardSharePayload,
@@ -74,6 +76,7 @@ interface WeddingKakaoShareButtonProps {
   shareUrl?: string;
   shareMode?: InvitationShareMode;
   variant?: 'default' | 'space' | 'classic' | 'minimal';
+  guestFooter?: { design: string; publicPath: string };
 }
 
 const buttonBaseStyle = {
@@ -190,6 +193,7 @@ export default function WeddingKakaoShareButton({
   shareUrl: requestedShareUrl,
   shareMode = 'card',
   variant = 'default',
+  guestFooter,
 }: WeddingKakaoShareButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isKakaoReady, setIsKakaoReady] = useState(false);
@@ -365,6 +369,20 @@ export default function WeddingKakaoShareButton({
       setFeedbackMessage('카카오톡 공유를 열지 못했습니다.');
     }
   };
+
+  if (guestFooter) {
+    return (
+      <div ref={containerRef} data-share-design={guestFooter.design} className={styles.footer}>
+        <div className={styles.actions}>
+          <button type="button" className={styles.kakao} onClick={handleKakaoShare}>
+            <span>카카오톡 공유하기</span>
+          </button>
+          <CopyGuestLink publicPath={guestFooter.publicPath} onFeedback={setFeedbackMessage} />
+        </div>
+        <p className={styles.feedback} role="status" aria-atomic="true">{feedbackMessage}</p>
+      </div>
+    );
+  }
 
   return (
     <div

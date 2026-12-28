@@ -149,9 +149,73 @@ const publicPageSource = readFileSync('src/app/_components/EventInvitationPage.t
 assert.doesNotMatch(shareButtonSource, /카카오톡 공유를 열었습니다/);
 assert.match(shareButtonSource, /카카오톡 공유를 요청했습니다/);
 assert.match(shareButtonSource, /aria-live="polite"/);
-assert.match(publicPageSource, /<CopyGuestLink publicPath=\{guestPath\}/);
-assert.match(publicPageSource, /!readyState\.adminNotice/);
+assert.match(publicPageSource, /options\.externalShareEnabled !== false && shareFeatures\.shareMode !== 'none'/);
+assert.match(publicPageSource, /\(options\.queryScope \?\? 'public'\) === 'public' && !readyState\.adminNotice/);
 assert.match(publicPageSource, /getInvitationPublicAccessState\(readyState\.pageConfig\)\.isPublic/);
+assert.match(publicPageSource, /buildInvitationSharePaths\(readyState\.pageConfig\.slug, weddingTheme\)\?\.publicPath/);
+assert.match(publicPageSource, /guestFooter=\{guestPath \? \{ design: weddingTheme, publicPath: guestPath \} : undefined\}/);
+
+// The guest footer keeps both names stable. A single live region follows both actions.
+const footer = shareButtonSource.match(/if \(guestFooter\) \{([\s\S]*?)\n  \}/)?.[1] ?? '';
+assert.match(footer, /onClick=\{handleKakaoShare\}[\s\S]*?카카오톡 공유하기/);
+assert.match(footer, /<CopyGuestLink publicPath=\{guestFooter\.publicPath\} onFeedback=\{setFeedbackMessage\}/);
+assert.match(footer, /role="status"[\s\S]*?\{feedbackMessage\}/);
+assert.doesNotMatch(footer, /buttonLabel/);
+const footerStyles = readFileSync('src/app/_components/WeddingShareFooter.module.css', 'utf8');
+assert.match(footerStyles, /\.actions\s*\{[^}]*gap: 16px/);
+assert.match(footerStyles, /\.kakao\s*\{[^}]*min-height: 52px/);
+assert.match(footerStyles, /\.copy\s*\{[^}]*min-height: 48px/);
+for (const icon of ['message-circle-filled', 'link']) {
+  const path = '/images/wedding-concepts/share/' + icon + '.svg';
+  assert.ok(footerStyles.includes(path) && existsSync('public' + path));
+}
+
+const copySource = readFileSync('src/app/mobile-share/CopyGuestLink.tsx', 'utf8');
+assert.match(copySource, /청첩장 주소 복사/);
+assert.match(copySource, /선택한 디자인 링크 복사/);
+assert.match(copySource, /value=\{manualLink\} readOnly onFocus=\{event => event\.target\.select\(\)\}/);
+
+// Exercise the actual copy handler, including clipboard rejection, without changing the OS clipboard.
+const copyScript = ts.transpileModule(copySource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+const copyExports: Record<string, (props: unknown) => { children: { onClick: () => Promise<void> }[] }> = {};
+const writes: string[] = [];
+const notices: string[] = [];
+let clipboardAllowed = true;
+let manualLink = '';
+const jsxProps = (_: unknown, props: unknown) => props;
+runInNewContext(copyScript, {
+  exports: copyExports, URL, window: { location: { origin: 'https://invite.msgnote.kr' } },
+  require(name: string) {
+    if (name === 'react/jsx-runtime') return { jsx: jsxProps, jsxs: jsxProps };
+    if (name === 'react') return { useState: (value: unknown) => [value, (next: string) => { manualLink = next; }] };
+    if (name.endsWith('kakaoShareUtils')) return kakaoUtils;
+    if (name.endsWith('copyTextToClipboard')) return { copyTextToClipboard: async (url: string) => {
+      writes.push(url);
+      if (!clipboardAllowed) throw new Error('copy denied');
+      return true;
+    } };
+    return { default: {} };
+  },
+});
+const copyGuestPath = (publicPath: string) =>
+  copyExports.default({ publicPath, onFeedback: (text: string) => notices.push(text) }).children[0].onClick();
+for (const theme of themes) await copyGuestPath('/couple-a/' + theme);
+assert.deepEqual(writes, themes.map(theme => 'https://invite.msgnote.kr/couple-a/' + theme));
+assert.deepEqual(notices, themes.map(() => '청첩장 주소를 복사했습니다.'));
+for (const invalid of ['/mobile-preview/couple-a/hanji', 'https://other.example/couple-a/hanji', '/couple-a/hanji?private=1']) {
+  await copyGuestPath(invalid);
+}
+assert.equal(writes.length, themes.length);
+clipboardAllowed = false;
+await copyGuestPath('/couple-a/hanji');
+assert.equal(manualLink, 'https://invite.msgnote.kr/couple-a/hanji');
+assert.equal(notices.at(-1), '주소를 직접 선택해 복사해 주세요.');
+clipboardAllowed = true;
+await copyGuestPath('/couple-a/hanji');
+assert.equal(manualLink, '');
+
 for (const host of ['sharer.kakao.com', 'accounts.kakao.com']) {
   const violation = { disposition: 'enforce', effectiveDirective: 'form-action', blockedURI: `https://${host}/` };
   assert.equal(kakaoUtils.isKakaoShareFormBlocked(violation), true);
@@ -200,6 +264,7 @@ const routePublicLink = routeChildren.find(child => child?.props?.href);
 const routeCardSection = routeChildren.find(child => child?.props?.['aria-label'] === '공유 카드 내용');
 const routeImage = (routeCardSection?.props.children as Array<{ props?: Record<string, unknown> }>).find(child => child?.props?.src);
 assert.ok(routeShareButton);
+assert.equal(routeShareButton.props.guestFooter, undefined, '앱 공유 전용 화면은 별도 주소 복사 버튼을 유지합니다.');
 assert.ok(routePublicLink);
 assert.equal(routeChildren.find(child => child?.props?.publicPath)?.props.publicPath, routePublicLink.props.href,
   '카카오톡을 열 수 없을 때도 같은 디자인의 하객용 주소만 복사합니다.');

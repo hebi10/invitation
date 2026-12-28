@@ -1,0 +1,116 @@
+.footer {
+  --action-fill: #f1eade;
+  --copy-surface: #fff;
+  --action-radius: 10px;
+  padding-top: 20px;
+  color: var(--share-ink);
+  font: 400 1rem/1.5 'Wedding SUIT', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.footer[data-share-design='hanji'] {
+  --action-fill: #ecdfc5;
+  --copy-surface: #fffdf6;
+  --action-radius: 6px;
+  font-family: 'Wedding Myeongjo', serif;
+}
+
+.footer[data-share-design='swiss'] {
+  --action-fill: #e8eef5;
+  --action-radius: 6px;
+}
+
+.footer[data-share-design='magazine'] {
+  --action-fill: #303030;
+  --copy-surface: var(--share-paper);
+  --action-radius: 0;
+}
+
+.footer[data-share-design='garden'] {
+  --action-fill: #dfe9dc;
+  --action-radius: 12px;
+}
+
+.footer[data-share-design='postcard'] {
+  --action-fill: #f0ded2;
+  --copy-surface: #fff8ed;
+  --action-radius: 5px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.kakao,
+.copy {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--action-radius);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.kakao {
+  --symbol: url('/images/wedding-concepts/share/message-circle-filled.svg');
+  min-height: 52px;
+  background: var(--action-fill);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+.copy {
+  --symbol: url('/images/wedding-concepts/share/link.svg');
+  min-height: 48px;
+  background: var(--copy-surface);
+  border: 1px solid var(--share-line);
+}
+
+.actions button span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  @media not all and (forced-colors: active) {
+    .actions button::before {
+      content: '';
+      flex: none;
+      width: 1.375em;
+      height: 1.375em;
+      background: currentColor;
+      -webkit-mask: var(--symbol) center / contain no-repeat;
+      mask: var(--symbol) center / contain no-repeat;
+    }
+  }
+}
+
+.actions :is(button, input):focus-visible {
+  outline: 2px solid var(--share-ink);
+  outline-offset: 3px;
+}
+
+.feedback {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  font-size: .875rem;
+  text-align: center;
+}
+
+.manual input {
+  margin-top: 6px;
+  color: inherit;
+  background: var(--copy-surface);
+  border: 1px solid var(--share-line);
+  border-radius: var(--action-radius);
+}
