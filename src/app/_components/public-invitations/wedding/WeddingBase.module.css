@@ -543,6 +543,20 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   padding-top: var(--ui07-details-content-gap);
 }
 
+.page[data-design='simple'] .storedSection [data-venue-guides] { padding-block: 0; }
+.page[data-design='simple'] .storedSection [data-venue-guides] > h3 { display: none; }
+.page[data-design='simple'] .storedSection [data-venue-guides] li { gap: 4px; }
+.page[data-design='simple'] .storedSection [data-venue-guides] strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.page[data-design] .storedSection [data-venue-guides] li > span {
+  min-width: 0;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 .page [data-wedding-section='gift'] .accountsContainer {
   gap: 8px;
   min-width: 0;
@@ -582,7 +596,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design] .contactSection {
   --contact-fill: #f2eee8;
   --contact-icon: var(--ink);
-  --contact-inset: 0px;
   white-space: normal;
   line-height: 1.55;
 }
@@ -593,19 +606,10 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='garden'] .contactSection { --contact-fill: #e1e9dd; --contact-icon: #314c38; }
 .page[data-design='postcard'] .contactSection { --contact-fill: #efe0d3; --contact-icon: #633e31; }
 
-/* Only reserve the part of the fixed music control that reaches inside a centered row. */
-body:has([data-wedding-music-state]) .page .contactSection {
-  --contact-inset: max(0px, 50% - min(50vw, 215px) + max(64px, env(safe-area-inset-right) + 60px));
-}
-
 .page .contactSection,
 .page .contactSection > summary,
 .page .contactActions a {
   scroll-margin-top: calc(76px + env(safe-area-inset-top));
-}
-
-.page[data-design] .contactSection > .disclosureSummary::after {
-  margin-right: var(--contact-inset);
 }
 
 .page .contactList {
@@ -683,7 +687,7 @@ body:has([data-wedding-music-state]) .page .contactSection {
   display: flex;
   flex: none;
   gap: 4px;
-  margin: 0 var(--contact-inset) 0 auto;
+  margin: 0 0 0 auto;
 }
 
 .page[data-design] .contactSection .contactActions a {

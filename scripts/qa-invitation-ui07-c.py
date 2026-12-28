@@ -54,6 +54,22 @@ def wcag_contrast(background, foreground):
     return round((max(first, second) + 0.05) / (min(first, second) + 0.05), 2)
 
 
+def check_music_clearance(contact):
+    # Wait for the scroll/resize callbacks. Test actual two-dimensional contact,
+    # including the hit areas, rather than banning shared x-coordinates.
+    assert contact.evaluate("""async panel => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const player = document.querySelector('[data-wedding-music-state]');
+      const m = player.getBoundingClientRect();
+      return m.top >= 8 && m.bottom <= innerHeight && m.left >= 0 && m.right <= innerWidth &&
+        m.width >= 47.5 && m.height >= 47.5 && player.contains(document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)) &&
+        [...panel.querySelectorAll('summary, a')].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.right <= m.left || m.right <= r.left || r.bottom <= m.top || m.bottom <= r.top;
+        });
+    }"""), "music control off-screen, inaccessible or overlapping contact"
+
+
 def inspect_case(page, theme, width, variant, doubled, record):
     main = page.locator(f'main[data-design="{theme}"]')
     main.wait_for(state="visible", timeout=45000)
@@ -101,14 +117,20 @@ def inspect_case(page, theme, width, variant, doubled, record):
             assert bounds and bounds["width"] >= 47.5 and bounds["height"] >= 47.5, ("tap target", name)
             assert item.get_attribute("href").startswith(("tel:", "sms:"))
         if variant == "family":
-            music = page.locator('[data-wedding-music-state]').first.bounding_box()
-            assert music, "music control missing from overlap fixture"
+            player = page.locator('[data-wedding-music-state]').first
+            assert player.is_visible(), "music control missing from overlap fixture"
+            assert summary.evaluate("s => parseFloat(getComputedStyle(s, '::after').marginRight) === 0"), "arrow inset"
+            assert contact.locator('a[href^="sms:"]').evaluate_all("""nodes => nodes.every(n => {
+                const group = n.parentElement;
+                return parseFloat(getComputedStyle(group).marginRight) === 0 &&
+                    Math.abs(n.getBoundingClientRect().right - group.parentElement.getBoundingClientRect().right) <= 1;
+            })"""), "contact actions not aligned with row end"
             for i in range(expected_actions):
                 action = phone_buttons.nth(i)
                 page.keyboard.press("Tab")
                 assert action.evaluate("el => el === document.activeElement"), ("contact tab order", i)
                 assert action.get_attribute("href").startswith("sms:" if i % 2 else "tel:")
-                assert action.bounding_box()["x"] + action.bounding_box()["width"] <= music["x"] + 1, "music overlaps contact"
+                check_music_clearance(contact)
                 assert action.evaluate("""el => {
                   const icon = getComputedStyle(el, '::after');
                   return (icon.maskImage || icon.webkitMaskImage || '').includes('.svg') && parseFloat(icon.width) >= 18;
@@ -128,6 +150,11 @@ def inspect_case(page, theme, width, variant, doubled, record):
               nodes.length === 10 && nodes.every(node =>
                 node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) + 2)
             """), "short names or roles stacked vertically"
+            # Deliberately scroll the summary and both groups under the normal music position.
+            for target in (summary, phone_buttons.nth(1), phone_buttons.last):
+                target.evaluate("e => window.scrollBy({top: e.getBoundingClientRect().top - 14, behavior: 'instant'})")
+                check_music_clearance(contact)
+            summary.evaluate("e => e.scrollIntoView({block:'center', behavior:'instant'})")
             summary.focus()
         elif width in (390, 1440) and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "contact-open", contact))
@@ -144,6 +171,22 @@ def inspect_case(page, theme, width, variant, doubled, record):
                 record["shots"].append(capture(page, theme, width, variant, "family-intro", intro))
             summary.click()
             assert contact.get_attribute("open") is None, "pointer did not collapse contact"
+
+    if variant == "family":
+        travel = main.locator('[data-wedding-section="transport"]')
+        if theme == "simple":
+            travel.locator("summary").click()
+            assert not travel.locator("[data-venue-guides] h3").is_visible(), "duplicate directions heading"
+        parking = travel.locator("[data-venue-guides] li").filter(has_text="가상 주차장")
+        assert parking.count() == 1
+        detail = parking.inner_text()
+        assert "별관으로 이동해 주세요." in detail and "▶ 셔틀 이용 (5분)" in detail
+        assert "▶ 도보 이동" in detail and "\n\n" not in detail, ("broken parking copy", detail)
+        assert travel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "directions overflow"
+        if width == 390 and not doubled:
+            record["shots"].append(capture(page, theme, width, variant, "directions", travel))
+        if theme == "simple":
+            travel.locator("summary").click()
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     save = ceremony.get_by_role("button", name="캘린더에 저장")

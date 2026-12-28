@@ -12,6 +12,22 @@ function buildPhoneHref(value: string) {
   return phone ? `tel:${phone}` : '';
 }
 
+// Keep ordinary manual breaks. In pasted lists a blank line can separate
+// fragments of the same sentence or bullet, even its parenthesized duration.
+function displayDirections(value: string) {
+  const lines = value.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/).map(line => line.trim());
+  const bullet = /^(?:[▶▷▸•●▪◆※]|[-*]\s|\d+[.)]\s)/;
+  if (lines.length < 3 || !lines.some(line => bullet.test(line))) return lines.join('\n');
+
+  const heading = /^(?:<[^<>\n]+>|\[[^\]\n]+\])$/;
+  return lines.reduce((text, line, index) => {
+    const previous = lines[index - 1];
+    const newLine = bullet.test(line) || heading.test(line) || heading.test(previous) ||
+      /[.!?。！？:：]$/.test(previous) || line.includes('\n');
+    return text + (newLine ? '\n' : ' ') + line;
+  });
+}
+
 export function WeddingStoredContent({
   className,
   model,
@@ -68,7 +84,7 @@ export function WeddingStoredContent({
               {model.venueGuide.map((guide, index) => (
                 <li key={`${guide.title}-${index}`}>
                   {guide.title ? <strong>{guide.title}</strong> : null}
-                  {guide.content ? <span>{guide.content}</span> : null}
+                  {guide.content ? <span>{displayDirections(guide.content)}</span> : null}
                 </li>
               ))}
             </ul>

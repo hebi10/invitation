@@ -97,6 +97,13 @@ function makeQAUI07State(variant: QAUI07Case): WeddingPageReadyState {
       ...qaState,
       pageConfig: {
         ...qaState.pageConfig,
+        pageData: {
+          ...qaState.pageConfig.pageData,
+          venueGuide: [{
+            title: '주차',
+            content: '차량 안내\n만차 시 별관으로\n\n이동해 주세요.\n\n<가상 주차장>\n\n▶ 셔틀 이용\n\n(5분)\n\n▶ 도보 이동',
+          }, { title: '주차권 안내', content: '안내대에서 등록' }],
+        },
         couple: {
           groom: {
             ...groom, order: '장남',

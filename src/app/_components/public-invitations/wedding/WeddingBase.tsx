@@ -290,7 +290,12 @@ export default function WeddingBase({
             <dl>
               {summaryItems.map(item => <div key={item.title}>
                 <dt>{item.title}</dt>
-                <dd>{item.title === '장소' ? <a href="#wedding-location">{item.content}</a> : item.content}</dd>
+                <dd>
+                  {item.title === '장소' ? <a href="#wedding-location">{item.content}</a>
+                    : (item.title === '주차' || item.title === '교통') && item.content && (/[\r\n]/.test(item.content) || item.content.length > 48)
+                      ? <a href="#wedding-transport-title">{item.title} 안내 보기</a>
+                      : item.content}
+                </dd>
               </div>)}
             </dl>
           </section>
