@@ -15,9 +15,12 @@ function buildPhoneHref(value: string) {
 // Keep ordinary manual breaks. In pasted lists a blank line can separate
 // fragments of the same sentence or bullet, even its parenthesized duration.
 function displayDirections(value: string) {
-  const lines = value.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+/).map(line => line.trim());
+  const text = value.replace(/\r\n?/g, '\n');
+  const lines = text.split(/\n(?:[ \t]*\n)+/).map(line => line.trim());
+  // A single blank line is an intentional paragraph break in the mobile editor.
+  if (lines.length < 3) return text.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n');
   const bullet = /^(?:[▶▷▸•●▪◆※]|[-*]\s|\d+[.)]\s)/;
-  if (lines.length < 3 || !lines.some(line => bullet.test(line))) return lines.join('\n');
+  if (!lines.some(line => bullet.test(line))) return lines.join('\n');
 
   const heading = /^(?:<[^<>\n]+>|\[[^\]\n]+\])$/;
   return lines.reduce((text, line, index) => {
