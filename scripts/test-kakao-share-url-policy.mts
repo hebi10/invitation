@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { createRequire } from 'node:module';
+import type { NextConfig } from 'next';
 import ts from 'typescript';
 
 import {
@@ -8,6 +10,8 @@ import {
   normalizeKakaoShareImageUrl,
 } from '../src/app/_components/kakaoShareUtils.ts';
 
+const { unstable_getResponseFromNextConfig } = createRequire(import.meta.url)('next/experimental/testing/server') as
+  typeof import('next/experimental/testing/server');
 const origin = 'https://msgnote.kr';
 
 assert.equal(
@@ -57,7 +61,35 @@ for (const mode of ['production', 'development']) {
   const connect = directives.find(d => d.startsWith('connect-src '))?.split(' ') ?? [];
   assert.ok(connect.includes(template), `${mode}: 모바일 공유 기본 템플릿 검증 요청이 차단됩니다.`);
   assert.ok(!connect.some(source => ['*', 'https:', 'https://*.kakao.com', 'https://kapi.kakao.com'].includes(source)));
-  assert.ok(directives.includes("form-action 'self' https://sharer.kakao.com"));
+  const baseForm = "form-action 'self' https://sharer.kakao.com";
+  assert.ok(directives.includes(baseForm));
+
+  // Check effective headers after Next has applied all matching rules in order.
+  const getPolicy = async (path: string) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: origin + path,
+      nextConfig: moduleExports.default as NextConfig,
+    });
+    const policy = response.headers.get(header);
+    assert.ok(policy, `${mode} ${path}: CSP header missing`);
+    return policy;
+  };
+  const expected = directives.join('; ').replace(baseForm,
+    baseForm + ' https://accounts.kakao.com/login/ https://accounts.kakao.com/talk_tms_auth/service/');
+  for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']) {
+    for (const path of [`/wedding-couple/${theme}/`, `/mobile-share/couple-a/${theme}/`]) {
+      assert.equal(await getPolicy(path), expected, mode + ' ' + path);
+    }
+  }
+  for (const path of ['/', '/couple-a/birthday/', '/admin/hanji/', '/api/simple/', '/page-editor/hanji/',
+    '/mobile-preview/couple-a/hanji/', '/mobile-draft-preview/simple/', '/experience/preview/couple-a/hanji/']) {
+    assert.equal(await getPolicy(path), directives.join('; '), mode + ' ' + path);
+  }
+  for (const path of ['/sample-invitation/', '/wizard-preview/']) {
+    const policy = await getPolicy(path);
+    assert.ok(policy.includes("frame-ancestors 'self'"));
+    assert.ok(!policy.includes('accounts.kakao.com'));
+  }
 }
 
 console.log('kakao share url policy checks passed');
