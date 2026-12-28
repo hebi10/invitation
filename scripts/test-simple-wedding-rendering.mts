@@ -145,6 +145,61 @@ for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   assert.equal((html.match(/id="wedding-info"/g) ?? []).length, 1);
   assert.equal((html.match(/id="wedding-location"/g) ?? []).length, 1);
 }
+// Synthetic numbers distinguish every call and text destination without opening a dialer.
+const familyPage = structuredClone(page);
+familyPage.couple.groom = {
+  name: '김도형', order: '장남', phone: '00010000001',
+  father: { name: '김아빠', relation: '부', phone: '00010000002' },
+  mother: { name: '김엄마', relation: '모', phone: '00010000003' },
+};
+familyPage.couple.bride = {
+  name: '한서진', order: '장녀', phone: '00010000004',
+  father: { name: '한아빠', relation: '부', phone: '' },
+  mother: { name: '한엄마', relation: '모', phone: '00010000006' },
+};
+const familyMarkup = (theme: InvitationThemeKey, pageConfig: typeof page) => {
+  const html = render(theme, { ...state, pageConfig });
+  return html.slice(html.indexOf('data-wedding-section="invitation"'), html.indexOf('data-wedding-section="gallery"'));
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  for (const includeFather of [false, true]) {
+    const fixture = structuredClone(familyPage);
+    if (includeFather) fixture.couple.bride.father!.phone = '00010000005';
+    const markup = familyMarkup(theme, fixture);
+    const panel = markup.slice(markup.indexOf('id="wedding-contact"'));
+    const people = (theme === 'hanji' ? [2, 3, 1, 5, 6, 4] : [1, 2, 3, 4, 5, 6])
+      .filter(id => includeFather || id !== 5);
+    assert.deepEqual([...panel.matchAll(/href="((?:tel|sms):\d+)"/g)].map(m => m[1]),
+      people.flatMap(id => [`tel:0001000000${id}`, `sms:0001000000${id}`]), theme);
+    assert.equal((panel.match(/data-contact-group-start="true"/g) ?? []).length, 2);
+    assert.equal((markup.match(/한아빠 · 한엄마/g) ?? []).length, 1);
+    assert.equal((markup.match(/가족에게 연락하기/g) ?? []).length, 1);
+    assert.ok(markup.includes('>의 장남</span>') && markup.includes('>의 장녀</span>'));
+    assert.ok(panel.includes('aria-label="신부측 모 한엄마에게 문자 보내기"'));
+    assert.ok(panel.includes('aria-label="신랑측 신랑 김도형에게 전화하기"'));
+    assert.equal(panel.includes('data-family-summary="true"'), theme !== 'simple');
+  }
+  const unnamed = structuredClone(familyPage);
+  unnamed.couple.bride.father!.name = '  ';
+  unnamed.couple.bride.father!.phone = '00010000005';
+  const partial = familyMarkup(theme, unnamed);
+  assert.ok(partial.includes('aria-label="신부측 부에게 전화하기"'));
+  assert.ok(!partial.includes('부 부') && !partial.includes('· 한엄마'));
+  const oneSide = structuredClone(unnamed);
+  oneSide.couple.bride = { name: '한서진', phone: '' };
+  oneSide.couple.groom = { name: '김도형', phone: '00010000001' };
+  const single = familyMarkup(theme, oneSide);
+  assert.ok(single.includes('신랑측 연락처 확인') && !single.includes('신부측'));
+  assert.ok(!single.includes('data-family-summary="true"'));
+  for (const person of [unnamed.couple.groom, unnamed.couple.bride]) {
+    person.phone = '';
+    person.father!.phone = '';
+    person.mother!.phone = '';
+  }
+  const hidden = familyMarkup(theme, unnamed);
+  assert.ok(!hidden.includes('wedding-contact') && hidden.includes('김아빠 · 김엄마'));
+}
+
 const empty = structuredClone(page);
 empty.couple = { groom: { name: page.groomName }, bride: { name: page.brideName } };
 empty.pageData = {};

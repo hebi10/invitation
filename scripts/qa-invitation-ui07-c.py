@@ -22,6 +22,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = ((320, 740), (390, 844), (1440, 900))
 CASES = ("full", "groom", "bride", "empty", "long")
+FAMILY_VIEWPORTS = (*VIEWPORTS, (360, 800), (430, 932))
 REPORT = {
     "task": "UI-07-C",
     "source": "dev-only qaUI07 fictional invitation; no Firestore reads/writes",
@@ -75,6 +76,9 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "contact private actions exposed before open"
         summary = contact.locator("summary").first
         assert summary.bounding_box()["height"] >= 47.5, "contact summary 48px"
+        title = summary.locator('[class*="summaryTitle"]')
+        assert title.is_visible() and "가족에게 연락하기" in title.inner_text()
+        assert title.bounding_box()["width"] > 8, "contact title clipped"
         summary.focus()
         page.keyboard.press("Enter")
         assert contact.get_attribute("open") is not None, "Enter did not expand contact"
@@ -85,7 +89,7 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert labels == expected_names, (labels, expected_names)
         assert contact.locator('[class*="contactSide"]').count() == expected_groups, "side label repeated on every row"
         phone_buttons = contact.locator('a[href^="tel:"], a[href^="sms:"]')
-        expected_actions = {"bride": 2, "groom": 4}.get(variant, 6)
+        expected_actions = {"bride": 2, "groom": 4, "family": 10}.get(variant, 6)
         assert phone_buttons.count() == expected_actions, (theme, variant, phone_buttons.count())
         if theme == "hanji" and variant != "bride":
             assert "아버지" in phone_buttons.first.get_attribute("aria-label"), "한지형은 혼주 연락처 우선"
@@ -96,8 +100,23 @@ def inspect_case(page, theme, width, variant, doubled, record):
             bounds = item.bounding_box()
             assert bounds and bounds["width"] >= 47.5 and bounds["height"] >= 47.5, ("tap target", name)
             assert item.get_attribute("href").startswith(("tel:", "sms:"))
-        if width in (390, 1440) and not doubled:
-            record["shots"].append(capture(page, theme, width, variant, "contact-open", contact))
+        if variant == "family":
+            music = page.locator('[data-wedding-music-state]').first.bounding_box()
+            assert music, "music control missing from overlap fixture"
+            for i in range(expected_actions):
+                action = phone_buttons.nth(i)
+                page.keyboard.press("Tab")
+                assert action.evaluate("el => el === document.activeElement"), ("contact tab order", i)
+                assert action.get_attribute("href").startswith("sms:" if i % 2 else "tel:")
+                assert action.bounding_box()["x"] + action.bounding_box()["width"] <= music["x"] + 1, "music overlaps contact"
+                assert action.evaluate("""el => {
+                  const icon = getComputedStyle(el, '::after');
+                  return (icon.maskImage || icon.webkitMaskImage || '').includes('.svg') && parseFloat(icon.width) >= 18;
+                }"""), "missing contact icon"
+            assert contact.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "contact overflow"
+            summary.focus()
+        if (width in (390, 1440) and not doubled) or variant == "family":
+            record["shots"].append(capture(page, theme, width, variant, "contact-open-200" if doubled else "contact-open", contact))
         page.keyboard.press("Space")
         assert contact.get_attribute("open") is None, "Space did not collapse contact"
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "contact action visible after close"
@@ -177,6 +196,8 @@ with sync_playwright() as playwright:
         scenarios = [(t, w, h, "full", False) for t in THEMES for w, h in VIEWPORTS]
         scenarios += [(t, 390, 844, case, False) for t in THEMES for case in CASES if case != "full"]
         scenarios += [(t, 390, 844, "full", True) for t in THEMES]
+        scenarios += [(t, w, h, "family", doubled) for t in THEMES
+                      for w, h in FAMILY_VIEWPORTS for doubled in (False, True)]
 
         for theme, width, height, variant, doubled in scenarios:
             ctx = browser.new_context(viewport={"width": width, "height": height},
@@ -188,7 +209,8 @@ with sync_playwright() as playwright:
             record = {"theme": theme, "width": width, "variant": variant, "text_200": doubled,
                       "passed": False, "shots": [], "ics_checked": False}
             try:
-                query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Case": variant, "embed": "1"})
+                query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Case": variant, "embed": "1",
+                                   "qaMusic": "1" if variant == "family" else "0"})
                 response = page.goto(f"{BASE}/sample-invitation/?{query}",
                                      wait_until="domcontentloaded", timeout=90000)
                 assert response and response.status == 200, "fixture HTTP 200"

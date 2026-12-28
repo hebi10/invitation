@@ -77,7 +77,7 @@ const qaState: WeddingPageReadyState = {
   },
 };
 
-type QAUI07Case = 'reference' | 'full' | 'groom' | 'bride' | 'empty' | 'long';
+type QAUI07Case = 'reference' | 'full' | 'family' | 'groom' | 'bride' | 'empty' | 'long';
 
 function withoutPhone(person: typeof sampleWeddingPage.couple.groom) {
   return {
@@ -90,6 +90,27 @@ function withoutPhone(person: typeof sampleWeddingPage.couple.groom) {
 
 function makeQAUI07State(variant: QAUI07Case): WeddingPageReadyState {
   if (variant === 'full') return qaState;
+
+  if (variant === 'family') {
+    const { groom, bride } = qaState.pageConfig.couple;
+    return {
+      ...qaState,
+      pageConfig: {
+        ...qaState.pageConfig,
+        couple: {
+          groom: {
+            ...groom, order: '장남',
+            mother: { name: '김수현', relation: '어머니', phone: '000-0000-0000' },
+          },
+          bride: {
+            ...bride, order: '장녀',
+            father: { name: '김민준', relation: '아버지', phone: '' },
+            mother: { name: '이선영', relation: '어머니', phone: '000-0000-0000' },
+          },
+        },
+      },
+    };
+  }
 
   // Short invitation copy for checking the layout alongside the five design boards.
   if (variant === 'reference') {

@@ -18,8 +18,16 @@ assert.match(wedding, /\{contacts\.length > 0 \? \(/);
 assert.match(wedding, /<details[\s\S]*?data-wedding-section="contact"/);
 assert.match(wedding, /href=\{`tel:\$\{contact\.phone\}`\}/);
 assert.match(wedding, /href=\{`sms:\$\{contact\.phone\}`\}/);
-assert.match(wedding, /aria-label=\{`\$\{contact\.side\} \$\{contact\.role\} \$\{contact\.name\}에게 전화하기`\}/);
-assert.match(wedding, /aria-label=\{`\$\{contact\.side\} \$\{contact\.role\} \$\{contact\.name\}에게 문자 보내기`\}/);
+assert.match(wedding, /aria-label=\{`\$\{contact\.label\}에게 전화하기`\}/);
+assert.match(wedding, /aria-label=\{`\$\{contact\.label\}에게 문자 보내기`\}/);
+assert.match(wedding, /className=\{styles\.familyOrder\}/);
+assert.match(wedding, /className=\{styles\.contactRole\}/);
+for (const icon of ['phone', 'message-circle']) {
+  const path = `/images/wedding-concepts/contact/${icon}.svg`;
+  assert.ok(weddingCSS.includes(path));
+  assert.match(read('public' + path), /<svg\s/);
+}
+assert.doesNotMatch(weddingCSS, /\[data-family-summary\][^{}]*\.summaryText\s*\{[^}]*clip-path/);
 
 assert.match(exportButton, /useId\(\)/);
 assert.match(exportButton, /aria-label="캘린더에 저장"/);

@@ -69,8 +69,8 @@ export default function WeddingBase({
   const invitationMessage = storedContent.greetingMessage;
   const invitationAuthor = storedContent.greetingAuthor;
   const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap((person, index) => {
-    const parents = [person.father?.name, person.mother?.name].filter(Boolean).join(' · ');
-    return parents ? [{ parents, order: person.order || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
+    const parents = [person.father?.name?.trim(), person.mother?.name?.trim()].filter(Boolean).join(' · ');
+    return parents ? [{ parents, order: person.order?.trim() || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
   });
   const features = resolveInvitationFeatures(page.productTier, page.features);
   const venuePhone = storedContent.ceremonyContact.replace(/[^\d+]/g, '');
@@ -85,13 +85,13 @@ export default function WeddingBase({
   const contactCandidates = [
     {
       side: '신랑측',
-      role: page.couple.groom.father?.relation || '아버지',
+      role: page.couple.groom.father?.relation?.trim() || '아버지',
       name: page.couple.groom.father?.name,
       phone: page.couple.groom.father?.phone,
     },
     {
       side: '신랑측',
-      role: page.couple.groom.mother?.relation || '어머니',
+      role: page.couple.groom.mother?.relation?.trim() || '어머니',
       name: page.couple.groom.mother?.name,
       phone: page.couple.groom.mother?.phone,
     },
@@ -103,13 +103,13 @@ export default function WeddingBase({
     },
     {
       side: '신부측',
-      role: page.couple.bride.father?.relation || '아버지',
+      role: page.couple.bride.father?.relation?.trim() || '아버지',
       name: page.couple.bride.father?.name,
       phone: page.couple.bride.father?.phone,
     },
     {
       side: '신부측',
-      role: page.couple.bride.mother?.relation || '어머니',
+      role: page.couple.bride.mother?.relation?.trim() || '어머니',
       name: page.couple.bride.mother?.name,
       phone: page.couple.bride.mother?.phone,
     },
@@ -123,12 +123,14 @@ export default function WeddingBase({
   const orderedContactCandidates = hanji ? contactCandidates : [contactCandidates[2], contactCandidates[0], contactCandidates[1], contactCandidates[5], contactCandidates[3], contactCandidates[4]];
   const contacts = orderedContactCandidates.flatMap((contact) => {
     const phone = contact.phone?.trim();
+    const name = contact.name?.trim();
 
     return phone
       ? [
           {
             ...contact,
-            name: contact.name?.trim() || contact.role,
+            name,
+            label: [contact.side, contact.role, name].filter(Boolean).join(' '),
             phone,
           },
         ]
@@ -143,8 +145,11 @@ export default function WeddingBase({
     <FamilyGroup className={styles.classicFamilies}>
       {invitationFamilies.map((family, index) => (
         <FamilyRow key={index}>
-          <span>{family.parents}의 {family.order}</span>{' '}
-          <strong>{family.name}</strong>
+          <span>{family.parents}</span>
+          <span className={styles.familyChild}>
+            <span className={styles.familyOrder}>의 {family.order}</span>{' '}
+            <strong>{family.name}</strong>
+          </span>
         </FamilyRow>
       ))}
     </FamilyGroup>
@@ -172,18 +177,19 @@ export default function WeddingBase({
                 key={`${contact.side}-${contact.role}-${contact.phone}`}
                 data-contact-group-start={index === 0 || contacts[index - 1]?.side !== contact.side ? 'true' : undefined}
               >
+                {index === 0 || contacts[index - 1]?.side !== contact.side ? (
+                  <span className={styles.contactSide}>{contact.side}</span>
+                ) : null}
                 <div className={styles.contactIdentity}>
-                  {index === 0 || contacts[index - 1]?.side !== contact.side ? (
-                    <span className={styles.contactSide}>{contact.side}</span>
-                  ) : null}
-                  <strong>{contact.role} {contact.name}</strong>
+                  {contact.name ? <span className={styles.contactRole}>{contact.role}</span> : null}
+                  <strong>{contact.name || contact.role}</strong>
                 </div>
                 <div className={styles.contactActions}>
-                  <a href={`tel:${contact.phone}`} aria-label={`${contact.side} ${contact.role} ${contact.name}에게 전화하기`}>
-                    전화
+                  <a href={`tel:${contact.phone}`} aria-label={`${contact.label}에게 전화하기`}>
+                    <span>전화</span>
                   </a>
-                  <a href={`sms:${contact.phone}`} aria-label={`${contact.side} ${contact.role} ${contact.name}에게 문자 보내기`}>
-                    문자
+                  <a href={`sms:${contact.phone}`} aria-label={`${contact.label}에게 문자 보내기`}>
+                    <span>문자</span>
                   </a>
                 </div>
               </li>
