@@ -9,6 +9,7 @@ import {
   buildKakaoShareImageCandidates,
   buildKakaoCardSharePayload as buildCardSharePayload,
   buildKakaoLinkSharePayload as buildLinkSharePayload,
+  isKakaoShareFormBlocked,
   normalizeKakaoShareLinkUrl,
 } from './kakaoShareUtils';
 
@@ -28,19 +29,20 @@ function loadKakaoShareSdk() {
       const existingScript = document.getElementById(
         KAKAO_SHARE_SCRIPT_ID
       ) as HTMLScriptElement | null;
+      const fail = (message: string) => {
+        document.getElementById(KAKAO_SHARE_SCRIPT_ID)?.remove();
+        kakaoShareSdkPromise = null;
+        reject(new Error(message));
+      };
       const handleLoad = () => {
         if (window.Kakao) {
           resolve(window.Kakao);
           return;
         }
 
-        kakaoShareSdkPromise = null;
-        reject(new Error('Kakao Share SDK did not initialize correctly.'));
+        fail('Kakao Share SDK did not initialize correctly.');
       };
-      const handleError = () => {
-        kakaoShareSdkPromise = null;
-        reject(new Error('Failed to load Kakao Share SDK.'));
-      };
+      const handleError = () => fail('Failed to load Kakao Share SDK.');
 
       if (existingScript) {
         existingScript.addEventListener('load', handleLoad, { once: true });
@@ -192,6 +194,7 @@ export default function WeddingKakaoShareButton({
   const containerRef = useRef<HTMLDivElement>(null);
   const [isKakaoReady, setIsKakaoReady] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
+  const lastRequest = useRef(0);
   const [resolvedCardImageUrl, setResolvedCardImageUrl] = useState('');
   const variantStyle = buttonVariantStyles[variant];
   const isClassicVariant = variant === 'classic';
@@ -246,11 +249,21 @@ export default function WeddingKakaoShareButton({
   }, [kakaoAppKey, prepareKakaoShare]);
 
   useEffect(() => {
+    const onBlocked = (event: SecurityPolicyViolationEvent) => {
+      if (Date.now() - lastRequest.current < 10000 && isKakaoShareFormBlocked(event)) {
+        setFeedbackMessage('공유 창이 차단됐습니다. 링크를 복사해 주세요.');
+      }
+    };
+    document.addEventListener('securitypolicyviolation', onBlocked);
+    return () => document.removeEventListener('securitypolicyviolation', onBlocked);
+  }, []);
+
+  useEffect(() => {
     if (!feedbackMessage) {
       return;
     }
 
-    const timer = window.setTimeout(() => setFeedbackMessage(''), 2200);
+    const timer = window.setTimeout(() => setFeedbackMessage(''), 4000);
     return () => window.clearTimeout(timer);
   }, [feedbackMessage]);
 
@@ -294,9 +307,16 @@ export default function WeddingKakaoShareButton({
       return;
     }
 
-    if (!isKakaoReady && !(await prepareKakaoShare())) {
-      setFeedbackMessage('카카오 공유를 준비하지 못했습니다.');
-      return;
+    if (!isKakaoReady) {
+      if (!(await prepareKakaoShare())) {
+        setFeedbackMessage('카카오 공유를 준비하지 못했습니다. 다시 시도해 주세요.');
+        return;
+      }
+      // A slow SDK download can outlive the click that allows the browser to open a window.
+      if (navigator.userActivation?.isActive === false) {
+        setFeedbackMessage('공유 준비가 됐습니다. 한 번 더 눌러 주세요.');
+        return;
+      }
     }
 
     const shareUrl = normalizeKakaoShareLinkUrl(
@@ -308,12 +328,13 @@ export default function WeddingKakaoShareButton({
       return;
     }
     const linkPayload = buildLinkSharePayload(shareUrl, title, description);
-    const cardImageUrl = resolvedCardImageUrl || shareImageCandidates[0] || '';
+    const cardImageUrl = resolvedCardImageUrl;
+    lastRequest.current = Date.now();
 
     try {
       if (shareMode === 'link') {
         openKakaoShare(linkPayload);
-        setFeedbackMessage('카카오톡 공유를 열었습니다.');
+        setFeedbackMessage('카카오톡 공유를 요청했습니다.');
         return;
       }
 
@@ -324,11 +345,11 @@ export default function WeddingKakaoShareButton({
       }
 
       openKakaoShare(buildCardSharePayload(shareUrl, title, description, cardImageUrl));
-      setFeedbackMessage('카카오톡 공유를 열었습니다.');
+      setFeedbackMessage('카카오톡 공유를 요청했습니다.');
     } catch (error) {
       console.error('[WeddingKakaoShareButton] failed to open Kakao share', error);
 
-      if (shareMode === 'card') {
+      if (shareMode === 'card' && cardImageUrl) {
         try {
           openKakaoShare(linkPayload);
           setFeedbackMessage('카드 공유에 실패해 링크 공유로 전환했습니다.');
@@ -387,23 +408,8 @@ export default function WeddingKakaoShareButton({
         >
           {isClassicVariant ? 'KAKAO' : 'K'}
         </span>
-        <span>{buttonLabel}</span>
+        <span aria-live="polite" aria-atomic="true">{buttonLabel}</span>
       </button>
-      {feedbackMessage ? (
-        <p
-          style={{
-            margin: 0,
-            textAlign: 'center',
-            fontSize: variant === 'minimal' ? '14px' : '0.84rem',
-            color:
-              variant === 'space'
-                ? 'rgba(245, 248, 255, 0.76)'
-                : 'rgba(59, 45, 22, 0.72)',
-          }}
-        >
-          {feedbackMessage}
-        </p>
-      ) : null}
     </div>
   );
 }

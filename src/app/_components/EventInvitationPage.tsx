@@ -9,6 +9,8 @@ import {
   resolveInvitationAssetUrl,
   resolveInvitationFaviconUrl,
 } from '@/lib/invitationMetadata';
+import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
+import { buildInvitationSharePaths } from '@/lib/invitationShareLinks';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import {
   clampInvitationMusicVolume,
@@ -26,6 +28,7 @@ import {
   useEventInvitationState,
 } from './eventPageState';
 import { getWeddingThemeRenderer } from './themeRenderers/registry';
+import CopyGuestLink from '../mobile-share/CopyGuestLink';
 import WeddingKakaoShareButton from './WeddingKakaoShareButton';
 import styles from './WeddingInvitationPage.module.css';
 
@@ -205,6 +208,12 @@ function EventInvitationPageBody(options: EventInvitationRouteOptions) {
         variant={themeDefinition.shareButtonVariant}
       />
     ) : null;
+  const guestPath =
+    shareButton && (options.queryScope ?? 'public') === 'public' && !readyState.adminNotice &&
+    (readyState.pageConfig.eventType ?? 'wedding') === 'wedding' &&
+    getInvitationPublicAccessState(readyState.pageConfig).isPublic
+      ? buildInvitationSharePaths(readyState.pageConfig.slug, weddingTheme)?.publicPath
+      : undefined;
   const refreshButton = (
     <button
       type="button"
@@ -259,6 +268,7 @@ function EventInvitationPageBody(options: EventInvitationRouteOptions) {
               style={themeDefinition.shareContainer.style}
             >
               {shareButton}
+              {guestPath ? <CopyGuestLink publicPath={guestPath} /> : null}
             </div>
           ) : (
             shareButton

@@ -1,4 +1,5 @@
 .page {
+  --share-copy-radius: 10px;
   --share-gutter: clamp(16px, 4vw, 24px);
   --share-ink: #1c1d1a;
   --share-line: #d8dad4;
@@ -70,13 +71,24 @@
   flex-shrink: 0;
 }
 
+.copyHelp,
 .copyLink {
+  color: var(--share-ink, inherit);
+}
+
+.copyHelp {
+  display: block;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.copyLink {
+  box-sizing: border-box;
   width: 100%;
   min-height: 48px;
   background: transparent;
-  color: inherit;
-  border: 1px solid currentColor;
-  border-radius: 10px;
+  border: 1px solid var(--share-line, currentColor);
+  border-radius: var(--share-copy-radius, 0);
   padding: 12px 16px;
   font: inherit;
   cursor: pointer;
