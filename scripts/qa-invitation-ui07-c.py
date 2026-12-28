@@ -114,12 +114,36 @@ def inspect_case(page, theme, width, variant, doubled, record):
                   return (icon.maskImage || icon.webkitMaskImage || '').includes('.svg') && parseFloat(icon.width) >= 18;
                 }"""), "missing contact icon"
             assert contact.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "contact overflow"
+            intro_rows = main.locator('[class*="classicFamilies"] > *')
+            assert intro_rows.count() == 2, "two family introductions"
+            for row in intro_rows.all():
+                assert row.evaluate("""(row, enlarged) => {
+                  const parent = row.firstElementChild.getBoundingClientRect();
+                  const order = row.querySelector('[class*="familyOrder"]').getBoundingClientRect();
+                  const child = row.querySelector('strong').getBoundingClientRect();
+                  const overlaps = (a, b) => Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+                  return overlaps(order, child) && (enlarged || overlaps(parent, child));
+                }""", doubled), "family order and names on separate lines"
+            assert contact.locator('[class*="contactIdentity"] > *').evaluate_all("""nodes =>
+              nodes.length === 10 && nodes.every(node =>
+                node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) + 2)
+            """), "short names or roles stacked vertically"
             summary.focus()
-        if (width in (390, 1440) and not doubled) or variant == "family":
-            record["shots"].append(capture(page, theme, width, variant, "contact-open-200" if doubled else "contact-open", contact))
+        elif width in (390, 1440) and not doubled:
+            record["shots"].append(capture(page, theme, width, variant, "contact-open", contact))
         page.keyboard.press("Space")
         assert contact.get_attribute("open") is None, "Space did not collapse contact"
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "contact action visible after close"
+        if variant == "family":
+            # Capture the pointer view separately, without removing the keyboard focus ring.
+            summary.click()
+            assert contact.get_attribute("open") is not None, "pointer did not expand contact"
+            record["shots"].append(capture(page, theme, width, variant, "contact-open-200" if doubled else "contact-open", contact))
+            if width == 390 and not doubled:
+                intro = main.locator('[data-wedding-section="invitation"]')
+                record["shots"].append(capture(page, theme, width, variant, "family-intro", intro))
+            summary.click()
+            assert contact.get_attribute("open") is None, "pointer did not collapse contact"
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     save = ceremony.get_by_role("button", name="캘린더에 저장")

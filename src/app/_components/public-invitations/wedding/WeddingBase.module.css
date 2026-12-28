@@ -633,6 +633,7 @@ body:has([data-wedding-music-state]) .page .contactSection {
   gap: 0 6px;
   min-width: 0;
   padding-block: 4px;
+  font-size: .875rem;
 }
 
 .page .contactList li:not([data-contact-group-start])::before {
@@ -655,10 +656,11 @@ body:has([data-wedding-music-state]) .page .contactSection {
   grid-template-columns: 3.1em minmax(0, 1fr);
   align-items: baseline;
   column-gap: 4px;
+  /* Size both the wrap threshold and role column from the row's scaled font. */
   flex: 1 1 7em;
   min-width: 0;
   padding-block: 6px;
-  font-size: .875rem;
+  font-size: inherit;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -1248,7 +1250,7 @@ body:has([data-wedding-music-state]) .page .contactSection {
 .page .classicFamilies > * { margin: 0; min-width: 0; }
 .page .classicFamilies .familyChild { display: inline-block; max-width: 100%; vertical-align: baseline; }
 .page .familyOrder { color: var(--muted); font-size: .8125rem; font-weight: 400; }
-.page .classicFamilies strong { margin-left: 3px; font-size: 1rem; font-weight: 700; }
+.page .classicFamilies strong { display: inline; margin-left: 3px; font-size: 1rem; font-weight: 700; }
 
 .page[data-design='simple'] .classicFamilies { margin-top: 24px; font-size: .875rem; }
 .page[data-design='simple'] .classicFamilies strong { font-size: .9375rem; }
