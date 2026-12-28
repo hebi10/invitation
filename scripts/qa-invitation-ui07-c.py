@@ -63,7 +63,7 @@ def check_music_clearance(contact):
       const m = player.getBoundingClientRect();
       return m.top >= 8 && m.bottom <= innerHeight && m.left >= 0 && m.right <= innerWidth &&
         m.width >= 47.5 && m.height >= 47.5 && player.contains(document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)) &&
-        [...panel.querySelectorAll('summary, a')].every(el => {
+        [...panel.querySelectorAll('summary, a, button')].every(el => {
           const r = el.getBoundingClientRect();
           return r.right <= m.left || m.right <= r.left || r.bottom <= m.top || m.bottom <= r.top;
         });
@@ -174,17 +174,19 @@ def inspect_case(page, theme, width, variant, doubled, record):
 
     if variant == "family":
         travel = main.locator('[data-wedding-section="transport"]')
-        if theme == "simple":
-            travel.locator("summary").click()
-            assert not travel.locator("[data-venue-guides] h3").is_visible(), "duplicate directions heading"
+        header = travel.locator("summary")
+        assert not travel.locator('details[open]').count()
+        assert "주차 · 주차권 · 공영주차장 · 화환 안내" in header.inner_text()
+        header.click()
+        assert not travel.locator("[data-venue-guides] h3").is_visible(), "duplicate directions heading"
         parking = travel.locator("[data-venue-guides] li").filter(has_text="가상 주차장")
         assert parking.count() == 1
         detail = parking.text_content()
-        assert "별관으로 이동해 주세요." in detail and "▶ 셔틀 이용 (5분)" in detail
-        assert "▶ 도보 이동" in detail and "\n\n" not in detail, ("broken parking copy", detail)
+        assert "별관으로 이동해 주세요." in detail and "• 셔틀 이용 (5분)" in detail
+        assert "• 도보 이동" in detail and "\n\n" not in detail, ("broken parking copy", detail)
         wreath = travel.locator("[data-wreath-guides]")
         assert wreath.inner_text().count("화환 안내") == 1 and "축하하는 마음만" in wreath.inner_text()
-        subtitle = parking.get_by_role("heading", name="<가상 주차장>", exact=True)
+        subtitle = parking.get_by_role("heading", name="가상 주차장", exact=True)
         assert subtitle.is_visible() and float(subtitle.evaluate("s => parseFloat(getComputedStyle(s).fontWeight)")) >= 500
         bullets = parking.get_by_role("listitem")
         assert bullets.count() == 2, "directions list structure"
@@ -205,8 +207,22 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert travel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "directions overflow"
         if width == 390 and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "directions", travel))
-        if theme == "simple":
-            travel.locator("summary").click()
+        assert travel.locator('[data-venue-guides] b').inner_text() == '1시간 30분 무료주차'
+        copy = travel.get_by_role('button', name='주차장 주소 복사')
+        assert copy.bounding_box()['height'] >= 47.5
+        for control in (header, copy):
+            control.evaluate("e => window.scrollBy({top: e.getBoundingClientRect().top - 14, behavior: 'instant'})")
+            check_music_clearance(travel)
+        # Capture the exact payload without touching the OS clipboard.
+        page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+          configurable: true, value: {writeText: async value => { window.__parkingCopy = value; }}
+        })""")
+        copy.scroll_into_view_if_needed()
+        copy.click()
+        assert page.evaluate("window.__parkingCopy") == "서울 가상구 예시대로 123-1"
+        assert travel.get_by_role('status').inner_text() == "주차장 주소를 복사했습니다."
+        header.click()
+        assert not copy.is_visible()
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     save = ceremony.get_by_role("button", name="캘린더에 저장")

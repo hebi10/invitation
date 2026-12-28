@@ -1,3 +1,8 @@
+'use client';
+
+import { useState } from 'react';
+import { guideSlots, parkingAddress, readSlot, type GuideRow } from '@/contracts/weddingGuide';
+import { copyTextToClipboard } from '@/utils/copyTextToClipboard';
 import type { WeddingStoredContentModel } from './weddingStoredContentModel';
 import contentStyles from './WeddingStoredContent.module.css';
 
@@ -46,23 +51,83 @@ function Directions({ value }: { value: string }) {
       {blocks.map(({ kind, lines }, i) => {
         if (kind === 'text') return lines.join('\n');
         if (kind === 'heading') {
-          return <span key={i} className={contentStyles.guideHeading} role="heading" aria-level={4}>{lines[0]}</span>;
+          const title = lines[0].slice(1, -1).trim();
+          const isLot = title.endsWith('주차장');
+          return (
+            <span key={i} className={isLot ? contentStyles.parkingNote : undefined}>
+              <span className={contentStyles.guideHeading} role="heading" aria-level={4}>{isLot ? title : lines[0]}</span>
+              {blocks[i + 1]?.kind === 'list' ? <DirectionList lines={blocks[i + 1].lines} /> : null}
+            </span>
+          );
         }
-        return (
-          <span key={i} role="list" className={contentStyles.guideList}>
-            {lines.map((line, j) => {
-              const marker = line.match(guideBullet)?.[0] ?? '';
-              return (
-                <span key={j} role="listitem" className={contentStyles.guideItem}>
-                  <span>{marker}</span>{' '}<span>{line.slice(marker.length).trimStart()}</span>
-                </span>
-              );
-            })}
-          </span>
-        );
+        if (blocks[i - 1]?.kind === 'heading') return null;
+        return <DirectionList key={i} lines={lines} />;
       })}
     </span>
   );
+}
+
+function DirectionList({ lines }: { lines: string[] }) {
+  return <span role="list" className={contentStyles.guideList}>
+    {lines.map((line, i) => {
+      const marker = line.match(guideBullet)?.[0] ?? '';
+      return <span key={i} role="listitem" className={contentStyles.guideItem}>
+        <span>{!marker || /^[▶▷▸●▪◆]$/.test(marker) ? '•' : marker}</span>{' '}
+        <span>{line.slice(marker.length).trimStart()}</span>
+      </span>;
+    })}
+  </span>;
+}
+
+function ParkingAddress({ value }: { value: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
+  async function copy() {
+    const copied = await copyTextToClipboard(value).catch(() => false);
+    setStatus(copied ? 'copied' : 'manual');
+  }
+  return <>
+    <div className={contentStyles.parkingAddress}>
+      <span>{value}</span>
+      <button type="button" aria-label="주차장 주소 복사" onClick={copy}>복사</button>
+    </div>
+    <span role="status" className={contentStyles.copyStatus}>
+      {status === 'copied' ? '주차장 주소를 복사했습니다.' : status === 'manual' ? '주소를 선택해 직접 복사해 주세요.' : ''}
+    </span>
+  </>;
+}
+
+const [, lotSlot, ticketSlot] = guideSlots('venueGuide');
+
+function ParkingTicket({ value }: { value: string }) {
+  const time = value.match(/(?:\d+\s*시간(?:\s*\d+\s*분)?|\d+\s*분)\s*무료\s*주차/);
+  if (!time || time.index === undefined) return <Directions value={value} />;
+  return <span>{value.slice(0, time.index)}<b>{time[0]}</b>{value.slice(time.index + time[0].length)}</span>;
+}
+
+function VenueItem({ item, lotName }: { item: GuideRow; lotName?: string }) {
+  const lot = readSlot(lotSlot, item);
+  if (lot) {
+    const details = lot.flatMap((text, i) => i > 0 && text ? [lotSlot.fields[i].label + ' : ' + text] : []);
+    return <li className={contentStyles.parkingNote}>
+      <strong>{lot[0] || '공영주차장'}</strong>
+      {details.length ? <DirectionList lines={details} /> : null}
+    </li>;
+  }
+  const address = parkingAddress(item);
+  const ticket = readSlot(ticketSlot, item);
+  const title = item.title === '주차장 주소' && lotName ? lotName + ' 주소'
+    : item.title === '주차' ? '주차 안내' : item.title;
+  return <li>
+    {title ? <strong>{title}</strong> : null}
+    {address ? <ParkingAddress key={address} value={address} /> : ticket ? (
+      <span>
+        {ticket[0] ? <b>{ticket[0]}{/무료\s*주차/.test(ticket[0]) ? '' : ' 무료주차'}</b> : null}
+        {ticket[0] && ticket[1] ? ' · ' : null}
+        {ticket[1]}
+      </span>
+    ) : item.title === '주차권 안내' ? <ParkingTicket value={item.content} />
+      : item.content ? <Directions value={item.content} /> : null}
+  </li>;
 }
 
 export function WeddingStoredContent({
@@ -79,6 +144,8 @@ export function WeddingStoredContent({
       model.mapHref
   );
   const phoneHref = buildPhoneHref(model.ceremonyContact);
+  const lots = model.venueGuide.filter(item => readSlot(lotSlot, item));
+  const lotName = lots.length === 1 ? readSlot(lotSlot, lots[0])?.[0] : undefined;
   const wreathItems = model.wreathGuide.map(({ title, content }) => ({
     title: title.replace(/\s/g, '') === '화환안내' ? '' : title,
     content,
@@ -123,10 +190,7 @@ export function WeddingStoredContent({
             <h3>교통 · 방문 안내</h3>
             <ul className={contentStyles.guides}>
               {model.venueGuide.map((guide, index) => (
-                <li key={`${guide.title}-${index}`}>
-                  {guide.title ? <strong>{guide.title}</strong> : null}
-                  {guide.content ? <Directions value={guide.content} /> : null}
-                </li>
+                <VenueItem key={`${guide.title}-${index}`} item={guide} lotName={lotName} />
               ))}
             </ul>
           </div>

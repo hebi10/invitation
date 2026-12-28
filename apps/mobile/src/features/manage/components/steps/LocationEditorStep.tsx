@@ -15,6 +15,7 @@ import {
   type ManageFormState,
   type ManageFieldUpdater,
 } from '../../shared';
+import { WeddingGuideEditor } from '../WeddingGuideEditor';
 import { GuideRowsEditor, useRowsDisclosure, type EditorRowError } from '../DelimitedRowsEditor';
 
 export type AddressSelectionProps = {
@@ -186,9 +187,19 @@ export function LocationEditorStep({
 
       <Disclosure
         title="교통·화환 안내 (선택)"
-        description="지하철, 버스, 주차 안내를 각각 추가할 수 있습니다."
+        description={form.weddingIntro !== undefined
+          ? '필요한 항목을 열어 작성하세요. 지하철과 버스 등은 직접 입력할 수 있습니다.'
+          : '지하철, 버스, 주차 안내를 각각 추가할 수 있습니다.'}
         {...guides}
       >
+        {form.weddingIntro !== undefined ? <>
+          <WeddingGuideEditor kind="venueGuide" value={form.venueGuide}
+            error={rowError?.field === 'venueGuide' ? rowError : undefined}
+            onChange={value => onUpdateField('venueGuide', value)} />
+          <WeddingGuideEditor kind="wreathGuide" value={form.wreathGuide}
+            error={rowError?.field === 'wreathGuide' ? rowError : undefined}
+            onChange={value => onUpdateField('wreathGuide', value)} />
+        </> : <>
         <GuideRowsEditor label="교통 안내"
           examples={['예: 주차', '예: 지하 주차장 2시간 무료']}
           error={rowError?.field === 'venueGuide' ? rowError : undefined}
@@ -197,6 +208,7 @@ export function LocationEditorStep({
           examples={['예: 화환 배송', '예: 예식장 1층에서 접수합니다.']}
           error={rowError?.field === 'wreathGuide' ? rowError : undefined}
           value={form.wreathGuide} onChange={value => onUpdateField('wreathGuide', value)} />
+        </>}
       </Disclosure>
     </>
   );

@@ -1,13 +1,12 @@
 .content {
   display: grid;
-  gap: 1.75rem;
+  gap: 0;
 }
 
 .group {
   display: grid;
-  gap: 0.75rem;
-  padding-block-start: 1rem;
-  border-block-start: 1px solid currentColor;
+  min-width: 0;
+  gap: .4rem;
 }
 
 .group h3,
@@ -19,7 +18,7 @@
 
 .group h3 {
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .facts {
@@ -44,19 +43,49 @@
 
 .guides {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   padding: 0;
   list-style: none;
 }
 
 .guides li {
   display: grid;
-  gap: 0.25rem;
+  min-width: 0;
+  gap: .4rem;
 }
 
-.guides strong {
-  font-weight: 500;
+.guides strong, .guides b {
+  font-weight: 600;
 }
+
+.group + .group, .guides li + li {
+  position: relative;
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+
+.group + .group::before, .guides li + li::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--line);
+}
+
+.parkingNote, .guides li.parkingNote {
+  display: grid;
+  gap: .45rem;
+  padding: 12px 14px;
+  background: var(--paper-soft);
+  border-radius: var(--guide-radius);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+
+.guides li.parkingNote::before { display: none; }
+.guides span.parkingNote { margin-top: 1rem; }
+.guides span.parkingNote:not(:last-child) { margin-bottom: .6rem; }
 
 .guides span,
 .description {
@@ -66,14 +95,12 @@
 
 .guideHeading {
   display: block;
-  margin-block: .9em .3em;
   font-weight: 600;
 }
 
 .guideList {
   display: grid;
   gap: .35em;
-  margin-block: .35em;
 }
 
 .guideItem {
@@ -83,19 +110,46 @@
   gap: .4em;
 }
 
+.guideItem > span:first-child { color: var(--muted); }
+
 .guideItem > span:last-child {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
 
-.group[data-wreath-guides]:has(> .description) {
-  gap: .25rem;
-  padding-block: 0;
+.parkingAddress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .75rem;
 }
 
-.group[data-wreath-guides]:has(> .description) > h3 {
-  font-weight: 600;
+.parkingAddress > span {
+  flex: 1 1 11rem;
+  min-width: 0;
+  user-select: text;
+  -webkit-user-select: text;
 }
+
+.parkingAddress button {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  margin-inline-start: auto;
+  padding: 0 .75rem;
+  font: inherit;
+  font-size: .875rem;
+  border: 0;
+  border-radius: var(--guide-radius);
+  color: inherit;
+  background: var(--paper-soft);
+  cursor: pointer;
+}
+
+.parkingAddress button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.copyStatus { font-size: .875rem; color: var(--muted); }
+.copyStatus:empty { position: absolute; }
 
 .actions {
   display: flex;

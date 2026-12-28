@@ -213,32 +213,32 @@ export default function BackgroundMusic({
     };
   }, [alignToInvitation, autoPlay, normalizedMusicUrl, playAudio]);
 
-  // Keep the contact grid flush with its dividers. Only the floating player
-  // moves, and only when its normal hit area would cover a contact control.
+  // Move only the floating player, keeping contact and parking controls aligned.
   useEffect(() => {
     const player = playerRef.current;
     const button = controlRef.current;
     if (!alignToInvitation || !player || !button) return;
-    const panel = player.ownerDocument.getElementById('wedding-contact');
-    if (!panel) return;
+    const panels = player.ownerDocument.querySelectorAll('#wedding-contact, [data-wedding-section="transport"]');
+    if (!panels.length) return;
 
     const reposition = () => {
       const gap = 4;
-      const bounds = panel.getBoundingClientRect();
       const top = player.offsetTop;
       const height = button.offsetHeight;
       let y = top;
       let x = 0;
-      if (bounds.bottom > top - gap && bounds.top < top + height + gap) {
+      for (const panel of panels) {
+        const bounds = panel.getBoundingClientRect();
+        if (bounds.bottom <= y - gap || bounds.top >= y + height + gap) continue;
         const left = player.offsetLeft + button.offsetLeft;
         const right = left + button.offsetWidth;
         let firstAction = right;
         // Walk down the same column until the player fits between groups or
         // below the last action. A folded list only exposes the summary.
-        for (const target of panel.querySelectorAll('summary, a')) {
+        for (const target of panel.querySelectorAll('summary, a, button')) {
           const box = target.getBoundingClientRect();
           if (!box.width) continue;
-          if (target.tagName === 'A') firstAction = Math.min(firstAction, box.left);
+          if (target.tagName !== 'SUMMARY') firstAction = Math.min(firstAction, box.left);
           if (box.right > left - gap && box.left < right + gap &&
               box.top < y + height + gap && box.bottom > y - gap) {
             y = Math.ceil(box.bottom) + gap;
@@ -256,7 +256,7 @@ export default function BackgroundMusic({
 
     reposition();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reposition) : null;
-    observer?.observe(panel);
+    panels.forEach(panel => observer?.observe(panel));
     observer?.observe(button);
     window.addEventListener('scroll', reposition, { passive: true });
     window.addEventListener('resize', reposition);

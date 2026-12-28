@@ -229,7 +229,7 @@ def full_case(page, theme, width, scenario, row):
         "venue card geometry", theme, layout)
     assert layout["transportBox"] and layout["transportBox"]["width"] > 0, (
         "transport guide should remain available", theme, layout)
-    assert layout["transportToggle"] == (theme == "simple"), ("unexpected directions disclosure", theme)
+    assert layout["transportToggle"], ("unexpected directions disclosure", theme)
     assert layout["accountInitiallyClosed"] and layout["accountInitiallyHidden"], (
         "personal account details may not open automatically", theme, layout)
     assert layout["accountGroups"] in (1, 2), ("account groups", theme, layout)

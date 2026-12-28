@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import * as guide from '../src/contracts/weddingGuide';
 import * as rows from '../apps/mobile/src/features/manage/editorDelimitedRows';
 import { EMPTY_FORM, readAccountItems } from '../apps/mobile/src/features/manage/shared';
 
@@ -31,12 +32,13 @@ function loadComponent(path: string) {
       useState: (initial: unknown) => [initial, () => {}] };
     if (id === 'react-native') return { StyleSheet: { create: (styles: object) => styles }, useWindowDimensions: () => ({ width: 320 }) };
     if (id.endsWith('/PreferencesContext')) return { useVisualPreferences: () => ({ palette: {} }) };
-    if (id.endsWith('/Disclosure')) return { Disclosure: (props: { expanded: boolean; children: unknown }) => props.expanded ? props.children : null };
+    if (id.endsWith('/Disclosure')) return { Disclosure: (props: { expanded: boolean; children: unknown }) => props.expanded !== false ? props.children : null };
     if (id.endsWith('/TextField')) return { TextField: 'field' };
     if (id.endsWith('/SectionCard')) return { SectionCard: (props: { headerAction: unknown; children: unknown }) => [props.headerAction, props.children] };
     if (id.endsWith('/ActionButton')) return { ActionButton: 'button' };
     if (id === '../editorDelimitedRows') return rows;
-    if (id === '../DelimitedRowsEditor') return loadComponent('DelimitedRowsEditor');
+    if (id.endsWith('/contracts/weddingGuide')) return guide;
+    if (id === './DelimitedRowsEditor' || id === '../DelimitedRowsEditor') return loadComponent('DelimitedRowsEditor');
     if (id.includes('/components/')) return {};
     throw new Error('Unexpected editor dependency: ' + id);
   } });
@@ -67,3 +69,22 @@ renderStep();
 fields.get('신부측 계좌 1번째 예금주')!.onChangeText('신부');
 assert.deepEqual(readAccountItems(form.brideAccounts), [{ bank: '가상은행', accountNumber: '001-234', accountHolder: '신부' }]);
 assert.deepEqual(form.groomAccounts, []);
+
+const { WeddingGuideEditor } = loadComponent('WeddingGuideEditor') as typeof import('../apps/mobile/src/features/manage/components/WeddingGuideEditor');
+let savedGuides: guide.GuideRow[] = [];
+function renderGuide(kind: guide.GuideKind) {
+  fields.clear();
+  render(WeddingGuideEditor({ kind, value: savedGuides, onChange: next => { savedGuides = next; } }));
+}
+renderGuide('venueGuide');
+for (const label of ['주차 방법', '주차장명', '가까운 주차구역', '이동 시간', '도보 이동', '무료 주차 시간', '등록 방법', '복사할 주차장 주소']) {
+  assert.ok(fields.has(label), label);
+}
+fields.get('무료 주차 시간')!.onChangeText('1시간');
+renderGuide('venueGuide');
+fields.get('등록 방법')!.onChangeText('입구 등록');
+assert.deepEqual(savedGuides, [{ title: '주차권 안내', content: '무료 주차 시간: 1시간\n등록 방법: 입구 등록' }]);
+savedGuides = [];
+renderGuide('wreathGuide');
+fields.get('화환 접수 안내')!.onChangeText('감사합니다.');
+assert.deepEqual(savedGuides, [{ title: '화환 안내', content: '감사합니다.' }]);

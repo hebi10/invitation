@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import { guideSummary as summarizeGuides, orderedVenueGuides } from '@/contracts/weddingGuide';
 import WeddingGallery from './WeddingGallery';
 import GiftInfoThemed from '@/components/sections/GiftInfo/GiftInfoThemed';
 import GuestbookThemed from '@/components/sections/Guestbook/GuestbookThemed';
@@ -48,6 +49,7 @@ export default function WeddingBase({
 }) {
   useImmediateWeddingPageReveal(state);
   const pageRef = useRef<HTMLElement>(null);
+  const guideRef = useRef<HTMLDetailsElement>(null);
   useWeddingMotion(pageRef, theme);
 
   const page = state.pageConfig;
@@ -77,11 +79,7 @@ export default function WeddingBase({
   const hasAdditionalGuide = Boolean(
     storedContent.reception || storedContent.venueGuide.length || storedContent.wreathGuide.length
   );
-  const guideSummary = [...new Set([
-    ...storedContent.venueGuide.map(item => item.title),
-    ...storedContent.wreathGuide.map(item => item.title),
-    ...(storedContent.reception ? ['피로연 안내'] : []),
-  ].filter(Boolean))].join(' · ');
+  const guideSummary = summarizeGuides(storedContent.venueGuide, storedContent.wreathGuide, Boolean(storedContent.reception));
   const contactCandidates = [
     {
       side: '신랑측',
@@ -268,7 +266,7 @@ export default function WeddingBase({
     { title: '주차', content: storedContent.venueGuide.find(item => /주차/.test(item.title))?.content },
     { title: '교통', content: storedContent.venueGuide.find(item => /교통|지하철|버스|오시는/.test(item.title) && !/주차/.test(item.title))?.content },
   ].filter(item => item.content) : [];
-  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
+  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, venueGuide: orderedVenueGuides(storedContent.venueGuide), ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
 
   return (
     <main
@@ -293,7 +291,9 @@ export default function WeddingBase({
                 <dd>
                   {item.title === '장소' ? <a href="#wedding-location">{item.content}</a>
                     : (item.title === '주차' || item.title === '교통') && item.content && (/[\r\n]/.test(item.content) || item.content.length > 48)
-                      ? <a href="#wedding-transport-title">{item.title} 안내 보기</a>
+                      ? <a href="#wedding-transport-title" onClick={() => {
+                        if (guideRef.current) guideRef.current.open = true;
+                      }}>{item.title} 안내 보기</a>
                       : item.content}
                 </dd>
               </div>)}
@@ -377,13 +377,15 @@ export default function WeddingBase({
       {hasAdditionalGuide ? (
         <section className={styles.transportSection} data-wedding-section="transport" aria-labelledby="wedding-transport-title">
           <h2 id="wedding-transport-title" className={styles.heading}>{sectionLabel('Directions')}교통 · 방문 안내</h2>
-          {isBase && guideSummary ? <p className={styles.guideSummary}>{guideSummary}</p> : null}
-          {isBase ? (
-            <details className={styles.guideDisclosure}>
-              <summary className={styles.disclosureSummary}>교통·방문 상세 내용 보기</summary>
-              {guide}
-            </details>
-          ) : guide}
+          <details className={styles.guideDisclosure} ref={guideRef}>
+            <summary className={styles.disclosureSummary}>
+              <span className={styles.summaryText}>
+                <span className={styles.summaryTitle}>교통·방문 상세 내용 보기</span>
+                {guideSummary ? <span className={styles.guideSummary}>{guideSummary}</span> : null}
+              </span>
+            </summary>
+            {guide}
+          </details>
         </section>
       ) : null}
 

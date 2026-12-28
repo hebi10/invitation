@@ -102,7 +102,8 @@ function makeQAUI07State(variant: QAUI07Case): WeddingPageReadyState {
           venueGuide: [{
             title: '주차',
             content: '차량 안내\n만차 시 별관으로\n\n이동해 주세요.\n\n<가상 주차장>\n\n▶ 셔틀 이용\n\n(5분)\n\n▶ 도보 이동 시 주차장과 연결된 통로를 따라 가상역 입구에서 오른쪽으로 이동해 주세요.',
-          }, { title: '주차권 안내', content: '안내대에서 등록' }],
+          }, { title: '주차권 안내', content: '연회장 입구에서 1시간 30분 무료주차 등록' },
+          { title: '가상 공영주차장 주소', content: '서울 가상구 예시대로 123-1' }],
           wreathGuide: [{ title: '화환 안내', content: '축하하는 마음만 받겠습니다.' }],
         },
         couple: {

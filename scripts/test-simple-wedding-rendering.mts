@@ -162,9 +162,9 @@ for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const html = render(theme, { ...state, pageConfig: directionsPage });
   const guide = html.slice(html.indexOf('data-venue-guides'), html.indexOf('data-wedding-section="gift"'));
   assert.ok(guide.includes('차량 안내\n만차 시 별관으로 이동해 주세요.'), theme);
-  assert.ok(guide.includes('&lt;가상 주차장&gt;'), 'Keep the subtitle escaped');
+  assert.match(guide, /role="heading" aria-level="4">가상 주차장<\/span>/, 'Display the heading without markup');
   assert.equal((guide.match(/role="listitem"/g) ?? []).length, 2, theme);
-  assert.match(guide, /▶[\s\S]*?셔틀 이용 \(5분\)[\s\S]*?▶[\s\S]*?도보 이동/);
+  assert.match(guide, /•[\s\S]*?셔틀 이용 \(5분\)[\s\S]*?•[\s\S]*?도보 이동/);
   const wreath = guide.slice(guide.indexOf('data-wreath-guides'));
   assert.equal((wreath.match(/화환 안내/g) ?? []).length, 1, 'Only one matching wreath heading');
   assert.ok(wreath.includes('축하하는 마음만 받겠습니다.'));
@@ -177,6 +177,30 @@ for (const theme of WEDDING_INVITATION_THEME_KEYS) {
     assert.ok(html.includes('href="#wedding-transport-title"'));
     assert.equal(html.split('셔틀 이용').length, 2, 'Do not repeat long directions in the summary');
   }
+}
+
+const tripPage = structuredClone(page);
+tripPage.pageData = {
+  ...tripPage.pageData,
+  venueGuide: [
+    { title: '주차장 주소', content: '서울 강동구 천호대로 1026-1' },
+    { title: '주차권 안내', content: '무료 주차 시간: 1시간 30분\n등록 방법: 로비에서 등록' },
+    { title: '공영주차장', content: '주차장명: 연습 공영주차장\n이동 시간: 도보 5분' },
+    { title: '주차 안내', content: '만차 시 이용해 주세요.' },
+    { title: '버스', content: '5번' },
+    { title: '지하철', content: '9번 출구' },
+    { title: '기타', content: '문의는 로비에서' },
+  ],
+  wreathGuide: [{ title: '화환 안내', content: '마음만 받겠습니다.' }],
+  reception: undefined,
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  const html = render(theme, { ...state, pageConfig: tripPage });
+  const trip = html.slice(html.indexOf('data-wedding-section="transport"'), html.indexOf('data-wedding-section="gift"'));
+  assert.match(trip, /<details[^>]*><summary[^>]*>[\s\S]*?교통·방문 상세 내용 보기[\s\S]*?주차 · 주차권 · 공영주차장 · 버스 · 지하철 · 기타 · 화환 안내[\s\S]*?<\/summary>/, theme);
+  assert.equal((trip.match(/aria-label="주차장 주소 복사"/g) ?? []).length, 1);
+  assert.match(trip, /만차 시 이용해 주세요\.[\s\S]+연습 공영주차장[\s\S]+도보 5분[\s\S]+<b>1시간 30분 무료주차<\/b>[\s\S]+연습 공영주차장 주소[\s\S]+천호대로 1026-1/);
+  assert.ok(trip.includes('문의는 로비에서') && !trip.includes('가까운 주차구역'));
 }
 
 // Synthetic numbers distinguish every call and text destination without opening a dialer.

@@ -111,10 +111,9 @@ with sync_playwright() as pw:
                         mainWidth: m.width, mainLeft: m.left,
                         guideVisible: !!guide?.getClientRects().length,
                         transportCollapsed: !!disclosure && !disclosure.open,
-                        transportSummaryBackground: summary?.backgroundColor,
-                        transportSummaryBorder: summary?.borderTopWidth,
-                        transportSummaryBeforeDetails: !!guideSummary &&
-                          !!disclosure && Boolean(guideSummary.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
+                        transportSummaryBackground: getComputedStyle(disclosure).backgroundColor,
+                        transportSummaryBorder: getComputedStyle(disclosure).borderTopWidth,
+                        summaryInsideHeader: !!guideSummary && disclosure.querySelector('summary').contains(guideSummary),
                         accountCount: section('gift')?.querySelectorAll('details').length,
                         accountBorder: [c.borderTopWidth,c.borderRightWidth,c.borderBottomWidth,c.borderLeftWidth],
                         accountCardBorders: accountSummaries.map(summary => getComputedStyle(summary).borderTopWidth),
@@ -131,13 +130,11 @@ with sync_playwright() as pw:
                     assert data["accountCount"] == 2, data
                     assert "신랑측·신부측 연락처 확인" in data["contactSummary"], data
                     assert data["inlineCalendar"] and data["eventDays"] == 1, data
+                    assert data["transportCollapsed"] and not data["guideVisible"] and data["summaryInsideHeader"], data
+                    assert data["transportSummaryBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
+                    assert data["transportSummaryBorder"] == "1px", data
                     if theme == "simple":
-                        assert data["transportCollapsed"] and data["transportSummaryBeforeDetails"], data
-                        assert data["transportSummaryBackground"] not in ("transparent", "rgba(0, 0, 0, 0)"), data
-                        assert data["transportSummaryBorder"] == "1px", data
                         assert set(data["accountBorder"]) == {"0px"}, data
-                    else:
-                        assert data["guideVisible"] and not data["transportCollapsed"], data
                     assert data["accountCardBorders"] == (["2px", "2px"] if theme == "hanji" else ["1px", "1px"]), data
                     assert data["panelPadding"] == ("16px" if width <= 359 else "20px"), data
                     if width >= 768:
@@ -157,8 +154,6 @@ with sync_playwright() as pw:
                             '[data-wedding-section="guestbook"] details > summary',
                         )
                         for selector in selectors:
-                            if theme != "simple" and selector == selectors[1]:
-                                continue
                             check_disclosure_keyboard(page, selector)
                             record["disclosure_tests"] += 1
                         assert page.locator('[data-wedding-section="gift"] details').count() == 2
