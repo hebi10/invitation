@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard';
+import { normalizeKakaoShareLinkUrl } from '../_components/kakaoShareUtils';
 import styles from './share.module.css';
 
 export default function CopyGuestLink({ publicPath }: { publicPath: string }) {
@@ -9,7 +10,9 @@ export default function CopyGuestLink({ publicPath }: { publicPath: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    const url = new URL(publicPath, window.location.origin);
+    const normalized = normalizeKakaoShareLinkUrl(publicPath, window.location.origin);
+    if (!normalized) return;
+    const url = new URL(normalized);
     if (url.origin !== window.location.origin) return;
     const ok = await copyTextToClipboard(url.href).catch(() => false);
     setCopied(ok);
@@ -22,8 +25,8 @@ export default function CopyGuestLink({ publicPath }: { publicPath: string }) {
         {copied ? '하객용 링크를 복사했습니다' : '선택한 디자인 링크 복사'}
       </button>
       {manualLink ? (
-        <label>
-          아래 주소를 길게 눌러 복사해 주세요.
+        <label className={styles.copyHelp}>
+          아래 주소를 선택해 복사해 주세요.
           <input className={styles.manualLink} value={manualLink} readOnly onFocus={event => event.target.select()} />
         </label>
       ) : null}

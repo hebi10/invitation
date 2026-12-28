@@ -138,9 +138,27 @@ for (const target of [
   'https://user:secret@msgnote.kr/couple-a/simple',
   'https://msgnote.kr/mobile-preview/couple-a/simple#token=secret',
   'https://msgnote.kr/mobile-share/couple-a/simple',
+  'https://msgnote.kr/mobile-draft-preview/simple',
+  'https://msgnote.kr/sample-invitation/simple',
+  'https://msgnote.kr/ADMIN/simple',
   'https://msgnote.kr/couple-a/simple?token=secret',
   'https://msgnote.kr/couple-a/simple#token=secret',
 ]) assert.equal(kakaoUtils.normalizeKakaoShareLinkUrl(target, 'https://msgnote.kr'), '');
+const shareButtonSource = readFileSync('src/app/_components/WeddingKakaoShareButton.tsx', 'utf8');
+const publicPageSource = readFileSync('src/app/_components/EventInvitationPage.tsx', 'utf8');
+assert.doesNotMatch(shareButtonSource, /카카오톡 공유를 열었습니다/);
+assert.match(shareButtonSource, /카카오톡 공유를 요청했습니다/);
+assert.match(shareButtonSource, /aria-live="polite"/);
+assert.match(publicPageSource, /<CopyGuestLink publicPath=\{guestPath\}/);
+assert.match(publicPageSource, /!readyState\.adminNotice/);
+assert.match(publicPageSource, /getInvitationPublicAccessState\(readyState\.pageConfig\)\.isPublic/);
+for (const host of ['sharer.kakao.com', 'accounts.kakao.com']) {
+  const violation = { disposition: 'enforce', effectiveDirective: 'form-action', blockedURI: `https://${host}/` };
+  assert.equal(kakaoUtils.isKakaoShareFormBlocked(violation), true);
+  assert.equal(kakaoUtils.isKakaoShareFormBlocked({ ...violation, disposition: 'report' }), false);
+  assert.equal(kakaoUtils.isKakaoShareFormBlocked({ ...violation, effectiveDirective: 'img-src' }), false);
+  assert.equal(kakaoUtils.isKakaoShareFormBlocked({ ...violation, blockedURI: `https://${host}.example.org` }), false);
+}
 const card = kakaoUtils.buildKakaoCardSharePayload('https://msgnote.kr/couple-a/simple', '결혼합니다', '함께해 주세요', 'https://msgnote.kr/card.jpg');
 assert.equal(card.objectType, 'feed');
 assert.equal(card.content.imageUrl, 'https://msgnote.kr/card.jpg');
