@@ -218,8 +218,9 @@ export default function BackgroundMusic({
   useEffect(() => {
     const player = playerRef.current;
     const button = controlRef.current;
-    const panel = document.getElementById('wedding-contact');
-    if (!alignToInvitation || !player || !button || !panel) return;
+    if (!alignToInvitation || !player || !button) return;
+    const panel = player.ownerDocument.getElementById('wedding-contact');
+    if (!panel) return;
 
     const reposition = () => {
       const gap = 4;
