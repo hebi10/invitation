@@ -64,6 +64,39 @@
   overflow-wrap: anywhere;
 }
 
+.guideHeading {
+  display: block;
+  margin-block: .9em .3em;
+  font-weight: 600;
+}
+
+.guideList {
+  display: grid;
+  gap: .35em;
+  margin-block: .35em;
+}
+
+.guideItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: .4em;
+}
+
+.guideItem > span:last-child {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.group[data-wreath-guides]:has(> .description) {
+  gap: .25rem;
+  padding-block: 0;
+}
+
+.group[data-wreath-guides]:has(> .description) > h3 {
+  font-weight: 600;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -179,9 +179,29 @@ def inspect_case(page, theme, width, variant, doubled, record):
             assert not travel.locator("[data-venue-guides] h3").is_visible(), "duplicate directions heading"
         parking = travel.locator("[data-venue-guides] li").filter(has_text="가상 주차장")
         assert parking.count() == 1
-        detail = parking.inner_text()
+        detail = parking.text_content()
         assert "별관으로 이동해 주세요." in detail and "▶ 셔틀 이용 (5분)" in detail
         assert "▶ 도보 이동" in detail and "\n\n" not in detail, ("broken parking copy", detail)
+        wreath = travel.locator("[data-wreath-guides]")
+        assert wreath.inner_text().count("화환 안내") == 1 and "축하하는 마음만" in wreath.inner_text()
+        subtitle = parking.get_by_role("heading", name="<가상 주차장>", exact=True)
+        assert subtitle.is_visible() and float(subtitle.evaluate("s => parseFloat(getComputedStyle(s).fontWeight)")) >= 500
+        bullets = parking.get_by_role("listitem")
+        assert bullets.count() == 2, "directions list structure"
+        assert bullets.evaluate_all("""items => items.every(item => {
+            const mark = item.firstElementChild.getBoundingClientRect();
+            const copy = item.lastElementChild;
+            const box = copy.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(copy);
+            const lines = [...range.getClientRects()].filter(r => r.width);
+            return box.left > mark.right && lines.length > 0 &&
+                lines.every(r => Math.abs(r.left - box.left) < 1 && r.right <= box.right + 1);
+        })"""), "wrapped directions lost their hanging indent"
+        assert bullets.last.evaluate("""el => {
+            const body = el.lastElementChild;
+            return body.getBoundingClientRect().height > parseFloat(getComputedStyle(body).lineHeight) * 1.5;
+        }"""), "expected a multi-line walking direction"
         assert travel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "directions overflow"
         if width == 390 and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "directions", travel))

@@ -156,11 +156,19 @@ directionsPage.pageData = {
     { title: '교통편', content: '지하철\n\n버스 승강장' },
     { title: '노선', content: '직행\n  \n지선\n\n\n마을버스' },
   ],
+  wreathGuide: [{ title: '화환 안내', content: '축하하는 마음만 받겠습니다.' }],
 };
 for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const html = render(theme, { ...state, pageConfig: directionsPage });
   const guide = html.slice(html.indexOf('data-venue-guides'), html.indexOf('data-wedding-section="gift"'));
-  assert.ok(guide.includes('차량 안내\n만차 시 별관으로 이동해 주세요.\n&lt;가상 주차장&gt;\n▶ 셔틀 이용 (5분)\n▶ 도보 이동'), theme);
+  assert.ok(guide.includes('차량 안내\n만차 시 별관으로 이동해 주세요.'), theme);
+  assert.ok(guide.includes('&lt;가상 주차장&gt;'), 'Keep the subtitle escaped');
+  assert.equal((guide.match(/role="listitem"/g) ?? []).length, 2, theme);
+  assert.match(guide, /▶[\s\S]*?셔틀 이용 \(5분\)[\s\S]*?▶[\s\S]*?도보 이동/);
+  const wreath = guide.slice(guide.indexOf('data-wreath-guides'));
+  assert.equal((wreath.match(/화환 안내/g) ?? []).length, 1, 'Only one matching wreath heading');
+  assert.ok(wreath.includes('축하하는 마음만 받겠습니다.'));
+  assert.equal(directionsPage.pageData.wreathGuide?.[0].title, '화환 안내');
   assert.ok(guide.includes('1번 출구\n2번 승차장') && guide.includes('직행\n지선\n마을버스'), theme);
   assert.ok(guide.includes('지하철\n\n버스 승강장'), 'Preserve a single paragraph break in the editor');
   assert.ok(!guide.includes('<가상 주차장>'), 'Guide text must be escaped');
