@@ -10,7 +10,10 @@ import { EMPTY_FORM, readAccountItems } from '../apps/mobile/src/features/manage
 
 // Render the step with native controls replaced by their accessible props.
 type Field = { accessibilityLabel?: string; keyboardType?: string; value?: string; onChangeText(text: string): void };
-type Press = { onPress?: () => void; accessibilityState?: { selected?: boolean }; disabled?: boolean };
+type Press = {
+  onPress?: () => void; accessibilityState?: { selected?: boolean }; disabled?: boolean;
+  fullWidth?: boolean; labelStyle?: { width?: string };
+};
 const buttons = new Map<string, Press>();
 const disclosures = new Map<string, boolean>();
 const state = new Map<string, unknown>();
@@ -124,6 +127,16 @@ function enter(label: string, text: string) {
   field.onChangeText(text);
   renderGuide();
 }
+function checkWreathButtons(selected?: string) {
+  assert.equal(buttons.get('직접 작성')?.accessibilityState?.selected, selected === '직접 작성');
+  for (const title of ['화환을 받지 않습니다', '화환을 받습니다']) {
+    const button = buttons.get(title);
+    assert.ok(button, '화환 선택 문구가 바뀌었습니다. ' + title);
+    assert.equal(button.accessibilityState?.selected, selected === title);
+    assert.equal(button.fullWidth, true, title + ' 버튼은 한 행을 모두 사용해야 합니다.');
+    assert.equal(button.labelStyle?.width, '100%', title + ' 문구는 버튼의 안쪽 폭을 모두 사용해야 합니다.');
+  }
+}
 state.clear();
 renderGuide();
 assert.deepEqual([...disclosures], [['주차 안내', false], ['대중교통 안내', false], ['화환 안내', false]]);
@@ -168,14 +181,18 @@ enter('기타 안내 1번째 제목', '셔틀버스');
 enter('기타 안내 1번째 내용', '정각에 출발');
 assert.deepEqual(Array.from(current.venueGuide.slice(-3), r => r.title), ['지하철', '버스', '셔틀버스']);
 tap('화환 안내');
+checkWreathButtons();
 tap('화환을 받지 않습니다');
-assert.match(current.wreathGuide[0].content, /사양/);
+checkWreathButtons('화환을 받지 않습니다');
+assert.equal(current.wreathGuide[0].content, '축하의 마음만 감사히 받겠습니다.\n화환은 정중히 사양합니다.');
 assert.equal(fields.get('화환 접수 안내')?.value, current.wreathGuide[0].content);
 enter('화환 접수 안내', '두 분의 축하만 감사히 받겠습니다.');
 const savedText = JSON.stringify(current);
 tap('화환을 받습니다');
+checkWreathButtons('직접 작성');
 assert.equal(JSON.stringify(current), savedText);
 tap('취소');
+checkWreathButtons('직접 작성');
 tap('직접 작성');
 assert.equal(JSON.stringify(current), savedText);
 tap('청첩장 미리보기');
@@ -183,7 +200,11 @@ assert.equal(previews, 1);
 assert.equal(JSON.stringify(current), savedText);
 tap('화환을 받습니다');
 tap('문구 적용');
-assert.match(current.wreathGuide[0].content, /받겠습니다/);
+checkWreathButtons('화환을 받습니다');
+tap('화환 안내');
+tap('화환 안내');
+checkWreathButtons('화환을 받습니다');
+assert.equal(current.wreathGuide[0].content, '보내주시는 축하 화환은 감사히 받겠습니다.');
 assert.notEqual(JSON.stringify(current), savedText);
 
 // Reopen older invitations. Editing an unrelated field never changes their rows.
