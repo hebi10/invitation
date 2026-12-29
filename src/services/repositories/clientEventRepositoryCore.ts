@@ -3,6 +3,7 @@ import { isEventDeletionBlockingAccess } from '@/server/eventDeletionPolicy';
 import { ensureFirebaseInit } from '@/lib/firebase';
 import { DEFAULT_EVENT_TYPE, normalizeEventTypeKey, type EventTypeKey } from '@/lib/eventTypes';
 import { DEFAULT_INVITATION_THEME, WEDDING_INVITATION_THEME_KEYS, type InvitationThemeKey } from '@/lib/invitationThemes';
+import { stripUndefinedDeep } from '@/lib/invitationPagePersistence';
 import { preserveWeddingThemeOverrides } from '@/lib/invitationThemePageData';
 import { preserveWeddingDesignAccess, resolveContentDefaultTheme } from '@/lib/weddingThemePolicy';
 import { prepareInvitationIntroForSave } from '@/lib/invitationIntroSavePolicy';
@@ -809,10 +810,12 @@ export async function saveClientEventContentBySlug(input: {
       input.requestedConfig ?? input.config,
       eventSnapshot.exists() || contentSnapshot.exists() ? stored : null
     );
-    const config = preserveWeddingDesignAccess(
+    const preservedConfig = preserveWeddingDesignAccess(
       preserveWeddingThemeOverrides(eventConfig, stored.pageData),
       contentSnapshot.exists() ? stored.weddingDesignAccess : 'six-designs'
     );
+    // Normalization can leave unset options as undefined, which the Firestore web SDK rejects.
+    const config = stripUndefinedDeep(preservedConfig);
     const defaultTheme = resolveContentDefaultTheme(config, input.defaultTheme, eventData.defaultTheme);
     // Only content-related fields are written; owner, tickets and display periods stay untouched.
     transaction.set(eventRef, {

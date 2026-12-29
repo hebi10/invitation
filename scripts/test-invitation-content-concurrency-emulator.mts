@@ -256,6 +256,58 @@ try {
   assert.equal((await eventRef.get()).data()?.visibility.published, true,
     'A complete legacy flat content snapshot can still be published.');
   console.log('real Firestore publication readiness, review version and direct write rules passed');
+
+  // A published six-design invitation without per-theme settings, as edited in the web wizard.
+  const { initializeDraftIntro } = await import('@/lib/invitationIntroSavePolicy');
+  const { prepareWizardConfigForSave } = await import('@/app/page-wizard/pageWizardData');
+  const { productionWizardPersistenceGateway: wizard } = loadClientModule(
+    'src/app/page-wizard/wizardPersistenceGateway.ts'
+  ) as typeof import('../src/app/page-wizard/wizardPersistenceGateway');
+  const original = structuredClone(config);
+  initializeDraftIntro(original);
+  original.weddingDesignAccess = 'six-designs';
+  original.pageData = {
+    ...original.pageData, venueName: '잠실', ceremonyAddress: '잠실역', galleryImages: [],
+    kakaoMap: { latitude: 0, longitude: 0, level: 3, markerTitle: '잠실' },
+  };
+  delete original.pageData.weddingCover;
+  delete original.pageData.themeOverrides;
+  await contentRef.set({
+    schemaVersion: 1, eventType: 'wedding', slug, version: 8, content: original,
+    productTier: original.productTier ?? null, featureFlags: original.features ?? {},
+    createdAt: now, updatedAt: now,
+  });
+
+  const editable = await wizard.loadEditable(slug, true);
+  assert.equal(editable.published, true);
+  assert.equal(editable.version, 8);
+  assert.equal(editable.config.pageData?.ceremonyAddress, '잠실역');
+  const ceremonyAddress = '서울 송파구 올림픽로 지하 265';
+  const mapUrl = `https://map.kakao.com/link/search/${encodeURIComponent(ceremonyAddress)}`;
+  const kakaoMap = { latitude: 37.513859279255, longitude: 127.101857941447, level: 3, markerTitle: '잠실' };
+  const edited = structuredClone(editable.config);
+  edited.pageData = { ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap };
+  const request = {
+    slug, isAdmin: true, published: editable.published, defaultTheme: editable.defaultTheme,
+    expectedVersion: editable.version, config: prepareWizardConfigForSave(edited, slug, editable.config),
+  };
+  const saved = await wizard.save(request);
+  assert.equal(saved.version, 9);
+  await assert.rejects(wizard.save(request), (error) => assertConflict(error, 9));
+  const reloaded = await wizard.loadEditable(slug, true);
+  assert.equal(reloaded.version, saved.version);
+  assert.equal(reloaded.config.pageData?.ceremonyAddress, ceremonyAddress);
+  assert.equal(reloaded.config.pageData?.mapUrl, mapUrl);
+  assert.deepEqual(reloaded.config.pageData?.kakaoMap, kakaoMap);
+  assert.equal(reloaded.defaultTheme, editable.defaultTheme);
+  assert.equal(reloaded.published, true);
+  const stored = (await contentRef.get()).data()!.content;
+  assert.equal(Object.hasOwn(stored.pageData, 'themeOverrides'), false);
+  assert.deepEqual(stored.weddingIntro, original.weddingIntro);
+  assert.equal(stored.weddingDesignAccess, original.weddingDesignAccess);
+  assert.deepEqual(stored.pageData.galleryImages, []);
+  assert.equal((await eventRef.get()).data()?.ownerUid, ownerUid);
+  console.log('real Firestore web wizard admin address edit, reload and stale save protection passed');
 } finally {
   await clientSdk.terminate(clientDb);
   await clientApps.deleteApp(clientApp);
