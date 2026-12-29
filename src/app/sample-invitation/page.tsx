@@ -26,7 +26,7 @@ export default async function SampleInvitationPage({ searchParams }: SamplePageP
     return <SampleInvitation guestView theme={theme} intro={intro} />;
   }
   const qaUI07 = process.env.NODE_ENV !== 'production' && query.qaUI07 === '1';
-  const qaUI07Case = qaUI07 && (query.qaUI07Case === 'reference' || query.qaUI07Case === 'family' || query.qaUI07Case === 'groom' || query.qaUI07Case === 'bride' || query.qaUI07Case === 'empty' || query.qaUI07Case === 'long')
+  const qaUI07Case = qaUI07 && (query.qaUI07Case === 'reference' || query.qaUI07Case === 'family' || query.qaUI07Case === 'guides' || query.qaUI07Case === 'groom' || query.qaUI07Case === 'bride' || query.qaUI07Case === 'empty' || query.qaUI07Case === 'long')
     ? query.qaUI07Case
     : 'full';
   const qaUI07Map = qaUI07 && (query.qaUI07Map === 'coordinates' || query.qaUI07Map === 'geocode')

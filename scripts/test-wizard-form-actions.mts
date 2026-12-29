@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import { buildStepValidation, createInitialWizardConfig, isValidPhone, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
 import { createWizardFormActions } from '../src/app/page-wizard/pageWizardFormActions.ts';
+import { guideEditor } from '../src/contracts/weddingGuide.ts';
 import type { EventTypeKey } from '../src/lib/eventTypes.ts';
 
 function editor(eventType: EventTypeKey = 'wedding') {
@@ -83,6 +84,23 @@ for (const eventType of ['first-birthday', 'birthday', 'opening', 'general-event
   if (eventType === 'opening') {
     assert.equal(draft.pageData!.venueName, '새로운 이름');
   }
+}
+
+const mixed = editor().draft;
+const details = mixed.pageData!;
+details.venueGuide = ['지하철', '버스', '별도 안내'].map(title => ({ title, content: '첫 줄\n\n둘째 줄 | 셋째 줄' }));
+details.wreathGuide = ['수령 장소', '배송 시간', '기존 제목'].map(title => ({ title, content: '원문' }));
+for (const kind of ['venueGuide', 'wreathGuide'] as const) {
+  const compose = () => guideEditor(kind, details[kind]!, [], () => {}, rows => { details[kind] = rows; });
+  const slots = compose().fixed;
+  slots.forEach((slot, i) => {
+    const example = slot.id === 'address' ? '서울 가상구 가상대로 1 (주차동)' : '입력한 ' + slot.title;
+    compose().fixed[i].setField(0, example);
+  });
+  assert.equal(compose().free.length, 3);
+  assert.equal(details[kind]!.length, 3 + slots.length);
+  const roundTrip = prepareWizardConfigForSave(mixed, 'example').pageData!;
+  assert.deepEqual(roundTrip[kind], details[kind], 'Keep all dedicated and free guides on web save');
 }
 
 const guides = editor();

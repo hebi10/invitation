@@ -36,7 +36,12 @@ export function guideSlots(kind: GuideKind) {
   return kind === 'venueGuide' ? venueSlots : wreathSlots;
 }
 
+const addressPrefix = '주소: ';
+
 export function composeGuide(slot: GuideSlot, values: string[]): GuideRow {
+  if (slot.id === 'address') {
+    return { title: slot.title, content: values[0]?.trim() ? addressPrefix + values[0] : '' };
+  }
   const content = slot.fields.length === 1 ? values[0] : slot.fields.flatMap(({ label }, i) =>
     values[i]?.trim() ? [label + ': ' + values[i]] : []
   ).join('\n');
@@ -48,6 +53,10 @@ export function readSlot(slot: GuideSlot, item: GuideRow): string[] | null {
   if (item.title !== slot.title || !item.content.trim()) return null;
   if (slot.fields.length === 1) {
     if (!slot.fields[0].multiline && /[\r\n]/.test(item.content)) return null;
+    if (slot.id === 'address') {
+      const address = parkingAddress(item);
+      return address ? [item.content.startsWith(addressPrefix) ? item.content.slice(addressPrefix.length) : item.content] : null;
+    }
     return [item.content];
   }
   const lines = item.content.split('\n');
@@ -63,8 +72,11 @@ export function guideEditor(
   setManual: (titles: string[]) => void, onChange: (rows: GuideRow[]) => void
 ) {
   const slots = guideSlots(kind);
+  const matchesTitle = (s: GuideSlot, title: string) => s.title === title ||
+    (s.id === 'parking' && title === '주차') || (s.id === 'wreath' && title === '화환') ||
+    (s.id === 'ticket' && title === '주차권');
   const fixed = slots.map(slot => {
-    const matches = items.filter(row => row.title === slot.title);
+    const matches = items.filter(row => matchesTitle(slot, row.title));
     const row = matches.length === 1 && !manual.includes(slot.title) ? matches[0] : undefined;
     const values = row && readSlot(slot, row);
     const index = row && values ? items.indexOf(row) : -1;
@@ -103,10 +115,8 @@ export function guideEditor(
 
   const proposals = free.flatMap((row, i) => {
     if (!row.content.trim() || items.filter(item => item.title === row.title).length > 1) return [];
-    const slot = slots.find(s => s.title === row.title ||
-      (s.id === 'parking' && row.title === '주차') || (s.id === 'wreath' && row.title === '화환') ||
-      (s.id === 'ticket' && row.title === '주차권'));
-    if (!slot || items.some(other => other !== row && other.title === slot.title)) return [];
+    const slot = slots.find(s => matchesTitle(s, row.title));
+    if (!slot || items.some(other => other !== row && matchesTitle(slot, other.title))) return [];
     const next = slot.id === 'ticket' && !readSlot(slot, row) && !/[\r\n]/.test(row.content)
       ? composeGuide(slot, ['', row.content]) : { title: slot.title, content: row.content };
     if (!readSlot(slot, next)) return [];
@@ -124,6 +134,8 @@ export function guideEditor(
 const labels = { parking: '주차', lot: '공영주차장', ticket: '주차권', address: '주차장 주소' };
 export function parkingAddress({ title, content }: GuideRow) {
   if (!/(?:^|\s)(?:공영)?주차장\s*주소$/.test(title) || /[\r\n]/.test(content)) return '';
+  // Dedicated input is explicit. A legacy free-text row needs an unambiguous address.
+  if (title === '주차장 주소' && content.startsWith(addressPrefix)) return content.slice(addressPrefix.length).trim();
   // A single road / lot address. A sentence, phone number or several destinations isn't an address.
   const address = content.trim();
   return /^(?:(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|[가-힣0-9·]+(?:시|도|구|군|읍|면|동|리|로|길|가))\s+)*[가-힣a-zA-Z0-9.·-]+(?:로|길|동|리|가|읍|면)\s+(?:산\s*)?\d+(?:-\d+)?(?:번지)?(?:\s*\([^()\n]+\))?$/.test(address) &&

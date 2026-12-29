@@ -204,9 +204,10 @@ def check_full(page, main, theme, width, row):
     assert "메종 가든" in schedule.inner_text()
     assert schedule.locator('[class*="venueCard"]').count() == 1
     transport = main.locator('[data-wedding-section="transport"]')
-    assert transport.locator("details").count() == (1 if theme == "simple" else 0)
-    if theme != "simple":
-        assert transport.locator('[class*="storedSection"]').is_visible()
+    assert transport.locator("details").count() == 1
+    guide = transport.locator('[class*="storedSection"]')
+    assert guide.count() == 1 and not guide.is_visible()
+    assert transport.locator('summary [class*="guideSummary"]').is_visible()
     if theme == "magazine":
         assert ceremony.locator('[class*="issueDate"]').inner_text() == "04.17"
 
@@ -292,12 +293,11 @@ def check_full(page, main, theme, width, row):
         contents = download.path().read_text(encoding="utf-8-sig")
         assert "BEGIN:VCALENDAR" in contents and "BEGIN:VEVENT" in contents
         row["ics_download"] = True
-        if theme == "simple":
-            details = transport.locator("details")
-            details.locator("summary").click()
-            assert details.get_attribute("open") is not None
-            details.locator("summary").click()
-            assert details.get_attribute("open") is None
+        details = transport.locator("details")
+        details.locator("summary").click()
+        assert details.get_attribute("open") is not None and guide.is_visible()
+        details.locator("summary").click()
+        assert details.get_attribute("open") is None and not guide.is_visible()
         for item in gift.locator("details").all():
             item.locator("summary").click()
             assert item.get_attribute("open") is not None

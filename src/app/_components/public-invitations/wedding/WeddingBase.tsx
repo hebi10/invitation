@@ -260,13 +260,15 @@ export default function WeddingBase({
       ) : null}
     </nav>
   ) : null;
+  const orderedGuides = orderedVenueGuides(storedContent.venueGuide);
+  const parking = orderedGuides.find(item => /주차/.test(item.title));
   const summaryItems = swiss ? [
     { title: '일시', content: [page.date, ceremony?.time].filter(Boolean).join(' ') },
     { title: '장소', content: page.venue },
-    { title: '주차', content: storedContent.venueGuide.find(item => /주차/.test(item.title))?.content },
+    { title: '주차', content: parking?.content, hasDetail: orderedGuides.some(item => /주차권|주차장/.test(item.title)) },
     { title: '교통', content: storedContent.venueGuide.find(item => /교통|지하철|버스|오시는/.test(item.title) && !/주차/.test(item.title))?.content },
   ].filter(item => item.content) : [];
-  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, venueGuide: orderedVenueGuides(storedContent.venueGuide), ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
+  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, venueGuide: orderedGuides, ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
 
   return (
     <main
@@ -290,7 +292,7 @@ export default function WeddingBase({
                 <dt>{item.title}</dt>
                 <dd>
                   {item.title === '장소' ? <a href="#wedding-location">{item.content}</a>
-                    : (item.title === '주차' || item.title === '교통') && item.content && (/[\r\n]/.test(item.content) || item.content.length > 48)
+                    : (item.title === '주차' || item.title === '교통') && item.content && (item.hasDetail || /[\r\n]/.test(item.content) || item.content.length > 48)
                       ? <a href="#wedding-transport-title" onClick={() => {
                         if (guideRef.current) guideRef.current.open = true;
                       }}>{item.title} 안내 보기</a>

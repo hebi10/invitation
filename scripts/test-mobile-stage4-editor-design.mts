@@ -202,6 +202,9 @@ for (const field of ['venueGuide', 'wreathGuide'] as const) {
   for (const content of ['주차는 서울 강동구 천호대로 1026-1', '가상동 1\n예시길 2', '02-111-2222', '주소 문의', '예시로 1 예시로 2']) {
     assert.equal(parkingAddress({ title: '가상 공영주차장 주소', content }), '');
   }
+  edit().fixed[3].setField(0, '서울 가상구 가상로 100 (가상빌딩) 지하 2층');
+  assert.equal(parkingAddress(items[3]), '서울 가상구 가상로 100 (가상빌딩) 지하 2층');
+  assert.equal(edit().fixed[3].values[0], parkingAddress(items[3]));
   edit().updateFree(edit().free.filter((_, i) => i !== 1));
   assert.deepEqual(edit().free, [free[0], free[2]]);
   edit().fixed[0].editAsText();

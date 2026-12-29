@@ -200,14 +200,14 @@ export function LocationEditorStep({
             error={rowError?.field === 'wreathGuide' ? rowError : undefined}
             onChange={value => onUpdateField('wreathGuide', value)} />
         </> : <>
-        <GuideRowsEditor label="교통 안내"
-          examples={['예: 주차', '예: 지하 주차장 2시간 무료']}
-          error={rowError?.field === 'venueGuide' ? rowError : undefined}
-          value={form.venueGuide} onChange={value => onUpdateField('venueGuide', value)} />
-        <GuideRowsEditor label="화환 안내"
-          examples={['예: 화환 배송', '예: 예식장 1층에서 접수합니다.']}
-          error={rowError?.field === 'wreathGuide' ? rowError : undefined}
-          value={form.wreathGuide} onChange={value => onUpdateField('wreathGuide', value)} />
+          <GuideRowsEditor label="교통 안내"
+            examples={['예: 주차', '예: 지하 주차장 2시간 무료']}
+            error={rowError?.field === 'venueGuide' ? rowError : undefined}
+            value={form.venueGuide} onChange={value => onUpdateField('venueGuide', value)} />
+          <GuideRowsEditor label="화환 안내"
+            examples={['예: 화환 배송', '예: 예식장 1층에서 접수합니다.']}
+            error={rowError?.field === 'wreathGuide' ? rowError : undefined}
+            value={form.wreathGuide} onChange={value => onUpdateField('wreathGuide', value)} />
         </>}
       </Disclosure>
     </>

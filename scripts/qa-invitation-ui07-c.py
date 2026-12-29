@@ -83,6 +83,27 @@ def inspect_case(page, theme, width, variant, doubled, record):
         }""")
 
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"), "horizontal scroll"
+    if variant == "guides":
+        travel = main.locator('[data-wedding-section="transport"]')
+        header = travel.locator('summary')
+        assert "주차 · 주차권 · 공영주차장 · 화환 안내" in header.text_content()
+        header.focus()
+        page.keyboard.press("Enter")
+        assert travel.locator('[data-parking-note] [role="listitem"]').count() == 3
+        assert travel.locator('[data-venue-guides] b').inner_text() == "1시간 30분 무료주차"
+        assert "연회장 입구에서 1시간 30분 무료주차 등록" in travel.text_content()
+        assert travel.locator('[data-wreath-guides]').inner_text().count('화환 안내') == 1
+        assert travel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        header.evaluate("el => el.blur()")
+        record["shots"].append(capture(page, theme, width, variant, "directions", travel))
+        page.evaluate("""() => {
+          Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+          document.execCommand = () => false;
+        }""")
+        travel.get_by_role("button", name="주차장 주소 복사").click()
+        assert "주소를 선택해 직접 복사해 주세요." in travel.get_by_role('status').inner_text()
+        assert "서울 가상구 예시대로 123-1" in travel.inner_text()
+        return
     contact = main.locator('[data-wedding-section="contact"]')
     expected_groups = 0 if variant == "empty" else 1 if variant in ("groom", "bride") else 2
     record["expected_groups"] = expected_groups
@@ -223,6 +244,36 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert travel.get_by_role('status').inner_text() == "주차장 주소를 복사했습니다."
         header.click()
         assert not copy.is_visible()
+        if theme == "swiss":
+            main.get_by_role("link", name="주차 안내 보기").click()
+            assert travel.locator('details[open]').count() == 1 and copy.is_visible()
+            header.click()
+        # Check the same footer and clipboard code without opening Kakao or sharing data.
+        footer = page.locator(f'[data-share-design="{theme}"]')
+        if doubled:
+            footer.evaluate("el => el.style.fontSize = '200%'")
+        share = footer.get_by_role('button', name='카카오톡 공유하기')
+        link = footer.get_by_role('button', name='청첩장 주소 복사')
+        assert footer.locator('button').count() == 2
+        upper, lower = share.bounding_box(), link.bounding_box()
+        assert upper['height'] >= 51.5 and lower['height'] >= 47.5
+        assert abs(upper['width'] - lower['width']) < 1 and abs(upper['x'] - lower['x']) < 1
+        assert abs(lower['y'] - upper['y'] - upper['height'] - 16) < 1
+        assert footer.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        for button in (share, link):
+            assert button.evaluate("""button => {
+              const icon = getComputedStyle(button, '::before');
+              return icon.maskImage.includes('.svg') && parseFloat(icon.width) > 0;
+            }""")
+        if width == 390 and not doubled:
+            record['shots'].append(capture(page, theme, width, variant, "sharing", footer.locator('xpath=..')))
+        share.focus()
+        page.keyboard.press('Tab')
+        assert link.evaluate('el => document.activeElement === el')
+        page.keyboard.press('Enter')
+        assert page.evaluate('window.__parkingCopy') == f'{BASE}/wedding-ui07-demo/{theme}/'
+        assert footer.get_by_role('status').inner_text() == '청첩장 주소를 복사했습니다.'
+        record["guide_and_share_checked"] = True
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     save = ceremony.get_by_role("button", name="캘린더에 저장")
@@ -302,6 +353,7 @@ with sync_playwright() as playwright:
         scenarios += [(t, w, h, "family", doubled) for t in THEMES
                       for w, h in FAMILY_VIEWPORTS for doubled in (False, True)]
 
+        scenarios += [(t, 390, 844, "guides", False) for t in THEMES]
         for theme, width, height, variant, doubled in scenarios:
             ctx = browser.new_context(viewport={"width": width, "height": height},
                                       device_scale_factor=1 if width == 1440 else 2,

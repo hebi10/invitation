@@ -8,6 +8,9 @@ import WeddingBase from '../_components/public-invitations/wedding/WeddingBase';
 import BackgroundMusic from '@/components/media/BackgroundMusic';
 import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
 import { resolveWeddingOpening, type WeddingIntroChoice } from '@/lib/weddingIntroSettings';
+import WeddingKakaoShareButton from '../_components/WeddingKakaoShareButton';
+import { getWeddingShareContainer } from '../_components/weddingThemes';
+import { composeGuide, guideSlots } from '@/contracts/weddingGuide';
 import { WeddingClosing } from '../_components/WeddingClosing';
 import { getClosingImage } from '../_components/weddingPageRenderers';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
@@ -77,7 +80,7 @@ const qaState: WeddingPageReadyState = {
   },
 };
 
-type QAUI07Case = 'reference' | 'full' | 'family' | 'groom' | 'bride' | 'empty' | 'long';
+type QAUI07Case = 'reference' | 'full' | 'family' | 'guides' | 'groom' | 'bride' | 'empty' | 'long';
 
 function withoutPhone(person: typeof sampleWeddingPage.couple.groom) {
   return {
@@ -91,6 +94,25 @@ function withoutPhone(person: typeof sampleWeddingPage.couple.groom) {
 function makeQAUI07State(variant: QAUI07Case): WeddingPageReadyState {
   if (variant === 'full') return qaState;
 
+  if (variant === 'guides') {
+    const [parking, lot, ticket, address] = guideSlots('venueGuide');
+    return {
+      ...qaState,
+      pageConfig: {
+        ...qaState.pageConfig,
+        pageData: {
+          ...qaState.pageConfig.pageData,
+          venueGuide: [
+            composeGuide(parking, ['예식장 내 주차 공간이 협소하여 만차 시 맞은편 공영주차장으로 안내해 드립니다.\n하객 여러분의 너른 양해 부탁드립니다.']),
+            composeGuide(lot, ['가상 공영주차장', 'A~D 20~60번 (B1·B2층)', '도보 또는 셔틀버스 (5~10분 소요)', '가상역 지하통로 이용, 10번 출구 방향']),
+            composeGuide(ticket, ['1시간 30분', '연회장 입구에서 등록']),
+            composeGuide(address, ['서울 가상구 예시대로 123-1']),
+          ],
+          wreathGuide: [composeGuide(guideSlots('wreathGuide')[0], ['축하의 마음만 감사히 받겠습니다.\n화환은 정중히 사양합니다.'])],
+        },
+      },
+    };
+  }
   if (variant === 'family') {
     const { groom, bride } = qaState.pageConfig.couple;
     return {
@@ -325,6 +347,12 @@ function SampleContent({
     {invitation}
     <WeddingClosing groomName={mapState.pageConfig.groomName} brideName={mapState.pageConfig.brideName} theme={theme}
       weddingDateTime={mapState.pageConfig.weddingDateTime} imageUrl={closingImageUrl} />
+    {process.env.NODE_ENV === 'development' && qaUI07 && qaUI07Case === 'family' && !guestView ? (
+      <div style={getWeddingShareContainer(theme)?.style}>
+        <WeddingKakaoShareButton title="가상 청첩장" description="QA" imageUrl="" shareMode="link"
+          guestFooter={{ design: theme, publicPath: '/wedding-ui07-demo/' + theme + '/' }} />
+      </div>
+    ) : null}
     {!embedded && <WeddingIntroOverlay key={theme + ':' + choice + ':' + replay} preview
       page={mapState.pageConfig} imageUrl={mapState.mainImageUrl} theme={theme} choice={choice} />}
     {qaMusic ? <BackgroundMusic alignToInvitation autoPlay={false} musicUrl="data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==" /> : null}

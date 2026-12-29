@@ -551,6 +551,14 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   overflow-wrap: anywhere;
 }
 
+.page .guideDisclosure:not([open]) > .storedSection { display: none; }
+
+.page .guideDisclosure :is([data-parking-note], [data-venue-guides] button) {
+  border-radius: var(--guide-radius);
+}
+
+.page[data-design='hanji'] .guideDisclosure { --guide-note: #f3ebda; }
+
 .page [data-wedding-section='transport'] .guideDisclosure[open] .storedSection {
   padding: var(--ui07-details-content-gap) var(--guide-inset);
   font-size: .9375rem;

@@ -199,7 +199,7 @@ for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   const trip = html.slice(html.indexOf('data-wedding-section="transport"'), html.indexOf('data-wedding-section="gift"'));
   assert.match(trip, /<details[^>]*><summary[^>]*>[\s\S]*?교통·방문 상세 내용 보기[\s\S]*?주차 · 주차권 · 공영주차장 · 버스 · 지하철 · 기타 · 화환 안내[\s\S]*?<\/summary>/, theme);
   assert.equal((trip.match(/aria-label="주차장 주소 복사"/g) ?? []).length, 1);
-  assert.match(trip, /만차 시 이용해 주세요\.[\s\S]+연습 공영주차장[\s\S]+도보 5분[\s\S]+<b>1시간 30분 무료주차<\/b>[\s\S]+연습 공영주차장 주소[\s\S]+천호대로 1026-1/);
+  assert.match(trip, /만차 시 이용해 주세요\.[\s\S]+연습 공영주차장[\s\S]+도보 5분[\s\S]+로비에서 <b>1시간 30분 무료주차<\/b> 등록[\s\S]+연습 공영주차장 주소[\s\S]+천호대로 1026-1/);
   assert.ok(trip.includes('문의는 로비에서') && !trip.includes('가까운 주차구역'));
 }
 

@@ -37,7 +37,7 @@ export function WeddingGuideEditor({ kind, items, onChange }: Props) {
               )}
             </label>
           ))}
-          {slot.index >= 0 ? <button className={styles.ghostButton} type="button"
+          {slot.index >= 0 && editor.free.length < 3 ? <button className={styles.ghostButton} type="button"
             onClick={slot.editAsText} aria-label={slot.title + ' 직접 수정'}>직접 입력으로 수정</button> : null}
         </div>
       </details>

@@ -54,7 +54,7 @@ function Directions({ value }: { value: string }) {
           const title = lines[0].slice(1, -1).trim();
           const isLot = title.endsWith('주차장');
           return (
-            <span key={i} className={isLot ? contentStyles.parkingNote : undefined}>
+            <span key={i} data-parking-note={isLot ? '' : undefined} className={isLot ? contentStyles.parkingNote : undefined}>
               <span className={contentStyles.guideHeading} role="heading" aria-level={4}>{isLot ? title : lines[0]}</span>
               {blocks[i + 1]?.kind === 'list' ? <DirectionList lines={blocks[i + 1].lines} /> : null}
             </span>
@@ -104,11 +104,20 @@ function ParkingTicket({ value }: { value: string }) {
   return <span>{value.slice(0, time.index)}<b>{time[0]}</b>{value.slice(time.index + time[0].length)}</span>;
 }
 
+function TicketDetails({ time, method }: { time: string; method: string }) {
+  if (!time) return <span>{method}</span>;
+  const duration = <b>{time}{/무료\s*주차/.test(time) ? '' : ' 무료주차'}</b>;
+  // Keep the writer's exact wording on either side of the duration.
+  const registration = method.match(/^(.*에서\s+)(등록(?:해요|합니다|하세요|해 주세요)?[.!]?)$/);
+  if (registration) return <span>{registration[1]}{duration} {registration[2]}</span>;
+  return <span>{duration}{method ? ' · ' : ''}{method}</span>;
+}
+
 function VenueItem({ item, lotName }: { item: GuideRow; lotName?: string }) {
   const lot = readSlot(lotSlot, item);
   if (lot) {
     const details = lot.flatMap((text, i) => i > 0 && text ? [lotSlot.fields[i].label + ' : ' + text] : []);
-    return <li className={contentStyles.parkingNote}>
+    return <li data-parking-note="" className={contentStyles.parkingNote}>
       <strong>{lot[0] || '공영주차장'}</strong>
       {details.length ? <DirectionList lines={details} /> : null}
     </li>;
@@ -120,11 +129,7 @@ function VenueItem({ item, lotName }: { item: GuideRow; lotName?: string }) {
   return <li>
     {title ? <strong>{title}</strong> : null}
     {address ? <ParkingAddress key={address} value={address} /> : ticket ? (
-      <span>
-        {ticket[0] ? <b>{ticket[0]}{/무료\s*주차/.test(ticket[0]) ? '' : ' 무료주차'}</b> : null}
-        {ticket[0] && ticket[1] ? ' · ' : null}
-        {ticket[1]}
-      </span>
+      <TicketDetails time={ticket[0]} method={ticket[1]} />
     ) : item.title === '주차권 안내' ? <ParkingTicket value={item.content} />
       : item.content ? <Directions value={item.content} /> : null}
   </li>;
@@ -147,7 +152,7 @@ export function WeddingStoredContent({
   const lots = model.venueGuide.filter(item => readSlot(lotSlot, item));
   const lotName = lots.length === 1 ? readSlot(lotSlot, lots[0])?.[0] : undefined;
   const wreathItems = model.wreathGuide.map(({ title, content }) => ({
-    title: title.replace(/\s/g, '') === '화환안내' ? '' : title,
+    title: ['화환', '화환안내'].includes(title.replace(/\s/g, '')) ? '' : title,
     content,
   })).filter(item => item.title || item.content);
 

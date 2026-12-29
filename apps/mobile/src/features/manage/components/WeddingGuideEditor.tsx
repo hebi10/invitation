@@ -30,7 +30,7 @@ export function WeddingGuideEditor({ kind, value, onChange, error }: Props) {
             value={slot.values[i]} placeholder={field.example} multiline={field.multiline}
             autoCorrect={false} onChangeText={text => slot.setField(i, text)} />
         ))}
-        {slot.index >= 0 ? <ActionButton variant="secondary" onPress={slot.editAsText}
+        {slot.index >= 0 && editor.free.length < 3 ? <ActionButton variant="secondary" onPress={slot.editAsText}
           accessibilityLabel={slot.title + ' 직접 수정'}>직접 입력으로 수정</ActionButton> : null}
       </Disclosure>
     ))}
