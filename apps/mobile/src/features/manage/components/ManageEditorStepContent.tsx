@@ -147,6 +147,7 @@ export function ManageEditorStepContent({
       return (
         <LocationEditorStep
           rowError={rowError}
+          onPreviewDraft={onPreviewDraft}
           form={form}
           mapPreviewUrl={mapPreviewUrl}
           mapLatitude={mapLatitude}

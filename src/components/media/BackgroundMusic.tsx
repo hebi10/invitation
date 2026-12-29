@@ -213,6 +213,61 @@ export default function BackgroundMusic({
     };
   }, [alignToInvitation, autoPlay, normalizedMusicUrl, playAudio]);
 
+  // Move only the floating player, keeping contact and parking controls aligned.
+  useEffect(() => {
+    const player = playerRef.current;
+    const button = controlRef.current;
+    if (!alignToInvitation || !player || !button) return;
+    const panels = player.ownerDocument.querySelectorAll('#wedding-contact, [data-wedding-section="transport"]');
+    if (!panels.length) return;
+
+    const reposition = () => {
+      const gap = 4;
+      const top = player.offsetTop;
+      const height = button.offsetHeight;
+      let y = top;
+      let x = 0;
+      for (const panel of panels) {
+        const bounds = panel.getBoundingClientRect();
+        if (bounds.bottom <= y - gap || bounds.top >= y + height + gap) continue;
+        const left = player.offsetLeft + button.offsetLeft;
+        const right = left + button.offsetWidth;
+        let firstAction = right;
+        // Walk down the same column until the player fits between groups or
+        // below the last action. A folded list only exposes the summary.
+        for (const target of panel.querySelectorAll('summary, a, button')) {
+          const box = target.getBoundingClientRect();
+          if (!box.width) continue;
+          if (target.tagName !== 'SUMMARY') firstAction = Math.min(firstAction, box.left);
+          if (box.right > left - gap && box.left < right + gap &&
+              box.top < y + height + gap && box.bottom > y - gap) {
+            y = Math.ceil(box.bottom) + gap;
+          }
+        }
+        // A short landscape viewport can be entirely filled by the list.
+        if (y + height + gap > window.innerHeight) {
+          x = Math.max(gap - left, firstAction - right - gap);
+          y = top;
+        }
+      }
+      const shift = !x && y === top ? '' : `translate(${x}px, ${y - top}px)`;
+      if (player.style.transform !== shift) player.style.transform = shift;
+    };
+
+    reposition();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reposition) : null;
+    panels.forEach(panel => observer?.observe(panel));
+    observer?.observe(button);
+    window.addEventListener('scroll', reposition, { passive: true });
+    window.addEventListener('resize', reposition);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', reposition);
+      window.removeEventListener('resize', reposition);
+      player.style.transform = '';
+    };
+  }, [alignToInvitation, loadError, normalizedMusicUrl]);
+
   const togglePlay = async () => {
     setIsErrorDismissed(false);
     if (!normalizedMusicUrl) {

@@ -61,7 +61,7 @@ def metrics(page):
       const accountSummaries = [...accounts.querySelectorAll('details > summary')];
       const css = getComputedStyle(accounts);
       const transportSummary = disclosure?.querySelector('summary');
-      const transportControl = transportSummary ? getComputedStyle(transportSummary) : null;
+      const transportControl = disclosure ? getComputedStyle(disclosure) : null;
       const visibleGuide = transport.querySelector('[class*="storedSection"]');
       const rect = main.getBoundingClientRect();
       const gallery = section('gallery');
@@ -76,8 +76,7 @@ def metrics(page):
         calendar: section('ceremony').querySelector('details > summary')?.textContent?.trim(),
         inline_calendar: !!section('ceremony').querySelector('[data-wedding-base-calendar]')?.getClientRects().length,
         guide_summary: guide?.textContent?.trim(),
-        guide_before_disclosure: !!guide && !!disclosure &&
-          Boolean(guide.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING),
+        guide_inside_header: !!guide && !!transportSummary && transportSummary.contains(guide),
         transport_summary: transportSummary?.textContent?.trim(),
         guide_visible: !!visibleGuide?.getClientRects().length,
         transport_control_background: transportControl?.backgroundColor,
@@ -195,14 +194,12 @@ with sync_playwright() as playwright:
                     assert b["inline_calendar"], "calendar visible without opening a disclosure"
                     expected_title = "축하의 말씀" if theme == "hanji" else "방명록"
                     assert expected_title in b["guestbook_title"], "guestbook title"
+                    assert b["guide_inside_header"] and not b["guide_visible"], "transport starts folded with its summary inside"
+                    assert "교통·방문 상세 내용 보기" in b["transport_summary"], "transport action"
+                    assert b["transport_control_background"] not in TRANSPARENT, "missing transport control surface"
+                    assert b["transport_control_border"] == "1px", "missing transport control border"
                     if theme == "simple":
-                        assert b["guide_before_disclosure"], "transport guide order"
-                        assert "교통·방문 상세 내용 보기" in b["transport_summary"], "transport action"
-                        assert b["transport_control_background"] not in TRANSPARENT, "missing transport control surface"
-                        assert b["transport_control_border"] == "1px", "missing transport control border"
                         assert set(b["gift_border"]) == {"0px"}, "no second account panel border"
-                    else:
-                        assert b["guide_visible"], "transport guide must be readable on arrival"
                     assert b["gift_card_borders"] == (["2px", "2px"] if theme == "hanji" else ["1px", "1px"]), "account disclosure borders"
                     if width == 1440:
                         assert abs(b["width"] - 430) <= 2, "canvas width"

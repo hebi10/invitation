@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import { guideSummary as summarizeGuides, orderedVenueGuides } from '@/contracts/weddingGuide';
 import WeddingGallery from './WeddingGallery';
 import GiftInfoThemed from '@/components/sections/GiftInfo/GiftInfoThemed';
 import GuestbookThemed from '@/components/sections/Guestbook/GuestbookThemed';
@@ -48,6 +49,7 @@ export default function WeddingBase({
 }) {
   useImmediateWeddingPageReveal(state);
   const pageRef = useRef<HTMLElement>(null);
+  const guideRef = useRef<HTMLDetailsElement>(null);
   useWeddingMotion(pageRef, theme);
 
   const page = state.pageConfig;
@@ -69,29 +71,25 @@ export default function WeddingBase({
   const invitationMessage = storedContent.greetingMessage;
   const invitationAuthor = storedContent.greetingAuthor;
   const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap((person, index) => {
-    const parents = [person.father?.name, person.mother?.name].filter(Boolean).join(' · ');
-    return parents ? [{ parents, order: person.order || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
+    const parents = [person.father?.name?.trim(), person.mother?.name?.trim()].filter(Boolean).join(' · ');
+    return parents ? [{ parents, order: person.order?.trim() || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
   });
   const features = resolveInvitationFeatures(page.productTier, page.features);
   const venuePhone = storedContent.ceremonyContact.replace(/[^\d+]/g, '');
   const hasAdditionalGuide = Boolean(
     storedContent.reception || storedContent.venueGuide.length || storedContent.wreathGuide.length
   );
-  const guideSummary = [...new Set([
-    ...storedContent.venueGuide.map(item => item.title),
-    ...storedContent.wreathGuide.map(item => item.title),
-    ...(storedContent.reception ? ['피로연 안내'] : []),
-  ].filter(Boolean))].join(' · ');
+  const guideSummary = summarizeGuides(storedContent.venueGuide, storedContent.wreathGuide, Boolean(storedContent.reception));
   const contactCandidates = [
     {
       side: '신랑측',
-      role: page.couple.groom.father?.relation || '아버지',
+      role: page.couple.groom.father?.relation?.trim() || '아버지',
       name: page.couple.groom.father?.name,
       phone: page.couple.groom.father?.phone,
     },
     {
       side: '신랑측',
-      role: page.couple.groom.mother?.relation || '어머니',
+      role: page.couple.groom.mother?.relation?.trim() || '어머니',
       name: page.couple.groom.mother?.name,
       phone: page.couple.groom.mother?.phone,
     },
@@ -103,13 +101,13 @@ export default function WeddingBase({
     },
     {
       side: '신부측',
-      role: page.couple.bride.father?.relation || '아버지',
+      role: page.couple.bride.father?.relation?.trim() || '아버지',
       name: page.couple.bride.father?.name,
       phone: page.couple.bride.father?.phone,
     },
     {
       side: '신부측',
-      role: page.couple.bride.mother?.relation || '어머니',
+      role: page.couple.bride.mother?.relation?.trim() || '어머니',
       name: page.couple.bride.mother?.name,
       phone: page.couple.bride.mother?.phone,
     },
@@ -123,12 +121,14 @@ export default function WeddingBase({
   const orderedContactCandidates = hanji ? contactCandidates : [contactCandidates[2], contactCandidates[0], contactCandidates[1], contactCandidates[5], contactCandidates[3], contactCandidates[4]];
   const contacts = orderedContactCandidates.flatMap((contact) => {
     const phone = contact.phone?.trim();
+    const name = contact.name?.trim();
 
     return phone
       ? [
           {
             ...contact,
-            name: contact.name?.trim() || contact.role,
+            name,
+            label: [contact.side, contact.role, name].filter(Boolean).join(' '),
             phone,
           },
         ]
@@ -143,8 +143,11 @@ export default function WeddingBase({
     <FamilyGroup className={styles.classicFamilies}>
       {invitationFamilies.map((family, index) => (
         <FamilyRow key={index}>
-          <span>{family.parents}의 {family.order}</span>{' '}
-          <strong>{family.name}</strong>
+          <span>{family.parents}</span>
+          <span className={styles.familyChild}>
+            <span className={styles.familyOrder}>의 {family.order}</span>{' '}
+            <strong>{family.name}</strong>
+          </span>
         </FamilyRow>
       ))}
     </FamilyGroup>
@@ -172,18 +175,19 @@ export default function WeddingBase({
                 key={`${contact.side}-${contact.role}-${contact.phone}`}
                 data-contact-group-start={index === 0 || contacts[index - 1]?.side !== contact.side ? 'true' : undefined}
               >
+                {index === 0 || contacts[index - 1]?.side !== contact.side ? (
+                  <span className={styles.contactSide}>{contact.side}</span>
+                ) : null}
                 <div className={styles.contactIdentity}>
-                  {index === 0 || contacts[index - 1]?.side !== contact.side ? (
-                    <span className={styles.contactSide}>{contact.side}</span>
-                  ) : null}
-                  <strong>{contact.role} {contact.name}</strong>
+                  {contact.name ? <span className={styles.contactRole}>{contact.role}</span> : null}
+                  <strong>{contact.name || contact.role}</strong>
                 </div>
                 <div className={styles.contactActions}>
-                  <a href={`tel:${contact.phone}`} aria-label={`${contact.side} ${contact.role} ${contact.name}에게 전화하기`}>
-                    전화
+                  <a href={`tel:${contact.phone}`} aria-label={`${contact.label}에게 전화하기`}>
+                    <span>전화</span>
                   </a>
-                  <a href={`sms:${contact.phone}`} aria-label={`${contact.side} ${contact.role} ${contact.name}에게 문자 보내기`}>
-                    문자
+                  <a href={`sms:${contact.phone}`} aria-label={`${contact.label}에게 문자 보내기`}>
+                    <span>문자</span>
                   </a>
                 </div>
               </li>
@@ -256,13 +260,15 @@ export default function WeddingBase({
       ) : null}
     </nav>
   ) : null;
+  const orderedGuides = orderedVenueGuides(storedContent.venueGuide);
+  const parking = orderedGuides.find(item => /주차/.test(item.title));
   const summaryItems = swiss ? [
     { title: '일시', content: [page.date, ceremony?.time].filter(Boolean).join(' ') },
     { title: '장소', content: page.venue },
-    { title: '주차', content: storedContent.venueGuide.find(item => /주차/.test(item.title))?.content },
+    { title: '주차', content: parking?.content, hasDetail: orderedGuides.some(item => /주차권|주차장/.test(item.title)) },
     { title: '교통', content: storedContent.venueGuide.find(item => /교통|지하철|버스|오시는/.test(item.title) && !/주차/.test(item.title))?.content },
   ].filter(item => item.content) : [];
-  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
+  const guide = <WeddingStoredContent className={styles.storedSection} model={{ ...storedContent, venueGuide: orderedGuides, ceremonyContact: '', mapDescription: '', mapHref: '' }} titleClassName={styles.guideTitle} />;
 
   return (
     <main
@@ -284,7 +290,14 @@ export default function WeddingBase({
             <dl>
               {summaryItems.map(item => <div key={item.title}>
                 <dt>{item.title}</dt>
-                <dd>{item.title === '장소' ? <a href="#wedding-location">{item.content}</a> : item.content}</dd>
+                <dd>
+                  {item.title === '장소' ? <a href="#wedding-location">{item.content}</a>
+                    : (item.title === '주차' || item.title === '교통') && item.content && (item.hasDetail || /[\r\n]/.test(item.content) || item.content.length > 48)
+                      ? <a href="#wedding-transport-title" onClick={() => {
+                        if (guideRef.current) guideRef.current.open = true;
+                      }}>{item.title} 안내 보기</a>
+                      : item.content}
+                </dd>
               </div>)}
             </dl>
           </section>
@@ -366,13 +379,15 @@ export default function WeddingBase({
       {hasAdditionalGuide ? (
         <section className={styles.transportSection} data-wedding-section="transport" aria-labelledby="wedding-transport-title">
           <h2 id="wedding-transport-title" className={styles.heading}>{sectionLabel('Directions')}교통 · 방문 안내</h2>
-          {isBase && guideSummary ? <p className={styles.guideSummary}>{guideSummary}</p> : null}
-          {isBase ? (
-            <details className={styles.guideDisclosure}>
-              <summary className={styles.disclosureSummary}>교통·방문 상세 내용 보기</summary>
-              {guide}
-            </details>
-          ) : guide}
+          <details className={styles.guideDisclosure} ref={guideRef}>
+            <summary className={styles.disclosureSummary}>
+              <span className={styles.summaryText}>
+                <span className={styles.summaryTitle}>교통·방문 상세 내용 보기</span>
+                {guideSummary ? <span className={styles.guideSummary}>{guideSummary}</span> : null}
+              </span>
+            </summary>
+            {guide}
+          </details>
         </section>
       ) : null}
 

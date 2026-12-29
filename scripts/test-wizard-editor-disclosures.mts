@@ -59,6 +59,20 @@ for (const field of ['bank', 'accountNumber', 'accountHolder'] as const) {
 }
 
 const config = createInitialWizardConfig('wedding');
+function renderGuideStep(event: 'wedding' | 'first-birthday') {
+  const form = createInitialWizardConfig(event);
+  return renderToStaticMarkup(React.createElement(ExtraStep, {
+    formState: form, previewFormState: form, mode: 'guides', updateForm: noop,
+    onAccountChange: noop, onAccountAdd: noop, onAccountRemove: noop,
+    onGuideAdd: noop, onGuideChange: noop, onGuideRemove: noop, onGuideTemplateApply: noop,
+  }));
+}
+const weddingGuides = renderGuideStep('wedding');
+for (const field of ['주차 방법', '주차장명', '가까운 주차구역', '이동 시간', '도보 이동', '무료 주차 시간',
+  '등록 방법', '복사할 주차장 주소', '화환 접수 안내', '교통 직접 입력', '화환 직접 입력']) {
+  assert.ok(weddingGuides.includes(field), field);
+}
+assert.doesNotMatch(renderGuideStep('first-birthday'), /복사할 주차장 주소|화환 접수 안내/);
 const accountStep = renderToStaticMarkup(React.createElement(ExtraStep, {
   formState: config, previewFormState: config, mode: 'accounts', updateForm: noop,
   onAccountChange: noop, onAccountAdd: noop, onAccountRemove: noop,

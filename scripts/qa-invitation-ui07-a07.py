@@ -235,7 +235,7 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
         assert main.locator(CALENDAR_SELECTOR + ' [aria-current="date"]').count() == 1
         assert metrics["calendar_details"] == 0
         guide = main.locator('[data-wedding-section="transport"] [class*="storedSection"]')
-        assert guide.count() == 1 and guide.is_visible() == (theme != "simple")
+        assert guide.count() == 1 and not guide.is_visible()
         contact = page.locator('[data-wedding-section="contact"]')
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "Collapsed contact exposed phone link"
         gift = page.locator('[data-wedding-section="gift"]')
@@ -256,8 +256,6 @@ def verify_case(page, theme: str, width: int, scenario: str, zoom: bool, record:
     if scenario == "full" and not zoom and not text_zoom and width == 390:
         keyboard_checks = 0
         for selector in SUMMARY_SELECTORS:
-            if theme != "simple" and selector == SUMMARY_SELECTORS[1]:
-                continue
             focus_keyboard(page, selector)
             keyboard_checks += 1
         focus_keyboard(page, SUMMARY_SELECTORS[2], index=1)

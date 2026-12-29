@@ -3,6 +3,7 @@ import {
   GuideSectionPanel,
 } from '@/app/page-wizard/pageWizardEditorPanels';
 
+import { WeddingGuideEditor } from './WeddingGuideEditor';
 import TemplateChoiceGroup from '../TemplateChoiceGroup';
 import styles from '../page.module.css';
 import panelStyles from '../pageWizardEditorPanels.module.css';
@@ -164,16 +165,23 @@ export default function ExtraStep({
             <span className={blockStyles.summaryText}>{(formState.pageData?.venueGuide ?? []).length ? `${(formState.pageData?.venueGuide ?? []).length}개 안내 · 열어서 확인 및 수정` : '필요한 안내만 추가해 주세요'}</span>
           </summary>
           <div className={blockStyles.body}>
-          <GuideSectionPanel
-          kind="venueGuide"
-          title="교통 · 방문 안내"
-          description="주차, 대중교통, 건물 위치처럼 손님 안내에 필요한 내용을 적습니다."
-          items={formState.pageData?.venueGuide ?? []}
-          disabled={false}
-          onAdd={onGuideAdd}
-          onRemove={onGuideRemove}
-          onChange={onGuideChange}
-        />
+            {formState.eventType === 'wedding' ? (
+              <WeddingGuideEditor kind="venueGuide" items={formState.pageData?.venueGuide ?? []}
+                onChange={rows => updateForm(draft => {
+                  if (draft.pageData) draft.pageData.venueGuide = rows;
+                })} />
+            ) : (
+              <GuideSectionPanel
+                kind="venueGuide"
+                title="교통 · 방문 안내"
+                description="주차, 대중교통, 건물 위치처럼 손님 안내에 필요한 내용을 적습니다."
+                items={formState.pageData?.venueGuide ?? []}
+                disabled={false}
+                onAdd={onGuideAdd}
+                onRemove={onGuideRemove}
+                onChange={onGuideChange}
+              />
+            )}
           </div>
         </details>
         <details className={blockStyles.optional}>
@@ -182,20 +190,27 @@ export default function ExtraStep({
             <span className={blockStyles.summaryText}>{(formState.pageData?.wreathGuide ?? []).length ? `${(formState.pageData?.wreathGuide ?? []).length}개 안내 · 열어서 확인 및 수정` : '필요한 안내만 추가해 주세요'}</span>
           </summary>
           <div className={blockStyles.body}>
-          <GuideSectionPanel
-          kind="wreathGuide"
-          title={isFirstBirthday ? '추가 안내' : '화환 안내'}
-          description={
-            isFirstBirthday
-              ? '답례품, 포토테이블, 식사 안내처럼 손님에게 필요한 내용을 적습니다.'
-              : '화환 전달 관련 안내를 선택적으로 입력합니다.'
-          }
-          items={formState.pageData?.wreathGuide ?? []}
-          disabled={false}
-          onAdd={onGuideAdd}
-          onRemove={onGuideRemove}
-          onChange={onGuideChange}
-        />
+            {formState.eventType === 'wedding' ? (
+              <WeddingGuideEditor kind="wreathGuide" items={formState.pageData?.wreathGuide ?? []}
+                onChange={rows => updateForm(draft => {
+                  if (draft.pageData) draft.pageData.wreathGuide = rows;
+                })} />
+            ) : (
+              <GuideSectionPanel
+                kind="wreathGuide"
+                title={isFirstBirthday ? '추가 안내' : '화환 안내'}
+                description={
+                  isFirstBirthday
+                    ? '답례품, 포토테이블, 식사 안내처럼 손님에게 필요한 내용을 적습니다.'
+                    : '화환 전달 관련 안내를 선택적으로 입력합니다.'
+                }
+                items={formState.pageData?.wreathGuide ?? []}
+                disabled={false}
+                onAdd={onGuideAdd}
+                onRemove={onGuideRemove}
+                onChange={onGuideChange}
+              />
+            )}
           </div>
         </details>
       </section> : null}

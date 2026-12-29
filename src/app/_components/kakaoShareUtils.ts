@@ -36,13 +36,23 @@ export function buildKakaoShareImageCandidates(
 export function normalizeKakaoShareLinkUrl(value: string, origin: string) {
   try {
     const url = new URL(value, origin);
-    const segment = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] ?? '');
+    const segment = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] ?? '').toLowerCase();
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
-      ['admin', 'api', 'mobile-preview', 'mobile-share', 'my-invitations', 'page-wizard', 'page-editor', 'wizard-preview'].includes(segment)) return '';
+      ['admin', 'api', 'mobile-preview', 'mobile-draft-preview', 'mobile-share', 'sample-invitation',
+        'my-invitations', 'page-wizard', 'page-editor', 'wizard-preview'].includes(segment)) return '';
     return url.toString();
   } catch {
     return '';
   }
+}
+
+export function isKakaoShareFormBlocked(event: {
+  disposition: string;
+  effectiveDirective: string;
+  blockedURI: string;
+}) {
+  return event.disposition === 'enforce' && event.effectiveDirective === 'form-action' &&
+    /^https:\/\/(?:sharer|accounts)\.kakao\.com(?:\/|$)/i.test(event.blockedURI);
 }
 
 export function buildKakaoLinkSharePayload(shareUrl: string, title: string, description: string) {

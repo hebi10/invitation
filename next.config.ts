@@ -12,6 +12,7 @@ const connectSrc = [
   "https://kapi.kakao.com/v2/api/kakaolink/talk/template/default",
 ].join(" ");
 
+const shareForm = "form-action 'self' https://sharer.kakao.com";
 const contentSecurityPolicyReportOnly = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -24,7 +25,7 @@ const contentSecurityPolicyReportOnly = [
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://t1.kakaocdn.net https://dapi.kakao.com https://t1.daumcdn.net https://apis.google.com",
   connectSrc,
   "frame-src 'self' https://*.firebaseapp.com",
-  "form-action 'self' https://sharer.kakao.com",
+  shareForm,
 ].join("; ");
 
 const contentSecurityPolicy = [
@@ -39,7 +40,7 @@ const contentSecurityPolicy = [
   "script-src 'self' 'unsafe-inline' https://t1.kakaocdn.net https://dapi.kakao.com https://t1.daumcdn.net https://apis.google.com",
   connectSrc,
   "frame-src 'self' https://*.firebaseapp.com",
-  "form-action 'self' https://sharer.kakao.com",
+  shareForm,
   "upgrade-insecure-requests",
 ].join("; ");
 
@@ -57,6 +58,10 @@ const nextConfig: NextConfig = {
     qualities: [60, 75],
   },
   async headers() {
+    const policy = {
+      key: isProduction ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",
+      value: isProduction ? contentSecurityPolicy : contentSecurityPolicyReportOnly,
+    };
     const securityHeaders = [
       {
         key: "X-Frame-Options",
@@ -74,10 +79,7 @@ const nextConfig: NextConfig = {
         key: "Permissions-Policy",
         value: "camera=(), microphone=(), geolocation=()",
       },
-      {
-        key: isProduction ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only",
-        value: isProduction ? contentSecurityPolicy : contentSecurityPolicyReportOnly,
-      },
+      policy,
       ...(isProduction
         ? [
             {
@@ -88,11 +90,26 @@ const nextConfig: NextConfig = {
         : []),
     ];
 
+    // Desktop Kakao Share submits to sharer, then may redirect to account verification.
+    // Override only form-action on the two public wedding share surfaces.
+    const reserved = "admin|api|experience|mobile-preview|mobile-draft-preview|mobile-share|my-invitations|page-wizard|page-editor|wizard-preview|sample-invitation";
+    const slug = `:slug((?!(?:${reserved})/)[a-zA-Z0-9][a-zA-Z0-9_-]{0,119})`;
+    const design = ":theme(simple|hanji|swiss|magazine|garden|postcard)";
+    const sharePolicy = {
+      ...policy,
+      value: policy.value.replace(
+        shareForm,
+        `${shareForm} https://accounts.kakao.com/login/ https://accounts.kakao.com/talk_tms_auth/service/`,
+      ),
+    };
+
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
       },
+      { source: `/${slug}/${design}/`, headers: [sharePolicy] },
+      { source: `/mobile-share/${slug}/${design}/`, headers: [sharePolicy] },
       {
         // The homepage embeds this public sample only; other routes remain unframeable.
         source: "/sample-invitation/",

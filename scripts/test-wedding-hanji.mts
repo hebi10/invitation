@@ -12,7 +12,7 @@ assert.match(base, /hasParentNumber \? '혼주에게 전화하기' : '전화하�
 assert.match(base, /hanji \? contactCandidates/);
 assert.match(base, /contactRef.current.open = true/);
 assert.match(base, /'예식장 길찾기'/);
-assert.match(base, /isBase \? \(\s*<details className=\{styles.guideDisclosure\}/);
+assert.match(base, /<details[^>]*className=\{styles.guideDisclosure\}/);
 assert.match(styles, /data-design='hanji'\] \.quickLinks a \{[^}]*min-height: 48px/);
 assert.match(styles, /hanji-knot\.webp/);
 assert.match(styles, /data-design='hanji'\] \.baseCalendar time \{[^}]*font-size: 1rem/);

@@ -9,6 +9,8 @@ import {
   resolveInvitationAssetUrl,
   resolveInvitationFaviconUrl,
 } from '@/lib/invitationMetadata';
+import { getInvitationPublicAccessState } from '@/lib/invitationPublicAccess';
+import { buildInvitationSharePaths } from '@/lib/invitationShareLinks';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import {
   clampInvitationMusicVolume,
@@ -194,17 +196,25 @@ function EventInvitationPageBody(options: EventInvitationRouteOptions) {
     readyState.pageConfig.musicEnabled === true &&
     Boolean(readyState.pageConfig.musicUrl?.trim() || readyState.musicLoadError);
 
-  const shareButton =
-    options.externalShareEnabled !== false && shareFeatures.shareMode !== 'none' ? (
-      <WeddingKakaoShareButton
-        title={themeDefinition.getShareTitle(readyState.pageConfig)}
-        description={themeDefinition.getShareDescription(readyState.pageConfig)}
-        imageUrl={kakaoCardImageUrl}
-        fallbackImageUrl={fallbackShareImageUrl}
-        shareMode={shareFeatures.shareMode}
-        variant={themeDefinition.shareButtonVariant}
-      />
-    ) : null;
+  const canShare = options.externalShareEnabled !== false && shareFeatures.shareMode !== 'none';
+  const guestPath =
+    canShare && (options.queryScope ?? 'public') === 'public' && !readyState.adminNotice &&
+    (readyState.pageConfig.eventType ?? 'wedding') === 'wedding' &&
+    getInvitationPublicAccessState(readyState.pageConfig).isPublic
+      ? buildInvitationSharePaths(readyState.pageConfig.slug, weddingTheme)?.publicPath
+      : undefined;
+  const shareButton = canShare ? (
+    <WeddingKakaoShareButton
+      key={guestPath}
+      guestFooter={guestPath ? { design: weddingTheme, publicPath: guestPath } : undefined}
+      title={themeDefinition.getShareTitle(readyState.pageConfig)}
+      description={themeDefinition.getShareDescription(readyState.pageConfig)}
+      imageUrl={kakaoCardImageUrl}
+      fallbackImageUrl={fallbackShareImageUrl}
+      shareMode={shareFeatures.shareMode}
+      variant={themeDefinition.shareButtonVariant}
+    />
+  ) : null;
   const refreshButton = (
     <button
       type="button"

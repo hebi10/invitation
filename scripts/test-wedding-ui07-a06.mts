@@ -29,9 +29,8 @@ for (const theme of themes) {
   assert.deepEqual(sections, ['invitation', 'contact', 'gallery', 'ceremony', 'schedule', 'transport', 'gift', 'guestbook'], theme);
   const travel = html.slice(html.indexOf('data-wedding-section="transport"'), html.indexOf('data-wedding-section="gift"'));
   assert.ok(travel.includes('건물 내 지하 주차장 2시간 무료'), theme);
-  assert.equal(travel.includes('교통·방문 상세 내용 보기'), theme === 'simple');
-  if (theme === 'simple') assert.match(travel, /지하철 · 주차 안내[\s\S]*?<details[^>]*><summary[^>]*>교통·방문 상세 내용 보기/);
-  if (theme === 'hanji') assert.doesNotMatch(travel, /<details/);
+  assert.match(travel, /<details[^>]*><summary[^>]*>[\s\S]*?교통·방문 상세 내용 보기[\s\S]*?지하철 · 주차[\s\S]*?<\/summary>/);
+  assert.doesNotMatch(travel, /<details[^>]*\bopen\b/);
   assert.match(html, /<details[^>]*><summary[^>]*>신랑측 마음 전하실 곳/);
   const book = html.slice(html.indexOf('id="wedding-guestbook"'));
   assert.ok(book.includes('>' + actions[theme] + '</summary>'), theme + ' guestbook action');
@@ -53,7 +52,7 @@ assert.match(wedding, /<LocationMap/);
 assert.match(wedding, /<GiftInfoThemed/);
 assert.match(wedding, /<GuestbookThemed/);
 
-assert.match(css, /\.page \[data-wedding-section='transport'\] \.guideDisclosure \{[\s\S]*?background: var\(--paper-soft\)/);
+assert.match(css, /\.page \[data-wedding-section='transport'\] \.guideDisclosure \{[\s\S]*?background: var\(--input-surface/);
 assert.match(css, /\.page \[data-wedding-section='gift'\] \.accountsContainer \{[\s\S]*?border: var\(--ui07-panel-border\)/);
 assert.match(css, /\.page\[data-design='simple'\] \[data-wedding-section='gift'\] \.accountsContainer/);
 assert.match(css, /\.page \[data-wedding-section='transport'\] \.guideDisclosure\[open\] \.storedSection \{[\s\S]*?var\(--ui07-details-content-gap\)/);

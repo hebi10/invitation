@@ -145,6 +145,119 @@ for (const theme of WEDDING_INVITATION_THEME_KEYS) {
   assert.equal((html.match(/id="wedding-info"/g) ?? []).length, 1);
   assert.equal((html.match(/id="wedding-location"/g) ?? []).length, 1);
 }
+// Printed directions may be pasted with an empty line after every fragment.
+const directionsPage = structuredClone(page);
+const parkingText = '차량 안내\r\n만차 시 별관으로\r\n\r\n이동해 주세요.\r\n\r\n<가상 주차장>\r\n\r\n▶ 셔틀 이용\r\n\r\n(5분)\r\n\r\n▶ 도보 이동';
+directionsPage.pageData = {
+  ...directionsPage.pageData,
+  venueGuide: [
+    { title: '주차', content: parkingText },
+    { title: '승차 위치', content: '1번 출구\n2번 승차장' },
+    { title: '교통편', content: '지하철\n\n버스 승강장' },
+    { title: '노선', content: '직행\n  \n지선\n\n\n마을버스' },
+  ],
+  wreathGuide: [{ title: '화환 안내', content: '축하하는 마음만 받겠습니다.' }],
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  const html = render(theme, { ...state, pageConfig: directionsPage });
+  const guide = html.slice(html.indexOf('data-venue-guides'), html.indexOf('data-wedding-section="gift"'));
+  assert.ok(guide.includes('차량 안내\n만차 시 별관으로 이동해 주세요.'), theme);
+  assert.match(guide, /role="heading" aria-level="4">가상 주차장<\/span>/, 'Display the heading without markup');
+  assert.equal((guide.match(/role="listitem"/g) ?? []).length, 2, theme);
+  assert.match(guide, /•[\s\S]*?셔틀 이용 \(5분\)[\s\S]*?•[\s\S]*?도보 이동/);
+  const wreath = guide.slice(guide.indexOf('data-wreath-guides'));
+  assert.equal((wreath.match(/화환 안내/g) ?? []).length, 1, 'Only one matching wreath heading');
+  assert.ok(wreath.includes('축하하는 마음만 받겠습니다.'));
+  assert.equal(directionsPage.pageData.wreathGuide?.[0].title, '화환 안내');
+  assert.ok(guide.includes('1번 출구\n2번 승차장') && guide.includes('직행\n지선\n마을버스'), theme);
+  assert.ok(guide.includes('지하철\n\n버스 승강장'), 'Preserve a single paragraph break in the editor');
+  assert.ok(!guide.includes('<가상 주차장>'), 'Guide text must be escaped');
+  assert.equal(directionsPage.pageData.venueGuide?.[0].content, parkingText);
+  if (theme === 'swiss') {
+    assert.ok(html.includes('href="#wedding-transport-title"'));
+    assert.equal(html.split('셔틀 이용').length, 2, 'Do not repeat long directions in the summary');
+  }
+}
+
+const tripPage = structuredClone(page);
+tripPage.pageData = {
+  ...tripPage.pageData,
+  venueGuide: [
+    { title: '주차장 주소', content: '서울 강동구 천호대로 1026-1' },
+    { title: '주차권 안내', content: '무료 주차 시간: 1시간 30분\n등록 방법: 로비에서 등록' },
+    { title: '공영주차장', content: '주차장명: 연습 공영주차장\n이동 시간: 도보 5분' },
+    { title: '주차 안내', content: '만차 시 이용해 주세요.' },
+    { title: '버스', content: '5번' },
+    { title: '지하철', content: '9번 출구' },
+    { title: '기타', content: '문의는 로비에서' },
+  ],
+  wreathGuide: [{ title: '화환 안내', content: '마음만 받겠습니다.' }],
+  reception: undefined,
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  const html = render(theme, { ...state, pageConfig: tripPage });
+  const trip = html.slice(html.indexOf('data-wedding-section="transport"'), html.indexOf('data-wedding-section="gift"'));
+  assert.match(trip, /<details[^>]*><summary[^>]*>[\s\S]*?교통·방문 상세 내용 보기[\s\S]*?주차 · 주차권 · 공영주차장 · 버스 · 지하철 · 기타 · 화환 안내[\s\S]*?<\/summary>/, theme);
+  assert.equal((trip.match(/aria-label="주차장 주소 복사"/g) ?? []).length, 1);
+  assert.match(trip, /만차 시 이용해 주세요\.[\s\S]+연습 공영주차장[\s\S]+도보 5분[\s\S]+로비에서 <b>1시간 30분 무료주차<\/b> 등록[\s\S]+연습 공영주차장 주소[\s\S]+천호대로 1026-1/);
+  assert.ok(trip.includes('문의는 로비에서') && !trip.includes('가까운 주차구역'));
+}
+
+// Synthetic numbers distinguish every call and text destination without opening a dialer.
+const familyPage = structuredClone(page);
+familyPage.couple.groom = {
+  name: '김도형', order: '장남', phone: '00010000001',
+  father: { name: '김아빠', relation: '부', phone: '00010000002' },
+  mother: { name: '김엄마', relation: '모', phone: '00010000003' },
+};
+familyPage.couple.bride = {
+  name: '한서진', order: '장녀', phone: '00010000004',
+  father: { name: '한아빠', relation: '부', phone: '' },
+  mother: { name: '한엄마', relation: '모', phone: '00010000006' },
+};
+const familyMarkup = (theme: InvitationThemeKey, pageConfig: typeof page) => {
+  const html = render(theme, { ...state, pageConfig });
+  return html.slice(html.indexOf('data-wedding-section="invitation"'), html.indexOf('data-wedding-section="gallery"'));
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  for (const includeFather of [false, true]) {
+    const fixture = structuredClone(familyPage);
+    if (includeFather) fixture.couple.bride.father!.phone = '00010000005';
+    const markup = familyMarkup(theme, fixture);
+    const panel = markup.slice(markup.indexOf('id="wedding-contact"'));
+    const people = (theme === 'hanji' ? [2, 3, 1, 5, 6, 4] : [1, 2, 3, 4, 5, 6])
+      .filter(id => includeFather || id !== 5);
+    assert.deepEqual([...panel.matchAll(/href="((?:tel|sms):\d+)"/g)].map(m => m[1]),
+      people.flatMap(id => [`tel:0001000000${id}`, `sms:0001000000${id}`]), theme);
+    assert.equal((panel.match(/data-contact-group-start="true"/g) ?? []).length, 2);
+    assert.equal((markup.match(/한아빠 · 한엄마/g) ?? []).length, 1);
+    assert.equal((markup.match(/가족에게 연락하기/g) ?? []).length, 1);
+    assert.ok(markup.includes('>의 장남</span>') && markup.includes('>의 장녀</span>'));
+    assert.ok(panel.includes('aria-label="신부측 모 한엄마에게 문자 보내기"'));
+    assert.ok(panel.includes('aria-label="신랑측 신랑 김도형에게 전화하기"'));
+    assert.equal(panel.includes('data-family-summary="true"'), theme !== 'simple');
+  }
+  const unnamed = structuredClone(familyPage);
+  unnamed.couple.bride.father!.name = '  ';
+  unnamed.couple.bride.father!.phone = '00010000005';
+  const partial = familyMarkup(theme, unnamed);
+  assert.ok(partial.includes('aria-label="신부측 부에게 전화하기"'));
+  assert.ok(!partial.includes('부 부') && !partial.includes('· 한엄마'));
+  const oneSide = structuredClone(unnamed);
+  oneSide.couple.bride = { name: '한서진', phone: '' };
+  oneSide.couple.groom = { name: '김도형', phone: '00010000001' };
+  const single = familyMarkup(theme, oneSide);
+  assert.ok(single.includes('신랑측 연락처 확인') && !single.includes('신부측'));
+  assert.ok(!single.includes('data-family-summary="true"'));
+  for (const person of [unnamed.couple.groom, unnamed.couple.bride]) {
+    person.phone = '';
+    person.father!.phone = '';
+    person.mother!.phone = '';
+  }
+  const hidden = familyMarkup(theme, unnamed);
+  assert.ok(!hidden.includes('wedding-contact') && hidden.includes('김아빠 · 김엄마'));
+}
+
 const empty = structuredClone(page);
 empty.couple = { groom: { name: page.groomName }, bride: { name: page.brideName } };
 empty.pageData = {};

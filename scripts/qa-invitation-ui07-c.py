@@ -22,6 +22,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 THEMES = ("simple", "hanji", "swiss", "magazine", "garden", "postcard")
 VIEWPORTS = ((320, 740), (390, 844), (1440, 900))
 CASES = ("full", "groom", "bride", "empty", "long")
+FAMILY_VIEWPORTS = (*VIEWPORTS, (360, 800), (430, 932))
 REPORT = {
     "task": "UI-07-C",
     "source": "dev-only qaUI07 fictional invitation; no Firestore reads/writes",
@@ -53,6 +54,22 @@ def wcag_contrast(background, foreground):
     return round((max(first, second) + 0.05) / (min(first, second) + 0.05), 2)
 
 
+def check_music_clearance(contact):
+    # Wait for the scroll/resize callbacks. Test actual two-dimensional contact,
+    # including the hit areas, rather than banning shared x-coordinates.
+    assert contact.evaluate("""async panel => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const player = document.querySelector('[data-wedding-music-state]');
+      const m = player.getBoundingClientRect();
+      return m.top >= 8 && m.bottom <= innerHeight && m.left >= 0 && m.right <= innerWidth &&
+        m.width >= 47.5 && m.height >= 47.5 && player.contains(document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)) &&
+        [...panel.querySelectorAll('summary, a, button')].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.right <= m.left || m.right <= r.left || r.bottom <= m.top || m.bottom <= r.top;
+        });
+    }"""), "music control off-screen, inaccessible or overlapping contact"
+
+
 def inspect_case(page, theme, width, variant, doubled, record):
     main = page.locator(f'main[data-design="{theme}"]')
     main.wait_for(state="visible", timeout=45000)
@@ -66,6 +83,27 @@ def inspect_case(page, theme, width, variant, doubled, record):
         }""")
 
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"), "horizontal scroll"
+    if variant == "guides":
+        travel = main.locator('[data-wedding-section="transport"]')
+        header = travel.locator('summary')
+        assert "주차 · 주차권 · 공영주차장 · 화환 안내" in header.text_content()
+        header.focus()
+        page.keyboard.press("Enter")
+        assert travel.locator('[data-parking-note] [role="listitem"]').count() == 3
+        assert travel.locator('[data-venue-guides] b').inner_text() == "1시간 30분 무료주차"
+        assert "연회장 입구에서 1시간 30분 무료주차 등록" in travel.text_content()
+        assert travel.locator('[data-wreath-guides]').inner_text().count('화환 안내') == 1
+        assert travel.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        header.evaluate("el => el.blur()")
+        record["shots"].append(capture(page, theme, width, variant, "directions", travel))
+        page.evaluate("""() => {
+          Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+          document.execCommand = () => false;
+        }""")
+        travel.get_by_role("button", name="주차장 주소 복사").click()
+        assert "주소를 선택해 직접 복사해 주세요." in travel.get_by_role('status').inner_text()
+        assert "서울 가상구 예시대로 123-1" in travel.inner_text()
+        return
     contact = main.locator('[data-wedding-section="contact"]')
     expected_groups = 0 if variant == "empty" else 1 if variant in ("groom", "bride") else 2
     record["expected_groups"] = expected_groups
@@ -75,6 +113,9 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "contact private actions exposed before open"
         summary = contact.locator("summary").first
         assert summary.bounding_box()["height"] >= 47.5, "contact summary 48px"
+        title = summary.locator('[class*="summaryTitle"]')
+        assert title.is_visible() and "가족에게 연락하기" in title.inner_text()
+        assert title.bounding_box()["width"] > 8, "contact title clipped"
         summary.focus()
         page.keyboard.press("Enter")
         assert contact.get_attribute("open") is not None, "Enter did not expand contact"
@@ -85,7 +126,7 @@ def inspect_case(page, theme, width, variant, doubled, record):
         assert labels == expected_names, (labels, expected_names)
         assert contact.locator('[class*="contactSide"]').count() == expected_groups, "side label repeated on every row"
         phone_buttons = contact.locator('a[href^="tel:"], a[href^="sms:"]')
-        expected_actions = {"bride": 2, "groom": 4}.get(variant, 6)
+        expected_actions = {"bride": 2, "groom": 4, "family": 10}.get(variant, 6)
         assert phone_buttons.count() == expected_actions, (theme, variant, phone_buttons.count())
         if theme == "hanji" and variant != "bride":
             assert "아버지" in phone_buttons.first.get_attribute("aria-label"), "한지형은 혼주 연락처 우선"
@@ -96,11 +137,143 @@ def inspect_case(page, theme, width, variant, doubled, record):
             bounds = item.bounding_box()
             assert bounds and bounds["width"] >= 47.5 and bounds["height"] >= 47.5, ("tap target", name)
             assert item.get_attribute("href").startswith(("tel:", "sms:"))
-        if width in (390, 1440) and not doubled:
+        if variant == "family":
+            player = page.locator('[data-wedding-music-state]').first
+            assert player.is_visible(), "music control missing from overlap fixture"
+            assert summary.evaluate("s => parseFloat(getComputedStyle(s, '::after').marginRight) === 0"), "arrow inset"
+            assert contact.locator('a[href^="sms:"]').evaluate_all("""nodes => nodes.every(n => {
+                const group = n.parentElement;
+                return parseFloat(getComputedStyle(group).marginRight) === 0 &&
+                    Math.abs(n.getBoundingClientRect().right - group.parentElement.getBoundingClientRect().right) <= 1;
+            })"""), "contact actions not aligned with row end"
+            for i in range(expected_actions):
+                action = phone_buttons.nth(i)
+                page.keyboard.press("Tab")
+                assert action.evaluate("el => el === document.activeElement"), ("contact tab order", i)
+                assert action.get_attribute("href").startswith("sms:" if i % 2 else "tel:")
+                check_music_clearance(contact)
+                assert action.evaluate("""el => {
+                  const icon = getComputedStyle(el, '::after');
+                  return (icon.maskImage || icon.webkitMaskImage || '').includes('.svg') && parseFloat(icon.width) >= 18;
+                }"""), "missing contact icon"
+            assert contact.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "contact overflow"
+            intro_rows = main.locator('[class*="classicFamilies"] > *')
+            assert intro_rows.count() == 2, "two family introductions"
+            for row in intro_rows.all():
+                assert row.evaluate("""(row, enlarged) => {
+                  const parent = row.firstElementChild.getBoundingClientRect();
+                  const order = row.querySelector('[class*="familyOrder"]').getBoundingClientRect();
+                  const child = row.querySelector('strong').getBoundingClientRect();
+                  const overlaps = (a, b) => Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+                  return overlaps(order, child) && (enlarged || overlaps(parent, child));
+                }""", doubled), "family order and names on separate lines"
+            assert contact.locator('[class*="contactIdentity"] > *').evaluate_all("""nodes =>
+              nodes.length === 10 && nodes.every(node =>
+                node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) + 2)
+            """), "short names or roles stacked vertically"
+            # Deliberately scroll the summary and both groups under the normal music position.
+            for target in (summary, phone_buttons.nth(1), phone_buttons.last):
+                target.evaluate("e => window.scrollBy({top: e.getBoundingClientRect().top - 14, behavior: 'instant'})")
+                check_music_clearance(contact)
+            summary.evaluate("e => e.scrollIntoView({block:'center', behavior:'instant'})")
+            summary.focus()
+        elif width in (390, 1440) and not doubled:
             record["shots"].append(capture(page, theme, width, variant, "contact-open", contact))
         page.keyboard.press("Space")
         assert contact.get_attribute("open") is None, "Space did not collapse contact"
         assert not contact.locator('a[href^="tel:"]').first.is_visible(), "contact action visible after close"
+        if variant == "family":
+            # Capture the pointer view separately, without removing the keyboard focus ring.
+            summary.click()
+            assert contact.get_attribute("open") is not None, "pointer did not expand contact"
+            record["shots"].append(capture(page, theme, width, variant, "contact-open-200" if doubled else "contact-open", contact))
+            if width == 390 and not doubled:
+                intro = main.locator('[data-wedding-section="invitation"]')
+                record["shots"].append(capture(page, theme, width, variant, "family-intro", intro))
+            summary.click()
+            assert contact.get_attribute("open") is None, "pointer did not collapse contact"
+
+    if variant == "family":
+        travel = main.locator('[data-wedding-section="transport"]')
+        header = travel.locator("summary")
+        assert not travel.locator('details[open]').count()
+        assert "주차 · 주차권 · 공영주차장 · 화환 안내" in header.inner_text()
+        header.click()
+        assert not travel.locator("[data-venue-guides] h3").is_visible(), "duplicate directions heading"
+        parking = travel.locator("[data-venue-guides] li").filter(has_text="가상 주차장")
+        assert parking.count() == 1
+        detail = parking.text_content()
+        assert "별관으로 이동해 주세요." in detail and "• 셔틀 이용 (5분)" in detail
+        assert "• 도보 이동" in detail and "\n\n" not in detail, ("broken parking copy", detail)
+        wreath = travel.locator("[data-wreath-guides]")
+        assert wreath.inner_text().count("화환 안내") == 1 and "축하하는 마음만" in wreath.inner_text()
+        subtitle = parking.get_by_role("heading", name="가상 주차장", exact=True)
+        assert subtitle.is_visible() and float(subtitle.evaluate("s => parseFloat(getComputedStyle(s).fontWeight)")) >= 500
+        bullets = parking.get_by_role("listitem")
+        assert bullets.count() == 2, "directions list structure"
+        assert bullets.evaluate_all("""items => items.every(item => {
+            const mark = item.firstElementChild.getBoundingClientRect();
+            const copy = item.lastElementChild;
+            const box = copy.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(copy);
+            const lines = [...range.getClientRects()].filter(r => r.width);
+            return box.left > mark.right && lines.length > 0 &&
+                lines.every(r => Math.abs(r.left - box.left) < 1 && r.right <= box.right + 1);
+        })"""), "wrapped directions lost their hanging indent"
+        assert bullets.last.evaluate("""el => {
+            const body = el.lastElementChild;
+            return body.getBoundingClientRect().height > parseFloat(getComputedStyle(body).lineHeight) * 1.5;
+        }"""), "expected a multi-line walking direction"
+        assert travel.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), "directions overflow"
+        if width == 390 and not doubled:
+            record["shots"].append(capture(page, theme, width, variant, "directions", travel))
+        assert travel.locator('[data-venue-guides] b').inner_text() == '1시간 30분 무료주차'
+        copy = travel.get_by_role('button', name='주차장 주소 복사')
+        assert copy.bounding_box()['height'] >= 47.5
+        for control in (header, copy):
+            control.evaluate("e => window.scrollBy({top: e.getBoundingClientRect().top - 14, behavior: 'instant'})")
+            check_music_clearance(travel)
+        # Capture the exact payload without touching the OS clipboard.
+        page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+          configurable: true, value: {writeText: async value => { window.__parkingCopy = value; }}
+        })""")
+        copy.scroll_into_view_if_needed()
+        copy.click()
+        assert page.evaluate("window.__parkingCopy") == "서울 가상구 예시대로 123-1"
+        assert travel.get_by_role('status').inner_text() == "주차장 주소를 복사했습니다."
+        header.click()
+        assert not copy.is_visible()
+        if theme == "swiss":
+            main.get_by_role("link", name="주차 안내 보기").click()
+            assert travel.locator('details[open]').count() == 1 and copy.is_visible()
+            header.click()
+        # Check the same footer and clipboard code without opening Kakao or sharing data.
+        footer = page.locator(f'[data-share-design="{theme}"]')
+        if doubled:
+            footer.evaluate("el => el.style.fontSize = '200%'")
+        share = footer.get_by_role('button', name='카카오톡 공유하기')
+        link = footer.get_by_role('button', name='청첩장 주소 복사')
+        assert footer.locator('button').count() == 2
+        upper, lower = share.bounding_box(), link.bounding_box()
+        assert upper['height'] >= 51.5 and lower['height'] >= 47.5
+        assert abs(upper['width'] - lower['width']) < 1 and abs(upper['x'] - lower['x']) < 1
+        assert abs(lower['y'] - upper['y'] - upper['height'] - 16) < 1
+        assert footer.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        for button in (share, link):
+            assert button.evaluate("""button => {
+              const icon = getComputedStyle(button, '::before');
+              return icon.maskImage.includes('.svg') && parseFloat(icon.width) > 0;
+            }""")
+        if width == 390 and not doubled:
+            record['shots'].append(capture(page, theme, width, variant, "sharing", footer.locator('xpath=..')))
+        share.focus()
+        page.keyboard.press('Tab')
+        assert link.evaluate('el => document.activeElement === el')
+        page.keyboard.press('Enter')
+        assert page.evaluate('window.__parkingCopy') == f'{BASE}/wedding-ui07-demo/{theme}/'
+        assert footer.get_by_role('status').inner_text() == '청첩장 주소를 복사했습니다.'
+        record["guide_and_share_checked"] = True
 
     ceremony = main.locator('[data-wedding-section="ceremony"]')
     save = ceremony.get_by_role("button", name="캘린더에 저장")
@@ -177,7 +350,10 @@ with sync_playwright() as playwright:
         scenarios = [(t, w, h, "full", False) for t in THEMES for w, h in VIEWPORTS]
         scenarios += [(t, 390, 844, case, False) for t in THEMES for case in CASES if case != "full"]
         scenarios += [(t, 390, 844, "full", True) for t in THEMES]
+        scenarios += [(t, w, h, "family", doubled) for t in THEMES
+                      for w, h in FAMILY_VIEWPORTS for doubled in (False, True)]
 
+        scenarios += [(t, 390, 844, "guides", False) for t in THEMES]
         for theme, width, height, variant, doubled in scenarios:
             ctx = browser.new_context(viewport={"width": width, "height": height},
                                       device_scale_factor=1 if width == 1440 else 2,
@@ -188,7 +364,8 @@ with sync_playwright() as playwright:
             record = {"theme": theme, "width": width, "variant": variant, "text_200": doubled,
                       "passed": False, "shots": [], "ics_checked": False}
             try:
-                query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Case": variant, "embed": "1"})
+                query = urlencode({"theme": theme, "qaUI07": "1", "qaUI07Case": variant, "embed": "1",
+                                   "qaMusic": "1" if variant == "family" else "0"})
                 response = page.goto(f"{BASE}/sample-invitation/?{query}",
                                      wait_until="domcontentloaded", timeout=90000)
                 assert response and response.status == 200, "fixture HTTP 200"

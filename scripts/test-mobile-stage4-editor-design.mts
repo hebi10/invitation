@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { guideEditor, parkingAddress, type GuideRow } from '../src/contracts/weddingGuide';
 import { readFileSync } from 'node:fs';
 
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm';
@@ -177,6 +178,84 @@ for (const field of ['venueGuide', 'wreathGuide'] as const) {
   const older = asStored({ ...saved, pageData: { ...saved.pageData, [field]: existing } });
   assert.deepEqual(buildConfigFromForm({ dashboard: older, form: buildManageFormFromDashboard(older) }).pageData?.[field],
     existing, '추가 한도를 초과하는 기존 안내를 저장할 때 잘라내지 않습니다.');
+}
+{
+  const free = ['지하철', '버스', '기타'].map(title => ({ title, content: fifteenLines }));
+  let items: GuideRow[] = [...free];
+  let manualTitles: string[] = [];
+  const edit = () => guideEditor('venueGuide', items, manualTitles,
+    labels => { manualTitles = labels; }, next => { items = next; });
+  edit().fixed[3].setField(0, '서울 강동구 천호대로 1026-1');
+  edit().fixed[2].setField(0, '1시간 30분');
+  edit().fixed[2].setField(1, '입구에서 등록');
+  edit().fixed[1].setField(0, '가상 공영주차장');
+  edit().fixed[1].setField(2, '셔틀 10분');
+  edit().fixed[0].setField(0, '만차 시\n별관 이용');
+  assert.equal(items.length, 7);
+  assert.deepEqual(edit().free, free);
+  assert.deepEqual(edit().fixed[1].values, ['가상 공영주차장', '', '셔틀 10분', '']);
+  const updated = buildConfigFromForm({ dashboard: savedDashboard, form: { ...reopenedForm, venueGuide: items } });
+  assert.deepEqual(buildManageFormFromDashboard(asStored(updated)).venueGuide, items);
+  const { content } = prepareLiveDraft(updated, false);
+  assert.deepEqual(buildMobileDraftState(content, new Map()).pageConfig.pageData?.venueGuide, items);
+  assert.equal(parkingAddress(items[3]), '서울 강동구 천호대로 1026-1');
+  for (const content of ['주차는 서울 강동구 천호대로 1026-1', '가상동 1\n예시길 2', '02-111-2222', '주소 문의', '예시로 1 예시로 2']) {
+    assert.equal(parkingAddress({ title: '가상 공영주차장 주소', content }), '');
+  }
+  edit().fixed[3].setField(0, '서울 가상구 가상로 100 (가상빌딩) 지하 2층');
+  assert.equal(parkingAddress(items[3]), '서울 가상구 가상로 100 (가상빌딩) 지하 2층');
+  assert.equal(edit().fixed[3].values[0], parkingAddress(items[3]));
+  edit().updateFree(edit().free.filter((_, i) => i !== 1));
+  assert.deepEqual(edit().free, [free[0], free[2]]);
+  edit().fixed[0].editAsText();
+  assert.equal(edit().free.length, 3);
+  assert.ok(edit().fixed[0].blocked);
+  edit().proposals[0].apply();
+  assert.equal(edit().fixed[0].values[0], '만차 시\n별관 이용');
+  edit().fixed[0].setField(0, '');
+  assert.equal(items.length, 5);
+  const legacy = { title: '주차', content: '원래 안내\n\n두 번째 문단' };
+  items = [legacy];
+  const proposal = edit().proposals[0];
+  assert.equal(proposal.after.title, '주차 안내');
+  assert.deepEqual(items, [legacy], 'Reading a proposal cannot change customer text');
+  proposal.apply();
+  assert.equal(edit().fixed[0].values[0], legacy.content);
+  items = [legacy, { ...legacy }];
+  assert.equal(edit().proposals.length, 0);
+  assert.equal(edit().free.length, 2);
+  items = [{ title: '공영주차장', content: '주차장명: 첫째\n주차장명: 둘째' }];
+  assert.equal(edit().free.length, 1, 'Ambiguous compound rows remain free text');
+  assert.equal(edit().proposals.length, 0);
+}
+{
+  // A change outside these guides must preserve interleaved, incomplete and duplicate rows.
+  const existing = {
+    venueGuide: [
+      { title: '주차', content: '  지하 | 외부\r\n\r\n도보 5분  ' },
+      { title: '지하철', content: '  2호선' },
+      { title: '주차 안내', content: '별관 이용' },
+      { title: '지하철', content: '다른 출구\n안내' },
+      { title: '버스', content: '' },
+      { title: '', content: '종전 본문  ' },
+    ],
+    wreathGuide: [
+      { title: '화환', content: '기존 문구 | 본관' },
+      { title: '화환 안내', content: '1층\n\n접수' },
+    ],
+  };
+  const dashboard = asStored({ ...saved, pageData: { ...saved.pageData, ...existing } });
+  const form = buildManageFormFromDashboard(dashboard);
+  const config = buildConfigFromForm({ dashboard, form: { ...form, ceremonyContact: '02-0000-0000' } });
+  const { content } = prepareLiveDraft(config, false);
+  const preview = buildMobileDraftState(content, new Map()).pageConfig;
+  const reopened = buildManageFormFromDashboard(asStored(config));
+  for (const key of ['venueGuide', 'wreathGuide'] as const) {
+    assert.deepEqual(form[key], existing[key]);
+    assert.deepEqual(config.pageData?.[key], existing[key]);
+    assert.deepEqual(preview.pageData?.[key], existing[key]);
+    assert.deepEqual(reopened[key], existing[key]);
+  }
 }
 const clearedForm = { ...reopenedForm, weddingDateInput: '', weddingTimeInput: '' };
 assert.ok(getWeddingDateTimeInputError(clearedForm, true));

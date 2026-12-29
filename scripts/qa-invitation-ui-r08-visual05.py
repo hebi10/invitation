@@ -6,6 +6,8 @@ Browser evidence is not a physical-device or screen-reader certification.
 """
 from __future__ import annotations
 
+import ast
+import faulthandler
 import hashlib
 import io
 import json
@@ -40,6 +42,22 @@ REPORT = {
     "created_utc": datetime.now(timezone.utc).isoformat(),
     "cases": [],
 }
+
+def mock_constant(path, identifier):
+    """Re-use already verified mocks without running their stand-alone QA."""
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == identifier
+            for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"Missing existing test double: {identifier}")
+
+
+
+MAP_MOCK = mock_constant("scripts/qa-invitation-ui07-d.py", "FAKE_KAKAO_SDK")
+
 
 def capture_scroll(page, target):
     # Chromium can omit decoded off-screen carousel layers from a full-page shot.
@@ -129,8 +147,8 @@ def cover_check(main, theme, no_cover=False):
 
 def check_map_fallback(page, section):
     map_box = section.locator('[data-map-status]')
-    map_box.scroll_into_view_if_needed()
-    map_box.get_by_text("지도를 불러오지 못했습니다.", exact=True).wait_for(state="visible")
+    map_box.scroll_into_view_if_needed(timeout=12000)
+    map_box.get_by_text("지도를 불러오지 못했습니다.", exact=True).wait_for(state="visible", timeout=15000)
     page.wait_for_function("""() => {
       const frame = document.querySelector('main[data-design] [data-map-status="failed"] [class*="viewport"]');
       const height = frame?.getBoundingClientRect().height;
@@ -204,9 +222,10 @@ def check_full(page, main, theme, width, row):
     assert "메종 가든" in schedule.inner_text()
     assert schedule.locator('[class*="venueCard"]').count() == 1
     transport = main.locator('[data-wedding-section="transport"]')
-    assert transport.locator("details").count() == (1 if theme == "simple" else 0)
-    if theme != "simple":
-        assert transport.locator('[class*="storedSection"]').is_visible()
+    assert transport.locator("details").count() == 1
+    guide = transport.locator('[class*="storedSection"]')
+    assert guide.count() == 1 and not guide.is_visible()
+    assert transport.locator('summary [class*="guideSummary"]').is_visible()
     if theme == "magazine":
         assert ceremony.locator('[class*="issueDate"]').inner_text() == "04.17"
 
@@ -292,18 +311,25 @@ def check_full(page, main, theme, width, row):
         contents = download.path().read_text(encoding="utf-8-sig")
         assert "BEGIN:VCALENDAR" in contents and "BEGIN:VEVENT" in contents
         row["ics_download"] = True
-        if theme == "simple":
-            details = transport.locator("details")
-            details.locator("summary").click()
-            assert details.get_attribute("open") is not None
-            details.locator("summary").click()
-            assert details.get_attribute("open") is None
+        details = transport.locator("details")
+        details.locator("summary").click()
+        assert details.get_attribute("open") is not None and guide.is_visible()
+        details.locator("summary").click()
+        assert details.get_attribute("open") is None and not guide.is_visible()
         for item in gift.locator("details").all():
             item.locator("summary").click()
             assert item.get_attribute("open") is not None
             assert item.locator('[class*="accountHolder"]').count() >= 1
             assert item.locator('[class*="accountNumber"]').first.is_visible()
             assert item.locator("button[aria-label*='계좌번호 복사']").count() >= 1
+            if theme == "magazine":
+                assert item.locator('[class*="accountRow"]').evaluate_all("""rows =>
+                  rows.length >= 2 && rows.every(row => getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)')
+                """), "Account holder and bank details must use the magazine page background"
+                if not row.get("account_background_checked"):
+                    row["images"].append(save(page, "magazine-390-account-open.png",
+                                              selector='[data-wedding-section="gift"]'))
+                row["account_background_checked"] = True
             item.locator("summary").click()
             assert not item.locator('[class*="accountNumber"]').first.is_visible()
         form = guest.locator("details")
@@ -318,8 +344,9 @@ def check_full(page, main, theme, width, row):
                                       selector='[data-wedding-section="' + section + '"]'))
         row["images"].append(save(page, theme + "-390-cover.png", selector="section[data-cover-position]"))
         row["images"].append(save(page, theme + "-390-closing.png", selector='[data-wedding-closing]'))
+    print("R08_VISUAL05_STAGE", theme, width, "full", "map fallback", flush=True)
     check_map_fallback(page, schedule)
-    row["map_sdk_status"] = "unavailable"
+    row["map_sdk_status"] = "synthetic SDK failure"
     if theme == "simple":
         # Full-page screenshots do not consistently trigger off-screen lazy images.
         gallery.get_by_role("group", name="갤러리 사진 선택").scroll_into_view_if_needed()
@@ -337,6 +364,7 @@ def check_full(page, main, theme, width, row):
           return imgs.length > 0 && [...imgs].every(img => img.complete && img.naturalWidth > 0);
         }""", timeout=20000)
     page.evaluate("window.scrollTo(0, 0)")
+    print("R08_VISUAL05_STAGE", theme, width, "full", "full-page capture", flush=True)
     row["images"].append(save(page, theme + "-" + str(width) + "-full.png", full=True, stitch=theme == "simple"))
     return {"sections": len(order), "guestbook_comments": 3, "gallery_images": 5,
             "title": hero.get_attribute("data-cover-position"), "closing": theme}
@@ -402,6 +430,10 @@ with sync_playwright() as playwright:
         cases += [(theme, 390, 844, "gallery-" + str(n)) for theme in THEMES for n in (0, 1, 2, 3, 4, 6, 18)]
         cases += [(theme, 390, 844, "text200") for theme in THEMES]
         for theme, width, height, variant in cases:
+            print("R08_VISUAL05_START", theme, width, variant, flush=True)
+            # Browser context creation/teardown and synchronous evaluation have no
+            # shared timeout. Preserve the stalled Python stack before the job limit.
+            faulthandler.dump_traceback_later(180, exit=True)
             context = browser.new_context(
                 viewport={"width": width, "height": height},
                 device_scale_factor=1 if width >= 768 else 2,
@@ -409,8 +441,10 @@ with sync_playwright() as playwright:
                 reduced_motion="reduce", accept_downloads=True,
                 permissions=["clipboard-read", "clipboard-write"],
             )
+            # Use the map QA's deterministic SDK failure. This makes the viewport
+            # fail without an intercepted external request blocking the browser.
+            context.add_init_script(script=f"({MAP_MOCK})({{ fail: true }})")
             page = context.new_page()
-            page.route("https://dapi.kakao.com/**", lambda route: route.abort())
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)[:400]))
             case = {"theme": theme, "width": width, "variant": variant,
@@ -433,7 +467,9 @@ with sync_playwright() as playwright:
                 assert response and response.status == 200, "local fictional sample HTTP 200"
                 main = page.locator('main[data-design="' + theme + '"]')
                 main.wait_for(state="visible", timeout=45000)
-                page.evaluate("document.fonts.ready")
+                # Await font loading with a Playwright deadline. An unresolved font
+                # promise must fail this case with evidence instead of stalling the job.
+                page.wait_for_function("document.fonts.status === 'loaded'", timeout=20000)
                 page.wait_for_function("""() => {
                   const image = document.querySelector('[data-wedding-cover-photo]');
                   return !image || (image.complete && image.naturalWidth > 0);
@@ -460,6 +496,7 @@ with sync_playwright() as playwright:
             finally:
                 REPORT["cases"].append(case)
                 context.close()
+                faulthandler.cancel_dump_traceback_later()
     finally:
         browser.close()
 

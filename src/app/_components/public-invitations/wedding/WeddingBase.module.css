@@ -89,13 +89,6 @@
   transform: rotate(45deg) translateY(-2px);
 }
 details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { transform: rotate(225deg) translate(-1px, -1px); }
-.contactList { margin: 20px 0 0; padding: 0; list-style: none; }
-.contactList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; }
-.contactIdentity { display: grid; gap: 2px; text-align: left; }
-.contactIdentity span { color: var(--muted); font-size: 11px; }
-.contactIdentity strong { font-weight: 500; font-size: 13px; }
-.contactActions { display: flex; gap: 6px; flex-shrink: 0; }
-.contactActions a { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; color: var(--accent); font-size: 12px; }
 
 .scheduleContent { display: grid; gap: 7px; margin-bottom: 26px; font-size: 13px; }
 .scheduleContent p { margin: 0; }
@@ -103,14 +96,10 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .address { color: var(--muted); font-size: 13px; font-style: normal; }
 .venuePhone { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
 .travelNote { margin: 24px 0; color: var(--muted); font-size: 13px; line-height: 1.95; text-align: left; white-space: pre-line; }
-.guideDisclosure { margin-top: 24px; }
-.guideSummary { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.8; text-align: left; }
 .returnLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 48px 24px 0; padding: 16px 0; }
 .returnLinks a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: var(--accent); font-size: 15px; text-decoration: underline; text-underline-offset: 5px; }
 .storedSection { padding: 24px 0 0; text-align: left; font-size: 13px; line-height: 1.95; }
 .guideTitle { margin: 0 0 24px; font-size: 14px; font-weight: 500; color: var(--accent); }
-.storedSection > div > div { border: 0; padding: 8px 0; }
-.storedSection h3 { font-size: 13px; color: var(--accent); }
 
 .dateSection {
   width: calc(100% - 60px);
@@ -235,7 +224,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .commentItem { padding: 10px 0; background: transparent; }
 .commentDate { font-size: 12px; }
 .commentMessage { margin-top: 8px; line-height: 1.9; }
-@media (max-width: 359px) { .contactList li { flex-wrap: wrap; } .contactActions { margin-left: auto; } }
 .page[data-design='simple'] {
   --paper: #faf9f6; --paper-soft: #f0ede7; --ink: #282725;
   --muted: #716e69; --accent: #514c44; --line: #e6e2dc;
@@ -260,11 +248,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page .invitationAuthor { margin-top: 28px; font-size: 15px; color: var(--ink); }
 .page .contactSection { width: calc(100% - 48px); margin-top: 28px; }
 .page :is(.disclosureSummary, .accountSummary, .formSummary) { min-height: 48px; background: transparent; border-color: var(--control-line); font-size: 14px; font-weight: 400; }
-.page .contactIdentity span { font-size: 13px; }
-.page .contactIdentity strong { font-size: 15px; }
-.page .contactList { margin-top: 24px; }
-.page .contactList li { padding: 12px 0; }
-.page .contactActions a { min-height: 48px; font-size: 14px; }
 .page .carousel { max-width: 100%; }
 .page .ceremonyContent { display: grid; gap: 4px; margin: 0 0 24px; }
 .page .ceremonyContent p { margin: 0; }
@@ -347,9 +330,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='simple'] :is(.disclosureSummary, .accountSummary, .formSummary) { min-height: 48px; padding: 12px 0; border: 0; background: transparent; font-size: 14px; font-weight: 500; }
 .page[data-design='simple'] :is(.disclosureSummary, .accountSummary) { justify-content: space-between; text-align: left; }
 .page[data-design='simple'] :is(.disclosureSummary, .accountSummary, .formSummary)::after { flex-shrink: 0; }
-.page[data-design='simple'] .contactList { margin-top: 16px; }
-.page[data-design='simple'] .contactList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-.page[data-design='simple'] :is(.contactIdentity, .contactIdentity strong) { min-width: 0; overflow-wrap: anywhere; }
 .page[data-design='simple'] .ceremonySection { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .page[data-design='simple'] .ceremonySection > :is(.heading, .ceremonyContent) { grid-column: 1 / -1; }
 .page[data-design='simple'] .ceremonySection > .heading { margin-bottom: 12px; font-size: 22px; text-align: left; }
@@ -378,7 +358,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='simple'] :is(.message, .subtitle) { max-width: 300px; margin: 0 auto 24px; font-size: 14px; line-height: 1.9; }
 .page[data-design='simple'] .accountsContainer { gap: 8px; }
 .page[data-design='simple'] .accountCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 16px 0; }
-.page[data-design='simple'] :is(.accountRow, .accountHolder, .contactIdentity strong) { font-size: 14px; }
+.page[data-design='simple'] :is(.accountRow, .accountHolder) { font-size: 14px; }
 .page[data-design='simple'] .copyButton { padding: 12px 0; border: 0; background: transparent; font-size: 13px; text-decoration: underline; text-underline-offset: 5px; }
 .page[data-design='simple'] .formSummary { padding-inline: 14px; background: var(--accent); color: white; }
 .page[data-design='simple'] .commentsHeader { gap: 8px; }
@@ -530,34 +510,74 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 }
 
 .page [data-wedding-section='transport'] .guideSummary {
-  max-width: 42ch;
-  margin: 0 0 14px;
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.75;
-  text-align: left;
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: normal;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .page [data-wedding-section='transport'] .guideDisclosure {
+  --guide-inset: clamp(14px, 4vw, 18px);
+  --guide-radius: var(--base-radius, var(--radius, 10px));
   width: 100%;
+  box-sizing: border-box;
   min-width: 0;
-  margin-top: 0;
-  padding: 4px var(--ui07-panel-padding-inline) 8px;
-  background: var(--paper-soft);
+  margin: 0;
+  color: var(--ink);
+  background: var(--input-surface, var(--paper));
+  border: 1px solid var(--line);
+  border-radius: var(--guide-radius);
 }
 
 .page [data-wedding-section='transport'] .guideDisclosure > .disclosureSummary {
+  box-sizing: border-box;
   width: 100%;
-  padding: 12px 0;
+  padding: 14px var(--guide-inset);
   border: 0;
+  border-radius: inherit;
   background: transparent;
-  color: var(--ink);
+  color: inherit;
 }
 
-.page [data-wedding-section='transport'] .guideDisclosure[open] .storedSection {
-  padding-top: var(--ui07-details-content-gap);
+.page .guideDisclosure .summaryTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
+
+.page .guideDisclosure:not([open]) > .storedSection { display: none; }
+
+.page .guideDisclosure :is([data-parking-note], [data-venue-guides] button) {
+  border-radius: var(--guide-radius);
+}
+
+.page[data-design='hanji'] .guideDisclosure { --guide-note: #f3ebda; }
+
+.page [data-wedding-section='transport'] .guideDisclosure[open] .storedSection {
+  padding: var(--ui07-details-content-gap) var(--guide-inset);
+  font-size: .9375rem;
+  line-height: 1.65;
+  letter-spacing: normal;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.page .guideDisclosure[open] > .disclosureSummary::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.page .storedSection [data-venue-guides] > h3 { display: none; }
 
 .page [data-wedding-section='gift'] .accountsContainer {
   gap: 8px;
@@ -595,74 +615,150 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   outline-width: 2px !important;
   outline-offset: 4px;
 }
-.page[data-design] [data-wedding-section='contact'] .contactList {
-  display: grid;
-  gap: 0;
-  margin-top: 16px;
-  min-width: 0;
+.page[data-design] .contactSection {
+  --contact-fill: #f2eee8;
+  --contact-icon: var(--ink);
+  white-space: normal;
+  line-height: 1.55;
 }
 
-.page[data-design] [data-wedding-section='contact'] .contactList li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.page[data-design='hanji'] .contactSection { --contact-fill: #f5eddf; --contact-icon: #533b29; }
+.page[data-design='swiss'] .contactSection { --contact-fill: #edf2f8; }
+.page[data-design='magazine'] .contactSection { --contact-fill: #303030; }
+.page[data-design='garden'] .contactSection { --contact-fill: #e1e9dd; --contact-icon: #314c38; }
+.page[data-design='postcard'] .contactSection { --contact-fill: #efe0d3; --contact-icon: #633e31; }
+
+.page .contactSection,
+.page .contactSection > summary,
+.page .contactActions a {
+  scroll-margin-top: calc(76px + env(safe-area-inset-top));
+}
+
+.page .contactList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.page .contactList::before,
+.page .contactSide::after,
+.page .contactList li:not([data-contact-group-start])::before {
+  content: '';
+  display: block;
+  height: 1px;
+  background: var(--line);
+  opacity: .68;
+}
+
+.page .contactList li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 0 6px;
   min-width: 0;
-  padding: 10px 0;
+  padding-block: 4px;
+  font-size: .875rem;
 }
 
-.page[data-design] [data-wedding-section='contact'] .contactList li[data-contact-group-start='true']:not(:first-child) {
-  margin-top: 20px;
+.page .contactList li:not([data-contact-group-start])::before {
+  position: absolute;
+  inset: 0 0 auto;
 }
 
-.page[data-design] [data-wedding-section='contact'] .contactIdentity {
-  min-width: 0;
-  gap: 4px;
-}
-
-.page[data-design] [data-wedding-section='contact'] .contactSide {
+.page .contactSide {
+  flex-basis: 100%;
+  margin: 18px 0 4px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  font-size: .875rem;
+  font-weight: 500;
 }
 
-.page[data-design] [data-wedding-section='contact'] .contactIdentity strong {
-  min-width: 0;
-  font-size: 15px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
+.page .contactSide::after { margin-top: 8px; }
 
-.page[data-design] [data-wedding-section='contact'] .contactActions {
+.page .contactIdentity {
   display: grid;
-  grid-template-columns: repeat(2, minmax(48px, auto));
-  gap: 8px;
-  align-items: center;
-  flex-shrink: 0;
+  grid-template-columns: 3.1em minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 4px;
+  /* Size both the wrap threshold and role column from the row's scaled font. */
+  flex: 1 1 7em;
+  min-width: 0;
+  padding-block: 6px;
+  font-size: inherit;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.page[data-design] [data-wedding-section='contact'] .contactActions a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.page .contactIdentity .contactRole {
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.page[data-design] .contactIdentity strong {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.page .contactIdentity strong:only-child { grid-column: 1 / -1; }
+
+.page .contactActions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 0 0 0 auto;
+}
+
+.page[data-design] .contactSection .contactActions a {
+  display: inline-grid;
+  place-items: center;
   min-width: 48px;
   min-height: 48px;
-  padding: 10px 12px;
-  border: 1px solid var(--control-line);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: transparent;
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.5;
+  color: var(--contact-icon);
   text-decoration: none;
-  white-space: nowrap;
 }
 
-.page[data-design] [data-wedding-section='contact'] .contactActions a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
+.page .contactActions a[href^='tel:'] { --contact-symbol: url('/images/wedding-concepts/contact/phone.svg'); }
+.page .contactActions a[href^='sms:'] { --contact-symbol: url('/images/wedding-concepts/contact/message-circle.svg'); }
+
+/* Keep text actions on browsers without mask support and in high contrast mode. */
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  @media not all and (forced-colors: active) {
+    .page .contactActions a span { display: none; }
+
+    .page .contactActions a::before,
+    .page .contactActions a::after {
+      content: '';
+      grid-area: 1 / 1;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--contact-fill);
+    }
+
+    .page .contactActions a::after {
+      width: 19px;
+      height: 19px;
+      border-radius: 0;
+      background: currentColor;
+      -webkit-mask: var(--contact-symbol) center / contain no-repeat;
+      mask: var(--contact-symbol) center / contain no-repeat;
+    }
+  }
 }
+
+.page[data-design] .contactSection .contactActions a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
 .page[data-design] [data-wedding-section='ceremony'] > button,
 .page[data-design] [data-wedding-section='ceremony'] .calendarDisclosure > summary {
   width: 100%;
@@ -697,18 +793,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 }
 
 @media (max-width: 359px) {
-  .page[data-design] [data-wedding-section='contact'] .contactList li {
-    gap: 8px;
-  }
-
-  .page[data-design] [data-wedding-section='contact'] .contactActions {
-    gap: 4px;
-  }
-
-  .page[data-design] [data-wedding-section='contact'] .contactActions a {
-    padding-inline: 8px;
-  }
-
   .page[data-design] [data-wedding-section='ceremony'] > button,
   .page[data-design] [data-wedding-section='ceremony'] .calendarDisclosure > summary {
     padding-inline: 10px;
@@ -995,13 +1079,20 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 }
 .page[data-design='simple'] .contactSection {
   margin-top: 28px;
-}
-.page[data-design='simple'] .contactSection > .disclosureSummary {
-  gap: 12px;
-  padding: 12px 14px;
   border: 1px solid var(--line);
-  background: var(--paper-soft);
+  border-radius: var(--base-radius);
+  background: var(--input-surface);
 }
+.page[data-design='simple'] .contactSection .disclosureSummary {
+  gap: 12px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--base-radius);
+  color: var(--ink);
+  background: transparent;
+}
+.page[data-design='simple'] .contactList { padding: 0 16px 6px; }
+.page[data-design='simple'] .contactList::before { margin-inline: -16px; opacity: 1; }
 .page[data-design='simple'] .contactSection .summaryTitle {
   font-size: 15px;
 }
@@ -1059,9 +1150,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
     grid-template-columns: 42px minmax(0, 1fr);
     gap: 8px;
   }
-}
-.page[data-design='simple'] .contactSection .summaryDescription {
-  color: #595650;
 }
 
 @media (max-width: 599px) {
@@ -1170,23 +1258,32 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   line-height: 1.9;
 }
 
-.page[data-design='simple'] .classicFamilies {
-  margin-top: 24px;
-  font-size: 14px;
+.page .classicFamilies {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px auto 0;
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: 500;
+  text-align: left;
+  line-height: 1.8;
   white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.page[data-design='simple'] .classicFamilies p {
-  margin: 0;
-}
+.page .classicFamilies > * { margin: 0; min-width: 0; }
+.page .classicFamilies .familyChild { display: inline-block; max-width: 100%; vertical-align: baseline; }
+.page .familyOrder { color: var(--muted); font-size: .8125rem; font-weight: 400; }
+.page .classicFamilies strong { display: inline; margin-left: 3px; font-size: 1rem; font-weight: 700; }
 
-.page[data-design='simple'] .classicFamilies :is(span, strong) {
-  display: inline;
-}
-
-.page[data-design='simple'] .classicFamilies strong {
-  font-weight: 700;
-}
+.page[data-design='simple'] .classicFamilies { margin-top: 24px; font-size: .875rem; }
+.page[data-design='simple'] .classicFamilies strong { font-size: .9375rem; }
+.page[data-design='hanji'] .classicFamilies { margin-top: 20px; font-size: 1rem; }
+.page[data-design='hanji'] .familyOrder { font-size: .875rem; }
+.page[data-design='hanji'] .classicFamilies strong { font-size: 1.0625rem; }
+.page[data-design='swiss'] .classicFamilies { margin-inline: 0 auto; }
 
 .page[data-design='simple'] .ceremonySection {
   display: block;
@@ -1218,17 +1315,12 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   text-decoration: none;
 }
 
-.page[data-design='simple'] :is(.contactSection .disclosureSummary, .guideDisclosure .disclosureSummary, .accountSection .accountSummary) {
+.page[data-design='simple'] .accountSection .accountSummary {
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--base-radius);
   background: var(--input-surface);
   color: var(--ink);
-}
-
-.page[data-design='simple'] [data-wedding-section='transport'] .guideDisclosure {
-  padding: 0;
-  background: transparent;
 }
 
 .page[data-design='simple'] [data-wedding-section='guestbook'] .formSummary {
@@ -1294,9 +1386,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page:not([data-design='simple']) .invitationCopy { max-width: none; font-size: clamp(.9rem,3.95vw,1.03rem); line-height: 1.65; }
 .page:not([data-design='simple']) .invitationCopy .invitationAuthor { margin-top: 14px; }
 .page:not([data-design='simple']) :is(.message,.subtitle) { font-size: .9rem; line-height: 1.65; margin: 8px auto 14px; }
-.page:not([data-design='simple']) .classicFamilies { margin-top: 18px; font-size: .975rem; white-space: normal; }
-.page:not([data-design='simple']) .classicFamilies :is(span, strong) { display: inline; }
-.page:not([data-design='simple']) .classicFamilies strong { font-weight: 700; }
 .page:not([data-design='simple']) .quickLinks {
   display: flex;
   flex-wrap: wrap;
@@ -1328,20 +1417,44 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .quickLinks a > span svg { width: 17px; height: 17px; }
 .page:not([data-design='simple']) .contactSection { padding-block: 0 22px; }
 .page:not([data-design='simple']) .contactSection[data-family-summary] {
-  margin: 18px auto 0; padding: 0; color: inherit;
+  margin: 18px auto 0;
+  padding: 0;
+  color: inherit;
 }
+
+.page[data-design='hanji'] .contactSection[data-family-summary] { padding-inline: 12px; }
+
 .page:not([data-design='simple']) .contactSection[data-family-summary] .disclosureSummary {
-  position: relative; justify-content: center; padding: 0 18px; border: 0; background: none;
-  color: inherit; font-weight: inherit; text-align: inherit; line-height: inherit;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 8px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  text-align: left;
 }
-.page:not([data-design='simple']) .contactSection[data-family-summary] .classicFamilies { display: block; margin: 0; }
-.page:not([data-design='simple']) .contactSection[data-family-summary] .classicFamilies > span { display: block; }
-.page:not([data-design='simple']) .contactSection[data-family-summary] .summaryText { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-.page:not([data-design='simple']) .contactSection[data-family-summary] .disclosureSummary::after {
-  position: absolute; right: 4px; width: 7px; height: 7px; border-width: 0 1.5px 1.5px 0; color: var(--muted);
+
+.page .contactSection[data-family-summary] .classicFamilies {
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
-.page[data-design='swiss'] .contactSection[data-family-summary] .disclosureSummary { justify-content: start; padding-left: 0; }
-.page:not([data-design='simple']) :is(.formSummary, .disclosureSummary, .accountSummary, .commentItem, .formContainer, .input, .textarea, .copyButton, .submitButton, .contactActions a, .ceremonySection > button) { border-radius: var(--radius); }
+
+.page .contactSection[data-family-summary] .summaryText {
+  align-items: center;
+  min-height: 48px;
+  font-size: .9375rem;
+  font-weight: 500;
+}
+
+.page .contactSection[data-family-summary] .summaryDescription {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.page:not([data-design='simple']) :is(.formSummary, .disclosureSummary, .accountSummary, .commentItem, .formContainer, .input, .textarea, .copyButton, .submitButton, .ceremonySection > button) { border-radius: var(--radius); }
 .page:not([data-design='simple']) :is(.contactSection .disclosureSummary,.accountSummary) {
   display: flex;
   justify-content: space-between;
@@ -1380,14 +1493,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page:not([data-design='simple']) .travelNote { margin-top: 16px; white-space: pre-line; text-align: left; }
 .page:not([data-design='simple']) .scheduleSection:has(+ .transportSection) { padding-bottom: 12px; }
 .page:not([data-design='simple']) .transportSection { padding-top: 0; }
-.page:not([data-design='simple']) .storedSection [data-venue-guides] { border: 0; padding-top: 0; }
-.page:not([data-design='simple']) .storedSection [data-venue-guides] h3 { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
-.page:not([data-design='simple']) .storedSection ul { gap: 6px; }
-.page:not([data-design='simple']) .storedSection li { display: block; font-size: clamp(.8rem,3.45vw,.93rem); line-height: 1.55; }
-.page:not([data-design='simple']) .storedSection li strong { display: inline; margin: 0; }
-.page:not([data-design='simple']) .storedSection strong + span::before { content: ': '; }
-.page:not([data-design='swiss'],[data-design='simple']) .storedSection li { padding-left: 12px; }
-.page:not([data-design='swiss'],[data-design='simple']) .storedSection li::before { content: '•'; display: inline-block; width: 12px; margin-left: -12px; color: var(--muted); }
 .page:not([data-design='simple']) [data-wedding-section='ceremony'] > button {
   display: flex; align-items: center; justify-content: center; text-align: center;
   min-height: 72px; padding: 6px 10px; gap: 7px; border: 0; margin: 0 0 -21px;
@@ -1400,7 +1505,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   content: '+'; display: inline-grid; place-content: center; border: 1.5px solid; border-radius: 3px; box-shadow: inset 0 3px currentColor;
   width: 16px; height: 16px; padding-top: 3px; font: 600 13px/1 var(--font-sans);
 }
-.page:not([data-design='simple']) .transportSection .heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .page:not([data-design='simple']) .storedSection { margin: 0; padding: 0; text-align: left; }
 .page:not([data-design='simple']) .returnLinks { margin: 0; padding: 16px var(--gutter); width: 100%; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .page:not([data-design='simple']):not(:has(.formDisclosure[open])) .returnLinks:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
@@ -1479,7 +1583,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='hanji'] .invitationCopy { margin-inline: 5px; background: #fffefa; border-color: #daccb5; font-weight: 550; }
 .page[data-design='hanji'] .invitationSection { padding-bottom: 24px; }
 .page[data-design='hanji'] .ceremonySection { padding-top: 18px; }
-.page[data-design='hanji'] .classicFamilies { font-weight: 700; margin-top: 20px; }
 .page[data-design='hanji'] [data-wedding-section='gift'] .container { padding-block: 18px; }
 .page[data-design='hanji'] .transportSection { padding-bottom: 12px; }
 .page[data-design='hanji'] .scheduleSection { padding-top: 12px; }
@@ -1506,12 +1609,8 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='hanji'] .imageWrapper::after { content: ''; position: absolute; inset: 4px; border: 1px solid #bca47b; pointer-events: none; }
 .page[data-design='hanji'] [data-wedding-section='gift'] .accountSummary { border: 2px solid var(--accent); font-weight: 700; background: transparent; }
 .page[data-design='hanji'] .accountSummary::after { color: #947649; }
-.page[data-design='hanji'] .storedSection ul { gap: 0; border-block: 2px solid #a68a5c; }
-.page[data-design='hanji'] .storedSection li { padding-block: 6px; }
-.page[data-design='hanji'] .storedSection li + li { border-top: 1px solid #cbbda3; }
-.page[data-design='hanji'] .storedSection strong { font-weight: 700; }
-.page[data-design='hanji'] :is(.accountSummary, .formSummary, .disclosureSummary, .contactActions a, .copyButton, .returnLinks a, .submitButton, .scheduleSection a, .scheduleSection button) { min-height: 48px; font-size: 1rem; }
-.page[data-design='hanji'] :is(.classicFamilies,.storedSection) { font-size: 1rem; }
+.page[data-design='hanji'] :is(.accountSummary, .formSummary, .disclosureSummary, .copyButton, .returnLinks a, .submitButton, .scheduleSection a, .scheduleSection button) { min-height: 48px; font-size: 1rem; }
+.page[data-design='hanji'] .storedSection { font-size: 1rem; }
 .page[data-design='hanji'] .baseCalendar [aria-label$='달력'] span { font-size: 1rem; }
 .page[data-design='hanji'] .baseCalendar time { font-weight: 700; font-size: 1rem; }
 
@@ -1543,11 +1642,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .overview a { display: inline-block; min-height: 44px; color: inherit; text-underline-offset: 4px; }
 .page[data-design='swiss'] :is(.invitationSection,.scheduleSection,.ceremonySection,.container) { text-align: left; }
 .page[data-design='swiss'] .invitationCopy { margin: 0; font-weight: 500; }
-.page[data-design='swiss'] .storedSection li:has(strong + span) { display: grid; grid-template-columns: minmax(3.5em,auto) 1fr; gap: 10px; }
-.page[data-design='swiss'] .storedSection strong { font-weight: 700; max-width: 7em; }
-.page[data-design='swiss'] .storedSection strong + span::before { content: none; }
 .page[data-design='swiss'] [data-wedding-section='gift'] .accountSummary { border-color: var(--line); font-weight: 700; }
-.page[data-design='swiss'] .classicFamilies { font-size: .945rem; }
 .page[data-design='swiss'] :is(.heading,.title) { font-family: var(--font-sans); font-size: 1.5rem; text-align: left; }
 .page[data-design='swiss'] :is([data-wedding-section='gallery'],[data-wedding-section='schedule'],[data-wedding-section='transport'],[data-wedding-section='guestbook']) { background: #f5f7fb; }
 .page[data-design='swiss'] .imageGrid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; }
@@ -1596,15 +1691,13 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='magazine'] .heading, .page[data-design='magazine'] .title { margin-bottom: 20px; }
 .page[data-design='magazine'] .invitationSection { padding-block: 29px 31px; }
 .page[data-design='magazine'] .invitationSection .heading { margin-bottom: 33px; }
-.page[data-design='magazine'] .classicFamilies { color: #ddd; font-size: .87rem; }
+.page[data-design='magazine'] .classicFamilies { color: var(--ink); }
 .issueNumber, .editorialCaption { text-align: center; font: 500 .76rem/1.5 var(--font-sans); color: #aaa; margin: 22px 0 0; }
 .issueNumber::before { content: '─◇─'; display: block; margin-bottom: 7px; letter-spacing: -.03em; }
 .editorialCaption { text-transform: uppercase; padding: 0 12px 26px; margin: 0; }
 .page[data-design='magazine'] [data-wedding-section='gallery'] .container { padding-bottom: 12px; }
 .page[data-design='magazine'] [data-wedding-section='gift'] .accountSummary { background: transparent; border-color: #aaa; }
 .page[data-design='magazine'] .scheduleSection, .page[data-design='magazine'] .transportSection { background: #1b1b1b; }
-.page[data-design='magazine'] .storedSection li { color: #ddd; }
-.page[data-design='magazine'] .storedSection [data-venue-guides] li::before { color: #ddd; }
 .page[data-design='magazine'] [data-wedding-section='guestbook'] .formSummary { border-radius: 4px; }
 .page[data-design='magazine'] .sectionLabel {
   font-size: .94rem; font-weight: 700; letter-spacing: 0; color: var(--ink); margin: 0;
@@ -1625,7 +1718,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='magazine'] .scheduleSection { padding-top: 21px; }
 .page[data-design='magazine'] .editorialCaption { padding-bottom: 19px; }
 .page[data-design='magazine'] .scheduleSection [role='img'] { filter: invert(.9) hue-rotate(180deg) saturate(.3); }
-.page[data-design='magazine'] :is(.commentItem, .accountRow, .formContainer, .input, .textarea, .contactActions a) { background: var(--paper-soft); color: white; }
+.page[data-design='magazine'] :is(.commentItem, .formContainer, .input, .textarea) { background: var(--paper-soft); color: white; }
 .page[data-design='magazine'] :is(.input,.textarea)::placeholder { color: #c5c5c5; }
 .page[data-design='magazine'] .submitButton { background: #fff; color: #111; }
 
@@ -1650,7 +1743,6 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='garden'] .ceremonySection .heading::before, .page[data-design='garden'] .ceremonySection .heading::after { filter: brightness(1.6) grayscale(.8); }
 .page[data-design='garden'] .invitationCopy { color: #111; line-height: 1.56; }
 .page[data-design='garden'] [data-wedding-section='gift'] .accountSummary { border-color: #b1c0ab; color: #18231c; font-weight: 700; }
-.page[data-design='garden'] .storedSection li { color: #171d17; }
 .page[data-design='garden'] .opening { padding-bottom: 14px; }
 .page[data-design='garden'] .ceremonySection { padding-block: 21px 20px; }
 .page[data-design='garden'] [data-wedding-section='guestbook'] .container { padding-bottom: 12px; }

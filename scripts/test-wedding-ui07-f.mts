@@ -59,6 +59,8 @@ includesAll(browser, [
   'FAKE_KAKAO_SDK', 'FAKE_AUDIO',
   'BEGIN:VCALENDAR', 'guestbook_submissions',
   'intro_case(', '건너뛰기',
+  'name="다시 보기", exact=True', 'replay.click()', 'data-opened="true"',
+  'envelope_replay_verified',
   'UI07F_BROWSER_SUMMARY',
 ], 'browser QA');
 includesAll(android, [
@@ -70,13 +72,17 @@ includesAll(android, [
 assert.equal(android.match(/tap\(invite_button\)/g)?.length, 1, 'only one tap per replay');
 includesAll(android, [
   'executor.submit(screen,', 'changed = max(frame_deltas)',
-  'opened = changed >= 25 and restored <= 6',
+  'opened = changed >= 25 and restored <= 6 and accessible_cover',
+  'def replay_button(tree)', '봉투를 눌러 열어 주세요', '건너뛰기', 'translate page?',
+  'previous_bounds == bounds', 'replay_button(tree) is not None',
+  'envelope_frame_start_seconds',
 ], 'sample one replay independently of PNG transfer time and verify cover restoration');
 includesAll(android, [
   'com.android.chrome:id/url_bar', 'android.webkit.WebView',
   'not restarted and chrome_content_detached(tree, url)',
   'am start -W -S -p com.android.chrome',
-  'loaded = "이서준" in last and "김하은" in last and len(buttons) > 0',
+  'all(label in labels for label in ("이서준", "김하은"))',
+  'invite_button = replay_button(tree)',
 ], 'recover only a detached Chrome sample and still require native names and replay');
 includesAll(workflow, [
   'theme-chromium',

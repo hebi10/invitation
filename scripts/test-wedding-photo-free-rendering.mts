@@ -63,8 +63,7 @@ for (const theme of getWeddingPreviewThemeKeys()) {
     assert.ok(html.includes('aria-label="예식 정보 다시 보기"'), `${theme}: directions must remain reachable at the bottom`);
     const guide = html.slice(html.indexOf('data-wedding-section="transport"'));
     assert.ok(guide.includes('주차장 이용 안내'));
-    if (theme === 'simple') assert.ok(guide.includes('<details') && guide.slice(0, guide.indexOf('<details')).includes('주차'));
-    else assert.ok(!guide.slice(0, guide.indexOf('주차장 이용 안내')).includes('<details'), theme + ': transport visible');
+    assert.match(guide, /<details[^>]*><summary[^>]*>[\s\S]*?주차[\s\S]*?<\/summary>[\s\S]*?주차장 이용 안내/, theme);
   } finally { client.clear(); }
 }
 const { buildPreview, WeddingPreviewContent } = await import('../src/app/wizard-preview/WizardPreviewClient.tsx');
