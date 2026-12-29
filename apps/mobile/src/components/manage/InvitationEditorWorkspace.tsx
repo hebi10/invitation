@@ -1,11 +1,12 @@
-import { createContext, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { createContext, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { Keyboard, KeyboardAvoidingView, type LayoutChangeEvent, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_SPACING } from '../../constants/uiTokens';
 import { useVisualPreferences } from '../../contexts/PreferencesContext';
 import { ActionButton } from '../ActionButton';
 import { AppText } from '../AppText';
+import { TextFieldFocusContext } from '../TextField';
 
 export const EditorScrollContext = createContext<((anchor: View) => void) | null>(null);
 
@@ -31,14 +32,15 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
   busy: boolean;
   footer: ReactNode;
   compactFooter: ReactNode;
-  compactNavigationFooter?: ReactNode;
+  reviewing?: boolean;
+  stepSummaries?: Partial<Record<string, string>>;
   confirmation?: ReactNode;
 }>;
 
 export function InvitationEditorWorkspace({
-  visible, onClose, title, description, status, statusTone, publicationLabel,
+  visible, onClose, title, status, statusTone, publicationLabel,
   steps, activeStepIndex, onSelectStep, onPreview, onSaveCurrent, busy, footer, compactFooter,
-  compactNavigationFooter, confirmation, children, onPreviewDraft,
+  stepSummaries, reviewing, confirmation, children, onPreviewDraft,
   focusOnRowError, completionLabel, published, pendingPrivate, saveDisabled,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
@@ -47,16 +49,51 @@ export function InvitationEditorWorkspace({
   const insets = useSafeAreaInsets();
   const compactLayout = width < 360 || (width < 390 && fontScale > 1)
     || (height < 680 && (stepKey === 'images' || stepKey === 'music'));
-  const compactHeader = compactLayout || (stepKey === 'music' && width < 420);
+  const isLastStep = activeStepIndex === steps.length - 1;
+  const position = (activeStepIndex + 1) + '/' + steps.length;
+  const shortTitle = !compactLayout ? title
+    : stepKey === 'settings' ? '최종 확인' : stepKey === 'greeting' ? '인사·계좌' : stepKey === 'music' && title !== '배경음악' ? '연출·음악' : title;
   const compactPublicationLabel = publicationLabel.replace(/^현재 저장 상태\s*·\s*/, '');
   const scrollRef = useRef<ScrollView>(null);
   // ScrollView types require a non-null innerViewRef. Check it again after layout.
   const contentRef = useRef<View>(null!);
-  const reveal = (anchor: View) => {
+  const viewport = useRef({ offset: 0, height: 0 });
+  const reveal = useCallback((anchor: View) => {
     if (!contentRef.current) return;
     anchor.measureLayout(contentRef.current, (_, y) => {
       scrollRef.current?.scrollTo({ y: Math.max(0, y - APP_SPACING.xs), animated: true });
     });
+  }, []);
+  const focused = useRef<View | null>(null);
+  const [nextField, setNextField] = useState<(() => void) | undefined>();
+  const revealFocusedField = (event?: LayoutChangeEvent) => {
+    if (event) viewport.current.height = event.nativeEvent.layout.height;
+    const field = focused.current;
+    if (!field || !contentRef.current || !Keyboard.isVisible()) return;
+    field.measureLayout(contentRef.current, (_, y, _width, fieldHeight) => {
+      if (field !== focused.current) return;
+      const { offset, height: available } = viewport.current;
+      const bottom = offset + available - APP_SPACING.xs;
+      if (y >= offset && y + fieldHeight <= bottom) return;
+      const target = Math.min(y - APP_SPACING.xs, y + fieldHeight - available + APP_SPACING.xs);
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, y < offset ? y - APP_SPACING.xs : target),
+        animated: true,
+      });
+    });
+  };
+  const fieldFocus = {
+    focus: (anchor: View, next?: () => void) => {
+      focused.current = anchor;
+      setNextField(() => next);
+      revealFocusedField();
+    },
+    blur: (anchor: View) => {
+      if (focused.current === anchor) {
+        focused.current = null;
+        setNextField(undefined);
+      }
+    },
   };
   const [contentsOpen, setContentsOpen] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -70,6 +107,9 @@ export function InvitationEditorWorkspace({
   useEffect(() => {
     if (visible) {
       setContentsOpen(false);
+      setNextField(undefined);
+      viewport.current.offset = 0;
+      focused.current = null;
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     }
     else { setContentsOpen(false); setKeyboardVisible(false); }
@@ -82,130 +122,117 @@ export function InvitationEditorWorkspace({
   }, [statusTone, visible, focusOnRowError]);
 
   const statusColor = statusTone === 'neutral' ? palette.textMuted : palette[statusTone];
-  const statusBackgroundColor = statusTone === 'success'
-    ? palette.successSoft
-    : statusTone === 'notice'
-      ? palette.noticeSoft
-      : statusTone === 'danger'
-        ? palette.dangerSoft
-        : palette.surfaceMuted;
+  const requestClose = () => {
+    if (keyboardVisible) Keyboard.dismiss();
+    else if (contentsOpen) setContentsOpen(false);
+    else onClose();
+  };
+  const keyboardActions = (
+    <View style={styles.topRow}>
+      {nextField ? (
+        <ActionButton variant="secondary" onPress={nextField} disabled={busy}>다음 칸</ActionButton>
+      ) : null}
+      <View style={styles.fill}>{reviewing ? footer : compactFooter}</View>
+    </View>
+  );
 
   return (
-    <Modal visible={visible} presentationStyle="fullScreen" animationType="none" onRequestClose={onClose}>
+    <Modal visible={visible} presentationStyle="fullScreen" animationType="none" onRequestClose={requestClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[styles.screen, { backgroundColor: palette.background, paddingTop: insets.top }]}
       >
-        <View style={[styles.header, compactHeader ? styles.headerNarrow : null, { backgroundColor: palette.surface }]}>
+        <View style={[styles.header, compactLayout ? styles.headerNarrow : null, { backgroundColor: palette.surface }]}>
           <View style={styles.topRow}>
-            <AppText variant={compactLayout ? 'body' : 'title'} accessibilityRole="header" style={styles.heading}>
-              청첩장 편집
-            </AppText>
-            {!keyboardVisible && onSaveCurrent ? (
-              <ActionButton
-                variant="secondary"
-                onPress={onSaveCurrent}
-                disabled={busy || saveDisabled}
-                accessibilityLabel="현재 편집 내용 저장"
-              >
-                내용 저장
-              </ActionButton>
-            ) : null}
-            <ActionButton variant="secondary" onPress={onClose} disabled={busy}>닫기</ActionButton>
+            <ActionButton variant="secondary" onPress={requestClose} style={styles.smallButton} disabled={busy}>
+              닫기
+            </ActionButton>
+            {keyboardVisible ? (
+              <AppText variant="body" accessibilityRole="header" accessibilityLabel={'청첩장 편집 ' + position + ' ' + title}
+                style={styles.heading}>{position} {title}</AppText>
+            ) : (
+              <>
+                <ActionButton
+                  variant="secondary" backgroundColor={palette.surface}
+                  style={[styles.fill, styles.smallButton]} labelStyle={styles.titleLabel}
+                  accessibilityLabel={'청첩장 편집 ' + position + ' ' + title + ' 목차'}
+                  accessibilityState={{ expanded: contentsOpen }} disabled={busy}
+                  onPress={() => setContentsOpen(!contentsOpen)}
+                >
+                  {position} {shortTitle} {contentsOpen ? '접기' : '목차'}
+                </ActionButton>
+                <ActionButton variant="secondary" style={styles.smallButton} disabled={busy}
+                  accessibilityLabel={onPreviewDraft ? '편집본 미리보기' : '저장본 미리보기'}
+                  onPress={onPreviewDraft ?? onPreview}>
+                  {onPreviewDraft ? '미리보기' : '저장본 보기'}
+                </ActionButton>
+              </>
+            )}
           </View>
           {!keyboardVisible ? (
-            compactLayout ? (
-              <AppText
-                variant="caption"
-                color={statusColor}
-                numberOfLines={statusTone === 'danger' ? 2 : 1}
-                accessibilityLiveRegion="polite"
-              >
-                {status} · {published ? '공개 중 · 저장 즉시 반영' : compactPublicationLabel}
-              </AppText>
-            ) : (
+            <>
               <View style={styles.statusRow}>
-                <View style={[styles.statusFlag, { backgroundColor: statusBackgroundColor }]}>
-                  <AppText variant="caption" color={statusColor} accessibilityLiveRegion="polite">
-                    {status}
-                  </AppText>
-                </View>
-                <AppText variant="caption" color={palette.textMuted} style={styles.publicationLabel}>
-                  {published ? '공개 중 · 저장 즉시 반영' : compactPublicationLabel}
-                  {completionLabel ? ` · ${completionLabel}` : ''}
+                <AppText variant="caption" color={statusColor} style={styles.statusFlag} accessibilityLiveRegion="polite">
+                  {published ? '공개 중 · 저장 즉시 반영' : compactPublicationLabel} · {status}
                 </AppText>
+                {onSaveCurrent ? (
+                  <ActionButton variant="secondary" style={styles.smallButton} disabled={busy || saveDisabled}
+                    onPress={onSaveCurrent} accessibilityHint="공개 설정은 바꾸지 않고 현재 내용을 저장합니다.">
+                    {isLastStep ? '내용만 저장' : '내용 저장'}
+                  </ActionButton>
+                ) : null}
               </View>
-            )
-          ) : null}
-          {keyboardVisible && published ? (
-            <AppText variant="caption" color={palette.notice}>공개 중 · 저장한 내용은 하객에게 바로 보입니다.</AppText>
-          ) : null}
-          {!keyboardVisible ? <View style={styles.navigation}>
-            <ActionButton
-              variant="secondary" onPress={() => setContentsOpen(!contentsOpen)} disabled={busy}
-              accessibilityLabel={`전체 목차, 현재 ${activeStepIndex + 1}단계 ${title}`}
-              accessibilityState={{ expanded: contentsOpen }} style={styles.contentsButton}
-            >
-              {compactHeader
-                ? `${activeStepIndex + 1} / ${steps.length} · 목차${contentsOpen ? ' 접기' : ''}`
-                : `${activeStepIndex + 1} / ${steps.length} · ${title} ${contentsOpen ? '접기' : '목차'}`}
-            </ActionButton>
-            <ActionButton variant="secondary" onPress={onPreviewDraft ?? onPreview} disabled={busy}>
-              {onPreviewDraft ? '편집본 미리보기' : '저장본 미리보기'}
-            </ActionButton>
-          </View> : null}
-          {!keyboardVisible ? (
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="청첩장 편집 진행 단계"
-              accessibilityValue={{ min: 1, max: steps.length, now: activeStepIndex + 1 }}
-              style={styles.progressTrack}
-            >
-              {steps.map((step, index) => (
-                <View key={step.key} style={[styles.progressFill, {
-                  backgroundColor: index <= activeStepIndex ? palette.accent : palette.cardBorder,
-                }]} />
-              ))}
-            </View>
+              <View accessibilityRole="progressbar" accessibilityLabel="청첩장 편집 진행 단계"
+                accessibilityValue={{ min: 1, max: steps.length, now: activeStepIndex + 1 }}
+                style={styles.progressTrack}>
+                {steps.map((step, index) => (
+                  <View key={step.key} style={[styles.progressFill, {
+                    backgroundColor: index <= activeStepIndex ? palette.accent : palette.cardBorder,
+                  }]} />
+                ))}
+              </View>
+            </>
           ) : null}
         </View>
 
-        <ScrollView
-          ref={scrollRef} innerViewRef={contentRef} style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, compactHeader ? styles.scrollContentNarrow : null]}
-          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-        >
+        <View style={styles.scroll}>
+          <ScrollView
+            ref={scrollRef} innerViewRef={contentRef} style={styles.scroll}
+            testID="invitation-editor-body"
+            onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={32}
+            onLayout={revealFocusedField}
+            importantForAccessibility={contentsOpen ? 'no-hide-descendants' : 'auto'}
+            accessibilityElementsHidden={contentsOpen}
+            contentContainerStyle={[styles.scrollContent, compactLayout ? styles.scrollContentNarrow : null]}
+            keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          >
+            <EditorScrollContext.Provider value={reveal}>
+              <TextFieldFocusContext.Provider value={fieldFocus}>
+                <View pointerEvents={busy ? 'none' : 'auto'} style={styles.fields}>{children}</View>
+              </TextFieldFocusContext.Provider>
+            </EditorScrollContext.Provider>
+          </ScrollView>
           {contentsOpen ? (
-            <View style={[styles.contents, { backgroundColor: palette.surface, borderColor: palette.cardBorder }]}>
+            <ScrollView style={[StyleSheet.absoluteFill, { backgroundColor: palette.surface }]}
+              contentContainerStyle={styles.contents}>
               <AppText variant="caption" color={palette.textMuted}>
-                {completionLabel ? `${completionLabel} · ` : ''}단계를 옮겨도 입력값은 유지됩니다. 기기 임시본은 이 청첩장에 반영되지 않습니다. 변경사항을 반영하려면 내용 저장을 눌러 주세요.
+                {completionLabel ? completionLabel + ' · ' : ''}저장 없이 이동합니다. 단계를 옮겨도 입력값은 유지됩니다. 기기 임시본은 이 청첩장에 반영되지 않습니다.
               </AppText>
+              {steps.map((step, index) => (
+                <ActionButton key={step.key} variant={index === activeStepIndex ? 'primary' : 'secondary'}
+                  accessibilityState={{ selected: index === activeStepIndex }}
+                  onPress={() => { setContentsOpen(false); if (index !== activeStepIndex) onSelectStep(index); }}
+                  disabled={busy} fullWidth>
+                  {index + 1}. {step.title}{stepSummaries?.[step.key] ? ' · ' + stepSummaries[step.key] : ''}
+                </ActionButton>
+              ))}
               {onPreviewDraft ? (
                 <ActionButton variant="secondary" onPress={onPreview} disabled={busy} fullWidth>저장본 미리보기</ActionButton>
               ) : null}
-              {steps.map((step, index) => (
-                <ActionButton
-                  key={step.key} variant={index === activeStepIndex ? 'primary' : 'secondary'}
-                  accessibilityState={{ selected: index === activeStepIndex }}
-                  onPress={() => { setContentsOpen(false); onSelectStep(index); }} disabled={busy} fullWidth
-                >
-                  {index + 1}. {step.title}
-                </ActionButton>
-              ))}
-            </View>
+            </ScrollView>
           ) : null}
-          <View style={styles.sectionHeading}>
-            <AppText variant={compactLayout ? 'title' : 'display'} accessibilityRole="header" style={styles.sectionTitle}>{title}</AppText>
-            {compactLayout && completionLabel ? (
-              <AppText variant="caption" color={palette.textMuted}>{completionLabel}</AppText>
-            ) : null}
-            {!compactHeader && !keyboardVisible ? <AppText variant="muted">{description}</AppText> : null}
-          </View>
-          <EditorScrollContext.Provider value={reveal}>
-            <View pointerEvents={busy ? 'none' : 'auto'} style={styles.fields}>{children}</View>
-          </EditorScrollContext.Provider>
-        </ScrollView>
+        </View>
 
         <View
           style={[
@@ -214,23 +241,25 @@ export function InvitationEditorWorkspace({
             {
               backgroundColor: palette.surface,
               borderColor: palette.cardBorder,
-              paddingBottom: Math.max(insets.bottom, compactLayout ? APP_SPACING.sm : APP_SPACING.md),
+              paddingBottom: keyboardVisible ? APP_SPACING.xs : Math.max(insets.bottom, APP_SPACING.xs),
             },
           ]}
         >
-          {!confirmation && published && !keyboardVisible && (
+          {!confirmation && published && !reviewing && (
             <AppText variant="caption" color={palette.notice} accessibilityLiveRegion="polite">
-              {pendingPrivate && activeStepIndex === steps.length - 1
+              {pendingPrivate && isLastStep && !keyboardVisible
                 ? '‘비공개로 저장’을 눌러야 하객에게 보이지 않습니다.'
-                : '저장한 내용은 하객에게 바로 보입니다.'}
+                : '저장하면 하객에게 바로 보입니다.'}
             </AppText>
           )}
-          {pendingPrivate && !confirmation && !keyboardVisible && activeStepIndex !== steps.length - 1 ? (
+          {pendingPrivate && !reviewing && !confirmation && !keyboardVisible && activeStepIndex !== steps.length - 1 ? (
             <ActionButton variant="secondary" onPress={() => onSelectStep(steps.length - 1)} disabled={busy} fullWidth>
               7단계에서 비공개 먼저 적용하기
             </ActionButton>
           ) : null}
-          {confirmation ?? (keyboardVisible ? compactFooter : compactLayout ? (compactNavigationFooter ?? footer) : footer)}
+          {contentsOpen && !confirmation
+            ? <ActionButton variant="secondary" fullWidth onPress={() => setContentsOpen(false)}>목차 닫기</ActionButton>
+            : confirmation ?? (keyboardVisible ? keyboardActions : footer)}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -240,45 +269,28 @@ export function InvitationEditorWorkspace({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-    paddingHorizontal: APP_SPACING.md,
-    paddingVertical: APP_SPACING.sm,
-    gap: APP_SPACING.sm,
+    width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: APP_SPACING.md, gap: 3,
   },
-  headerNarrow: { paddingVertical: APP_SPACING.xs, gap: 4 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: APP_SPACING.sm },
-  heading: { flex: 1, minWidth: 0, fontWeight: '700' },
-  statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: APP_SPACING.xs },
-  statusFlag: { paddingHorizontal: APP_SPACING.sm, paddingVertical: APP_SPACING.xs },
-  publicationLabel: { flexShrink: 1 },
-  navigation: { flexDirection: 'row', flexWrap: 'wrap', gap: APP_SPACING.xs },
-  contentsButton: { flexGrow: 1, minWidth: 0 },
-  progressTrack: { height: 5, flexDirection: 'row', gap: 4, overflow: 'hidden' },
-  progressFill: { flex: 1, height: '100%', borderRadius: 4 },
+  headerNarrow: { paddingHorizontal: APP_SPACING.xs, gap: 2 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  heading: { flex: 1, minWidth: 0, fontWeight: '700', textAlign: 'center' },
+  smallButton: { minWidth: 48, paddingHorizontal: 8, paddingVertical: 4 },
+  titleLabel: { width: '100%', fontWeight: '700' },
+  fill: { flex: 1, minWidth: 0 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: APP_SPACING.xs },
+  statusFlag: { flex: 1 },
+  progressTrack: { height: 3, flexDirection: 'row', gap: 4 },
+  progressFill: { flex: 1, height: '100%' },
   scroll: { flex: 1 },
   scrollContent: {
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-    padding: APP_SPACING.md,
-    paddingVertical: APP_SPACING.lg,
-    gap: APP_SPACING.lg,
+    width: '100%', maxWidth: 720, alignSelf: 'center', padding: APP_SPACING.md,
   },
-  scrollContentNarrow: { paddingVertical: APP_SPACING.sm, gap: APP_SPACING.sm },
-  contents: { borderWidth: 1, padding: APP_SPACING.md, gap: APP_SPACING.xs },
-  sectionHeading: { gap: APP_SPACING.sm },
-  sectionTitle: { fontWeight: '700' },
+  scrollContentNarrow: { paddingVertical: APP_SPACING.sm },
+  contents: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: APP_SPACING.md, gap: APP_SPACING.xs },
   fields: { gap: APP_SPACING.md },
-  footerNarrow: { padding: APP_SPACING.xs, gap: APP_SPACING.xs },
+  footerNarrow: { paddingHorizontal: APP_SPACING.sm },
   footer: {
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-    borderWidth: 1,
-    borderRadius: 0,
-    padding: APP_SPACING.md,
-    gap: APP_SPACING.sm,
+    width: '100%', maxWidth: 720, alignSelf: 'center', borderWidth: 1,
+    paddingTop: APP_SPACING.xs, paddingHorizontal: APP_SPACING.md, gap: APP_SPACING.xs,
   },
 });

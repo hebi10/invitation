@@ -46,6 +46,9 @@ assert.equal(withNewName.shareDescription, '시우님과 현지님의 소중한 
 assert.equal(withNewName.greetingAuthor, '시우 · 현지');
 const ready = { ...names, venue: '로즈홀', ceremonyAddress: '상세 주소', weddingDateInput: '20270712', weddingTimeInput: '1130' };
 assert.deepEqual(weddingReadiness(ready).missing, []);
+assert.equal(weddingReadiness({ ...ready, displayName: '우리가 결혼하는 날' }).rows[0].value, '우리가 결혼하는 날');
+assert.deepEqual(weddingReadiness({ ...ready, venue: '', ceremonyAddress: '' }).missing.map(item => item.target), ['venue', 'address']);
+assert.deepEqual(weddingReadiness(ready).rows.map(item => item.target), ['names', 'schedule', 'venue', 'address']);
 assert.deepEqual(weddingReadiness({ ...ready, weddingTimeInput: '2561', ceremonyAddress: '' }).missing.map(row => row.step), ['schedule', 'location']);
 assert.equal(weddingReadiness({ ...ready, displayName: '신랑 ♥ 신부' }).missing[0].step, 'basic');
 assert.equal(getEditorContactError({ ...ready, ceremonyContact: '1588-0000' }), null);

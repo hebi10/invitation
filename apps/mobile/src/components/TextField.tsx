@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { createContext, useContext, useRef, useState, type Ref } from 'react';
 
 import {
   StyleSheet,
@@ -16,6 +16,7 @@ import { AppText, type AppTextVariant } from './AppText';
 
 type SupportedTextFieldProps = Pick<
   TextInputProps,
+  | 'autoFocus'
   | 'autoCapitalize'
   | 'autoCorrect'
   | 'editable'
@@ -27,6 +28,11 @@ type SupportedTextFieldProps = Pick<
   | 'accessibilityLabel'
   | 'accessibilityHint'
 >;
+
+export const TextFieldFocusContext = createContext<{
+  focus: (anchor: View, next?: () => void) => void;
+  blur: (anchor: View) => void;
+} | null>(null);
 
 type TextFieldProps = SupportedTextFieldProps & {
   label: string;
@@ -40,6 +46,8 @@ type TextFieldProps = SupportedTextFieldProps & {
   containerStyle?: StyleProp<ViewStyle>;
   inputStyle?: StyleProp<TextStyle>;
   inputRef?: Ref<TextInput>;
+  nextInput?: () => void;
+  hideLabel?: boolean;
 };
 
 export function TextField({
@@ -64,16 +72,19 @@ export function TextField({
   containerStyle,
   inputStyle,
   inputRef,
+  nextInput,
+  autoFocus,
+  hideLabel,
 }: TextFieldProps) {
   const { palette, fontScale } = useVisualPreferences();
+  const wrapper = useRef<View>(null);
+  const focusContext = useContext(TextFieldFocusContext);
   const [focused, setFocused] = useState(false);
   const resolvedHint = [accessibilityHint ?? helperText, errorText].filter(Boolean).join(' ');
 
   return (
-    <View style={[styles.wrapper, containerStyle]}>
-      <AppText variant={labelVariant} style={styles.label}>
-        {label}
-      </AppText>
+    <View ref={wrapper} collapsable={!focusContext} style={[styles.wrapper, containerStyle]}>
+      {!hideLabel ? <AppText variant={labelVariant} style={styles.label}>{label}</AppText> : null}
       <TextInput
         ref={inputRef}
         value={value}
@@ -82,15 +93,23 @@ export function TextField({
         placeholderTextColor={palette.textMuted}
         selectionColor={palette.focus}
         cursorColor={palette.focus}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        autoFocus={autoFocus}
+        onFocus={() => {
+          setFocused(true);
+          if (wrapper.current) focusContext?.focus(wrapper.current, keyboardType === 'number-pad' ? nextInput : undefined);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          if (wrapper.current) focusContext?.blur(wrapper.current);
+        }}
         secureTextEntry={secureTextEntry}
         multiline={multiline}
         autoCapitalize={autoCapitalize}
         autoCorrect={autoCorrect}
         keyboardType={keyboardType}
-        returnKeyType={returnKeyType}
-        onSubmitEditing={onSubmitEditing}
+        returnKeyType={nextInput ? 'next' : returnKeyType ?? (focusContext && !multiline ? 'done' : undefined)}
+        submitBehavior={nextInput ? 'submit' : undefined}
+        onSubmitEditing={nextInput ?? onSubmitEditing}
         editable={editable}
         maxLength={maxLength}
         accessibilityLabel={accessibilityLabel ?? label}

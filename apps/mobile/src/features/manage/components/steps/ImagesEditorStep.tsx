@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ActionButton } from '../../../../components/ActionButton';
+import { EditorScrollContext } from '../../../../components/manage/InvitationEditorWorkspace';
 import { Disclosure } from '../../../../components/Disclosure';
 import { AppText } from '../../../../components/AppText';
 import { SectionCard } from '../../../../components/SectionCard';
@@ -24,6 +25,7 @@ import { PhotoAdjustDialog } from './PhotoAdjustDialog';
 import { PhotoFrame, PreviewImage, type CoverTextPosition } from './PhotoFrame';
 
 type ImagesEditorStepProps = {
+  openSharing?: boolean;
   coverPreviewUrl: string;
   sharePreviewUrl: string;
   kakaoCardPreviewUrl: string;
@@ -144,10 +146,25 @@ function SingleImageCard({
 }: SingleImageCardProps) {
   const { palette } = useVisualPreferences();
 
+  const [more, setMore] = useState(false);
+  const disabled = !!uploadingImageKind || pending;
+  const upload = (
+    <ActionButton
+      variant={!previewUrl && assetKind === 'cover' ? 'primary' : 'secondary'}
+      accessibilityLabel={previewUrl ? title + ' 교체' : assetKind === 'cover' ? '대표 사진 등록' : title + ' 등록'}
+      onPress={() => void onUploadImage(assetKind)}
+      loading={uploadingImageKind === assetKind}
+      disabled={disabled}
+      fullWidth
+    >
+      {previewUrl ? '사진 교체' : assetKind === 'cover' ? '대표 사진 등록' : '사진 등록'}
+    </ActionButton>
+  );
+  if (!previewUrl && assetKind === 'cover') {
+    return <View style={styles.caption}>{status}{upload}</View>;
+  }
   return (
-    <SectionCard title={title} description={description}
-      badge={previewUrl ? '등록됨' : '미등록'}
-      badgeTone={previewUrl ? 'success' : 'neutral'}>
+    <SectionCard compact title={title} description={description}>
       {header}
       {previewUrl ? preview ?? (
         <View
@@ -167,41 +184,18 @@ function SingleImageCard({
             fit="contain"
           />
         </View>
-      ) : (
-        <View
-          style={[
-            manageStyles.emptyImageState,
-            {
-              backgroundColor: palette.surfaceMuted,
-              borderColor: palette.cardBorder,
-            },
-          ]}
-        >
-          <AppText variant="muted" style={manageStyles.helperText}>
-            사진을 등록하면 여기에서 미리 볼 수 있습니다.
-          </AppText>
-        </View>
-      )}
+      ) : null}
       {status}
-      <View style={manageStyles.actionRow}>
-        <ActionButton
-          variant="secondary"
-          onPress={() => void onUploadImage(assetKind)}
-          loading={uploadingImageKind === assetKind}
-          disabled={!!uploadingImageKind || pending}
-          style={manageStyles.imageAction}
-        >
-          {previewUrl ? '사진 교체' : '사진 등록'}
-        </ActionButton>
-        <ActionButton
-          variant={previewUrl ? 'danger' : 'secondary'}
-          onPress={() => onRemoveSingleImage(assetKind)}
-          disabled={!previewUrl || !!uploadingImageKind || pending}
-          style={manageStyles.imageAction}
-        >
-          이미지 제거
-        </ActionButton>
-      </View>
+      {upload}
+      {!!previewUrl && (
+        <Disclosure title={title + ' 추가 메뉴'} expanded={more} onExpandedChange={setMore}>
+          <ActionButton variant="danger" fullWidth disabled={disabled}
+            accessibilityLabel={title + ' 제거'}
+            onPress={() => { setMore(false); onRemoveSingleImage(assetKind); }}>
+            이미지 제거
+          </ActionButton>
+        </Disclosure>
+      )}
     </SectionCard>
   );
 }
@@ -267,7 +261,7 @@ const GalleryPreviewCard = memo(function GalleryPreviewCard({
 });
 
 export function ImagesEditorStep({
-  coverPreviewUrl, sharePreviewUrl, kakaoCardPreviewUrl, galleryPreviewItems, maxGalleryImageCount,
+  openSharing, coverPreviewUrl, sharePreviewUrl, kakaoCardPreviewUrl, galleryPreviewItems, maxGalleryImageCount,
   uploadingImageKind, uploadProgress, onUploadImage, onRemoveSingleImage, onMoveGalleryImage,
   onRemoveGalleryImage, form, design = 'simple', availableDesigns = WEDDING_INTRO_DESIGNS,
   onChangeDesign, onChangeLayout, coverFallback, coverTextPosition, failedUploads = [],
@@ -275,6 +269,15 @@ export function ImagesEditorStep({
 }: ImagesEditorStepProps) {
   const { palette } = useVisualPreferences();
   const { width, height } = useWindowDimensions();
+  const shareSection = useRef<View>(null);
+  const reveal = useContext(EditorScrollContext);
+  useEffect(() => {
+    if (!openSharing) return;
+    const frame = requestAnimationFrame(() => {
+      if (shareSection.current) reveal?.(shareSection.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openSharing, reveal]);
   const [choosingDesign, setChoosingDesign] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [editing, setEditing] = useState<{
@@ -390,31 +393,19 @@ export function ImagesEditorStep({
         ) : undefined}
       />
 
-      <Disclosure
-        title="공유용 이미지 (선택)"
-        description="링크 미리보기와 카카오톡 공유 카드에 별도 사진을 사용하려면 펼쳐 주세요."
-        defaultExpanded={Boolean(sharePreviewUrl || kakaoCardPreviewUrl || hasFailure('share-preview') || hasFailure('kakao-card'))}
-      >
-        <SingleImageCard {...shared}
-          title="링크 미리보기 사진"
-          description="메신저로 청첩장 링크를 보낼 때 미리 보이는 사진입니다."
-          previewUrl={sharePreviewUrl} assetKind="share-preview"
-          status={uploadStatus('share-preview')} pending={hasFailure('share-preview')}
-        />
-        <SingleImageCard {...shared}
-          title="카카오톡 공유 카드 사진"
-          description="카카오톡 카드형 공유에 사용할 사진입니다."
-          previewUrl={kakaoCardPreviewUrl} assetKind="kakao-card"
-          status={uploadStatus('kakao-card')} pending={hasFailure('kakao-card')}
-        />
-      </Disclosure>
-
       <SectionCard
+        compact
+        headerAction={enabled && onReorderGallery && galleryPreviewItems.length > 1 ? (
+          <ActionButton variant="secondary" disabled={busy} onPress={() => setReordering(true)}>순서 바꾸기</ActionButton>
+        ) : null}
         title={`갤러리 사진 (${galleryPreviewItems.length}/${maxGalleryImageCount})`}
-        description={enabled && galleryPreviewItems.length
-          ? `${getInvitationThemeLabel(design)} · 사진을 0.5초간 눌러 한 장씩 비율과 구도를 맞출 수 있어요.`
-          : '여러 장의 사진을 등록하고, 하객에게 보여줄 순서를 조정해 주세요.'}
       >
+        {!coverPreviewUrl && galleryPreviewItems.length > 0 ? picker : null}
+        {enabled && galleryPreviewItems.length > 0 ? (
+          <AppText variant="caption" color={palette.textMuted}>
+            {getInvitationThemeLabel(design)} · 사진을 0.5초간 눌러 한 장씩 비율과 구도를 맞출 수 있어요.
+          </AppText>
+        ) : null}
         {uploadStatus('gallery')}
         <View style={manageStyles.actionRow}>
           <ActionButton
@@ -425,10 +416,6 @@ export function ImagesEditorStep({
           >
             갤러리 사진 추가
           </ActionButton>
-          {enabled && onReorderGallery && galleryPreviewItems.length > 1 && (
-            <ActionButton variant="secondary" disabled={busy} onPress={() => setReordering(true)}
-              style={manageStyles.imageAction}>순서 바꾸기</ActionButton>
-          )}
         </View>
         {galleryPreviewItems.length ? (
           <View style={manageStyles.galleryList}>
@@ -449,12 +436,30 @@ export function ImagesEditorStep({
               />
             ))}
           </View>
-        ) : (
-          <View style={[manageStyles.emptyImageState, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
-            <AppText variant="muted" style={manageStyles.helperText}>등록한 사진이 여기에 순서대로 표시됩니다.</AppText>
-          </View>
-        )}
+        ) : null}
       </SectionCard>
+      <View ref={shareSection} collapsable={false}>
+        <Disclosure
+          title="공유용 이미지 (선택)"
+          description={'링크 ' + (sharePreviewUrl ? '등록됨' : '미등록') + ' · 카카오톡 ' + (kakaoCardPreviewUrl ? '등록됨' : '미등록')}
+          defaultExpanded={openSharing || hasFailure('share-preview') || hasFailure('kakao-card')
+            || uploadingImageKind === 'share-preview' || uploadingImageKind === 'kakao-card'}
+          expandWhenPopulated
+        >
+          <SingleImageCard {...shared}
+            title="링크 미리보기 사진"
+            description="메신저로 청첩장 링크를 보낼 때 미리 보이는 사진입니다."
+            previewUrl={sharePreviewUrl} assetKind="share-preview"
+            status={uploadStatus('share-preview')} pending={hasFailure('share-preview')}
+          />
+          <SingleImageCard {...shared}
+            title="카카오톡 공유 카드 사진"
+            description="카카오톡 카드형 공유에 사용할 사진입니다."
+            previewUrl={kakaoCardPreviewUrl} assetKind="kakao-card"
+            status={uploadStatus('kakao-card')} pending={hasFailure('kakao-card')}
+          />
+        </Disclosure>
+      </View>
       {enabled && reordering && onReorderGallery && (
         <GalleryOrderDialog items={galleryPreviewItems} onReorder={onReorderGallery} onClose={() => setReordering(false)} />
       )}

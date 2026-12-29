@@ -73,13 +73,15 @@ const save = component.body.statements.filter(ts.isVariableStatement)
   .find(declaration => declaration.name.getText(screen) === 'handleSaveEditor');
 let saved = 0;
 let advanced = 0;
+let allowSave = true;
+const savingEditor = { current: false };
 const saveEditor = runInNewContext(ts.transpileModule(`(${save.initializer.getText(screen)})`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText, {
-  addressSearch, Keyboard: { dismiss() {} }, isEditorFinalizing: false,
+  addressSearch, Keyboard: { dismiss() {} }, isEditorFinalizing: false, savingEditor,
   setNotice() {}, setIsEditorFinalizing() {}, setConfirmDiscard() {}, setSavedNextSteps() {},
   invitationForm: {
-    persistForm: async () => { saved++; return true; },
+    persistForm: async () => { saved++; return allowSave; },
     closeEditorModal() {}, setEditorStepIndex() { advanced++; },
   },
   imageUpload: { failedUploads: [], finalizeTrackedUploads: async () => true },
@@ -106,9 +108,20 @@ assert.equal(form.ceremonyAddress, 'B 도로명');
 assert.equal(form.kakaoLongitude, '128');
 assert.equal(form.kakaoMarkerTitle, '', '자동 지도 이름을 주소 검색 시점에 고정하지 않습니다.');
 assert.equal(loading, false);
-await saveEditor({ close: false, advance: true });
+const firstSave = saveEditor({ close: false, advance: true });
+const doubleTap = saveEditor({ close: false, advance: true });
+assert.equal(await doubleTap, false, '두 번 눌러도 저장 요청은 한 건만 전송합니다.');
+assert.equal(await firstSave, true);
 assert.equal(saved, 1);
 assert.equal(advanced, 1, '검색이 끝나면 다음 단계로 진행할 수 있어야 합니다.');
+allowSave = false;
+assert.equal(await saveEditor({ close: false, advance: true }), false);
+assert.equal(advanced, 1, '저장 실패 시 현재 단계에 머뭅니다.');
+assert.equal(savingEditor.current, false);
+allowSave = true;
+assert.equal(await saveEditor({ close: false, advance: true }), true);
+assert.equal(advanced, 2, '다시 저장한 뒤에만 다음 단계로 이동합니다.');
+assert.equal(saved, 3);
 form = { ...form, kakaoMarkerTitle: '지정한 이름' };
 const older = handleSearchAddress('B 도로명');
 const newer = handleSearchAddress('B 도로명');

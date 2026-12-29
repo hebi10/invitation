@@ -465,7 +465,8 @@ export function useInvitationForm({
           setRowError({ field, row, column });
           setSaveFailed(true);
           setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === stepKey));
-          setNotice(`${label} ${incomplete}번째 항목을 모두 입력하거나 해당 항목을 삭제해 주세요.`);
+          const missing = stepKey === 'greeting' ? ['은행', '계좌번호', '예금주'][column] : ['제목', '내용'][column];
+        setNotice(`${label} ${incomplete}번째 항목에 ${missing} 정보가 필요합니다. 입력하거나 이 항목을 삭제해 주세요.`);
           return false;
         }
       }

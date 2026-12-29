@@ -1,5 +1,8 @@
-import { Keyboard, Pressable, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { type TextInput, Keyboard, Pressable, View } from 'react-native';
 
+import { isValidPhone } from '../../../../../../../src/contracts/weddingContact';
+import type { ReviewTarget } from '../../editorReadiness';
 import { ActionButton } from '../../../../components/ActionButton';
 import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
@@ -26,6 +29,8 @@ export type AddressSelectionProps = {
 
 type LocationEditorStepProps = AddressSelectionProps & {
   form: ManageFormState;
+  reviewTarget?: ReviewTarget;
+  focusContact?: boolean;
   rowError?: EditorRowError;
   onPreviewDraft?: () => void;
   mapPreviewUrl: string;
@@ -39,7 +44,7 @@ type LocationEditorStepProps = AddressSelectionProps & {
 };
 
 export function LocationEditorStep({
-  form,
+  form, reviewTarget, focusContact,
   rowError,
   onPreviewDraft,
   mapPreviewUrl,
@@ -57,6 +62,17 @@ export function LocationEditorStep({
   const address = form.ceremonyAddress.trim();
   const hasPin = hasValidCoordinates(mapLatitude, mapLongitude);
   const wedding = form.weddingIntro !== undefined;
+  const phone = useRef<TextInput>(null);
+  const invalidContact = Boolean(focusContact && !isValidPhone(form.ceremonyContact));
+  useEffect(() => {
+    if (!invalidContact) return;
+    const frame = requestAnimationFrame(() => phone.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [invalidContact]);
+  const visitSummary = [
+    invalidContact ? '연락처 확인 필요' : form.ceremonyContact.trim() && '연락처 입력됨',
+    form.mapDescription.trim() && '안내 입력됨',
+  ].filter(Boolean).join(' · ');
   const guides = useRowsDisclosure(
     Boolean(form.venueGuide.length || form.wreathGuide.length),
     rowError?.field === 'venueGuide' || rowError?.field === 'wreathGuide' ? rowError : undefined
@@ -64,10 +80,11 @@ export function LocationEditorStep({
 
   return (
     <>
-      <SectionCard title="예식장 주소" compact>
+      <SectionCard title="예식장 주소" description={venue || undefined} compact>
         <TextField
           label={form.weddingIntro !== undefined ? '도로명·지번 주소 (공개 필수)' : '도로명·지번 주소'}
           value={form.ceremonyAddress}
+          autoFocus={reviewTarget === 'address'}
           onChangeText={(value) => onUpdateField('ceremonyAddress', value)}
           placeholder="예: 서울특별시 강남구 테헤란로 123"
           autoCorrect={false}
@@ -80,11 +97,12 @@ export function LocationEditorStep({
             Keyboard.dismiss();
             void onSearchAddress();
           }}
+          accessibilityLabel="입력한 주소로 위치 검색"
           loading={isSearchingAddress}
           disabled={!address}
           fullWidth
         >
-          입력한 주소로 위치 검색
+          {isSearchingAddress ? '검색 중' : '위치 검색'}
         </ActionButton>
         {addressChoices?.length ? (
           <View style={{ gap: 8 }}>
@@ -92,7 +110,7 @@ export function LocationEditorStep({
             {addressChoices.map((choice, index) => (
               <Pressable key={choice.addressName + index}
                 accessibilityRole="button" onPress={() => onChooseAddress?.(choice)}
-                style={{ padding: 12, gap: 4, borderWidth: 1, borderRadius: APP_BUTTON_RADIUS, borderColor: palette.cardBorder }}>
+                style={{ minHeight: 48, padding: 12, gap: 4, borderWidth: 1, borderRadius: APP_BUTTON_RADIUS, borderColor: palette.cardBorder }}>
                 <AppText>{choice.roadAddress ? '도로명  ' + choice.roadAddress : choice.addressName}</AppText>
                 {choice.parcelAddress ? <AppText variant="caption" color={palette.textMuted}>지번  {choice.parcelAddress}</AppText> : null}
               </Pressable>
@@ -102,28 +120,21 @@ export function LocationEditorStep({
         ) : null}
       </SectionCard>
 
-      <SectionCard title="지도 연결 확인" compact>
-        {venue ? <AppText variant="cardTitle">{venue}</AppText> : null}
-        {mapPreviewUrl ? (
-          <>
-            {address ? <AppText>{address}</AppText> : null}
-            <AppText variant="muted" accessibilityLiveRegion="polite">
-              {isSearchingAddress ? '주소를 검색하고 있습니다.'
-                : hasPin ? '위치를 찾았습니다. 지도에서 예식장과 일치하는지 확인해 주세요.'
-                : '현재 주소로 지도를 검색합니다. 핀을 표시하려면 위치 검색을 눌러 주세요.'}
-            </AppText>
-            <ActionButton variant="secondary" onPress={() => void onOpenMapUrl()} disabled={isSearchingAddress} fullWidth>
-              {hasPin ? '지도에서 위치 확인' : '지도로 주소 열기'}
-            </ActionButton>
-          </>
-        ) : (
-          <AppText variant="muted">주소를 입력하면 여기에서 위치를 확인할 수 있습니다.</AppText>
-        )}
-      </SectionCard>
+      {mapPreviewUrl && !addressChoices?.length && !isSearchingAddress ? (
+        <SectionCard title="지도 연결 확인" compact>
+          <AppText variant="muted" accessibilityLiveRegion="polite">
+            {hasPin ? '선택한 위치가 예식장과 일치하는지 확인해 주세요.' : '핀을 표시하려면 위치 검색을 눌러 주세요.'}
+          </AppText>
+          <ActionButton variant="secondary" onPress={() => void onOpenMapUrl()} fullWidth>
+            {hasPin ? '지도에서 위치 확인' : '지도로 주소 열기'}
+          </ActionButton>
+        </SectionCard>
+      ) : null}
 
-      <SectionCard
+      <Disclosure
         title="하객에게 표시할 지도 앱"
-        compact
+        description={form.mapProviders.map(provider => MOBILE_MAP_PROVIDER_LABELS[provider]).join(' · ') || '지도 앱 표시 안 함'}
+        defaultExpanded={!wedding}
       >
         {MOBILE_MAP_PROVIDERS.map((provider) => {
           const checked = form.mapProviders.includes(provider);
@@ -162,17 +173,16 @@ export function LocationEditorStep({
             </Pressable>
           );
         })}
-        <AppText variant="muted">
-          {form.ceremonyAddress.trim() && form.mapProviders.length > 0
-            ? `하객 화면: ${form.mapProviders.map((provider) => MOBILE_MAP_PROVIDER_LABELS[provider]).join(' · ')}`
-            : '표시할 외부 지도 버튼이 없습니다.'}
-        </AppText>
-      </SectionCard>
+        {!address ? <AppText variant="muted">주소를 입력하면 선택한 지도 앱을 하객에게 표시합니다.</AppText> : null}
+      </Disclosure>
 
-      <SectionCard title={wedding ? '예식장 연락처와 입구 안내' : '방문 안내 (선택)'} compact>
+      <Disclosure title={wedding ? '예식장 연락처와 입구 안내 (선택)' : '방문 안내 (선택)'}
+        description={visitSummary || undefined} defaultExpanded={!wedding || invalidContact} expandWhenPopulated>
         <TextField
           label="예식장 연락처"
           value={form.ceremonyContact}
+          inputRef={phone}
+          errorText={invalidContact ? '예식장 연락처 형식을 확인해 주세요.' : undefined}
           onChangeText={(value) => onUpdateField('ceremonyContact', value)}
           placeholder="예: 02-1234-5678"
           autoCapitalize="none"
@@ -187,7 +197,7 @@ export function LocationEditorStep({
           placeholder="예: 건물 뒤편 입구를 이용해 주세요."
           multiline
         />
-      </SectionCard>
+      </Disclosure>
 
       {wedding ? (
         <WeddingGuideEditor form={form} rowError={rowError}

@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { ActionButton } from '../components/ActionButton';
 import { AppText } from '../components/AppText';
 import { useVisualPreferences } from '../contexts/PreferencesContext';
-import { manageStyles } from '../features/manage/manageStyles';
+import { EditorStepNavigation } from '../features/manage/components/EditorStepNavigation';
+import { getEditorFinalActionLabel } from '../features/manage/editorSavePolicy';
+import type { ReviewTarget } from '../features/manage/editorReadiness';
 import { InvitationEditorWorkspace } from '../components/manage/InvitationEditorWorkspace';
 import { ManageEditorStepContent } from '../features/manage/components/ManageEditorStepContent';
 import { EDITOR_STEPS, EMPTY_FORM, type ManageFormState } from '../features/manage/shared';
@@ -21,8 +22,9 @@ export default function DesignCheck() {
   const { palette } = useVisualPreferences();
   const { step: requestedStep } = useLocalSearchParams<{ step?: string }>();
   const legacyEvent = requestedStep === 'intro' || requestedStep?.startsWith('intro-');
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget>();
   const [step, setStep] = useState(() => resolveCaptureStepIndex(requestedStep));
-  useEffect(() => { setStep(resolveCaptureStepIndex(requestedStep)); }, [requestedStep]);
+  useEffect(() => { setReviewTarget(undefined); setStep(resolveCaptureStepIndex(requestedStep)); }, [requestedStep]);
   const [form, setForm] = useState<ManageFormState>({ ...EMPTY_FORM,
     displayName: '김도윤 · 이서연 결혼합니다', subtitle: '소중한 분들을 초대합니다', description: '서로의 내일을 함께 시작합니다.',
     groom: { ...EMPTY_FORM.groom, name: '김도윤' }, bride: { ...EMPTY_FORM.bride, name: '이서연' },
@@ -55,27 +57,17 @@ export default function DesignCheck() {
     description={EDITOR_STEPS[step].description}
     status={showSaveError ? '저장 실패 · 입력은 유지됩니다' : previewLabel || '샘플 청첩장 · 변경 사항 없음'}
     statusTone={showSaveError ? 'danger' : 'neutral'} publicationLabel="현재 저장 상태 · 비공개 설정" steps={EDITOR_STEPS} activeStepIndex={step}
-    onSelectStep={setStep} onPreview={() => {}} onPreviewDraft={() => {}} onSaveCurrent={() => {}} busy={false}
-    compactFooter={<ActionButton fullWidth onPress={() => {}}>내용 저장</ActionButton>}
-    compactNavigationFooter={<View style={manageStyles.actionRow}>
-      <ActionButton variant="secondary" style={manageStyles.actionHalfButton}
-        onPress={() => setStep(Math.max(0, step - 1))}>{step === 0 ? '내용 저장' : isLastStep ? '미리보기' : '이전'}</ActionButton>
-      <ActionButton style={manageStyles.actionHalfButton}
-        onPress={() => setStep(Math.min(EDITOR_STEPS.length - 1, step + 1))}>
-        {isLastStep ? '저장 완료' : '다음'}
-      </ActionButton>
-    </View>}
-    footer={<>
-      <View style={manageStyles.actionRow}>
-        <ActionButton variant="secondary" style={manageStyles.actionHalfButton}
-          onPress={() => setStep(Math.max(0, step - 1))}>{step === 0 ? '내용 저장' : isLastStep ? '미리보기' : '이전'}</ActionButton>
-        <ActionButton style={manageStyles.actionHalfButton}
-          onPress={() => setStep(Math.min(EDITOR_STEPS.length - 1, step + 1))}>
-          {isLastStep ? form.published ? '저장 후 공개' : '저장 완료' : '다음'}
-        </ActionButton>
-      </View>
-      <AppText variant="caption" color={palette.textMuted}>{isLastStep ? '공개 설정은 이 단계의 최종 저장에서만 적용됩니다.' : '저장 없이 이동하려면 위의 목차를 눌러 주세요.'}</AppText>
-    </>}>
+    onSelectStep={index => { setReviewTarget(undefined); setStep(index); }} onPreview={() => {}} onPreviewDraft={() => {}} onSaveCurrent={() => {}} busy={false}
+    reviewing={Boolean(reviewTarget)}
+    compactFooter={<ActionButton fullWidth onPress={() => {}}>{isLastStep ? '내용만 저장' : '내용 저장'}</ActionButton>}
+    footer={<EditorStepNavigation
+      first={step === 0} last={isLastStep} reviewing={Boolean(reviewTarget)} busy={false} disabled={false}
+      finalLabel={getEditorFinalActionLabel(false, form.published)}
+      onBack={() => setStep(step - 1)}
+      onNext={() => setStep(step + 1)}
+      onFinish={() => {}}
+      onReturn={() => { setReviewTarget(undefined); setStep(EDITOR_STEPS.length - 1); }}
+    />}>
     {showSaveError ? (
       <AppText variant="caption" color={palette.danger} accessibilityRole="alert">
         저장을 완료하지 못했습니다. 입력값은 유지됩니다. 내용을 확인한 뒤 다시 저장해 주세요.
@@ -85,7 +77,8 @@ export default function DesignCheck() {
       weddingIntroEditor={{ initialDesign: 'simple', saved: createWeddingIntroSettings(),
         onChange: weddingIntro => { setPreviewLabel(''); setForm(current => ({ ...current, weddingIntro })); },
         onPreview: async (theme, choice) => { setPreviewLabel(getWeddingIntroOption(theme, choice).label + ' 예시'); } }}
-      onReviewStep={key => setStep(EDITOR_STEPS.findIndex(item => item.key === key))}
+      reviewTarget={reviewTarget}
+      onReviewStep={(key, target) => { setReviewTarget(target); setStep(EDITOR_STEPS.findIndex(item => item.key === key)); }}
       savedIntroPresetId={parseInvitationIntroChoice(requestedStep?.startsWith('intro-') ? requestedStep.slice('intro-'.length) : undefined, 'birthday')}
       hasUnknownSavedIntroPreset={false} introAssetBaseUrl="http://127.0.0.1:19999/"
       mapPreviewUrl="" mapLatitude={null} mapLongitude={null} galleryPreviewItems={[]}

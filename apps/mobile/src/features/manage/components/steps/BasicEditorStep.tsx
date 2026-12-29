@@ -1,7 +1,8 @@
 import { useRef } from 'react';
-import { View, type TextInput } from 'react-native';
+import { useWindowDimensions, View, type TextInput } from 'react-native';
 
-import { automaticWeddingCopy } from '../../editorReadiness';
+import { invalidFamilyPhone } from '../../../../../../../src/contracts/weddingContact';
+import { automaticWeddingCopy, type ReviewTarget } from '../../editorReadiness';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
 import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
@@ -16,7 +17,16 @@ import type {
 import { manageStyles } from '../../manageStyles';
 import { PersonEditorCard } from './PersonEditorCard';
 
+function familyCount(person: ManagePersonState) {
+  const parents = [person.father, person.mother].filter(parent =>
+    [parent.relation, parent.name, parent.phone].some(value => value.trim())
+  );
+  return parents.length + Number(Boolean(person.phone.trim() || person.order.trim()));
+}
+
 type BasicEditorStepProps = {
+  reviewTarget?: ReviewTarget;
+  focusContact?: boolean;
   form: ManageFormState;
   onUpdateField: (field: ManageStringFieldKey, value: string) => void;
   onUpdatePersonField: (
@@ -33,34 +43,37 @@ type BasicEditorStepProps = {
 };
 
 export function BasicEditorStep({
-  form,
+  form, reviewTarget, focusContact,
   onUpdateField,
   onUpdatePersonField,
   onUpdateParentField,
 }: BasicEditorStepProps) {
-  const { palette } = useVisualPreferences();
+  const { palette, fontScale } = useVisualPreferences();
+  const { width } = useWindowDimensions();
+  const stacked = width < 360 || (width < 390 && fontScale > 1);
   const automatic = automaticWeddingCopy(form);
   const brideInput = useRef<TextInput>(null);
-  const hasExistingFamilyInformation = ([form.groom, form.bride] as ManagePersonState[])
-    .some((person) => [
-      person.order, person.phone,
-      person.father.relation, person.father.name, person.father.phone,
-      person.mother.relation, person.mother.name, person.mother.phone,
-    ].some((value) => value.trim().length > 0));
+  const titleInput = useRef<TextInput>(null);
+  const invalidLabel = focusContact ? invalidFamilyPhone(form) : null;
+  const invalidContact = Boolean(invalidLabel);
+  const groomCount = familyCount(form.groom);
+  const brideCount = familyCount(form.bride);
+  const missingBride = !form.bride.name.trim() || form.bride.name === '신부 입력 전';
+  const missingGroom = !form.groom.name.trim() || form.groom.name === '신랑 입력 전';
 
   return (
     <>
       <SectionCard title="두 분의 이름" compact>
-        <View style={manageStyles.twoColumnRow}>
+        <View style={stacked ? { gap: 12 } : manageStyles.twoColumnRow}>
           <TextField
             label="신랑 이름 (필수)"
             value={form.weddingIntro !== undefined && form.groom.name === '신랑 입력 전' ? '' : form.groom.name}
             onChangeText={(value) => onUpdatePersonField('groom', 'name', value)}
             placeholder="예: 김도윤"
             autoCorrect={false}
-            returnKeyType="next"
-            onSubmitEditing={() => brideInput.current?.focus()}
-            containerStyle={manageStyles.halfField}
+            autoFocus={reviewTarget === 'names' && (missingGroom || !missingBride) && !invalidContact}
+            nextInput={() => brideInput.current?.focus()}
+            containerStyle={stacked ? undefined : manageStyles.halfField}
           />
           <TextField
             label="신부 이름 (필수)"
@@ -68,13 +81,16 @@ export function BasicEditorStep({
             onChangeText={(value) => onUpdatePersonField('bride', 'name', value)}
             placeholder="예: 이서연"
             inputRef={brideInput}
+            autoFocus={reviewTarget === 'names' && !missingGroom && missingBride && !invalidContact}
+            nextInput={() => titleInput.current?.focus()}
             autoCorrect={false}
-            containerStyle={manageStyles.halfField}
+            containerStyle={stacked ? undefined : manageStyles.halfField}
           />
         </View>
         <View style={{ gap: 4 }}>
           <TextField
             label="청첩장 제목"
+            inputRef={titleInput}
             labelVariant="cardTitle"
             value={form.weddingIntro !== undefined && form.displayName === '신랑 입력 전 · 신부 입력 전' ? '' : form.displayName}
             onChangeText={(value) => onUpdateField('displayName', value)}
@@ -93,8 +109,9 @@ export function BasicEditorStep({
       </SectionCard>
       <Disclosure
         title="청첩장 소개 (선택)"
-        description="기본 표지에는 소개 글이 표시되지 않습니다. 하객에게 전할 문구는 인사말에 적어 주세요."
+        description={form.subtitle.trim() || (!automatic.description && form.description.trim()) ? '소개 입력됨' : undefined}
       >
+        <AppText variant="caption" color={palette.textMuted}>기본 표지에는 소개 글이 표시되지 않습니다. 하객에게 전할 문구는 인사말에 적어 주세요.</AppText>
         <TextField
           label="한 줄 소개"
           value={form.subtitle}
@@ -111,10 +128,8 @@ export function BasicEditorStep({
       </Disclosure>
       <Disclosure
         title="연락처·가족 정보 (선택)"
-        description={hasExistingFamilyInformation
-          ? '입력된 연락처·가족 정보가 있습니다.'
-          : '두 분의 연락처와 혼주 정보를 추가할 수 있습니다.'}
-        defaultExpanded={hasExistingFamilyInformation}
+        description={groomCount || brideCount ? '신랑측 ' + groomCount + '명 · 신부측 ' + brideCount + '명' : undefined}
+        defaultExpanded={invalidContact}
         expandWhenPopulated
       >
         <AppText>
@@ -126,6 +141,7 @@ export function BasicEditorStep({
             label="신랑"
             person={form.groom}
             showNameField={false}
+            invalidLabel={invalidLabel}
             onUpdatePersonField={onUpdatePersonField}
             onUpdateParentField={onUpdateParentField}
           />
@@ -134,6 +150,7 @@ export function BasicEditorStep({
             label="신부"
             person={form.bride}
             showNameField={false}
+            invalidLabel={invalidLabel}
             onUpdatePersonField={onUpdatePersonField}
             onUpdateParentField={onUpdateParentField}
           />
