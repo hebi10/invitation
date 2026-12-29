@@ -410,6 +410,7 @@ with sync_playwright() as playwright:
         cases += [(theme, 390, 844, "gallery-" + str(n)) for theme in THEMES for n in (0, 1, 2, 3, 4, 6, 18)]
         cases += [(theme, 390, 844, "text200") for theme in THEMES]
         for theme, width, height, variant in cases:
+            print("R08_VISUAL05_START", theme, width, variant, flush=True)
             context = browser.new_context(
                 viewport={"width": width, "height": height},
                 device_scale_factor=1 if width >= 768 else 2,
@@ -441,7 +442,9 @@ with sync_playwright() as playwright:
                 assert response and response.status == 200, "local fictional sample HTTP 200"
                 main = page.locator('main[data-design="' + theme + '"]')
                 main.wait_for(state="visible", timeout=45000)
-                page.evaluate("document.fonts.ready")
+                # Await font loading with a Playwright deadline. An unresolved font
+                # promise must fail this case with evidence instead of stalling the job.
+                page.wait_for_function("document.fonts.status === 'loaded'", timeout=20000)
                 page.wait_for_function("""() => {
                   const image = document.querySelector('[data-wedding-cover-photo]');
                   return !image || (image.complete && image.naturalWidth > 0);
