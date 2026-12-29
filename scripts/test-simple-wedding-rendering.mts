@@ -91,6 +91,27 @@ assert.match(directions, /data-map-status="loading"/);
 for (const label of ['네이버 지도', '카카오맵', '구글 지도', '주소 복사']) {
   assert.ok(directions.includes(label), `${label} is accessible before the map initializes`);
 }
+const stationLink = 'https://map.naver.com/p/entry/subway-station/216';
+const stationPage = structuredClone(page);
+stationPage.venue = '잠실';
+stationPage.pageData = {
+  ...stationPage.pageData, venueName: '잠실', ceremonyAddress: '서울 송파구 올림픽로 지하 265',
+  kakaoMap: { latitude: 37.513859279255, longitude: 127.101857941447, level: 3, markerTitle: '잠실' },
+  mapUrl: '', naverMapUrl: stationLink, mapProviders: ['naver', 'kakao', 'google'],
+};
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  const html = render(theme, { ...state, pageConfig: stationPage });
+  const links = html.match(/<nav[^>]*aria-label="지도 바로가기"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  assert.equal(links.split(`href="${stationLink}"`).length - 1, 1, theme + ' 네이버 장소 바로가기');
+  assert.doesNotMatch(links, /map\.naver\.com\/p\/search/);
+  assert.ok(links.includes('https://map.kakao.com/link/to/'), theme + ' 카카오맵 위치 유지');
+  assert.ok(links.includes('destination=37.513859279255%2C127.101857941447'), theme + ' 구글 지도 위치 유지');
+  const hidden = render(theme, { ...state, pageConfig: {
+    ...stationPage, pageData: { ...stationPage.pageData, mapProviders: ['kakao', 'google'] },
+  } });
+  assert.ok(!hidden.includes(stationLink), theme + ' 선택 해제한 네이버 링크 숨김');
+}
+console.log('네이버 장소 링크 및 지도 선택 확인', WEDDING_INVITATION_THEME_KEYS.join(', '));
 const directionsDisabled = render('simple', {
   ...state, pageConfig: { ...page, pageData: { ...page.pageData, mapProviders: [] } },
 });

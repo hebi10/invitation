@@ -286,7 +286,8 @@ try {
   const mapUrl = `https://map.kakao.com/link/search/${encodeURIComponent(ceremonyAddress)}`;
   const kakaoMap = { latitude: 37.513859279255, longitude: 127.101857941447, level: 3, markerTitle: '잠실' };
   const edited = structuredClone(editable.config);
-  edited.pageData = { ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap };
+  const naverMapUrl = 'https://map.naver.com/p/entry/subway-station/216';
+  edited.pageData = { ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap, naverMapUrl };
   const request = {
     slug, isAdmin: true, published: editable.published, defaultTheme: editable.defaultTheme,
     expectedVersion: editable.version, config: prepareWizardConfigForSave(edited, slug, editable.config),
@@ -298,6 +299,7 @@ try {
   assert.equal(reloaded.version, saved.version);
   assert.equal(reloaded.config.pageData?.ceremonyAddress, ceremonyAddress);
   assert.equal(reloaded.config.pageData?.mapUrl, mapUrl);
+  assert.equal(reloaded.config.pageData?.naverMapUrl, naverMapUrl);
   assert.deepEqual(reloaded.config.pageData?.kakaoMap, kakaoMap);
   assert.equal(reloaded.defaultTheme, editable.defaultTheme);
   assert.equal(reloaded.published, true);
