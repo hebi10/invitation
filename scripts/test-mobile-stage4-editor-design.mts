@@ -228,6 +228,35 @@ for (const field of ['venueGuide', 'wreathGuide'] as const) {
   assert.equal(edit().free.length, 1, 'Ambiguous compound rows remain free text');
   assert.equal(edit().proposals.length, 0);
 }
+{
+  // A change outside these guides must preserve interleaved, incomplete and duplicate rows.
+  const existing = {
+    venueGuide: [
+      { title: '주차', content: '  지하 | 외부\r\n\r\n도보 5분  ' },
+      { title: '지하철', content: '  2호선' },
+      { title: '주차 안내', content: '별관 이용' },
+      { title: '지하철', content: '다른 출구\n안내' },
+      { title: '버스', content: '' },
+      { title: '', content: '종전 본문  ' },
+    ],
+    wreathGuide: [
+      { title: '화환', content: '기존 문구 | 본관' },
+      { title: '화환 안내', content: '1층\n\n접수' },
+    ],
+  };
+  const dashboard = asStored({ ...saved, pageData: { ...saved.pageData, ...existing } });
+  const form = buildManageFormFromDashboard(dashboard);
+  const config = buildConfigFromForm({ dashboard, form: { ...form, ceremonyContact: '02-0000-0000' } });
+  const { content } = prepareLiveDraft(config, false);
+  const preview = buildMobileDraftState(content, new Map()).pageConfig;
+  const reopened = buildManageFormFromDashboard(asStored(config));
+  for (const key of ['venueGuide', 'wreathGuide'] as const) {
+    assert.deepEqual(form[key], existing[key]);
+    assert.deepEqual(config.pageData?.[key], existing[key]);
+    assert.deepEqual(preview.pageData?.[key], existing[key]);
+    assert.deepEqual(reopened[key], existing[key]);
+  }
+}
 const clearedForm = { ...reopenedForm, weddingDateInput: '', weddingTimeInput: '' };
 assert.ok(getWeddingDateTimeInputError(clearedForm, true));
 assert.deepEqual(buildConfigFromForm({ dashboard: savedDashboard, form: clearedForm }).weddingDateTime, saved.weddingDateTime);

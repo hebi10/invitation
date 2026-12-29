@@ -27,6 +27,7 @@ export type AddressSelectionProps = {
 type LocationEditorStepProps = AddressSelectionProps & {
   form: ManageFormState;
   rowError?: EditorRowError;
+  onPreviewDraft?: () => void;
   mapPreviewUrl: string;
   mapLatitude: number | null;
   mapLongitude: number | null;
@@ -40,6 +41,7 @@ type LocationEditorStepProps = AddressSelectionProps & {
 export function LocationEditorStep({
   form,
   rowError,
+  onPreviewDraft,
   mapPreviewUrl,
   mapLatitude,
   mapLongitude,
@@ -54,6 +56,7 @@ export function LocationEditorStep({
   const venue = [form.venue.trim(), form.ceremonyLocation.trim()].filter(Boolean).join(' · ');
   const address = form.ceremonyAddress.trim();
   const hasPin = hasValidCoordinates(mapLatitude, mapLongitude);
+  const wedding = form.weddingIntro !== undefined;
   const guides = useRowsDisclosure(
     Boolean(form.venueGuide.length || form.wreathGuide.length),
     rowError?.field === 'venueGuide' || rowError?.field === 'wreathGuide' ? rowError : undefined
@@ -166,7 +169,7 @@ export function LocationEditorStep({
         </AppText>
       </SectionCard>
 
-      <SectionCard title="방문 안내 (선택)" compact>
+      <SectionCard title={wedding ? '예식장 연락처와 입구 안내' : '방문 안내 (선택)'} compact>
         <TextField
           label="예식장 연락처"
           value={form.ceremonyContact}
@@ -177,7 +180,8 @@ export function LocationEditorStep({
           keyboardType="phone-pad"
         />
         <TextField
-          label="오시는 길 안내 (선택)"
+          label={wedding ? '입구·건물 안내 (선택)' : '오시는 길 안내 (선택)'}
+          helperText={wedding ? '예식장 지도 아래에 표시됩니다.' : undefined}
           value={form.mapDescription}
           onChangeText={(value) => onUpdateField('mapDescription', value)}
           placeholder="예: 건물 뒤편 입구를 이용해 주세요."
@@ -185,21 +189,15 @@ export function LocationEditorStep({
         />
       </SectionCard>
 
-      <Disclosure
-        title="교통·화환 안내 (선택)"
-        description={form.weddingIntro !== undefined
-          ? '필요한 항목을 열어 작성하세요. 지하철과 버스 등은 직접 입력할 수 있습니다.'
-          : '지하철, 버스, 주차 안내를 각각 추가할 수 있습니다.'}
-        {...guides}
-      >
-        {form.weddingIntro !== undefined ? <>
-          <WeddingGuideEditor kind="venueGuide" value={form.venueGuide}
-            error={rowError?.field === 'venueGuide' ? rowError : undefined}
-            onChange={value => onUpdateField('venueGuide', value)} />
-          <WeddingGuideEditor kind="wreathGuide" value={form.wreathGuide}
-            error={rowError?.field === 'wreathGuide' ? rowError : undefined}
-            onChange={value => onUpdateField('wreathGuide', value)} />
-        </> : <>
+      {wedding ? (
+        <WeddingGuideEditor form={form} rowError={rowError}
+          onUpdateField={onUpdateField} onPreviewDraft={onPreviewDraft} />
+      ) : (
+        <Disclosure
+          title="교통·화환 안내 (선택)"
+          description="지하철, 버스, 주차 안내를 각각 추가할 수 있습니다."
+          {...guides}
+        >
           <GuideRowsEditor label="교통 안내"
             examples={['예: 주차', '예: 지하 주차장 2시간 무료']}
             error={rowError?.field === 'venueGuide' ? rowError : undefined}
@@ -208,8 +206,8 @@ export function LocationEditorStep({
             examples={['예: 화환 배송', '예: 예식장 1층에서 접수합니다.']}
             error={rowError?.field === 'wreathGuide' ? rowError : undefined}
             value={form.wreathGuide} onChange={value => onUpdateField('wreathGuide', value)} />
-        </>}
-      </Disclosure>
+        </Disclosure>
+      )}
     </>
   );
 }

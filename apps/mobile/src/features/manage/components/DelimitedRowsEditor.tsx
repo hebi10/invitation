@@ -23,6 +23,7 @@ export function useRowsDisclosure(initiallyExpanded: boolean, error?: EditorRowE
 
 type RowLabels = {
   label: string;
+  limit?: number;
   examples?: readonly string[];
   error?: EditorRowError;
 };
@@ -67,7 +68,7 @@ type RowsEditorProps = RowLabels & {
   onAdd: () => void;
 };
 
-function RowsEditor({ label, rows, fields, examples, error, placeholderRow, multilineColumn, onCellChange, onRemove, onAdd }: RowsEditorProps) {
+function RowsEditor({ label, rows, limit = 3, fields, examples, error, placeholderRow, multilineColumn, onCellChange, onRemove, onAdd }: RowsEditorProps) {
   const { palette } = useVisualPreferences();
   const invalidInput = useRef<TextInput>(null);
   useEffect(() => {
@@ -78,7 +79,8 @@ function RowsEditor({ label, rows, fields, examples, error, placeholderRow, mult
 
   return (
     <View style={styles.group}>
-      <AppText accessibilityRole="header" style={styles.title}>{label} ({placeholderRow ? 0 : rows.length}/3)</AppText>
+      <AppText accessibilityRole="header" style={styles.title}>{label}{limit && rows.length <= limit
+        ? ` (${placeholderRow ? 0 : rows.length}/${limit})` : ''}</AppText>
       {rows.map((cells, row) => (
         <View key={row} style={[styles.row, { backgroundColor: palette.surfaceMuted, borderColor: palette.cardBorder }]}>
           <AppText variant="caption" style={styles.rowTitle}>{label} {row + 1}</AppText>
@@ -101,7 +103,7 @@ function RowsEditor({ label, rows, fields, examples, error, placeholderRow, mult
             accessibilityLabel={`${label} ${row + 1}번째 항목 삭제`}>이 항목 삭제</ActionButton> : null}
         </View>
       ))}
-      {!placeholderRow && rows.length < 3 ? <ActionButton variant="secondary" onPress={onAdd}>
+      {!placeholderRow && rows.length < limit ? <ActionButton variant="secondary" onPress={onAdd}>
         {label} 추가
       </ActionButton> : null}
     </View>
