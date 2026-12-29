@@ -21,6 +21,7 @@ function resolveCaptureStepIndex(value?: string) {
 export default function DesignCheck() {
   const { palette } = useVisualPreferences();
   const { step: requestedStep } = useLocalSearchParams<{ step?: string }>();
+  const published = requestedStep === 'published';
   const legacyEvent = requestedStep === 'intro' || requestedStep?.startsWith('intro-');
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget>();
   const [step, setStep] = useState(() => resolveCaptureStepIndex(requestedStep));
@@ -28,7 +29,7 @@ export default function DesignCheck() {
   const [form, setForm] = useState<ManageFormState>({ ...EMPTY_FORM,
     displayName: '김도윤 · 이서연 결혼합니다', subtitle: '소중한 분들을 초대합니다', description: '서로의 내일을 함께 시작합니다.',
     groom: { ...EMPTY_FORM.groom, name: '김도윤' }, bride: { ...EMPTY_FORM.bride, name: '이서연' },
-    greetingMessage: '저희의 새로운 시작에 함께해 주세요.', published: false,
+    greetingMessage: '저희의 새로운 시작에 함께해 주세요.', published,
     weddingIntro: createWeddingIntroSettings(),
   });
   useEffect(() => {
@@ -47,22 +48,23 @@ export default function DesignCheck() {
       : null;
     const legacyIntroStyle = introStyle === 'light' || introStyle === 'cinema' || introStyle === 'envelope' ? introStyle : 'none';
     const introPresetId = parseInvitationIntroChoice(introStyle, 'birthday') ?? undefined;
-    setForm((current) => ({ ...current, introStyle: legacyIntroStyle, introPresetId }));
-  }, [requestedStep]);
+    setForm((current) => ({ ...current, published, introStyle: legacyIntroStyle, introPresetId }));
+  }, [requestedStep, published]);
   const [previewLabel, setPreviewLabel] = useState('');
   useEffect(() => { setPreviewLabel(''); }, [step]);
   const isLastStep = step === EDITOR_STEPS.length - 1;
   const showSaveError = requestedStep === 'save-error';
   return <InvitationEditorWorkspace visible onClose={() => router.replace('/')} title={EDITOR_STEPS[step].title}
     description={EDITOR_STEPS[step].description}
-    status={showSaveError ? '저장 실패 · 입력은 유지됩니다' : previewLabel || '샘플 청첩장 · 변경 사항 없음'}
-    statusTone={showSaveError ? 'danger' : 'neutral'} publicationLabel="현재 저장 상태 · 비공개 설정" steps={EDITOR_STEPS} activeStepIndex={step}
+    status={showSaveError ? '저장 실패 · 입력은 유지됩니다' : previewLabel || (published ? '저장됨' : '샘플 청첩장 · 변경 사항 없음')}
+    statusTone={showSaveError ? 'danger' : published ? 'success' : 'neutral'} published={published}
+    publicationLabel={published ? '공개 설정' : '현재 저장 상태 · 비공개 설정'} steps={EDITOR_STEPS} activeStepIndex={step}
     onSelectStep={index => { setReviewTarget(undefined); setStep(index); }} onPreview={() => {}} onPreviewDraft={() => {}} onSaveCurrent={() => {}} busy={false}
     reviewing={Boolean(reviewTarget)}
     compactFooter={<ActionButton fullWidth onPress={() => {}}>{isLastStep ? '내용만 저장' : '내용 저장'}</ActionButton>}
     footer={<EditorStepNavigation
       first={step === 0} last={isLastStep} reviewing={Boolean(reviewTarget)} busy={false} disabled={false}
-      finalLabel={getEditorFinalActionLabel(false, form.published)}
+      finalLabel={getEditorFinalActionLabel(published, form.published)}
       onBack={() => setStep(step - 1)}
       onNext={() => setStep(step + 1)}
       onFinish={() => {}}
@@ -73,7 +75,7 @@ export default function DesignCheck() {
         저장을 완료하지 못했습니다. 입력값은 유지됩니다. 내용을 확인한 뒤 다시 저장해 주세요.
       </AppText>
     ) : null}
-    <ManageEditorStepContent stepKey={EDITOR_STEPS[step].key} form={form} eventType={legacyEvent ? 'birthday' : 'wedding'} savedPublished={false}
+    <ManageEditorStepContent stepKey={EDITOR_STEPS[step].key} form={form} eventType={legacyEvent ? 'birthday' : 'wedding'} savedPublished={published}
       weddingIntroEditor={{ initialDesign: 'simple', saved: createWeddingIntroSettings(),
         onChange: weddingIntro => { setPreviewLabel(''); setForm(current => ({ ...current, weddingIntro })); },
         onPreview: async (theme, choice) => { setPreviewLabel(getWeddingIntroOption(theme, choice).label + ' 예시'); } }}

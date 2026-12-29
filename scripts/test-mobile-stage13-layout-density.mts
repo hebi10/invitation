@@ -59,10 +59,13 @@ runInNewContext(ts.transpileModule(source, {
   if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
   if (id === 'react-native') return { View: 'row' };
   if (id.endsWith('/ActionButton')) return { ActionButton: 'button' };
-  if (id.endsWith('/manageStyles')) return { manageStyles: {} };
+  if (id.endsWith('/manageStyles')) return { manageStyles: { actionHalfButton: { flexBasis: 120 } } };
   throw new Error(id);
 } });
-type Control = { props: { children: string; onPress(): void; disabled?: boolean } };
+type Control = { props: {
+  children: string; onPress(): void; disabled?: boolean;
+  fullWidth?: boolean; style?: { flexBasis?: number }; labelStyle?: { width?: string };
+} };
 for (const [first, last, reviewing, expected, action] of [
   [true, false, false, '저장 후 다음', 'save'],
   [false, false, false, '저장 후 다음', 'save'],
@@ -78,7 +81,15 @@ for (const [first, last, reviewing, expected, action] of [
   }) as unknown as { props: { children: Control[] } };
   const buttons = Array.from(element.props.children).filter(Boolean);
   assert.deepEqual(buttons.map(button => button.props.children), first || reviewing ? [expected] : ['이전', expected]);
-  buttons.at(-1)!.props.onPress();
+  const primary = buttons.at(-1)!.props;
+  if (first || reviewing) {
+    assert.equal(primary.fullWidth, true, '단독 버튼은 하단 전체 너비를 사용합니다.');
+    assert.equal(primary.style?.flexBasis, undefined, '단독 버튼에 두 버튼용 고정 기준 너비를 적용하지 않습니다.');
+  } else {
+    assert.ok(!primary.fullWidth, '이전과 다음 버튼은 같은 줄을 공유합니다.');
+  }
+  assert.equal(primary.labelStyle?.width, '100%', '한국어 문구는 버튼 안쪽 전체 폭에서 줄바꿈합니다.');
+  primary.onPress();
   assert.deepEqual(calls, [action]);
   if (buttons.length > 1) {
     buttons[0].props.onPress();

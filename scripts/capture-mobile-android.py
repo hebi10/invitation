@@ -178,7 +178,7 @@ def audit_visible_action(name, tree, label, minimum_dp=44):
                 'bounds': [left, top, right, bottom],
             })
             save_manifest()
-            return
+            return node
     raise RuntimeError(f'{name}: {label!r} 버튼이 화면 밖에 있거나 {minimum_dp}dp 미만입니다.')
 
 
@@ -385,6 +385,31 @@ def capture_editor_steps(name, tree, width_dp):
         audit_visible_action(screen, tree, '저장 완료' if index == 7 else '저장 후 다음')
 
 
+def capture_published_editor(name, tree, route):
+    # 실제 고객 계정이나 저장 요청 없이 공개 중인 1단계와 목차 이동을 확인한다.
+    def bounds(node):
+        return tuple(map(int, re.findall(r'\d+', node.get('bounds'))))
+
+    audit_visible_action(name, tree, '닫기')
+    preview = audit_visible_action(name, tree, '편집본 미리보기')
+    save = audit_visible_action(name, tree, '내용 저장')
+    contents = audit_visible_action(name, tree, '목차')
+    audit_visible_action(name, tree, '저장 후 다음')
+    _, preview_top, preview_right, preview_bottom = bounds(preview)
+    save_left, save_top, _, save_bottom = bounds(save)
+    if preview_right > save_left or max(preview_top, save_top) >= min(preview_bottom, save_bottom):
+        raise RuntimeError(f'{name}: 미리보기와 내용 저장이 같은 줄에 나란히 표시되지 않습니다.')
+    if bounds(contents)[1] < max(preview_bottom, save_bottom) or not tap(contents):
+        raise RuntimeError(f'{name}: 둘째 줄의 목차를 열지 못했습니다.')
+    menu = wait_screen(f'{name}-contents', route, ['저장 없이 이동합니다', '2. 예식 일정', '목차 닫기'],
+                       timeout=35, launch=False)
+    if not tap(audit_visible_action(f'{name}-contents', menu, '2. 예식 일정')):
+        raise RuntimeError(f'{name}: 목차에서 일정을 선택하지 못했습니다.')
+    schedule = wait_screen(f'{name}-schedule', route, ['2/7 예식 일정', '이전', '저장 후 다음'],
+                           timeout=35, launch=False)
+    audit_visible_action(f'{name}-schedule', schedule, '저장 후 다음')
+
+
 def capture_responsive_views():
     size_output = adb('shell', 'wm', 'size').stdout.decode('utf-8', errors='replace')
     physical_size = re.search(r'Physical size:\s*(\d+)x(\d+)', size_output)
@@ -395,6 +420,8 @@ def capture_responsive_views():
         (320, [
             ('preview', 'design-check-modals?kind=preview', ['청첩장 보내기', '미리보기', '선택한 디자인, 기본형']),
             ('editor', 'design-check', ['청첩장 편집', '기본 정보']),
+            ('editor-published', 'design-check?step=published',
+             ['1/7 기본 정보', '공개 중 · 저장 즉시 반영', '저장하면 하객에게 바로 보입니다.', '저장 후 다음']),
             ('settings', 'settings', ['설정', '화면 설정']),
             ('checkout', 'design-check-modals?kind=payment', ['Google Play 결제', '결제 예정 금액']),
         ]),
@@ -444,6 +471,8 @@ def capture_responsive_views():
                 elif label == 'editor':
                     audit_visible_action(name, screen_tree, '저장 후 다음')
                     capture_editor_steps(name, screen_tree, width_dp)
+                elif label == 'editor-published':
+                    capture_published_editor(name, screen_tree, route)
                 elif width_dp == 360 and label == 'create':
                     audit_visible_action(name, screen_tree, '앱에서 이메일로 로그인')
                     scroll = screen_tree.find(f".//node[@package='{PACKAGE}'][@scrollable='true']")
@@ -461,7 +490,7 @@ def capture_responsive_views():
                         audit_visible_action(name, screen_tree, action)
                 elif label == 'renew':
                     audit_visible_action(name, screen_tree, '이전 결제 이어서 처리')
-                if label in {'editor', 'checkout', 'preview', 'renew'}:
+                if label in {'editor', 'editor-published', 'checkout', 'preview', 'renew'}:
                     # QA 전용 전면 모달은 경로 이동 후에도 이전 화면 위에 남을 수 있다.
                     # 독립 화면 검증을 위해 Expo Go만 초기화한다. 저장·계정·결제 상태는 사용하지 않는다.
                     adb('shell', 'am', 'force-stop', PACKAGE, check=False)

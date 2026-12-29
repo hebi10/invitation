@@ -19,16 +19,19 @@ type Props = {
 export function EditorStepNavigation({
   first, last, reviewing, finalLabel, busy, disabled, onBack, onNext, onReturn, onFinish,
 }: Props) {
+  const showBack = !first && !reviewing;
   return (
     <View style={manageStyles.actionRow}>
-      {!first && !reviewing ? (
+      {showBack ? (
         <ActionButton variant="secondary" style={manageStyles.actionHalfButton}
           disabled={busy} onPress={onBack} accessibilityHint="저장 없이 이전 단계로 이동합니다.">
           이전
         </ActionButton>
       ) : null}
       <ActionButton
-        style={manageStyles.actionHalfButton}
+        fullWidth={!showBack}
+        style={showBack ? manageStyles.actionHalfButton : undefined}
+        labelStyle={{ width: '100%' }}
         loading={busy}
         disabled={disabled}
         accessibilityHint={reviewing ? '저장 없이 최종 확인으로 돌아갑니다.'

@@ -1,8 +1,9 @@
-import { createContext, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, type LayoutChangeEvent, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { createContext, useCallback, useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
+import { Keyboard, KeyboardAvoidingView, type LayoutChangeEvent, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { APP_SPACING } from '../../constants/uiTokens';
+import { APP_BUTTON_RADIUS, APP_CONTROL_MIN_HEIGHT, APP_SPACING } from '../../constants/uiTokens';
 import { useVisualPreferences } from '../../contexts/PreferencesContext';
 import { ActionButton } from '../ActionButton';
 import { AppText } from '../AppText';
@@ -37,6 +38,45 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
   confirmation?: ReactNode;
 }>;
 
+type EditorToolProps = {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  label?: string;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  expanded?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
+function EditorTool({
+  icon, label, accessibilityLabel, accessibilityHint, expanded, disabled, onPress,
+}: EditorToolProps) {
+  const { palette } = useVisualPreferences();
+  const menu = expanded !== undefined;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled, expanded }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tool, menu ? styles.menuTool : label ? styles.actionTool : null,
+        { backgroundColor: expanded ? palette.accentSoft : palette.buttonSecondary,
+          opacity: disabled ? 0.5 : pressed ? 0.75 : 1 },
+      ]}
+    >
+      <Ionicons name={icon} color={palette.text} size={menu ? 16 : label ? 20 : 24} accessible={false} />
+      {label ? (
+        <AppText variant={menu ? 'body' : 'caption'} style={[styles.toolLabel, !menu && styles.actionLabel]}>
+          {label}
+        </AppText>
+      ) : null}
+    </Pressable>
+  );
+}
+
 export function InvitationEditorWorkspace({
   visible, onClose, title, status, statusTone, publicationLabel,
   steps, activeStepIndex, onSelectStep, onPreview, onSaveCurrent, busy, footer, compactFooter,
@@ -44,7 +84,10 @@ export function InvitationEditorWorkspace({
   focusOnRowError, completionLabel, published, pendingPrivate, saveDisabled,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale: systemFontScale } = useWindowDimensions();
+  const textScale = Math.max(1, fontScale * systemFontScale);
+  // Keep the actions together when large text needs a separate row.
+  const wrapTools = width < 280 * textScale;
   const stepKey = steps[activeStepIndex]?.key;
   const insets = useSafeAreaInsets();
   const compactLayout = width < 360 || (width < 390 && fontScale > 1)
@@ -151,31 +194,24 @@ export function InvitationEditorWorkspace({
         style={[styles.screen, { backgroundColor: palette.background, paddingTop: insets.top }]}
       >
         <View style={[styles.header, compactLayout ? styles.headerNarrow : null, { backgroundColor: palette.surface }]}>
-          <View style={styles.topRow}>
-            <ActionButton variant="secondary" onPress={requestClose} style={styles.smallButton} disabled={busy}>
-              닫기
-            </ActionButton>
-            {keyboardVisible ? (
-              <AppText variant="body" accessibilityRole="header" accessibilityLabel={'청첩장 편집 ' + position + ' ' + title}
-                style={styles.heading}>{position} {title}</AppText>
-            ) : (
-              <>
-                <ActionButton
-                  variant="secondary" backgroundColor={palette.surface}
-                  style={[styles.fill, styles.smallButton]} labelStyle={styles.titleLabel}
-                  accessibilityLabel={'청첩장 편집 ' + position + ' ' + title + ' 목차'}
-                  accessibilityState={{ expanded: contentsOpen }} disabled={busy}
-                  onPress={() => setContentsOpen(!contentsOpen)}
-                >
-                  {position} {shortTitle} {contentsOpen ? '접기' : '목차'}
-                </ActionButton>
-                <ActionButton variant="secondary" style={styles.smallButton} disabled={busy}
+          <View style={[styles.topRow, wrapTools && styles.wrapTools]}>
+            <EditorTool icon="close" accessibilityLabel="닫기" onPress={requestClose} disabled={busy} />
+            <AppText variant="body" accessibilityRole="header" accessibilityLabel={'청첩장 편집 ' + position + ' ' + title}
+              style={styles.heading}>
+              {position} {keyboardVisible || wrapTools ? title : shortTitle}
+            </AppText>
+            {!keyboardVisible ? (
+              <View style={[styles.toolGroup, wrapTools ? styles.fullGroup : { maxWidth: 176 * textScale }]}>
+                <EditorTool icon="eye-outline" label={onPreviewDraft ? '미리보기' : '저장본 보기'}
                   accessibilityLabel={onPreviewDraft ? '편집본 미리보기' : '저장본 미리보기'}
-                  onPress={onPreviewDraft ?? onPreview}>
-                  {onPreviewDraft ? '미리보기' : '저장본 보기'}
-                </ActionButton>
-              </>
-            )}
+                  onPress={onPreviewDraft ?? onPreview} disabled={busy} />
+                {onSaveCurrent ? (
+                  <EditorTool icon="save-outline" label={isLastStep ? '내용만 저장' : '내용 저장'}
+                    accessibilityHint="공개 설정은 바꾸지 않고 현재 내용을 저장합니다."
+                    onPress={onSaveCurrent} disabled={busy || saveDisabled} />
+                ) : null}
+              </View>
+            ) : null}
           </View>
           {!keyboardVisible ? (
             <>
@@ -183,12 +219,8 @@ export function InvitationEditorWorkspace({
                 <AppText variant="caption" color={statusColor} style={styles.statusFlag} accessibilityLiveRegion="polite">
                   {published ? '공개 중 · 저장 즉시 반영' : compactPublicationLabel} · {status}
                 </AppText>
-                {onSaveCurrent ? (
-                  <ActionButton variant="secondary" style={styles.smallButton} disabled={busy || saveDisabled}
-                    onPress={onSaveCurrent} accessibilityHint="공개 설정은 바꾸지 않고 현재 내용을 저장합니다.">
-                    {isLastStep ? '내용만 저장' : '내용 저장'}
-                  </ActionButton>
-                ) : null}
+                <EditorTool icon={contentsOpen ? 'chevron-up' : 'chevron-down'} label="목차"
+                  expanded={contentsOpen} disabled={busy} onPress={() => setContentsOpen(!contentsOpen)} />
               </View>
               <View accessibilityRole="progressbar" accessibilityLabel="청첩장 편집 진행 단계"
                 accessibilityValue={{ min: 1, max: steps.length, now: activeStepIndex + 1 }}
@@ -280,10 +312,19 @@ const styles = StyleSheet.create({
     width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: APP_SPACING.md, gap: 3,
   },
   headerNarrow: { paddingHorizontal: APP_SPACING.xs, gap: 2 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: APP_SPACING.xs },
+  wrapTools: { flexWrap: 'wrap' },
   heading: { flex: 1, minWidth: 0, fontWeight: '700', textAlign: 'center' },
-  smallButton: { minWidth: 48, paddingHorizontal: 8, paddingVertical: 4 },
-  titleLabel: { width: '100%', fontWeight: '700' },
+  toolGroup: { flexDirection: 'row', width: '50%', gap: APP_SPACING.xs },
+  fullGroup: { width: '100%' },
+  tool: {
+    minWidth: APP_CONTROL_MIN_HEIGHT, minHeight: APP_CONTROL_MIN_HEIGHT,
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 4, borderRadius: APP_BUTTON_RADIUS,
+  },
+  actionTool: { flex: 1, paddingHorizontal: 2 },
+  menuTool: { flexDirection: 'row-reverse', gap: 4, paddingHorizontal: APP_SPACING.sm },
+  toolLabel: { fontWeight: '600', textAlign: 'center' },
+  actionLabel: { width: '100%' },
   fill: { flex: 1, minWidth: 0 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: APP_SPACING.xs },
   statusFlag: { flex: 1 },
