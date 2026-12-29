@@ -6,6 +6,7 @@ Browser evidence is not a physical-device or screen-reader certification.
 """
 from __future__ import annotations
 
+import ast
 import faulthandler
 import hashlib
 import io
@@ -41,6 +42,22 @@ REPORT = {
     "created_utc": datetime.now(timezone.utc).isoformat(),
     "cases": [],
 }
+
+def mock_constant(path, identifier):
+    """Re-use already verified mocks without running their stand-alone QA."""
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == identifier
+            for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"Missing existing test double: {identifier}")
+
+
+
+MAP_MOCK = mock_constant("scripts/qa-invitation-ui07-d.py", "FAKE_KAKAO_SDK")
+
 
 def capture_scroll(page, target):
     # Chromium can omit decoded off-screen carousel layers from a full-page shot.
@@ -130,8 +147,8 @@ def cover_check(main, theme, no_cover=False):
 
 def check_map_fallback(page, section):
     map_box = section.locator('[data-map-status]')
-    map_box.scroll_into_view_if_needed()
-    map_box.get_by_text("지도를 불러오지 못했습니다.", exact=True).wait_for(state="visible")
+    map_box.scroll_into_view_if_needed(timeout=12000)
+    map_box.get_by_text("지도를 불러오지 못했습니다.", exact=True).wait_for(state="visible", timeout=15000)
     page.wait_for_function("""() => {
       const frame = document.querySelector('main[data-design] [data-map-status="failed"] [class*="viewport"]');
       const height = frame?.getBoundingClientRect().height;
@@ -329,7 +346,7 @@ def check_full(page, main, theme, width, row):
         row["images"].append(save(page, theme + "-390-closing.png", selector='[data-wedding-closing]'))
     print("R08_VISUAL05_STAGE", theme, width, "full", "map fallback", flush=True)
     check_map_fallback(page, schedule)
-    row["map_sdk_status"] = "unavailable"
+    row["map_sdk_status"] = "synthetic SDK failure"
     if theme == "simple":
         # Full-page screenshots do not consistently trigger off-screen lazy images.
         gallery.get_by_role("group", name="갤러리 사진 선택").scroll_into_view_if_needed()
@@ -404,87 +421,84 @@ def check_zoom(page, main, theme, row):
     row["images"].append(save(page, theme + "-390-text200.png", full=True))
 
 with sync_playwright() as playwright:
-    cases = [(theme, w, h, "full") for theme in THEMES for w, h in SIZES]
-    cases += [(theme, 375, 812, variant) for theme in THEMES for variant in ("full", "no-photos")]
-    cases += [(theme, 390, 844, variant) for theme in THEMES
-              for variant in ("groom", "bride", "empty", "long", "no-cover")]
-    cases += [(theme, 390, 844, "gallery-" + str(n)) for theme in THEMES for n in (0, 1, 2, 3, 4, 6, 18)]
-    cases += [(theme, 390, 844, "text200") for theme in THEMES]
-    for theme, width, height, variant in cases:
-        print("R08_VISUAL05_START", theme, width, variant, flush=True)
-        # Browser context creation/teardown and synchronous evaluation have no
-        # shared timeout. Preserve the stalled Python stack before the job limit.
-        faulthandler.dump_traceback_later(180, exit=True)
-        # Start each case in a fresh Chromium process. A stuck renderer or stale
-        # browser context must not block the first viewport of the next design.
-        browser = playwright.chromium.launch(
-            headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"]
-        )
-        context = browser.new_context(
-            viewport={"width": width, "height": height},
-            device_scale_factor=1 if width >= 768 else 2,
-            locale="ko-KR", timezone_id="Asia/Seoul", color_scheme="light",
-            reduced_motion="reduce", accept_downloads=True,
-            permissions=["clipboard-read", "clipboard-write"],
-        )
-        page = context.new_page()
-        page.route("https://dapi.kakao.com/**", lambda route: route.abort())
-        errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)[:400]))
-        case = {"theme": theme, "width": width, "variant": variant,
-                "passed": False, "images": [], "ics_download": False}
-        try:
-            params = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
-                      "qaUI07Map": "off", "embed": "1"}
-            if variant == "full":
-                params["qaUI07Map"] = "coordinates"
-            elif variant in ("groom", "bride", "empty", "long"):
-                params["qaUI07Case"] = variant
-            elif variant.startswith("gallery-"):
-                params["qaR08GalleryCount"] = variant.split("-")[-1]
-            elif variant in ("no-cover", "no-photos"):
-                params["qaR08NoCover"] = "1"
-                if variant == "no-photos":
-                    params["qaR08GalleryCount"] = "0"
-            print("R08_VISUAL05_STAGE", theme, width, variant, "navigate", flush=True)
-            response = page.goto(BASE + "/sample-invitation/?" + urlencode(params),
-                                 wait_until="domcontentloaded", timeout=90000)
-            assert response and response.status == 200, "local fictional sample HTTP 200"
-            main = page.locator('main[data-design="' + theme + '"]')
-            main.wait_for(state="visible", timeout=45000)
-            # Await font loading with a Playwright deadline. An unresolved font
-            # promise must fail this case with evidence instead of stalling the job.
-            page.wait_for_function("document.fonts.status === 'loaded'", timeout=20000)
-            page.wait_for_function("""() => {
-              const image = document.querySelector('[data-wedding-cover-photo]');
-              return !image || (image.complete && image.naturalWidth > 0);
-            }""", timeout=30000)
-            page.add_style_tag(content="nextjs-portal { display:none !important; }")
-            print("R08_VISUAL05_STAGE", theme, width, variant, "check and capture", flush=True)
-            if variant == "full":
-                case["metrics"] = check_full(page, main, theme, width, case)
-            elif variant == "text200":
-                cover_check(main, theme)
-                check_zoom(page, main, theme, case)
-            else:
-                check_variant(page, main, theme, variant, case)
-            case["widths"] = no_horizontal_overflow(page)
-            assert not errors, errors
-            case["passed"] = True
-            print("R08_VISUAL05_OK", theme, width, variant, flush=True)
-        except Exception as error:
-            case["error"] = type(error).__name__ + ": " + str(error)[:1500]
-            print("R08_VISUAL05_FAIL", theme, width, variant, case["error"], flush=True)
+    browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+    try:
+        cases = [(theme, w, h, "full") for theme in THEMES for w, h in SIZES]
+        cases += [(theme, 375, 812, variant) for theme in THEMES for variant in ("full", "no-photos")]
+        cases += [(theme, 390, 844, variant) for theme in THEMES
+                  for variant in ("groom", "bride", "empty", "long", "no-cover")]
+        cases += [(theme, 390, 844, "gallery-" + str(n)) for theme in THEMES for n in (0, 1, 2, 3, 4, 6, 18)]
+        cases += [(theme, 390, 844, "text200") for theme in THEMES]
+        for theme, width, height, variant in cases:
+            print("R08_VISUAL05_START", theme, width, variant, flush=True)
+            # Browser context creation/teardown and synchronous evaluation have no
+            # shared timeout. Preserve the stalled Python stack before the job limit.
+            faulthandler.dump_traceback_later(180, exit=True)
+            context = browser.new_context(
+                viewport={"width": width, "height": height},
+                device_scale_factor=1 if width >= 768 else 2,
+                locale="ko-KR", timezone_id="Asia/Seoul", color_scheme="light",
+                reduced_motion="reduce", accept_downloads=True,
+                permissions=["clipboard-read", "clipboard-write"],
+            )
+            # Use the map QA's deterministic SDK failure. This makes the viewport
+            # fail without an intercepted external request blocking the browser.
+            context.add_init_script(script=f"({MAP_MOCK})({{ fail: true }})")
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)[:400]))
+            case = {"theme": theme, "width": width, "variant": variant,
+                    "passed": False, "images": [], "ics_download": False}
             try:
-                case["images"].append(save(page, theme + "-" + str(width) + "-" + variant + "-failed.png"))
-            except Exception:
-                pass
-        finally:
-            REPORT["cases"].append(case)
-            # Closing Chromium also tears down this isolated context and releases its
-            # renderers, downloads and image surfaces before the next case starts.
-            browser.close()
-            faulthandler.cancel_dump_traceback_later()
+                params = {"theme": theme, "qaUI07": "1", "qaUI07Case": "full",
+                          "qaUI07Map": "off", "embed": "1"}
+                if variant == "full":
+                    params["qaUI07Map"] = "coordinates"
+                elif variant in ("groom", "bride", "empty", "long"):
+                    params["qaUI07Case"] = variant
+                elif variant.startswith("gallery-"):
+                    params["qaR08GalleryCount"] = variant.split("-")[-1]
+                elif variant in ("no-cover", "no-photos"):
+                    params["qaR08NoCover"] = "1"
+                    if variant == "no-photos":
+                        params["qaR08GalleryCount"] = "0"
+                response = page.goto(BASE + "/sample-invitation/?" + urlencode(params),
+                                     wait_until="domcontentloaded", timeout=90000)
+                assert response and response.status == 200, "local fictional sample HTTP 200"
+                main = page.locator('main[data-design="' + theme + '"]')
+                main.wait_for(state="visible", timeout=45000)
+                # Await font loading with a Playwright deadline. An unresolved font
+                # promise must fail this case with evidence instead of stalling the job.
+                page.wait_for_function("document.fonts.status === 'loaded'", timeout=20000)
+                page.wait_for_function("""() => {
+                  const image = document.querySelector('[data-wedding-cover-photo]');
+                  return !image || (image.complete && image.naturalWidth > 0);
+                }""", timeout=30000)
+                page.add_style_tag(content="nextjs-portal { display:none !important; }")
+                if variant == "full":
+                    case["metrics"] = check_full(page, main, theme, width, case)
+                elif variant == "text200":
+                    cover_check(main, theme)
+                    check_zoom(page, main, theme, case)
+                else:
+                    check_variant(page, main, theme, variant, case)
+                case["widths"] = no_horizontal_overflow(page)
+                assert not errors, errors
+                case["passed"] = True
+                print("R08_VISUAL05_OK", theme, width, variant, flush=True)
+            except Exception as error:
+                case["error"] = type(error).__name__ + ": " + str(error)[:1500]
+                print("R08_VISUAL05_FAIL", theme, width, variant, case["error"], flush=True)
+                try:
+                    case["images"].append(save(page, theme + "-" + str(width) + "-" + variant + "-failed.png"))
+                except Exception:
+                    pass
+            finally:
+                REPORT["cases"].append(case)
+                context.close()
+                faulthandler.cancel_dump_traceback_later()
+    finally:
+        browser.close()
 
 REPORT["summary"] = {
     "total": len(REPORT["cases"]),
