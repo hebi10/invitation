@@ -6,6 +6,7 @@ Browser evidence is not a physical-device or screen-reader certification.
 """
 from __future__ import annotations
 
+import faulthandler
 import hashlib
 import io
 import json
@@ -411,6 +412,9 @@ with sync_playwright() as playwright:
         cases += [(theme, 390, 844, "text200") for theme in THEMES]
         for theme, width, height, variant in cases:
             print("R08_VISUAL05_START", theme, width, variant, flush=True)
+            # Browser context creation/teardown and synchronous evaluation have no
+            # shared timeout. Preserve the stalled Python stack before the job limit.
+            faulthandler.dump_traceback_later(180, exit=True)
             context = browser.new_context(
                 viewport={"width": width, "height": height},
                 device_scale_factor=1 if width >= 768 else 2,
@@ -471,6 +475,7 @@ with sync_playwright() as playwright:
             finally:
                 REPORT["cases"].append(case)
                 context.close()
+                faulthandler.cancel_dump_traceback_later()
     finally:
         browser.close()
 
