@@ -135,7 +135,7 @@ export default function ManageScreen() {
   }
   const sameEditor = editorIdentity.current.apiBaseUrl === apiBaseUrl &&
     editorIdentity.current.uid === customerSession?.uid && editorIdentity.current.token === session?.token;
-  const pendingPrivate = invitationForm.savedPublished && !invitationForm.form.published;
+  const pendingPrivate = invitationForm.formBaseline.published && !invitationForm.form.published;
   const showOwned = listTab === 'owned' || (!session && !customerSession?.uid);
   useEffect(() => {
     setSavedNextSteps(null);
@@ -369,7 +369,7 @@ export default function ManageScreen() {
       }
       setNotice(
         cleaned
-          ? '청첩장 내용을 저장했습니다.'
+          ? (close ? '청첩장 내용을 저장했습니다.' : '')
           : '청첩장 내용은 저장했지만 임시 업로드 이미지를 정리하지 못했습니다. 잠시 후 다시 확인해 주세요.'
       );
       return true;
@@ -913,11 +913,12 @@ export default function ManageScreen() {
         focusOnRowError={Boolean(invitationForm.rowError)}
         completionLabel={readiness?.label}
         published={invitationForm.savedPublished}
-        pendingPrivate={pendingPrivate}
+        pendingPrivate={pendingPrivate && invitationForm.savedPublished}
         onPreviewDraft={openDraft}
         activeStepIndex={invitationForm.editorStepIndex}
         onSelectStep={selectStep}
         stepSummaries={stepSummaries}
+        reviewing={Boolean(reviewTarget)}
         onSaveCurrent={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}
         saveDisabled={addressSearch.isSearchingAddress}
         onPreview={() => {

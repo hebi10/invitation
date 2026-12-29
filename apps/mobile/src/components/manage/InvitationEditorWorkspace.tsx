@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, type LayoutChangeEvent, Modal, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_SPACING } from '../../constants/uiTokens';
@@ -32,6 +32,7 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
   busy: boolean;
   footer: ReactNode;
   compactFooter: ReactNode;
+  reviewing?: boolean;
   stepSummaries?: Partial<Record<string, string>>;
   confirmation?: ReactNode;
 }>;
@@ -39,7 +40,7 @@ type InvitationEditorWorkspaceProps = PropsWithChildren<{
 export function InvitationEditorWorkspace({
   visible, onClose, title, status, statusTone, publicationLabel,
   steps, activeStepIndex, onSelectStep, onPreview, onSaveCurrent, busy, footer, compactFooter,
-  stepSummaries, confirmation, children, onPreviewDraft,
+  stepSummaries, reviewing, confirmation, children, onPreviewDraft,
   focusOnRowError, completionLabel, published, pendingPrivate, saveDisabled,
 }: InvitationEditorWorkspaceProps) {
   const { palette, fontScale } = useVisualPreferences();
@@ -56,6 +57,7 @@ export function InvitationEditorWorkspace({
   const scrollRef = useRef<ScrollView>(null);
   // ScrollView types require a non-null innerViewRef. Check it again after layout.
   const contentRef = useRef<View>(null!);
+  const viewport = useRef({ offset: 0, height: 0 });
   const reveal = useCallback((anchor: View) => {
     if (!contentRef.current) return;
     anchor.measureLayout(contentRef.current, (_, y) => {
@@ -64,15 +66,27 @@ export function InvitationEditorWorkspace({
   }, []);
   const focused = useRef<View | null>(null);
   const [nextField, setNextField] = useState<(() => void) | undefined>();
-  const revealFocusedField = () => {
+  const revealFocusedField = (event?: LayoutChangeEvent) => {
+    if (event) viewport.current.height = event.nativeEvent.layout.height;
     const field = focused.current;
-    if (field) reveal(field);
+    if (!field || !contentRef.current || !Keyboard.isVisible()) return;
+    field.measureLayout(contentRef.current, (_, y, _width, fieldHeight) => {
+      if (field !== focused.current) return;
+      const { offset, height: available } = viewport.current;
+      const bottom = offset + available - APP_SPACING.xs;
+      if (y >= offset && y + fieldHeight <= bottom) return;
+      const target = Math.min(y - APP_SPACING.xs, y + fieldHeight - available + APP_SPACING.xs);
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, y < offset ? y - APP_SPACING.xs : target),
+        animated: true,
+      });
+    });
   };
   const fieldFocus = {
     focus: (anchor: View, next?: () => void) => {
       focused.current = anchor;
       setNextField(() => next);
-      if (Keyboard.isVisible()) reveal(anchor);
+      revealFocusedField();
     },
     blur: (anchor: View) => {
       if (focused.current === anchor) {
@@ -94,6 +108,7 @@ export function InvitationEditorWorkspace({
     if (visible) {
       setContentsOpen(false);
       setNextField(undefined);
+      viewport.current.offset = 0;
       focused.current = null;
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     }
@@ -117,7 +132,7 @@ export function InvitationEditorWorkspace({
       {nextField ? (
         <ActionButton variant="secondary" onPress={nextField} disabled={busy}>다음 칸</ActionButton>
       ) : null}
-      <View style={styles.fill}>{compactFooter}</View>
+      <View style={styles.fill}>{reviewing ? footer : compactFooter}</View>
     </View>
   );
 
@@ -183,6 +198,9 @@ export function InvitationEditorWorkspace({
         <View style={styles.scroll}>
           <ScrollView
             ref={scrollRef} innerViewRef={contentRef} style={styles.scroll}
+            testID="invitation-editor-body"
+            onScroll={event => { viewport.current.offset = event.nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={32}
             onLayout={revealFocusedField}
             importantForAccessibility={contentsOpen ? 'no-hide-descendants' : 'auto'}
             accessibilityElementsHidden={contentsOpen}
@@ -227,14 +245,14 @@ export function InvitationEditorWorkspace({
             },
           ]}
         >
-          {!confirmation && published && (
+          {!confirmation && published && !reviewing && (
             <AppText variant="caption" color={palette.notice} accessibilityLiveRegion="polite">
               {pendingPrivate && isLastStep && !keyboardVisible
                 ? '‘비공개로 저장’을 눌러야 하객에게 보이지 않습니다.'
                 : '저장하면 하객에게 바로 보입니다.'}
             </AppText>
           )}
-          {pendingPrivate && !confirmation && !keyboardVisible && activeStepIndex !== steps.length - 1 ? (
+          {pendingPrivate && !reviewing && !confirmation && !keyboardVisible && activeStepIndex !== steps.length - 1 ? (
             <ActionButton variant="secondary" onPress={() => onSelectStep(steps.length - 1)} disabled={busy} fullWidth>
               7단계에서 비공개 먼저 적용하기
             </ActionButton>

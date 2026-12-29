@@ -4,7 +4,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { SectionCard } from '../../../components/SectionCard';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
-import { weddingReadiness, type ReviewStep } from '../editorReadiness';
+import { automaticWeddingCopy, weddingReadiness, type ReviewStep } from '../editorReadiness';
 import { hasValidCoordinates, parseOptionalNumber, type ManageFormState } from '../shared';
 import { PreviewImage } from './steps/PhotoFrame';
 
@@ -14,6 +14,7 @@ export function WeddingReview({ form, onReviewStep }: {
 }) {
   const { palette } = useVisualPreferences();
   const { rows, label, missing } = weddingReadiness(form);
+  const customTitle = !automaticWeddingCopy(form).displayName;
   const ordered = [...missing, ...rows.filter(row => row.value)];
   const hasPin = hasValidCoordinates(parseOptionalNumber(form.kakaoLatitude), parseOptionalNumber(form.kakaoLongitude));
   return (
@@ -26,6 +27,9 @@ export function WeddingReview({ form, onReviewStep }: {
               color={item.value ? palette.accent : palette.danger} />
             <View style={{ flex: 1, gap: 4 }}>
               <AppText variant="caption" color={palette.textMuted}>{item.label}</AppText>
+              {item.target === 'names' && item.value && customTitle ? (
+                <AppText>{form.groom.name.trim()} · {form.bride.name.trim()}</AppText>
+              ) : null}
               <AppText color={item.value ? palette.text : palette.danger} style={styles.value}>{item.value || '필수 · 입력하기'}</AppText>
             </View>
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />

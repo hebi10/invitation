@@ -125,6 +125,8 @@ const person = read('apps/mobile/src/features/manage/components/steps/PersonEdit
 assert.match(fixture, /requestedStep === 'family-filled'/);
 assert.match(disclosure, /expandWhenPopulated/);
 assert.match(person, /hasExistingParentInformation/);
+assert.match(person, /if \(invalidParent\) setParentsOpen\(true\)/);
+assert.match(person, /expanded=\{parentsOpen\}/);
 
 const releaseWorkflow = read('.github/workflows/mobile-release.yml');
 const captureWorkflow = read('.github/workflows/mobile-captures.yml');

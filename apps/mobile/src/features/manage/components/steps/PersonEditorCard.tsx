@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, type TextInput } from 'react-native';
 
 import { Disclosure } from '../../../../components/Disclosure';
@@ -37,11 +37,13 @@ export function PersonEditorCard({
   onUpdateParentField,
 }: PersonEditorCardProps) {
   const { palette } = usePreferences();
+  const [parentsOpen, setParentsOpen] = useState<boolean>();
   const invalidField = useRef<TextInput>(null);
   const invalidParent = invalidLabel === label + ' 측 아버지' ? 'father'
     : invalidLabel === label + ' 측 어머니' ? 'mother' : undefined;
   useEffect(() => {
     if (invalidLabel !== label && !invalidParent) return;
+    if (invalidParent) setParentsOpen(true);
     const frame = requestAnimationFrame(() => invalidField.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [invalidLabel, invalidParent, label]);
@@ -97,7 +99,8 @@ export function PersonEditorCard({
           ? '입력한 혼주 정보가 있습니다.'
           : '연락처를 비워 두고 이름만 입력해도 됩니다.'}
         defaultExpanded={hasExistingParentInformation}
-        expanded={invalidParent ? true : undefined}
+        expanded={parentsOpen}
+        onExpandedChange={setParentsOpen}
         expandWhenPopulated
       >
         {(['father', 'mother'] as const).map((parent) => {

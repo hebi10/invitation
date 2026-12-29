@@ -222,59 +222,58 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
       />
     </>
   );
-  return (
-    <>
-      {eventType !== 'wedding' ? (
-        <>
-          <EventGifEditor {...props} />
-          <SectionCard title="공유 제목과 설명">{sharing}</SectionCard>
-        </>
-      ) : null}
-      <SectionCard
-        compact title="공개 설정"
-        description={`현재 ${savedPublished ? '공개' : '비공개'} · 최종 저장 후 ${form.published ? '하객에게 공개' : '비공개'}`}
-      >
-        <AppText variant="caption" color={palette.textMuted}>
-          하객은 이용 기간 안에만 볼 수 있습니다. 공개해도 메시지가 발송되지는 않습니다.
-        </AppText>
+  const publication = (
+    <SectionCard
+      compact title="공개 설정"
+      description={`현재 ${savedPublished ? '공개' : '비공개'} · 최종 저장 후 ${form.published ? '하객에게 공개' : '비공개'}`}
+    >
+      <AppText variant="caption" color={palette.textMuted}>
+        하객은 이용 기간 안에만 볼 수 있습니다. 공개해도 메시지가 발송되지는 않습니다.
+      </AppText>
 
-        <View style={styles.publicActions}>
-          <ActionButton variant={!form.published ? 'primary' : 'secondary'}
-            backgroundColor={!form.published ? palette.accentSoft : palette.surface}
-            borderColor={!form.published ? palette.accent : palette.cardBorder}
-            labelColor={!form.published ? palette.accent : palette.textMuted}
-            accessibilityLabel="비공개 선택" accessibilityState={{ selected: !form.published }}
-            onPress={() => onSetPublished(false)} style={styles.publicAction}>
-            {savedPublished ? '비공개로 전환' : '비공개 유지'}
-          </ActionButton>
-          <ActionButton variant={form.published ? 'primary' : 'secondary'}
-            backgroundColor={form.published ? palette.accentSoft : palette.surface}
-            borderColor={form.published ? palette.accent : palette.cardBorder}
-            labelColor={form.published ? palette.accent : palette.textMuted}
-            accessibilityLabel="하객에게 공개 선택" accessibilityState={{ selected: form.published }}
-            onPress={() => onSetPublished(true)} style={styles.publicAction}>
-            {savedPublished ? '공개 유지' : '하객에게 공개'}
-          </ActionButton>
+      <View style={styles.publicActions}>
+        <ActionButton variant={!form.published ? 'primary' : 'secondary'}
+          backgroundColor={!form.published ? palette.accentSoft : palette.surface}
+          borderColor={!form.published ? palette.accent : palette.cardBorder}
+          labelColor={!form.published ? palette.accent : palette.textMuted}
+          accessibilityLabel="비공개 선택" accessibilityState={{ selected: !form.published }}
+          onPress={() => onSetPublished(false)} style={styles.publicAction}>
+          {savedPublished ? '비공개로 전환' : '비공개 유지'}
+        </ActionButton>
+        <ActionButton variant={form.published ? 'primary' : 'secondary'}
+          backgroundColor={form.published ? palette.accentSoft : palette.surface}
+          borderColor={form.published ? palette.accent : palette.cardBorder}
+          labelColor={form.published ? palette.accent : palette.textMuted}
+          accessibilityLabel="하객에게 공개 선택" accessibilityState={{ selected: form.published }}
+          onPress={() => onSetPublished(true)} style={styles.publicAction}>
+          {savedPublished ? '공개 유지' : '하객에게 공개'}
+        </ActionButton>
+      </View>
+      {form.published !== savedPublished ? (
+        <View style={[styles.pendingState, { backgroundColor: palette.noticeSoft }]}>
+          <AppText variant="caption" color={palette.notice}>
+            저장 예정: {form.published ? '‘저장 후 공개’를 눌러야 하객에게 보입니다.' : '‘비공개로 저장’을 눌러야 공개가 중단됩니다.'}
+          </AppText>
         </View>
-        {form.published !== savedPublished ? (
-          <View style={[styles.pendingState, { backgroundColor: palette.noticeSoft }]}>
-            <AppText variant="caption" color={palette.notice}>
-              저장 예정: {form.published ? '‘저장 후 공개’를 눌러야 하객에게 보입니다.' : '‘비공개로 저장’을 눌러야 공개가 중단됩니다.'}
-            </AppText>
-          </View>
-        ) : null}
-      </SectionCard>
-      {eventType === 'wedding' ? (
-        <>
-          <WeddingReview form={form} onReviewStep={props.onReviewStep} />
-          <SectionCard compact title="공유 미리보기">
-            <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images', 'share')} />
-          </SectionCard>
-          <Disclosure title="공유 제목과 설명 수정">
-            {sharing}
-          </Disclosure>
-        </>
       ) : null}
+    </SectionCard>
+  );
+  return eventType === 'wedding' ? (
+    <>
+      {publication}
+      <WeddingReview form={form} onReviewStep={props.onReviewStep} />
+      <SectionCard compact title="공유 미리보기">
+        <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images', 'share')} />
+      </SectionCard>
+      <Disclosure title="공유 제목과 설명 수정">
+        {sharing}
+      </Disclosure>
+    </>
+  ) : (
+    <>
+      <EventGifEditor {...props} />
+      <SectionCard title="공유 제목과 설명">{sharing}</SectionCard>
+      {publication}
     </>
   );
 }

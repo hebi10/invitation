@@ -350,6 +350,41 @@ def capture_keyboard(tree):
     save_manifest()
 
 
+def measure_editor_body(name, tree, target=60):
+    # Use the same denominator as the pre-change PNGs, including the system bars.
+    with (OUT / f'{name}.png').open('rb') as image:
+        header = image.read(24)
+    height = int.from_bytes(header[20:24], 'big')
+    body = next((node for node in tree.iter('node')
+                 if node.get('resource-id', '').endswith('invitation-editor-body')), None)
+    bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', body.get('bounds', '')) if body is not None else None
+    if not height or not bounds:
+        raise RuntimeError(f'{name}: 편집 본문 위치를 확인하지 못했습니다.')
+    _, top, _, bottom = map(int, bounds.groups())
+    percent = round(100 * (bottom - top) / height, 1)
+    VERIFIED.setdefault('editor_body_percent', {})[name] = {'actual': percent, 'target': target}
+    save_manifest()
+    if not (0 <= top < bottom <= height) or percent < target:
+        raise RuntimeError(f'{name}: 편집 본문 {percent}%, 목표 {target}%')
+
+
+def capture_editor_steps(name, tree, width_dp):
+    # The fixture advances without an account, network writes or a publish action.
+    target = 55 if width_dp == 320 else 60
+    measure_editor_body(name, tree, target)
+    steps = ('예식 일정', '오시는 길', '인사말과 계좌', '이미지', '인트로와 음악', '최종 확인과 공개')
+    for index, title in enumerate(steps, start=2):
+        button = next((node for node in tree.iter('node')
+                       if node.get('clickable') == 'true' and node.get('enabled') == 'true'
+                       and (node.get('content-desc') or node.get('text') or '').strip() == '저장 후 다음'), None)
+        if button is None or not tap(button):
+            raise RuntimeError(f'{name}: {index}단계로 이동하지 못했습니다.')
+        screen = f'{name}-{index}'
+        tree = wait_screen(screen, 'design-check', [f'{index}/7 {title}', '이전'], timeout=35, launch=False)
+        measure_editor_body(screen, tree, target)
+        audit_visible_action(screen, tree, '저장 완료' if index == 7 else '저장 후 다음')
+
+
 def capture_responsive_views():
     size_output = adb('shell', 'wm', 'size').stdout.decode('utf-8', errors='replace')
     physical_size = re.search(r'Physical size:\s*(\d+)x(\d+)', size_output)
@@ -364,6 +399,7 @@ def capture_responsive_views():
             ('checkout', 'design-check-modals?kind=payment', ['Google Play 결제', '결제 예정 금액']),
         ]),
         (360, [
+            ('editor', 'design-check', ['청첩장 편집', '기본 정보']),
             ('guide', 'guide', ['마이페이지', '고객 계정 로그인']),
             ('settings', 'settings', ['설정', '화면 설정']),
             ('create', 'create', ['청첩장 만들기', '앱에서 이메일로 로그인']),
@@ -407,6 +443,7 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
                     audit_visible_action(name, screen_tree, '저장 후 다음')
+                    capture_editor_steps(name, screen_tree, width_dp)
                 elif width_dp == 360 and label == 'create':
                     audit_visible_action(name, screen_tree, '앱에서 이메일로 로그인')
                     scroll = screen_tree.find(f".//node[@package='{PACKAGE}'][@scrollable='true']")
@@ -529,7 +566,8 @@ def main():
             wait_screen('account-sign-in', 'design-check-account-login', ['고객 계정 로그인', '로그인하고 청첩장 조회', '회원가입', '비밀번호 재설정'])
             wait_screen('recent-linked-status', 'design-check-recent-status', ['최근 연동 상태', '노출 종료', '주소 복사'])
             wait_screen('linked-list', 'design-check-linked', ['기기 연동 청첩장', '현재 관리 중', '내용 수정'])
-            wait_screen('editor-fixture', 'design-check', ['샘플 청첩장 · 변경 사항 없음', '청첩장 편집', '기본 정보'])
+            first_step = wait_screen('editor-fixture', 'design-check', ['샘플 청첩장 · 변경 사항 없음', '청첩장 편집', '기본 정보'])
+            measure_editor_body('editor-fixture', first_step)
             wait_screen('editor-save-error', 'design-check?step=save-error', ['저장 실패', '입력값은 유지됩니다', '기본 정보'])
             wait_screen('editor-family-ready', 'design-check?step=family-filled', ['청첩장 편집', '기본 정보'])
             opened_family = False
@@ -605,6 +643,7 @@ def main():
             ]:
                 route = f'design-check?step={step}'
                 step_tree = wait_screen(name, route, expected)
+                measure_editor_body(name, step_tree)
                 if step == 'images':
                     audit_visible_action(name, step_tree, '저장 후 다음')
                 if step == 'music':

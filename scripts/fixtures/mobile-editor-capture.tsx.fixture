@@ -58,6 +58,7 @@ export default function DesignCheck() {
     status={showSaveError ? '저장 실패 · 입력은 유지됩니다' : previewLabel || '샘플 청첩장 · 변경 사항 없음'}
     statusTone={showSaveError ? 'danger' : 'neutral'} publicationLabel="현재 저장 상태 · 비공개 설정" steps={EDITOR_STEPS} activeStepIndex={step}
     onSelectStep={index => { setReviewTarget(undefined); setStep(index); }} onPreview={() => {}} onPreviewDraft={() => {}} onSaveCurrent={() => {}} busy={false}
+    reviewing={Boolean(reviewTarget)}
     compactFooter={<ActionButton fullWidth onPress={() => {}}>{isLastStep ? '내용만 저장' : '내용 저장'}</ActionButton>}
     footer={<EditorStepNavigation
       first={step === 0} last={isLastStep} reviewing={Boolean(reviewTarget)} busy={false} disabled={false}

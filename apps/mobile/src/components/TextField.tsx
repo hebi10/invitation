@@ -107,7 +107,7 @@ export function TextField({
         autoCapitalize={autoCapitalize}
         autoCorrect={autoCorrect}
         keyboardType={keyboardType}
-        returnKeyType={nextInput ? 'next' : returnKeyType ?? (multiline ? undefined : 'done')}
+        returnKeyType={nextInput ? 'next' : returnKeyType ?? (focusContext && !multiline ? 'done' : undefined)}
         submitBehavior={nextInput ? 'submit' : undefined}
         onSubmitEditing={nextInput ?? onSubmitEditing}
         editable={editable}

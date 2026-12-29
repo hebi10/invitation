@@ -43,6 +43,10 @@ assert.doesNotMatch(editor, /styles\.sectionHeading|compactNavigationFooter/);
 assert.match(manage, /footer=\{<EditorStepNavigation/);
 assert.match(fixture, /footer=\{<EditorStepNavigation/);
 assert.match(manage, /onReturn=\{returnToReview\}/);
+assert.match(manage, /reviewing=\{Boolean\(reviewTarget\)\}/);
+assert.match(editor, /reviewing \? footer : compactFooter/);
+assert.match(manage, /close \? '청첩장 내용을 저장했습니다\.' : ''/);
+assert.doesNotMatch(manage.slice(manage.indexOf('const returnToReview'), manage.indexOf('const openDraft')), /handleSaveEditor|persistForm/);
 assert.match(manage, /onNext=\{\(\) => void handleSaveEditor\(\{ close: false, advance: true, applyPublicationChange: false \}\)\}/);
 
 // Exercise the very same footer that both screen sizes and the Android capture use.
