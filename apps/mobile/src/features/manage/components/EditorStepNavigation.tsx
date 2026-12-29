@@ -1,7 +1,7 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '../../../components/ActionButton';
-import { manageStyles } from '../manageStyles';
+import { APP_SPACING } from '../../../constants/uiTokens';
 
 type Props = {
   first: boolean;
@@ -21,16 +21,16 @@ export function EditorStepNavigation({
 }: Props) {
   const showBack = !first && !reviewing;
   return (
-    <View style={manageStyles.actionRow}>
+    <View style={showBack ? styles.row : undefined}>
       {showBack ? (
-        <ActionButton variant="secondary" style={manageStyles.actionHalfButton}
+        <ActionButton variant="secondary" style={styles.pairedButton}
           disabled={busy} onPress={onBack} accessibilityHint="저장 없이 이전 단계로 이동합니다.">
           이전
         </ActionButton>
       ) : null}
       <ActionButton
         fullWidth={!showBack}
-        style={showBack ? manageStyles.actionHalfButton : undefined}
+        style={showBack ? styles.pairedButton : undefined}
         labelStyle={{ width: '100%' }}
         loading={busy}
         disabled={disabled}
@@ -43,3 +43,8 @@ export function EditorStepNavigation({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: APP_SPACING.xs },
+  pairedButton: { flex: 1, minWidth: 0 },
+});

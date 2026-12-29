@@ -368,6 +368,20 @@ def measure_editor_body(name, tree, target=60):
         raise RuntimeError(f'{name}: 편집 본문 {percent}%, 목표 {target}%')
 
 
+def action_bounds(node):
+    return tuple(map(int, re.findall(r'\d+', node.get('bounds', ''))))
+
+
+def audit_horizontal_actions(name, tree, left_label, right_label):
+    left = audit_visible_action(name, tree, left_label)
+    right = audit_visible_action(name, tree, right_label)
+    _, left_top, left_right, left_bottom = action_bounds(left)
+    right_left, right_top, _, right_bottom = action_bounds(right)
+    if left_right > right_left or max(left_top, right_top) >= min(left_bottom, right_bottom):
+        raise RuntimeError(f'{name}: {left_label!r}, {right_label!r} 버튼이 같은 줄에 나란히 표시되지 않습니다.')
+    return max(left_bottom, right_bottom)
+
+
 def capture_editor_steps(name, tree, width_dp):
     # The fixture advances without an account, network writes or a publish action.
     target = 55 if width_dp == 320 else 60
@@ -382,24 +396,16 @@ def capture_editor_steps(name, tree, width_dp):
         screen = f'{name}-{index}'
         tree = wait_screen(screen, 'design-check', [f'{index}/7 {title}', '이전'], timeout=35, launch=False)
         measure_editor_body(screen, tree, target)
-        audit_visible_action(screen, tree, '저장 완료' if index == 7 else '저장 후 다음')
+        audit_horizontal_actions(screen, tree, '이전', '저장 완료' if index == 7 else '저장 후 다음')
 
 
 def capture_published_editor(name, tree, route):
     # 실제 고객 계정이나 저장 요청 없이 공개 중인 1단계와 목차 이동을 확인한다.
-    def bounds(node):
-        return tuple(map(int, re.findall(r'\d+', node.get('bounds'))))
-
     audit_visible_action(name, tree, '닫기')
-    preview = audit_visible_action(name, tree, '편집본 미리보기')
-    save = audit_visible_action(name, tree, '내용 저장')
+    actions_bottom = audit_horizontal_actions(name, tree, '편집본 미리보기', '내용 저장')
     contents = audit_visible_action(name, tree, '목차')
     audit_visible_action(name, tree, '저장 후 다음')
-    _, preview_top, preview_right, preview_bottom = bounds(preview)
-    save_left, save_top, _, save_bottom = bounds(save)
-    if preview_right > save_left or max(preview_top, save_top) >= min(preview_bottom, save_bottom):
-        raise RuntimeError(f'{name}: 미리보기와 내용 저장이 같은 줄에 나란히 표시되지 않습니다.')
-    if bounds(contents)[1] < max(preview_bottom, save_bottom) or not tap(contents):
+    if action_bounds(contents)[1] < actions_bottom or not tap(contents):
         raise RuntimeError(f'{name}: 둘째 줄의 목차를 열지 못했습니다.')
     menu = wait_screen(f'{name}-contents', route, ['저장 없이 이동합니다', '2. 예식 일정', '목차 닫기'],
                        timeout=35, launch=False)
@@ -407,7 +413,7 @@ def capture_published_editor(name, tree, route):
         raise RuntimeError(f'{name}: 목차에서 일정을 선택하지 못했습니다.')
     schedule = wait_screen(f'{name}-schedule', route, ['2/7 예식 일정', '이전', '저장 후 다음'],
                            timeout=35, launch=False)
-    audit_visible_action(f'{name}-schedule', schedule, '저장 후 다음')
+    audit_horizontal_actions(f'{name}-schedule', schedule, '이전', '저장 후 다음')
 
 
 def capture_responsive_views():

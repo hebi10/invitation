@@ -57,14 +57,14 @@ runInNewContext(ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText, { exports: moduleExports, require(id: string) {
   if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-  if (id === 'react-native') return { View: 'row' };
+  if (id === 'react-native') return { View: 'row', StyleSheet: { create: (styles: unknown) => styles } };
   if (id.endsWith('/ActionButton')) return { ActionButton: 'button' };
-  if (id.endsWith('/manageStyles')) return { manageStyles: { actionHalfButton: { flexBasis: 120 } } };
+  if (id.endsWith('/uiTokens')) return { APP_SPACING: { xs: 8 } };
   throw new Error(id);
 } });
 type Control = { props: {
   children: string; onPress(): void; disabled?: boolean;
-  fullWidth?: boolean; style?: { flexBasis?: number }; labelStyle?: { width?: string };
+  fullWidth?: boolean; style?: { flex?: number; flexBasis?: number }; labelStyle?: { width?: string };
 } };
 for (const [first, last, reviewing, expected, action] of [
   [true, false, false, '저장 후 다음', 'save'],
@@ -78,7 +78,7 @@ for (const [first, last, reviewing, expected, action] of [
     first, last, reviewing, finalLabel: '저장 후 공개', busy: false, disabled: false,
     onBack: () => calls.push('back'), onNext: () => calls.push('save'),
     onReturn: () => calls.push('review'), onFinish: () => calls.push('finish'),
-  }) as unknown as { props: { children: Control[] } };
+  }) as unknown as { props: { style?: { flexDirection?: string; flexWrap?: string }; children: Control[] } };
   const buttons = Array.from(element.props.children).filter(Boolean);
   assert.deepEqual(buttons.map(button => button.props.children), first || reviewing ? [expected] : ['이전', expected]);
   const primary = buttons.at(-1)!.props;
@@ -87,6 +87,10 @@ for (const [first, last, reviewing, expected, action] of [
     assert.equal(primary.style?.flexBasis, undefined, '단독 버튼에 두 버튼용 고정 기준 너비를 적용하지 않습니다.');
   } else {
     assert.ok(!primary.fullWidth, '이전과 다음 버튼은 같은 줄을 공유합니다.');
+    assert.equal(element.props.style?.flexDirection, 'row');
+    assert.notEqual(element.props.style?.flexWrap, 'wrap', '이전과 주 동작 버튼이 두 줄로 밀리지 않아야 합니다.');
+    assert.equal(buttons[0].props.style?.flex, 1);
+    assert.equal(primary.style?.flex, 1);
   }
   assert.equal(primary.labelStyle?.width, '100%', '한국어 문구는 버튼 안쪽 전체 폭에서 줄바꿈합니다.');
   primary.onPress();
