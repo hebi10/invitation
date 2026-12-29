@@ -309,6 +309,18 @@ try {
   assert.equal(stored.weddingDesignAccess, original.weddingDesignAccess);
   assert.deepEqual(stored.pageData.galleryImages, []);
   assert.equal((await eventRef.get()).data()?.ownerUid, ownerUid);
+  const { updateWizardEditorConfig } = await import('@/app/page-wizard/pageWizardEditorUtils');
+  const moved = updateWizardEditorConfig(reloaded.config, draft => {
+    draft.pageData!.ceremonyAddress = '서울 송파구 올림픽로 300';
+  });
+  assert.equal(moved.pageData?.naverMapUrl, '');
+  assert.equal(reloaded.config.pageData?.naverMapUrl, naverMapUrl);
+  const cleared = updateWizardEditorConfig(reloaded.config, draft => { draft.pageData!.naverMapUrl = ''; });
+  await wizard.save({
+    ...request, expectedVersion: reloaded.version, config: prepareWizardConfigForSave(cleared, slug, reloaded.config),
+  });
+  assert.equal((await wizard.loadEditable(slug, true)).config.pageData?.naverMapUrl, '');
+  console.log('네이버 장소 링크 저장, 다시 열기, 주소 변경 및 링크 비우기 검증 통과');
   console.log('real Firestore web wizard admin address edit, reload and stale save protection passed');
 } finally {
   await clientSdk.terminate(clientDb);

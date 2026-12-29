@@ -8,6 +8,7 @@ import type {
   MobileInvitationPageData,
   MobileInvitationSeed,
 } from '../../types/mobileInvitation';
+import { normalizeNaverPlaceUrl } from '../../../../../src/contracts/naverMapLink';
 import { weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
 import { isSameWeddingIntro, readWeddingIntroDraft } from '../../lib/weddingIntro';
 import { editorWeddingCopy } from './editorReadiness';
@@ -216,6 +217,10 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       },
       mapDescription: form.mapDescription.trim(),
       mapUrl: resolvedMapUrl,
+      ...((original.eventType ?? 'wedding') === 'wedding' &&
+          (form.naverMapUrl || existingPageData.naverMapUrl !== undefined)
+        ? { naverMapUrl: normalizeNaverPlaceUrl(form.naverMapUrl) }
+        : {}),
       mapProviders: normalizeMobileMapProviders(form.mapProviders),
       kakaoMap: {
         ...existingKakaoMap,

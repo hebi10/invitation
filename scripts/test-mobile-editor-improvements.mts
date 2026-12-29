@@ -174,6 +174,18 @@ function reopen(config: MobileInvitationSeed) {
   return { ...initialDashboard, page: { ...initialDashboard.page, config: JSON.parse(JSON.stringify(config)) } };
 }
 
+const naverMapUrl = 'https://map.naver.com/p/entry/subway-station/216';
+const linkedPage = reopen(buildConfigFromForm({ dashboard: initialDashboard, form: {
+  ...ready, ceremonyAddress: '서울 송파구 올림픽로 지하 265', naverMapUrl: '[네이버 지도]\n잠실역 2호선\n' + naverMapUrl,
+} }));
+const linkedForm = buildManageFormFromDashboard(linkedPage);
+assert.equal(linkedForm.naverMapUrl, naverMapUrl);
+assert.equal(buildConfigFromForm({ dashboard: linkedPage, form: { ...linkedForm, mapProviders: ['kakao'] } })
+  .pageData?.naverMapUrl, naverMapUrl, '지도 앱 선택을 바꾸어도 장소 링크 유지');
+const clearedPage = reopen(buildConfigFromForm({ dashboard: linkedPage, form: { ...linkedForm, naverMapUrl: '' } }));
+assert.equal(buildManageFormFromDashboard(clearedPage).naverMapUrl, '');
+const linkDraft = encodeEditorDraft(ready, { ...ready, naverMapUrl }, 31, 2, 5000)!;
+assert.equal(restoreEditorDraft(linkDraft, ready, 31, 5100)?.form.naverMapUrl, naverMapUrl);
 const couple = suggestWeddingCopy({
   ...ready, groom: { ...ready.groom, name: '도윤' }, bride: { ...ready.bride, name: '서연' },
 }, ready);

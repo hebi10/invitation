@@ -42,6 +42,9 @@ assert.deepEqual(
 );
 const station = 'https://map.naver.com/p/entry/subway-station/216';
 const shortLink = 'https://naver.me/abcD1234';
+assert.equal(buildWeddingMapProviderUrl('naver', {
+  ...exact, naverMapUrl: 'https://map.naver.com/p/search/예식장/place/12345?c=15.00,0,0,0,dh',
+}), 'https://map.naver.com/p/entry/place/12345');
 for (const naverMapUrl of [station, shortLink, 'https://map.naver.com/p/entry/place/12345',
   'https://m.place.naver.com/place/12345/home']) {
   const linked = { ...exact, naverMapUrl };
@@ -82,6 +85,8 @@ const previewRoute = read('src/app/sample-invitation/page.tsx');
 const previewState = read('src/app/sample-invitation/SampleInvitation.tsx');
 for (const [source, pattern] of [
   [web, 'draft.pageData.mapProviders ='],
+  [web, '네이버 지도 장소 링크'],
+  [mobile, '네이버 지도 장소 링크 (선택)'],
   [mobile, 'accessibilityRole="checkbox"'],
   [mobile, 'onSetMapProviders('],
   [state, 'mapProviders: normalizeMobileMapProviders(pageData.mapProviders)'],

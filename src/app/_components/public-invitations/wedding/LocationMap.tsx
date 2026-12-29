@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { normalizeNaverPlaceUrl } from '@/contracts/naverMapLink';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
 import type { KakaoMapInstance, KakaoMarkerInstance } from '@/types/kakao';
 import { copyTextToClipboard } from '@/utils/copyTextToClipboard';
@@ -34,12 +35,13 @@ interface LocationMapProps {
     markerTitle?: string;
   };
   mapHref: string;
+  naverMapUrl?: string;
   mapProviders?: WeddingMapProvider[];
 }
 
 function getStoredLinkProvider(url: URL): WeddingMapProvider {
   const { hostname, pathname } = url;
-  if (hostname === 'map.naver.com' || hostname === 'naver.me') return 'naver';
+  if (['map.naver.com', 'naver.me', 'place.naver.com', 'm.place.naver.com'].includes(hostname)) return 'naver';
   if (hostname === 'maps.google.com' || hostname === 'maps.app.goo.gl') return 'google';
   if (['google.com', 'www.google.com', 'goo.gl'].includes(hostname) && /^\/maps(?:\/|$)/.test(pathname)) return 'google';
   return 'kakao';
@@ -54,6 +56,7 @@ export default function LocationMap({
   sampleMap = false,
   kakaoMapConfig,
   mapHref,
+  naverMapUrl,
   mapProviders,
   appearance,
   design,
@@ -74,8 +77,11 @@ export default function LocationMap({
   const hasSavedCoordinates = latitude !== undefined && longitude !== undefined && validCoordinates(latitude, longitude);
   const hasVenueCard = appearance === 'simple';
   const showViewport = showMap && (!hasVenueCard || hasSavedCoordinates || Boolean(address.trim()));
+  const safeMapHref = normalizePublicWeddingMapUrl(mapHref);
+  const legacyNaverPlace = normalizeNaverPlaceUrl(safeMapHref);
   const destination = {
     venueName,
+    naverMapUrl: naverMapUrl ?? legacyNaverPlace,
     address,
     latitude: hasSavedCoordinates ? latitude : geocoded?.latitude,
     longitude: hasSavedCoordinates ? longitude : geocoded?.longitude,
@@ -87,11 +93,10 @@ export default function LocationMap({
   })).filter((link) => Boolean(link.href));
   // A custom destination remains available under its enabled provider. Older
   // links outside these provider domains were stored as the Kakao fallback.
-  const safeMapHref = normalizePublicWeddingMapUrl(mapHref);
   const generatedPinHref = latitude !== undefined && longitude !== undefined
     ? normalizePublicWeddingMapUrl(buildKakaoMapPinUrl(kakaoMapConfig?.markerTitle?.trim() || venueName.trim() || '위치', latitude, longitude))
     : '';
-  const savedLinkHref = safeMapHref && selectedProviders.includes(getStoredLinkProvider(new URL(safeMapHref)))
+  const savedLinkHref = safeMapHref && !legacyNaverPlace && selectedProviders.includes(getStoredLinkProvider(new URL(safeMapHref)))
     && (!showViewport || safeMapHref !== buildKakaoMapSearchUrl(address || venueName.trim()))
     && safeMapHref !== generatedPinHref
     && !providerLinks.some(link => link.href === safeMapHref)

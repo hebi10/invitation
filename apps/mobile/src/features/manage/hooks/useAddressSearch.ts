@@ -40,6 +40,7 @@ export function useAddressSearch({
     setForm(current => current.ceremonyAddress.trim() !== query ? current : ({
       ...current,
       ceremonyAddress: result.addressName,
+      naverMapUrl: result.addressName.trim() === query ? current.naverMapUrl : '',
       mapUrl: buildKakaoMapSearchUrl(result.addressName),
       kakaoLatitude: String(result.latitude),
       kakaoLongitude: String(result.longitude),

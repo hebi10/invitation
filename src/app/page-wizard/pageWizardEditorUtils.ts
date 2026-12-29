@@ -1,3 +1,4 @@
+import { normalizeNaverPlaceUrl } from '@/contracts/naverMapLink';
 import { normalizeWeddingMapProviders } from '@/lib/weddingMapProviders';
 import { formatWeddingTimeLabel } from '@/contracts/weddingDateTime';
 import { preserveWeddingThemeOverrides, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
@@ -57,10 +58,16 @@ export function updateWizardEditorConfig(source: InvitationPageSeed, update: (dr
   const draft = cloneConfig(before);
   update(draft);
   if (JSON.stringify(draft) === JSON.stringify(before)) return source;
-  // The mobile editor stores thumbnails separately. Keep each thumbnail paired
-  // with its original when the PC editor replaces, removes or reorders photos.
   const previous = before.pageData;
   if (previous && draft.pageData) {
+    if ((source.eventType ?? 'wedding') === 'wedding' &&
+        previous.ceremonyAddress?.trim() !== draft.pageData.ceremonyAddress?.trim() &&
+        previous.naverMapUrl === draft.pageData.naverMapUrl &&
+        (previous.naverMapUrl || normalizeNaverPlaceUrl(previous.mapUrl))) {
+      draft.pageData.naverMapUrl = '';
+    }
+    // The mobile editor stores thumbnails separately. Keep each thumbnail paired
+    // with its original when the PC editor replaces, removes or reorders photos.
     if (previous.coverImageThumbnailUrl && before.metadata.images.wedding !== draft.metadata.images.wedding) {
       draft.pageData.coverImageThumbnailUrl = draft.metadata.images.wedding;
     }
@@ -342,6 +349,9 @@ export function prepareConfigForSave(
       venueName: nextConfig.pageData?.venueName?.trim() || nextConfig.venue,
       ceremonyTime,
       ceremonyAddress: nextConfig.pageData?.ceremonyAddress?.trim() || '',
+      ...(nextConfig.pageData?.naverMapUrl !== undefined
+        ? { naverMapUrl: normalizeNaverPlaceUrl(nextConfig.pageData.naverMapUrl) }
+        : {}),
       ...(nextConfig.pageData?.mapProviders !== undefined
         ? { mapProviders: normalizeWeddingMapProviders(nextConfig.pageData.mapProviders) }
         : {}),

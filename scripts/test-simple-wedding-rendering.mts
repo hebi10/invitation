@@ -110,8 +110,18 @@ for (const theme of WEDDING_INVITATION_THEME_KEYS) {
     ...stationPage, pageData: { ...stationPage.pageData, mapProviders: ['kakao', 'google'] },
   } });
   assert.ok(!hidden.includes(stationLink), theme + ' 선택 해제한 네이버 링크 숨김');
+  const withoutLink = render(theme, { ...state, pageConfig: {
+    ...stationPage, pageData: { ...stationPage.pageData, naverMapUrl: '' },
+  } });
+  assert.ok(withoutLink.includes('https://map.naver.com/p/search/' + encodeURIComponent('서울 송파구 올림픽로 지하 265')),
+    theme + ' 링크를 비우면 주소 검색 유지');
 }
 console.log('네이버 장소 링크 및 지도 선택 확인', WEDDING_INVITATION_THEME_KEYS.join(', '));
+const legacyNaver = render('simple', { ...state, pageConfig: {
+  ...page, pageData: { ...page.pageData, mapUrl: stationLink },
+} });
+assert.equal(legacyNaver.split(`href="${stationLink}"`).length - 1, 1);
+assert.doesNotMatch(legacyNaver, /map\.naver\.com\/p\/search/);
 const directionsDisabled = render('simple', {
   ...state, pageConfig: { ...page, pageData: { ...page.pageData, mapProviders: [] } },
 });

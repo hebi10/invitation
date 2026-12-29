@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import type { RefreshInvitationDashboardOptions, SaveInvitationConfigResult } from '../../../contexts/InvitationOpsContext';
+import { hasInvalidNaverPlaceUrl, NAVER_PLACE_ERROR } from '../../../../../../src/contracts/naverMapLink';
 import { useIsFocused } from '@react-navigation/native';
 import { parseInvitationIntroChoice, type InvitationIntroChoice } from '../../../lib/invitationIntroCatalog';
 import type { WeddingIntroSettings } from '../../../lib/weddingIntro';
@@ -43,7 +44,7 @@ import {
 
 const RELATED_EDITOR_FIELDS: readonly (readonly (keyof ManageFormState)[])[] = [
   ['weddingDateInput', 'weddingTimeInput', 'legacyWeddingDateTimeLabel'],
-  ['ceremonyAddress', 'mapUrl', 'kakaoLatitude', 'kakaoLongitude', 'kakaoLevel', 'kakaoMarkerTitle'],
+  ['ceremonyAddress', 'mapUrl', 'naverMapUrl', 'kakaoLatitude', 'kakaoLongitude', 'kakaoLevel', 'kakaoMarkerTitle'],
   ['coverImageUrl', 'coverImageThumbnailUrl', 'galleryImages', 'galleryImageThumbnailUrls', 'galleryImagesText', 'photoLayout'],
   ['sharePreviewImageUrl', 'sharePreviewImageThumbnailUrl'],
   ['kakaoCardImageUrl', 'kakaoCardImageThumbnailUrl'],
@@ -232,7 +233,7 @@ export function useInvitationForm({
         ...current,
         [field]: value,
         ...(field === 'ceremonyAddress' && current.ceremonyAddress !== value
-          ? { kakaoLatitude: '', kakaoLongitude: '', mapUrl: '' }
+          ? { kakaoLatitude: '', kakaoLongitude: '', mapUrl: '', naverMapUrl: '' }
           : {}),
       }));
     },
@@ -439,6 +440,13 @@ export function useInvitationForm({
         setSaveFailed(true);
         setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === contactError.step));
         setNotice(contactError.message);
+        return false;
+      }
+
+      if (form.weddingIntro !== undefined && form.mapProviders.includes('naver') && hasInvalidNaverPlaceUrl(form.naverMapUrl)) {
+        setSaveFailed(true);
+        setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === 'location'));
+        setNotice(NAVER_PLACE_ERROR);
         return false;
       }
 

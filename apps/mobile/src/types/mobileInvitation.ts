@@ -135,6 +135,7 @@ export interface MobileInvitationPageFields {
   ceremonyTimeNote?: string;
   mapDescription?: string;
   mapUrl?: string;
+  naverMapUrl?: string;
   mapProviders?: MobileInvitationMapProvider[];
   greetingMessage?: string;
   greetingAuthor?: string;

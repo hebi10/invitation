@@ -1,3 +1,4 @@
+import { NAVER_PLACE_HINT, normalizeNaverPlaceUrl } from '@/contracts/naverMapLink';
 import { WizardField } from '../WizardFieldValidation';
 import { WEDDING_MAP_PROVIDERS, WEDDING_MAP_PROVIDER_LABELS, normalizeWeddingMapProviders } from '@/lib/weddingMapProviders';
 import VenueLocationPreview from './VenueLocationPreview';
@@ -15,6 +16,10 @@ export default function VenueStep({
   const longitude = formState.pageData?.kakaoMap?.longitude ?? 0;
   const selectedAddress = formState.pageData?.ceremonyAddress?.trim() ?? '';
   const selectedProviders = normalizeWeddingMapProviders(formState.pageData?.mapProviders);
+  const naverMapUrl = formState.pageData?.naverMapUrl ?? normalizeNaverPlaceUrl(formState.pageData?.mapUrl);
+  const setNaverMapUrl = (value: string) => updateForm((draft) => {
+    if (draft.pageData) draft.pageData.naverMapUrl = value;
+  });
   const selectedVenueName = formState.pageData?.venueName?.trim() || formState.venue.trim();
   const markerTitle =
     formState.pageData?.kakaoMap?.markerTitle?.trim() || selectedVenueName || selectedAddress;
@@ -154,6 +159,27 @@ export default function VenueStep({
               </label>
             ))}
           </div>
+          {selectedProviders.includes('naver') ? (
+            <WizardField label="네이버 지도 장소 링크" className={styles.field}>
+              {renderFieldMeta('네이버 지도 장소 링크', 'optional', NAVER_PLACE_HINT)}
+              <input
+                className={styles.input}
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={naverMapUrl}
+                placeholder="https://naver.me/…"
+                onPaste={(event) => {
+                  const link = normalizeNaverPlaceUrl(event.clipboardData.getData('text'));
+                  if (link) {
+                    event.preventDefault();
+                    setNaverMapUrl(link);
+                  }
+                }}
+                onChange={(event) => setNaverMapUrl(event.target.value)}
+              />
+            </WizardField>
+          ) : null}
           <p className={blockStyles.description}>하객 화면 미리보기</p>
           <div className={blockStyles.providerPreview}>
             {selectedAddress && selectedProviders.length > 0

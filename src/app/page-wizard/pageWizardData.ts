@@ -1,3 +1,4 @@
+import { hasInvalidNaverPlaceUrl, NAVER_PLACE_ERROR } from '@/contracts/naverMapLink';
 import { invalidFamilyPhone, isValidPhone } from '@/contracts/weddingContact';
 import { weddingCopyForNames } from '@/contracts/weddingCopy';
 import { getAllWeddingPageSeeds } from '@/config/weddingPages';
@@ -1101,6 +1102,7 @@ export function createInitialWizardConfig(eventType: EventTypeKey = DEFAULT_EVEN
     greetingMessage: '',
     greetingAuthor: '',
     mapUrl: '',
+    naverMapUrl: '',
     mapDescription: '',
     venueName: '',
     groom: normalizePerson(undefined),
@@ -1405,6 +1407,11 @@ export function buildStepValidation(
       }
       if (!isValidUrl(formState?.pageData?.mapUrl)) {
         messages.push('지도 링크는 http 또는 https로 시작해야 합니다.');
+      }
+      if ((formState?.eventType ?? 'wedding') === 'wedding' &&
+          (formState?.pageData?.mapProviders?.includes('naver') ?? true) &&
+          hasInvalidNaverPlaceUrl(formState?.pageData?.naverMapUrl)) {
+        messages.push(NAVER_PLACE_ERROR);
       }
       if (!isValidPhone(formState?.pageData?.ceremonyContact)) {
         messages.push(

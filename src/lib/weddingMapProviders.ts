@@ -1,3 +1,5 @@
+import { normalizeNaverPlaceUrl } from '../contracts/naverMapLink';
+
 export const WEDDING_MAP_PROVIDERS = ['naver', 'kakao', 'google'] as const;
 export type WeddingMapProvider = (typeof WEDDING_MAP_PROVIDERS)[number];
 export const WEDDING_MAP_PROVIDER_LABELS: Record<WeddingMapProvider, string> = {
@@ -22,11 +24,16 @@ export function hasValidWeddingMapCoordinates(latitude: unknown, longitude: unkn
 export type WeddingMapDestination = {
   venueName: string;
   address: string;
+  naverMapUrl?: string;
   latitude?: number | null;
   longitude?: number | null;
 };
 
 export function buildWeddingMapProviderUrl(provider: WeddingMapProvider, destination: WeddingMapDestination) {
+  if (provider === 'naver') {
+    const placeUrl = normalizeNaverPlaceUrl(destination.naverMapUrl);
+    if (placeUrl) return placeUrl;
+  }
   const address = destination.address.trim();
   const venueName = destination.venueName.trim();
   const hasCoordinates = hasValidWeddingMapCoordinates(destination.latitude, destination.longitude);
