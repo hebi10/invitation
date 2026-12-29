@@ -136,8 +136,16 @@ export function InvitationEditorWorkspace({
     </View>
   );
 
+  // Lay out under the Android system bars and apply the safe area in the content.
   return (
-    <Modal visible={visible} presentationStyle="fullScreen" animationType="none" onRequestClose={requestClose}>
+    <Modal
+      visible={visible}
+      presentationStyle="fullScreen"
+      animationType="none"
+      onRequestClose={requestClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={[styles.screen, { backgroundColor: palette.background, paddingTop: insets.top }]}
