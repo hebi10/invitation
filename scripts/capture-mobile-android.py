@@ -406,7 +406,7 @@ def capture_responsive_views():
                     audit_visible_action(name, screen_tree, '5,000원 결제하기')
                     audit_visible_action(name, screen_tree, '상품 정보로 돌아가기')
                 elif label == 'editor':
-                    audit_visible_action(name, screen_tree, '다음')
+                    audit_visible_action(name, screen_tree, '저장 후 다음')
                 elif width_dp == 360 and label == 'create':
                     audit_visible_action(name, screen_tree, '앱에서 이메일로 로그인')
                     scroll = screen_tree.find(f".//node[@package='{PACKAGE}'][@scrollable='true']")
@@ -532,8 +532,17 @@ def main():
             wait_screen('editor-fixture', 'design-check', ['샘플 청첩장 · 변경 사항 없음', '청첩장 편집', '기본 정보'])
             wait_screen('editor-save-error', 'design-check?step=save-error', ['저장 실패', '입력값은 유지됩니다', '기본 정보'])
             wait_screen('editor-family-ready', 'design-check?step=family-filled', ['청첩장 편집', '기본 정보'])
+            opened_family = False
             for scroll_attempt in range(18):
                 family_tree, family_xml = hierarchy()
+                if not opened_family:
+                    toggle = next((node for node in family_tree.iter('node')
+                                   if node.get('content-desc') == '연락처·가족 정보 (선택)'
+                                   and node.get('clickable') == 'true'), None)
+                    if toggle is not None and tap(toggle):
+                        opened_family = True
+                        time.sleep(0.7)
+                        continue
                 visible_values = []
                 for node in family_tree.iter('node'):
                     label = (node.get('text') or node.get('content-desc') or '').strip()
@@ -545,7 +554,7 @@ def main():
                     left, top, right, bottom = map(int, points.groups())
                     if right > left and bottom > top and top < 2350 and bottom > 980:
                         visible_values.append(label)
-                if '김아버지' in visible_values:
+                if opened_family and '김아버지' in visible_values:
                     (OUT / 'editor-family-filled.xml').write_text(family_xml)
                     screenshot('editor-family-filled')
                     VERIFIED['captures'].append({
@@ -590,14 +599,14 @@ def main():
                 ('editor-schedule', 'schedule', ['청첩장 편집', '예식 일정']),
                 ('editor-location', 'location', ['청첩장 편집', '예식장 주소', '입력한 주소로 위치 검색']),
                 ('editor-greeting', 'greeting', ['청첩장 편집', '인사말']),
-                ('editor-images', 'images', ['청첩장 편집', '대표 이미지', '다음']),
+                ('editor-images', 'images', ['청첩장 편집', '대표 사진 등록', '저장 후 다음']),
                 ('editor-music', 'music', ['청첩장 편집', '인트로', '일반', '동영상', '배경음악 설정']),
-                ('editor-review', 'settings', ['청첩장 편집', '공개 필수', '두 분의 이름']),
+                ('editor-review', 'settings', ['청첩장 편집', '공개 필수', '예식 일시', '최종 저장 후 비공개']),
             ]:
                 route = f'design-check?step={step}'
                 step_tree = wait_screen(name, route, expected)
                 if step == 'images':
-                    audit_visible_action(name, step_tree, '다음')
+                    audit_visible_action(name, step_tree, '저장 후 다음')
                 if step == 'music':
                     capture_wedding_videos(step_tree, route)
             intro_tree = wait_screen(

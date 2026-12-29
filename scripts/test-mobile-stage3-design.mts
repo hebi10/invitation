@@ -96,8 +96,9 @@ const ownerModal = read('apps/mobile/src/features/manage/components/OwnerGuestbo
 assert.match(ownerModal, /loading && comments\.length === 0/, '최초 소유자 인증 갱신 도중 만료 타이머가 빈 창을 닫지 않습니다.');
 assert.match(account, /guestbookTarget\?\.uid === customerSession\.uid/);
 assert.match(manage, /'owned' \| 'linked'/);
-assert.match(manage, /:\s*'다음';/);
-assert.doesNotMatch(manage, /저장 후 다음/);
+const editorNav = read('apps/mobile/src/features/manage/components/EditorStepNavigation.tsx');
+assert.match(editorNav, /'저장 후 다음'/);
+assert.match(editorNav, /reviewing \? onReturn : last \? onFinish : onNext/);
 assert.match(manage, /advance: true, applyPublicationChange: false/, '다음은 공개 상태를 유지하며 저장합니다.');
 assert.match(manage, /pendingPrivate/);
 assert.match(manage, /onSavedVersion/);

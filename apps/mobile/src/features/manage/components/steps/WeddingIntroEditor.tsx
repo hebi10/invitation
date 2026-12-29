@@ -109,18 +109,19 @@ export function WeddingIntroEditor({
       onPress={() => void preview(choice)}
     >
       {!narrow ? <Ionicons name={previewing === choice ? 'time-outline' : 'play'} size={13} color={palette.text} /> : null}
-      <AppText variant="caption" style={styles.strong}>미리보기</AppText>
+      <AppText variant="caption" style={styles.strong}>{previewing === choice ? '여는 중' : '미리보기'}</AppText>
     </Pressable>
   );
 
   return (
     <SectionCard
-      title="인트로"
+      compact title="인트로"
       headerAction={(
         <View style={styles.toggle}>
-          <AppText variant="caption" color={palette.textMuted}>전체 사용</AppText>
+          <AppText variant="caption" color={palette.textMuted}>모든 디자인</AppText>
           <Switch
             accessibilityLabel="모든 디자인의 인트로 사용"
+            hitSlop={10}
             value={draft.enabled}
             trackColor={{ false: palette.cardBorder, true: palette.buttonPrimary }}
             thumbColor={palette.surface}
@@ -157,8 +158,8 @@ export function WeddingIntroEditor({
           onPress={() => setPanel(panel === 'design' ? null : 'design')}
           style={[manageStyles.dropdownButton, styles.design, { borderColor: palette.cardBorder }]}
         >
-          <AppText variant="caption" color={palette.textMuted}>적용 디자인</AppText>
-          <AppText style={styles.designLabel}>{label}</AppText>
+          <AppText variant="caption" color={palette.textMuted}>연출 선택</AppText>
+          <AppText style={styles.designLabel}>{label}에 적용</AppText>
           <Ionicons name={panel === 'design' ? 'chevron-up' : 'chevron-down'} color={palette.text} size={16} />
         </Pressable>
         {panel === 'design' ? (
@@ -248,7 +249,7 @@ export function WeddingIntroEditor({
         ) : null}
         {changedHere ? (
           <AppText variant="caption" color={palette.textMuted} accessibilityLiveRegion="polite">
-            저장 전 · 이전 설정은 {savedLabel}입니다.
+            저장 전 · {label} {draft.enabled ? describeWeddingIntro(design, active) : '전체 꺼짐'}{'\n'}기존 설정 · {savedLabel}
           </AppText>
         ) : null}
         {changedElsewhere.length > 0 ? (

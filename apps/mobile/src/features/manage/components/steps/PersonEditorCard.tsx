@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { View, type TextInput } from 'react-native';
 
 import { Disclosure } from '../../../../components/Disclosure';
 import { AppText } from '../../../../components/AppText';
@@ -12,6 +13,7 @@ type PersonEditorCardProps = {
   label: string;
   person: ManagePersonState;
   showNameField?: boolean;
+  invalidLabel?: string | null;
   onUpdatePersonField: (
     role: 'groom' | 'bride',
     field: 'name' | 'order' | 'phone',
@@ -30,10 +32,19 @@ export function PersonEditorCard({
   label,
   person,
   showNameField = true,
+  invalidLabel,
   onUpdatePersonField,
   onUpdateParentField,
 }: PersonEditorCardProps) {
   const { palette } = usePreferences();
+  const invalidField = useRef<TextInput>(null);
+  const invalidParent = invalidLabel === label + ' 측 아버지' ? 'father'
+    : invalidLabel === label + ' 측 어머니' ? 'mother' : undefined;
+  useEffect(() => {
+    if (invalidLabel !== label && !invalidParent) return;
+    const frame = requestAnimationFrame(() => invalidField.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [invalidLabel, invalidParent, label]);
   const hasExistingParentInformation = [person.father, person.mother].some(
     (parent) => [parent.relation, parent.name, parent.phone].some((value) => value.trim().length > 0)
   );
@@ -70,6 +81,8 @@ export function PersonEditorCard({
             label="연락처 (선택)"
             accessibilityLabel={`${label} 연락처`}
             value={person.phone}
+            inputRef={invalidLabel === label ? invalidField : undefined}
+            errorText={invalidLabel === label ? '연락처 형식을 확인해 주세요.' : undefined}
             onChangeText={(value) => onUpdatePersonField(role, 'phone', value)}
             placeholder="예: 010-1234-5678"
             autoCapitalize="none"
@@ -84,6 +97,7 @@ export function PersonEditorCard({
           ? '입력한 혼주 정보가 있습니다.'
           : '연락처를 비워 두고 이름만 입력해도 됩니다.'}
         defaultExpanded={hasExistingParentInformation}
+        expanded={invalidParent ? true : undefined}
         expandWhenPopulated
       >
         {(['father', 'mother'] as const).map((parent) => {
@@ -114,6 +128,8 @@ export function PersonEditorCard({
                 label="연락처 (선택)"
                 accessibilityLabel={`${label} ${title} 연락처`}
                 value={person[parent].phone}
+                inputRef={invalidParent === parent ? invalidField : undefined}
+                errorText={invalidParent === parent ? '연락처 형식을 확인해 주세요.' : undefined}
                 onChangeText={(value) => onUpdateParentField(role, parent, 'phone', value)}
                 placeholder="예: 010-1234-5678"
                 autoCapitalize="none"

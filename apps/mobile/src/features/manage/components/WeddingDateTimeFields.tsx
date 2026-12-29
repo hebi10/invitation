@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Keyboard, StyleSheet, View, type TextInput } from 'react-native';
 
 import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
@@ -12,11 +12,13 @@ import type { ManageFormState, ManageStringFieldKey } from '../shared';
 import { WeddingCalendarPicker, WeddingTimePicker } from './WeddingSchedulePicker';
 
 type Props = {
+  nextInput?: () => void;
   form: ManageFormState;
   onUpdateField: (field: ManageStringFieldKey, value: string) => void;
 };
 
-export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
+export function WeddingDateTimeFields({ form, onUpdateField, nextInput }: Props) {
+  const timeInput = useRef<TextInput>(null);
   const { palette } = useVisualPreferences();
   const { weddingDateInput: date, weddingTimeInput: time } = form;
   const dateError = date ? getWeddingDateTimeInputError({ weddingDateInput: date, weddingTimeInput: '0000' }) : null;
@@ -51,6 +53,7 @@ export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
           <TextField
             label="예식 날짜"
             value={date}
+            nextInput={() => timeInput.current?.focus()}
             onChangeText={(value) => onUpdateField('weddingDateInput', value.replace(/[./\s-]/g, ''))}
             keyboardType="number-pad"
             placeholder="예: 20270506"
@@ -60,6 +63,8 @@ export function WeddingDateTimeFields({ form, onUpdateField }: Props) {
           <TextField
             label="예식 시간"
             value={time}
+            inputRef={timeInput}
+            nextInput={nextInput}
             onChangeText={(value) => onUpdateField('weddingTimeInput', value.replace(/[:\s]/g, ''))}
             keyboardType="number-pad"
             placeholder="예: 1430"

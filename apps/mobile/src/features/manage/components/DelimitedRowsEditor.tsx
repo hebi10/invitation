@@ -70,7 +70,8 @@ type RowsEditorProps = RowLabels & {
 
 function RowsEditor({ label, rows, limit = 3, fields, examples, error, placeholderRow, multilineColumn, onCellChange, onRemove, onAdd }: RowsEditorProps) {
   const { palette } = useVisualPreferences();
-  const invalidInput = useRef<TextInput>(null);
+  const inputs = useRef(new Map<string, TextInput>());
+  const invalidInput = useRef<TextInput | null>(null);
   useEffect(() => {
     if (!error) return;
     const frame = requestAnimationFrame(() => invalidInput.current?.focus());
@@ -94,7 +95,14 @@ function RowsEditor({ label, rows, limit = 3, fields, examples, error, placehold
               placeholder={examples?.[column]}
               autoCorrect={false}
               keyboardType={field === '계좌번호' ? 'number-pad' : 'default'}
-              inputRef={error?.row === row && error.column === column ? invalidInput : undefined}
+              inputRef={input => {
+                const key = row + '-' + column;
+                if (input) inputs.current.set(key, input);
+                else inputs.current.delete(key);
+                if (error?.row === row && error.column === column) invalidInput.current = input;
+              }}
+              nextInput={column + 1 < fields.length
+                ? () => inputs.current.get(row + '-' + (column + 1))?.focus() : undefined}
               errorText={error?.row === row && !cells[column].trim() ? `${field} 입력이 필요합니다.` : undefined}
               onChangeText={next => onCellChange(row, column, next)}
             />

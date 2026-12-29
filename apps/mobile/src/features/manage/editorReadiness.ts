@@ -77,14 +77,17 @@ export function getEditorContactError(form: ManageFormState) {
   return null;
 }
 
+export type ReviewTarget = 'names' | 'schedule' | 'venue' | 'address' | 'pin' | 'cover' | 'share';
+export type ReviewStep = (step: EditorStepKey, target: ReviewTarget) => void;
+
 export function weddingReadiness(form: ManageFormState) {
   const names = namesOf(form);
   const validNames = names.complete && !placeholders.includes(form.displayName.trim().replace(/\s+/g, ' '));
-  const rows: { label: string; value: string; step: EditorStepKey }[] = [
-    { label: names.complete ? '두 분의 이름과 제목' : '두 분의 이름', value: validNames ? names.title : '', step: 'basic' },
-    { label: '예식 일시', value: getWeddingSchedulePreview(form)?.label ?? '', step: 'schedule' },
-    { label: '예식장', value: form.venue.trim() ? [form.venue.trim(), form.ceremonyLocation.trim()].filter(Boolean).join(' · ') : '', step: 'schedule' },
-    { label: '주소', value: form.ceremonyAddress.trim(), step: 'location' },
+  const rows: { label: string; value: string; step: EditorStepKey; target: ReviewTarget }[] = [
+    { label: names.complete ? '두 분의 이름과 제목' : '두 분의 이름', value: validNames ? form.displayName.trim() || names.title : '', step: 'basic', target: 'names' },
+    { label: '예식 일시', value: getWeddingSchedulePreview(form)?.label ?? '', step: 'schedule', target: 'schedule' },
+    { label: '예식장', value: form.venue.trim() ? [form.venue.trim(), form.ceremonyLocation.trim()].filter(Boolean).join(' · ') : '', step: 'schedule', target: 'venue' },
+    { label: '주소', value: form.ceremonyAddress.trim(), step: 'location', target: 'address' },
   ];
   const missing = rows.filter(row => !row.value);
   return { rows, missing, label: `공개 필수 ${rows.length - missing.length}/${rows.length}` };

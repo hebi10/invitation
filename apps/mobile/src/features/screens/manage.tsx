@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import ivoryFlowers from '../../../assets/editorial/ivory-flowers.webp';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Linking, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, Linking, View } from 'react-native';
 import { formatWeddingDateTimeLabel, isValidWeddingDateTime } from '../../../../../src/contracts/weddingDateTime';
 
 import { EditorChangePicker } from '../manage/components/EditorChangePicker';
@@ -11,7 +11,8 @@ import { EditorPreparingModal } from '../manage/components/EditorPreparingModal'
 import { LinkedInvitationsSection } from '../manage/components/LinkedInvitationsSection';
 import { InvitationDesignModal, type DesignFeedback } from '../manage/components/InvitationThemeActionList';
 import { LiveDraftPreview } from '../manage/components/LiveDraftPreview';
-import { weddingReadiness } from '../manage/editorReadiness';
+import { EditorStepNavigation } from '../manage/components/EditorStepNavigation';
+import { weddingReadiness, type ReviewTarget, type ReviewStep } from '../manage/editorReadiness';
 import { ManageEditorStepContent } from '../manage/components/ManageEditorStepContent';
 import { OnboardingModal } from '../manage/components/OnboardingModal';
 import { PeriodExtensionModal } from '../manage/components/PeriodExtensionModal';
@@ -27,7 +28,7 @@ import { useLinkedInvitationManager } from '../manage/hooks/useLinkedInvitationM
 import { useMusicLibrary } from '../manage/hooks/useMusicLibrary';
 import { usePeriodExtensionPurchase } from '../manage/hooks/usePeriodExtensionPurchase';
 import { manageStyles } from '../manage/manageStyles';
-import { EDITOR_STEPS } from '../manage/shared';
+import { EDITOR_STEPS, type EditorStepKey } from '../manage/shared';
 import { AccountInvitationsSection } from '../../components/AccountInvitationsSection';
 import { ActionButton } from '../../components/ActionButton';
 import { AppScreen } from '../../components/AppScreen';
@@ -89,6 +90,8 @@ export default function ManageScreen() {
   } = useInvitationOps();
   const [notice, setNotice] = useState('');
   const [needsRefreshRetry, setNeedsRefreshRetry] = useState(false);
+  const [review, setReview] = useState<{ step: EditorStepKey; target: ReviewTarget }>();
+  const savingEditor = useRef(false);
   const [showDraftPreview, setShowDraftPreview] = useState(false);
   const [isEditorFinalizing, setIsEditorFinalizing] = useState(false);
   const [isIssuingAppLink, setIsIssuingAppLink] = useState(false);
@@ -132,7 +135,7 @@ export default function ManageScreen() {
   }
   const sameEditor = editorIdentity.current.apiBaseUrl === apiBaseUrl &&
     editorIdentity.current.uid === customerSession?.uid && editorIdentity.current.token === session?.token;
-  const pendingPrivate = invitationForm.formBaseline.published && !invitationForm.form.published;
+  const pendingPrivate = invitationForm.savedPublished && !invitationForm.form.published;
   const showOwned = listTab === 'owned' || (!session && !customerSession?.uid);
   useEffect(() => {
     setSavedNextSteps(null);
@@ -143,7 +146,7 @@ export default function ManageScreen() {
     closeEditorModal();
     setConfirmDiscard(false);
   }, [editorModalVisible, sameEditor, formPageSlug, session?.pageSlug, closeEditorModal]);
-  useEffect(() => { setShowDraftPreview(false); }, [invitationForm.editorModalVisible, session?.pageSlug]);
+  useEffect(() => { setReview(undefined); setShowDraftPreview(false); }, [invitationForm.editorModalVisible, session?.pageSlug]);
   useEffect(() => {
     if (!editSlug || !session?.pageSlug) return;
     if (session.pageSlug !== editSlug) {
@@ -213,6 +216,22 @@ export default function ManageScreen() {
     if (dashboard) setSelection({ slug: dashboard.page.slug, theme });
   };
   const readiness = isWedding ? weddingReadiness(invitationForm.form) : null;
+  const reviewTarget = review?.step === invitationForm.currentEditorStep.key ? review.target : undefined;
+  const selectStep = (index: number) => {
+    Keyboard.dismiss();
+    setReview(undefined);
+    invitationForm.setEditorStepIndex(index);
+  };
+  const editReviewItem: ReviewStep = (step, target) => {
+    setReview({ step, target });
+    invitationForm.setEditorStepIndex(EDITOR_STEPS.findIndex(item => item.key === step));
+  };
+  const returnToReview = () => {
+    const item = readiness?.rows.find(row => row.target === reviewTarget);
+    selectStep(EDITOR_STEPS.length - 1);
+    const result = item ? item.label + (item.value ? ' 입력됨' : ' 확인 필요') : '편집본';
+    AccessibilityInfo.announceForAccessibility('최종 확인 · ' + result);
+  };
   const openDraft = isWedding && matchingEditor
     ? () => { Keyboard.dismiss(); setShowDraftPreview(true); } : undefined;
 
@@ -310,10 +329,11 @@ export default function ManageScreen() {
       setNotice('올리지 못한 사진이 있습니다. 해당 사진을 재시도하거나 건너뛰기를 눌러 주세요.');
       return false;
     }
-    if (invitationForm.isSaving || isEditorFinalizing) {
+    if (savingEditor.current || invitationForm.isSaving || isEditorFinalizing) {
       return false;
     }
 
+    savingEditor.current = true;
     setNotice('');
     setIsEditorFinalizing(true);
     try {
@@ -326,6 +346,7 @@ export default function ManageScreen() {
       });
 
       if (!saved) {
+        setConfirmDiscard(false);
         return false;
       }
 
@@ -353,6 +374,7 @@ export default function ManageScreen() {
       );
       return true;
     } finally {
+      savingEditor.current = false;
       setIsEditorFinalizing(false);
     }
   };
@@ -379,9 +401,20 @@ export default function ManageScreen() {
   const displayPeriod = dashboard?.displayPeriod ?? pageSummary?.displayPeriod;
   const schedule = getWeddingSchedulePreview(invitationForm.form, displayPeriod);
   const showSchedule = invitationForm.currentEditorStep.key === 'schedule' || invitationForm.isLastEditorStep;
-  const stepActionLabel = invitationForm.isLastEditorStep
-    ? getEditorFinalActionLabel(invitationForm.savedPublished, invitationForm.form.published, invitationForm.formBaseline.published)
-    : '다음';
+  const finalLabel = getEditorFinalActionLabel(
+    invitationForm.savedPublished, invitationForm.form.published, invitationForm.formBaseline.published
+  );
+  const draft = invitationForm.form;
+  const stepSummaries = readiness ? {
+    ...Object.fromEntries(['basic', 'schedule', 'location'].map(step => {
+      const count = readiness.missing.filter(item => item.step === step).length;
+      return [step, count ? '필수 ' + count + '개 남음' : '필수 입력 완료'];
+    })),
+    greeting: draft.greetingMessage.trim() || draft.groomAccounts.length || draft.brideAccounts.length ? '입력됨' : '선택',
+    images: draft.coverImageUrl || draft.galleryImages.length ? '사진 있음' : '선택',
+    music: draft.musicEnabled ? '음악 켜짐' : '음악 꺼짐',
+    settings: draft.published ? '공개 선택' : '비공개 선택',
+  } : undefined;
 
   const {
     extensionModalVisible,
@@ -653,36 +686,6 @@ export default function ManageScreen() {
   };
 
   const { conflictChanges } = invitationForm;
-  const stepNavigation = (
-    <View style={manageStyles.actionRow}>
-      <ActionButton
-        variant="secondary"
-        style={manageStyles.actionHalfButton}
-        disabled={isEditorBusy || (invitationForm.isFirstEditorStep && addressSearch.isSearchingAddress)}
-        onPress={() => {
-          if (invitationForm.isFirstEditorStep) {
-            void handleSaveEditor({ close: false, applyPublicationChange: false });
-          } else if (invitationForm.isLastEditorStep && openDraft) {
-            openDraft();
-          } else {
-            invitationForm.setEditorStepIndex(current => Math.max(0, current - 1));
-          }
-        }}
-      >
-        {invitationForm.isFirstEditorStep ? '내용 저장' : invitationForm.isLastEditorStep && openDraft ? '미리보기' : '이전'}
-      </ActionButton>
-      <ActionButton
-        style={manageStyles.actionHalfButton}
-        loading={isEditorBusy}
-        disabled={addressSearch.isSearchingAddress}
-        accessibilityHint={invitationForm.isLastEditorStep ? undefined : '저장하고 다음 단계로 이동합니다.'}
-        onPress={() => void handleSaveEditor(invitationForm.isLastEditorStep
-          ? {} : { close: false, advance: true, applyPublicationChange: false })}
-      >
-        {stepActionLabel}
-      </ActionButton>
-    </View>
-  );
   const conflictRecovery = invitationForm.hasSaveConflict ? (
     <View style={{ gap: 8 }}>
       <ModalFeedback palette={palette} tone="notice">
@@ -903,7 +906,7 @@ export default function ManageScreen() {
           ? '배경음악을 설정해 주세요.' : invitationForm.currentEditorStep.description}
         status={invitationForm.isSaving || isEditorFinalizing ? '저장 중' : invitationForm.saveFailed
           ? '저장 실패 · 입력은 유지됩니다' : invitationForm.isFormDirty
-            ? recovery.savedLocally ? '기기 임시 저장' : '변경사항 있음' : '저장됨'}
+            ? recovery.savedLocally && invitationForm.isContentDirty ? '기기에 임시 저장됨' : '변경사항 있음' : '저장됨'}
         statusTone={invitationForm.saveFailed ? 'danger' : isEditorBusy || invitationForm.isFormDirty ? 'notice' : 'success'}
         publicationLabel={`현재 저장 상태 · ${invitationForm.savedPublished ? '공개 설정' : '비공개 설정'}`}
         steps={isWedding ? EDITOR_STEPS : EDITOR_STEPS.map(step => step.key === 'music' ? { ...step, title: '배경음악' } : step)}
@@ -913,7 +916,8 @@ export default function ManageScreen() {
         pendingPrivate={pendingPrivate}
         onPreviewDraft={openDraft}
         activeStepIndex={invitationForm.editorStepIndex}
-        onSelectStep={invitationForm.setEditorStepIndex}
+        onSelectStep={selectStep}
+        stepSummaries={stepSummaries}
         onSaveCurrent={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}
         saveDisabled={addressSearch.isSearchingAddress}
         onPreview={() => {
@@ -928,8 +932,9 @@ export default function ManageScreen() {
         }}
         busy={isEditorBusy || isOpeningPreview}
         compactFooter={<ActionButton fullWidth loading={isEditorBusy} disabled={addressSearch.isSearchingAddress}
-          onPress={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}>내용 저장</ActionButton>}
-        compactNavigationFooter={stepNavigation}
+          onPress={() => void handleSaveEditor({ close: false, applyPublicationChange: false })}>
+          {invitationForm.isLastEditorStep ? '내용만 저장' : '내용 저장'}
+        </ActionButton>}
         confirmation={recovery.checking ? <AppText>기기의 임시본을 확인하고 있습니다.</AppText> :
           recovery.draft ? <View style={{ gap: 8 }}>
             <AppText accessibilityRole="alert">{recovery.draft.stale
@@ -976,14 +981,15 @@ export default function ManageScreen() {
             변경 취소하고 닫기
           </ActionButton>
         </View> : undefined}
-        footer={<>
-          {stepNavigation}
-          <AppText variant="caption" color={palette.textMuted}>
-            {invitationForm.isLastEditorStep
-              ? '공개 설정은 이 단계의 최종 저장에서만 적용됩니다.'
-              : '저장 없이 이동하려면 위의 목차를 눌러 주세요.'}
-          </AppText>
-        </>}
+        footer={<EditorStepNavigation
+          first={invitationForm.isFirstEditorStep} last={invitationForm.isLastEditorStep}
+          reviewing={Boolean(reviewTarget)} finalLabel={finalLabel} busy={isEditorBusy}
+          disabled={addressSearch.isSearchingAddress}
+          onBack={() => selectStep(invitationForm.editorStepIndex - 1)}
+          onReturn={returnToReview}
+          onNext={() => void handleSaveEditor({ close: false, advance: true, applyPublicationChange: false })}
+          onFinish={() => void handleSaveEditor()}
+        />}
       >
         {recovery.error ? <AppText accessibilityRole="alert" color={palette.notice}>{recovery.error}</AppText> : null}
         {notice ? <AppText accessibilityRole="alert" color={invitationForm.saveFailed ? palette.danger : palette.textMuted}>{notice}</AppText> : null}
@@ -999,7 +1005,9 @@ export default function ManageScreen() {
           form={invitationForm.form}
           eventType={normalizeEventTypeKey(dashboard?.page.config.eventType)}
           rowError={invitationForm.rowError}
-          onReviewStep={key => invitationForm.setEditorStepIndex(EDITOR_STEPS.findIndex(step => step.key === key))}
+          onReviewStep={editReviewItem}
+          reviewTarget={reviewTarget}
+          focusContact={invitationForm.saveFailed}
           onPreviewDraft={openDraft}
           previewOpen={showDraftPreview}
           photoEditor={{

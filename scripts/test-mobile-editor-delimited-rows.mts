@@ -9,12 +9,13 @@ import * as rows from '../apps/mobile/src/features/manage/editorDelimitedRows';
 import { EMPTY_FORM, readAccountItems } from '../apps/mobile/src/features/manage/shared';
 
 // Render the step with native controls replaced by their accessible props.
-type Field = { accessibilityLabel?: string; keyboardType?: string; value?: string; onChangeText(text: string): void };
+type Field = { nextInput?: () => void; accessibilityLabel?: string; keyboardType?: string; value?: string; onChangeText(text: string): void };
 type Press = {
   onPress?: () => void; accessibilityState?: { selected?: boolean }; disabled?: boolean;
   fullWidth?: boolean; labelStyle?: { width?: string };
 };
 const buttons = new Map<string, Press>();
+const summaries = new Map<string, string | undefined>();
 const disclosures = new Map<string, boolean>();
 const state = new Map<string, unknown>();
 let owner = '', hook = 0;
@@ -54,9 +55,10 @@ function loadComponent(path: string) {
       useState: stateSlot };
     if (id === 'react-native') return { StyleSheet: { create: (styles: object) => styles }, useWindowDimensions: () => ({ width: 320 }) };
     if (id.endsWith('/PreferencesContext')) return { useVisualPreferences: () => ({ palette: {} }) };
-    if (id.endsWith('/Disclosure')) return { Disclosure: (props: { title: string; expanded?: boolean; defaultExpanded?: boolean; children: unknown; onExpandedChange?: (open: boolean) => void }) => {
+    if (id.endsWith('/Disclosure')) return { Disclosure: (props: { title: string; description?: string; expanded?: boolean; defaultExpanded?: boolean; children: unknown; onExpandedChange?: (open: boolean) => void }) => {
       const open = props.expanded ?? props.defaultExpanded ?? false;
       disclosures.set(props.title, open);
+      summaries.set(props.title, props.description);
       buttons.set(props.title, { onPress: () => props.onExpandedChange?.(!open) });
       return open ? props.children : null;
     } };
@@ -85,6 +87,9 @@ assert.ok(actions.has('계좌번호 입력'), '인사말 상단에서 계좌번�
 assert.ok(!actions.has('이 항목 삭제'), '빈 입력칸에는 삭제 버튼을 표시하지 않습니다.');
 for (const side of ['신랑측', '신부측']) {
   const number = fields.get(side + ' 계좌 1번째 계좌번호');
+  assert.equal(typeof fields.get(side + ' 계좌 1번째 은행')?.nextInput, 'function');
+  assert.equal(typeof number?.nextInput, 'function');
+  assert.equal(fields.get(side + ' 계좌 1번째 예금주')?.nextInput, undefined);
   assert.equal(number?.keyboardType, 'number-pad', side + ' 첫 계좌번호는 펼치기나 추가 없이 보여야 합니다.');
 }
 assert.deepEqual(form.groomAccounts, []);
@@ -93,6 +98,7 @@ fields.get('신부측 계좌 1번째 계좌번호')!.onChangeText('001-234');
 assert.equal(rows.validateEditorRows(form.brideAccounts), 1);
 renderStep();
 assert.ok(actions.has('이 항목 삭제'));
+assert.ok(actions.has('계좌 수정'));
 fields.get('신부측 계좌 1번째 은행')!.onChangeText('가상은행');
 renderStep();
 fields.get('신부측 계좌 1번째 예금주')!.onChangeText('신부');
@@ -171,6 +177,9 @@ for (const label of ['주차장명', '가까운 주차구역', '이동 시간', 
 enter('주차장명', '가상 공영주차장');
 enter('복사할 주차장 주소', '서울 가상구 가상로 10');
 tap('외부 주차장 안내');
+tap('주차 안내');
+assert.match(summaries.get('주차 안내') ?? '', /무료 1시간 · 외부 주차장 1곳/);
+tap('주차 안내');
 assert.equal(guide.parkingAddress(current.venueGuide[2]), '서울 가상구 가상로 10');
 tap('대중교통 안내');
 enter('지하철', '3번 출구\n직진');

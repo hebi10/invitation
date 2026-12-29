@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import type { ReviewStep, ReviewTarget } from '../editorReadiness';
 import type { EditorRowError } from './DelimitedRowsEditor';
 import type { InvitationIntroChoice, InvitationIntroPresetId } from '../../../lib/invitationIntroCatalog';
 import type { MobileMusicCategory } from '../../../types/mobileInvitation';
@@ -29,7 +30,9 @@ type ManageEditorStepContentProps = AddressSelectionProps & {
     'design' | 'availableDesigns' | 'onChangeDesign' | 'onChangeLayout' | 'coverFallback' | 'coverTextPosition'
     | 'failedUploads' | 'onRetryUpload' | 'onDismissUpload' | 'onReorderGallery'>;
   previewOpen?: boolean;
-  onReviewStep?: (key: EditorStepKey) => void;
+  onReviewStep?: ReviewStep;
+  reviewTarget?: ReviewTarget;
+  focusContact?: boolean;
   onPreviewDraft?: () => void;
   form: ManageFormState;
   eventType: EventTypeKey;
@@ -89,6 +92,8 @@ export function ManageEditorStepContent({
   photoEditor,
   previewOpen,
   onReviewStep,
+  reviewTarget,
+  focusContact,
   onPreviewDraft,
   form,
   eventType,
@@ -135,6 +140,7 @@ export function ManageEditorStepContent({
     case 'basic':
       return (
         <BasicEditorStep
+          reviewTarget={reviewTarget} focusContact={focusContact}
           form={form}
           onUpdateField={onUpdateField}
           onUpdatePersonField={onUpdatePersonField}
@@ -142,11 +148,12 @@ export function ManageEditorStepContent({
         />
       );
     case 'schedule':
-      return <ScheduleEditorStep form={form} onUpdateField={onUpdateField} />;
+      return <ScheduleEditorStep reviewTarget={reviewTarget} form={form} onUpdateField={onUpdateField} />;
     case 'location':
       return (
         <LocationEditorStep
           rowError={rowError}
+          reviewTarget={reviewTarget} focusContact={focusContact}
           onPreviewDraft={onPreviewDraft}
           form={form}
           mapPreviewUrl={mapPreviewUrl}
@@ -166,6 +173,7 @@ export function ManageEditorStepContent({
       return (
         <ImagesEditorStep
           {...photoEditor}
+          openSharing={reviewTarget === 'share'}
           form={eventType === 'wedding' ? form : undefined}
           coverPreviewUrl={form.coverImageThumbnailUrl.trim() || form.coverImageUrl.trim()}
           sharePreviewUrl={
@@ -215,7 +223,6 @@ export function ManageEditorStepContent({
           form={form}
           eventType={eventType}
           onReviewStep={onReviewStep}
-          onPreviewDraft={onPreviewDraft}
           savedPublished={savedPublished}
           savedIntroPresetId={savedIntroPresetId}
           hasUnknownSavedIntroPreset={hasUnknownSavedIntroPreset}

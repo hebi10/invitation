@@ -3,7 +3,6 @@ import { guideEditor, type GuideRow } from '../../../../../../src/contracts/wedd
 import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { Disclosure } from '../../../components/Disclosure';
-import { SectionCard } from '../../../components/SectionCard';
 import { TextField } from '../../../components/TextField';
 import type { ManageFieldUpdater, ManageFormState } from '../shared';
 import { groupVenue, type NoteKind } from '../weddingGuideFields';
@@ -71,13 +70,27 @@ export function WeddingGuideEditor({ form, onUpdateField, onPreviewDraft, rowErr
   const wreathPanel = useRowsDisclosure(false, wreathError);
   const hasLot = lot.index >= 0 || address.index >= 0;
   const lotPanel = useRowsDisclosure(hasLot);
-  const hasParking = hasLot || parking.index >= 0 || ticket.index >= 0 || groups.parking.value.length > 0;
-  const hasTransit = routes.some(route => route?.row) || transit.value.length > 0;
+  const duration = ticket.values[0].trim();
+  const parkingSummary = [
+    duration && (/^(?:\d+시간\s*)?(?:\d+분)?$/.test(duration) ? '무료 ' + duration : '무료 시간 입력됨'),
+    hasLot && '외부 주차장 1곳',
+    ticket.values[1].trim() && '등록 방법',
+    parking.index >= 0 && '주차 방법',
+    groups.parking.value.length > 0 && '기존 안내 ' + groups.parking.value.length + '건',
+  ].filter(Boolean).join(' · ');
+  const transitSummary = [
+    ...routes.map(route => route?.row && route.title),
+    transit.value.length > 0 && '기존 안내 ' + transit.value.length + '건',
+  ].filter(Boolean).join(' · ');
+  const wreathSummary = [
+    message.index >= 0 && '화환 문구 입력됨',
+    wreath.free.length > 0 && '직접 입력 ' + wreath.free.length + '건',
+  ].filter(Boolean).join(' · ');
 
-  return <SectionCard title="교통·방문 안내" compact
-    description="필요한 안내만 작성해 주세요. 입력하지 않은 항목은 청첩장에 표시되지 않습니다.">
+  return <>
+    <AppText variant="cardTitle" accessibilityRole="header">교통·방문 안내 (선택)</AppText>
     <Disclosure title="주차 안내" {...parkingPanel}
-      description={hasParking ? '입력됨 · 열어서 수정' : '주차 방법, 무료 시간, 외부 주차장'}>
+      description={parkingPanel.expanded ? undefined : parkingSummary || '주차 방법, 무료 시간, 외부 주차장'}>
       {field(parking, 0, '주차 안내 문구')}
       {groups.parking.value.length ? (
         <GuideRowsEditor label="기존 주차 안내" limit={0} error={parkingError}
@@ -104,7 +117,7 @@ export function WeddingGuideEditor({ form, onUpdateField, onPreviewDraft, rowErr
     </Disclosure>
 
     <Disclosure title="대중교통 안내" {...transitPanel}
-      description={hasTransit ? '입력됨 · 열어서 수정' : '지하철, 버스'}>
+      description={transitPanel.expanded ? undefined : transitSummary || '지하철, 버스'}>
       {routes.map(route => route ? (
         <TextField key={route.title} label={route.title} accessibilityLabel={route.title}
           placeholder={route.example} value={route.row?.content ?? ''} multiline
@@ -118,7 +131,7 @@ export function WeddingGuideEditor({ form, onUpdateField, onPreviewDraft, rowErr
     </Disclosure>
 
     <Disclosure title="화환 안내" {...wreathPanel}
-      description={form.wreathGuide.length ? '입력됨 · 열어서 수정' : '화환 수령 여부와 안내 문구'}>
+      description={wreathPanel.expanded ? undefined : wreathSummary || '화환 수령 여부와 안내 문구'}>
       {!message.blocked ? (
         <GuideChoiceField kind="wreath" label="화환 접수 안내" value={message.values[0]}
           onChange={text => message.setField(0, text)} />
@@ -145,5 +158,5 @@ export function WeddingGuideEditor({ form, onUpdateField, onPreviewDraft, rowErr
       </ActionButton>
     ) : null}
     {onPreviewDraft ? <ActionButton variant="secondary" onPress={onPreviewDraft}>청첩장 미리보기</ActionButton> : null}
-  </SectionCard>;
+  </>;
 }

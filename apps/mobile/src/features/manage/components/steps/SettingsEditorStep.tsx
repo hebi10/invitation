@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { ActionButton } from '../../../../components/ActionButton';
 import { Disclosure } from '../../../../components/Disclosure';
@@ -13,13 +13,12 @@ import { getInvitationIntroPreset, listAvailableInvitationIntroPresets, listAvai
   parseInvitationIntroChoice, type InvitationIntroChoice, type InvitationIntroGroup,
   type InvitationIntroPresetId } from '../../../../lib/invitationIntroCatalog';
 import { useVisualPreferences } from '../../../../contexts/PreferencesContext';
-import { automaticWeddingCopy } from '../../editorReadiness';
+import { automaticWeddingCopy, type ReviewStep } from '../../editorReadiness';
 import { ShareCardPreview, WeddingReview } from '../WeddingReview';
-import type { EditorStepKey, ManageFormState, ManageStringFieldKey } from '../../shared';
+import type { ManageFormState, ManageStringFieldKey } from '../../shared';
 
 type SettingsEditorStepProps = {
-  onReviewStep?: (key: EditorStepKey) => void;
-  onPreviewDraft?: () => void;
+  onReviewStep?: ReviewStep;
   form: ManageFormState;
   eventType: EventTypeKey;
   savedPublished?: boolean;
@@ -203,41 +202,40 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
   const { palette } = useVisualPreferences();
   const automatic = automaticWeddingCopy(props.form);
   const { form, eventType, savedPublished = form.published, onUpdateField, onSetPublished } = props;
+  const shareDescription = useRef<TextInput>(null);
   const sharing = (
-    <SectionCard
-      title="공유 제목과 설명"
-      description="청첩장 링크를 전달할 때 보이는 글을 확인해 주세요."
-    >
+    <>
       <TextField
         label={automatic.shareTitle ? '공유 제목 · 자동' : '공유 제목'}
         value={form.shareTitle}
+        nextInput={() => shareDescription.current?.focus()}
         onChangeText={(value) => onUpdateField('shareTitle', value)}
         placeholder="예: 박신랑 김신부 결혼식에 초대합니다."
       />
       <TextField
         label={automatic.shareDescription ? '공유 설명 · 자동' : '공유 설명'}
         value={form.shareDescription}
+        inputRef={shareDescription}
         onChangeText={(value) => onUpdateField('shareDescription', value)}
         placeholder="미리보기 카드에서 보일 설명을 입력해 주세요."
         multiline
       />
-      {eventType === 'wedding' ? (
-        <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images')} />
-      ) : null}
-    </SectionCard>
+    </>
   );
   return (
     <>
-      {eventType === 'wedding'
-        ? <WeddingReview form={form} savedPublished={savedPublished} onReviewStep={props.onReviewStep} onPreviewDraft={props.onPreviewDraft} />
-        : <EventGifEditor {...props} />}
-      {eventType !== 'wedding' ? sharing : null}
+      {eventType !== 'wedding' ? (
+        <>
+          <EventGifEditor {...props} />
+          <SectionCard title="공유 제목과 설명">{sharing}</SectionCard>
+        </>
+      ) : null}
       <SectionCard
         compact title="공개 설정"
-        description="최종 저장을 눌러야 공개 설정이 바뀝니다."
+        description={`현재 ${savedPublished ? '공개' : '비공개'} · 최종 저장 후 ${form.published ? '하객에게 공개' : '비공개'}`}
       >
         <AppText variant="caption" color={palette.textMuted}>
-          현재 {savedPublished ? '공개' : '비공개'} · 하객은 이용 기간 안에만 공개된 청첩장을 볼 수 있습니다.
+          하객은 이용 기간 안에만 볼 수 있습니다. 공개해도 메시지가 발송되지는 않습니다.
         </AppText>
 
         <View style={styles.publicActions}>
@@ -266,7 +264,17 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
           </View>
         ) : null}
       </SectionCard>
-      {eventType === 'wedding' ? sharing : null}
+      {eventType === 'wedding' ? (
+        <>
+          <WeddingReview form={form} onReviewStep={props.onReviewStep} />
+          <SectionCard compact title="공유 미리보기">
+            <ShareCardPreview form={form} onImages={() => props.onReviewStep?.('images', 'share')} />
+          </SectionCard>
+          <Disclosure title="공유 제목과 설명 수정">
+            {sharing}
+          </Disclosure>
+        </>
+      ) : null}
     </>
   );
 }

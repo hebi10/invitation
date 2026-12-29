@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const home = read('apps/mobile/src/app/(tabs)/index.tsx');
@@ -36,14 +38,49 @@ assert.match(preview, /thumbnail: \{ width: 62 \}/, '표지 높이는 각 디자
 assert.match(preview, /shortSheet \? name :/, '작은 화면에서는 날짜를 제목에서 분리합니다.');
 assert.match(preview, /shortSheet && dateLabel/, '분리한 날짜도 화면에서 계속 표시합니다.');
 assert.match(preview, /thumbnailCompact: \{ width: 52 \}/);
-assert.match(editor, /compactNavigationFooter \?\? footer/);
-assert.match(editor, /keyboardVisible \? compactFooter : compactLayout/);
-assert.match(manage, /compactNavigationFooter=\{stepNavigation\}/);
-assert.match(fixture, /compactNavigationFooter=\{<View/);
-assert.match(manage, /invitationForm\.isLastEditorStep\s*\?\s*getEditorFinalActionLabel\([^)]+\)\s*:\s*'다음'/);
-assert.equal(manage.match(/\{stepNavigation\}/g)?.length, 2,
-  '일반 화면과 좁은 화면에서 같은 단계 이동 문구를 사용해야 합니다.');
-assert.equal(fixture.match(/: '다음'\}/g)?.length, 2);
+assert.match(editor, /keyboardVisible \? keyboardActions : footer/);
+assert.doesNotMatch(editor, /styles\.sectionHeading|compactNavigationFooter/);
+assert.match(manage, /footer=\{<EditorStepNavigation/);
+assert.match(fixture, /footer=\{<EditorStepNavigation/);
+assert.match(manage, /onReturn=\{returnToReview\}/);
+assert.match(manage, /onNext=\{\(\) => void handleSaveEditor\(\{ close: false, advance: true, applyPublicationChange: false \}\)\}/);
+
+// Exercise the very same footer that both screen sizes and the Android capture use.
+const source = read('apps/mobile/src/features/manage/components/EditorStepNavigation.tsx');
+const moduleExports = {} as typeof import('../apps/mobile/src/features/manage/components/EditorStepNavigation');
+const jsx = (type: unknown, props: unknown) => ({ type, props });
+runInNewContext(ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText, { exports: moduleExports, require(id: string) {
+  if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+  if (id === 'react-native') return { View: 'row' };
+  if (id.endsWith('/ActionButton')) return { ActionButton: 'button' };
+  if (id.endsWith('/manageStyles')) return { manageStyles: {} };
+  throw new Error(id);
+} });
+type Control = { props: { children: string; onPress(): void; disabled?: boolean } };
+for (const [first, last, reviewing, expected, action] of [
+  [true, false, false, '저장 후 다음', 'save'],
+  [false, false, false, '저장 후 다음', 'save'],
+  [false, false, true, '검토로 돌아가기', 'review'],
+  [true, false, true, '검토로 돌아가기', 'review'],
+  [false, true, false, '저장 후 공개', 'finish'],
+] as const) {
+  const calls: string[] = [];
+  const element = moduleExports.EditorStepNavigation({
+    first, last, reviewing, finalLabel: '저장 후 공개', busy: false, disabled: false,
+    onBack: () => calls.push('back'), onNext: () => calls.push('save'),
+    onReturn: () => calls.push('review'), onFinish: () => calls.push('finish'),
+  }) as unknown as { props: { children: Control[] } };
+  const buttons = Array.from(element.props.children).filter(Boolean);
+  assert.deepEqual(buttons.map(button => button.props.children), first || reviewing ? [expected] : ['이전', expected]);
+  buttons.at(-1)!.props.onPress();
+  assert.deepEqual(calls, [action]);
+  if (buttons.length > 1) {
+    buttons[0].props.onPress();
+    assert.deepEqual(calls, [action, 'back']);
+  }
+}
 assert.match(payment, /label="구성"/);
 assert.match(payment, /formatPrice\(totalPrice\)/);
 assert.match(payment, /onRecover/);

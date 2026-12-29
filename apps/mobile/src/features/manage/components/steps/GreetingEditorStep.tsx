@@ -23,6 +23,7 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
   const previewWidth = Math.min(width, 430) - gutter * 2;
   const message = form.greetingMessage.replace(/<br\s*\/?>/gi, '\n').trim();
   const author = form.greetingAuthor.trim();
+  const hasAccounts = Boolean(form.groomAccounts.length || form.brideAccounts.length);
   const isWedding = form.weddingIntro !== undefined;
   const reveal = useContext(EditorScrollContext);
   const accountSection = useRef<View>(null);
@@ -40,19 +41,18 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
 
   return (
     <>
-      <SectionCard title="하객에게 전할 인사말" compact
+      <SectionCard title="인사말" compact
         headerAction={isWedding && reveal ? (
           <ActionButton variant="secondary" onPress={showAccounts} accessibilityHint="축의금 계좌 입력란으로 이동합니다">
-            계좌번호 입력
+            {hasAccounts ? '계좌 수정' : '계좌번호 입력'}
           </ActionButton>
         ) : undefined}
       >
         <TextField
-          label="인사말"
+          label="인사말" hideLabel
           value={form.greetingMessage}
           onChangeText={(value) => onUpdateField('greetingMessage', value)}
           placeholder="하객분들께 전하고 싶은 인사말을 입력해 주세요"
-          helperText="원하는 곳에서 줄을 바꾸면 아래에 바로 반영됩니다."
           multiline
         />
         <TextField
@@ -64,19 +64,20 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
       </SectionCard>
 
       {message || author ? (
-        <View style={[styles.preview, { width: previewWidth }]}>
-          <AppText variant="caption" accessibilityRole="header" style={styles.center}>
-            기본형 줄바꿈 미리보기
-          </AppText>
-          {message ? <AppText style={styles.message}>{message}</AppText> : null}
-          {author ? <AppText variant="muted" style={styles.center}>{author}</AppText> : null}
-        </View>
+        <Disclosure title="기본형 줄바꿈 미리보기">
+          <View style={[styles.preview, { width: previewWidth }]}>
+            {message ? <AppText style={styles.message}>{message}</AppText> : null}
+            {author ? <AppText variant="muted" style={styles.center}>{author}</AppText> : null}
+          </View>
+        </Disclosure>
       ) : null}
 
       <View ref={accountSection} collapsable={false}>
         <Disclosure
           title="축의금·계좌 정보 (선택)"
-          description="하객에게 공개할 계좌만 입력해 주세요."
+          description={hasAccounts
+            ? '신랑측 ' + form.groomAccounts.length + '개 · 신부측 ' + form.brideAccounts.length + '개'
+            : '하객에게 공개할 계좌만 입력해 주세요.'}
           {...accounts}
         >
           <AccountRowsEditor label="신랑측 계좌" showFirstRow={isWedding}
