@@ -37,14 +37,17 @@ export function GuideChoiceField({ kind, label, value, onChange }: Props) {
 
   return <View style={{ gap: 8 }}>
     <AppText variant="body">{time ? label : '화환을 받으시나요?'}</AppText>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <View style={time ? { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } : { gap: 8 }}>
       {options.map(({ title, text }) => {
         const selected = !custom && value === text;
-        return <ActionButton key={title} style={{ flexBasis: time ? '46%' : '100%', flexGrow: 1 }}
+        // Keep the Korean labels measured against the full row when Android lays out the new input.
+        return <ActionButton key={title} fullWidth={!time}
+          style={time ? { flexBasis: '46%', flexGrow: 1 } : undefined}
+          labelStyle={time ? undefined : { width: '100%' }}
           variant={selected ? 'primary' : 'secondary'} accessibilityState={{ selected }}
           onPress={() => choose(text)}>{title}</ActionButton>;
       })}
-      <ActionButton style={{ flexBasis: '100%' }} variant={custom ? 'primary' : 'secondary'}
+      <ActionButton style={time ? { flexBasis: '100%' } : undefined} variant={custom ? 'primary' : 'secondary'}
         accessibilityState={{ selected: custom }}
         onPress={() => { setPending(null); setManual(true); }}>{direct}</ActionButton>
     </View>

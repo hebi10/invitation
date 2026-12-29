@@ -7,6 +7,7 @@ import {
   Text,
   type AccessibilityState,
   type StyleProp,
+  type TextStyle,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -24,6 +25,7 @@ type ActionButtonProps = PropsWithChildren<{
   backgroundColor?: string;
   borderColor?: string;
   labelColor?: string;
+  labelStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   accessibilityState?: AccessibilityState;
@@ -40,6 +42,7 @@ export function ActionButton({
   backgroundColor,
   borderColor,
   labelColor,
+  labelStyle,
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
@@ -84,7 +87,7 @@ export function ActionButton({
     >
       <View style={styles.content}>
         {loading ? <ActivityIndicator color={resolvedTextColor} size="small" /> : null}
-        <Text style={[styles.label, { color: resolvedTextColor }, getScaledTypography('button', fontScale)]}>
+        <Text style={[styles.label, { color: resolvedTextColor }, getScaledTypography('button', fontScale), labelStyle]}>
           {children}
         </Text>
       </View>
