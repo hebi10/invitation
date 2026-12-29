@@ -1710,7 +1710,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
 .page[data-design='magazine'] .scheduleSection { padding-top: 21px; }
 .page[data-design='magazine'] .editorialCaption { padding-bottom: 19px; }
 .page[data-design='magazine'] .scheduleSection [role='img'] { filter: invert(.9) hue-rotate(180deg) saturate(.3); }
-.page[data-design='magazine'] :is(.commentItem, .accountRow, .formContainer, .input, .textarea) { background: var(--paper-soft); color: white; }
+.page[data-design='magazine'] :is(.commentItem, .formContainer, .input, .textarea) { background: var(--paper-soft); color: white; }
 .page[data-design='magazine'] :is(.input,.textarea)::placeholder { color: #c5c5c5; }
 .page[data-design='magazine'] .submitButton { background: #fff; color: #111; }
 

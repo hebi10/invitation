@@ -304,6 +304,14 @@ def check_full(page, main, theme, width, row):
             assert item.locator('[class*="accountHolder"]').count() >= 1
             assert item.locator('[class*="accountNumber"]').first.is_visible()
             assert item.locator("button[aria-label*='계좌번호 복사']").count() >= 1
+            if theme == "magazine":
+                assert item.locator('[class*="accountRow"]').evaluate_all("""rows =>
+                  rows.length >= 2 && rows.every(row => getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)')
+                """), "Account holder and bank details must use the magazine page background"
+                if not row.get("account_background_checked"):
+                    row["images"].append(save(page, "magazine-390-account-open.png",
+                                              selector='[data-wedding-section="gift"]'))
+                row["account_background_checked"] = True
             item.locator("summary").click()
             assert not item.locator('[class*="accountNumber"]').first.is_visible()
         form = guest.locator("details")
