@@ -94,8 +94,9 @@ export function InvitationEditorWorkspace({
     || (height < 680 && (stepKey === 'images' || stepKey === 'music'));
   const isLastStep = activeStepIndex === steps.length - 1;
   const position = (activeStepIndex + 1) + '/' + steps.length;
-  const shortTitle = !compactLayout ? title
-    : stepKey === 'settings' ? '최종 확인' : stepKey === 'greeting' ? '인사·계좌' : stepKey === 'music' && title !== '배경음악' ? '연출·음악' : title;
+  const shortTitle = stepKey === 'settings' ? '최종 확인'
+    : stepKey === 'greeting' ? '인사·계좌'
+    : stepKey === 'music' && title !== '배경음악' ? '연출·음악' : title;
   const compactPublicationLabel = publicationLabel.replace(/^현재 저장 상태\s*·\s*/, '');
   const scrollRef = useRef<ScrollView>(null);
   // ScrollView types require a non-null innerViewRef. Check it again after layout.
@@ -140,6 +141,8 @@ export function InvitationEditorWorkspace({
   };
   const [contentsOpen, setContentsOpen] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const showFullTitle = keyboardVisible || wrapTools || (!compactLayout && width >= 430 * textScale);
+  const titleSeparator = !keyboardVisible && !wrapTools && width <= 320 * textScale ? '\n' : ' ';
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => { setKeyboardVisible(true); setContentsOpen(false); });
@@ -198,7 +201,7 @@ export function InvitationEditorWorkspace({
             <EditorTool icon="close" accessibilityLabel="닫기" onPress={requestClose} disabled={busy} />
             <AppText variant="body" accessibilityRole="header" accessibilityLabel={'청첩장 편집 ' + position + ' ' + title}
               style={styles.heading}>
-              {position} {keyboardVisible || wrapTools ? title : shortTitle}
+              {position + titleSeparator + (showFullTitle ? title : shortTitle)}
             </AppText>
             {!keyboardVisible ? (
               <View style={[styles.toolGroup, wrapTools ? styles.fullGroup : { maxWidth: 176 * textScale }]}>
