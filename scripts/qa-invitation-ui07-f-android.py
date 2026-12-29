@@ -49,7 +49,8 @@ def adb(*args, **kwargs):
     return command("adb", *args, **kwargs)
 
 
-def screen(filename):
+def screen(filename, since=None):
+    elapsed = round(time.monotonic() - since, 3) if since is not None else None
     output = OUT / filename
     png = subprocess.run(
         ["adb", "exec-out", "screencap", "-p"],
@@ -57,7 +58,10 @@ def screen(filename):
     ).stdout
     assert png.startswith(b"\x89PNG\r\n\x1a\n"), "ADB screen capture invalid"
     output.write_bytes(png)
-    return {"file": filename, "bytes": len(png), "sha256": hashlib.sha256(png).hexdigest()}
+    item = {"file": filename, "bytes": len(png), "sha256": hashlib.sha256(png).hexdigest()}
+    if elapsed is not None:
+        item["start_seconds"] = elapsed
+    return item
 
 
 def hierarchy():
@@ -83,6 +87,24 @@ def chrome_content_detached(tree, url):
         and any(n.get("content-desc") == "Web View" for n in nodes)
         and not any(n.get("class") == "android.webkit.WebView" for n in nodes)
     )
+
+
+def replay_button(tree):
+    # Android may expose the underlying sample navigation during the first opening.
+    labels = text(tree)
+    if "translate page?" in labels.lower() or not all(label in labels for label in ("이서준", "김하은")):
+        return None
+    button = None
+    for node in tree.iter("node"):
+        if node.get("bounds", "") in ("", "[0,0][0,0]"):
+            continue
+        label = (node.get("text") or node.get("content-desc") or "").strip()
+        if label in ("봉투를 눌러 열어 주세요", "건너뛰기") or "translate" in node.get("resource-id", "").lower():
+            return None
+        if (label == "다시 보기" and node.get("package") == "com.android.chrome"
+                and node.get("enabled") == "true" and node.get("clickable") == "true"):
+            button = node
+    return button
 
 
 def tap(node):
@@ -149,22 +171,22 @@ def visit(theme, scale, intro=False):
         last = ""
         restarted = False
         invite_button = None
+        previous_bounds = None
         for attempt in range(23):
             time.sleep(2)
             try:
                 tree, raw = hierarchy()
                 last = text(tree)
                 if intro:
-                    # Chrome's transient translation prompt can cover the replay control.
-                    # Never tap Translate instead of the invitation.
-                    if "translate page?" in last.lower():
+                    # A translation banner can arrive after the first accessibility dump.
+                    # Require two settled cover observations before taking the reference.
+                    invite_button = replay_button(tree)
+                    bounds = invite_button.get("bounds") if invite_button is not None else None
+                    loaded = bounds is not None and previous_bounds == bounds
+                    previous_bounds = bounds
+                    if not loaded and (bounds or "translate page?" in last.lower()
+                                       or "건너뛰기" in last or "봉투를 눌러 열어 주세요" in last):
                         continue
-                    buttons = [node for node in tree.iter("node")
-                               if (node.get("text") or node.get("content-desc") or "").strip() == "다시 보기"
-                               and node.get("enabled") == "true"
-                               and node.get("bounds") not in ("", "[0,0][0,0]")]
-                    loaded = "이서준" in last and "김하은" in last and len(buttons) > 0
-                    invite_button = buttons[0] if buttons else None
                 else:
                     loaded = "이서준" in last and "김하은" in last
                 if loaded:
@@ -186,13 +208,16 @@ def visit(theme, scale, intro=False):
                         "am start -a android.intent.action.VIEW -d " + shlex.quote(url),
                         check=False)
             except (ET.ParseError, subprocess.TimeoutExpired, RuntimeError, ValueError):
-                pass
+                previous_bounds = None
+                loaded = False
         record["native_accessibility_tree_has_fictional_couple"] = loaded
         record["screens"].append(screen(
             f"{theme}-{str(scale).replace('.', '_')}" +
             ("-intro" if intro else "") + "-top.png"
         ))
         if not loaded:
+            if intro:
+                raise RuntimeError("No stable Korean cover with an unobstructed replay button")
             raise RuntimeError("Chrome native hierarchy does not expose both fictional names")
 
         if intro:
@@ -213,15 +238,31 @@ def visit(theme, scale, intro=False):
             # Start a second run from its visible, keyboard-accessible replay control.
             if invite_button is None or not tap(invite_button):
                 raise RuntimeError("Envelope replay inaccessible on emulator")
-            # A full-resolution PNG transfer and comparison can outlast the opening.
-            # Schedule all three frames from one tap before waiting for any result.
+            # On a busy emulator the first composited envelope may arrive after 1.8 s.
+            # Keep sampling the same tap while full-resolution PNGs are in flight.
             started = time.monotonic()
+            frame_deltas = []
+            starts = []
+
+            def collect(frame):
+                item = frame.result()
+                starts.append(item["start_seconds"])
+                frame_deltas.append(transition_mae(item))
+
             with ThreadPoolExecutor(max_workers=3) as executor:
                 frames = []
-                for suffix, offset in (("", 0.5), ("-2", 1.1), ("-3", 1.8)):
+                for index, offset in enumerate((0.5, 1.1, 1.8, 2.5, 3.2, 4.0, 5.0, 6.0, 7.0), 1):
                     time.sleep(max(0, started + offset - time.monotonic()))
-                    frames.append(executor.submit(screen, f"{theme}-intro-envelope{suffix}.png"))
-                frame_deltas = [transition_mae(frame.result()) for frame in frames]
+                    while frames and frames[0].done():
+                        collect(frames.pop(0))
+                    if index > 3 and frame_deltas and max(frame_deltas) >= 25:
+                        break
+                    if len(frames) < 3:
+                        suffix = "" if index == 1 else f"-{index}"
+                        frames.append(executor.submit(screen, f"{theme}-intro-envelope{suffix}.png", started))
+                for frame in frames:
+                    collect(frame)
+            record["envelope_frame_start_seconds"] = starts
             record["envelope_frame_mae"] = frame_deltas
             changed = max(frame_deltas)
             time.sleep(3)
@@ -229,12 +270,7 @@ def visit(theme, scale, intro=False):
             for _ in range(3):
                 time.sleep(1)
                 tree, raw = hierarchy()
-                visible_button = any(
-                    (n.get("text") or n.get("content-desc") or "").strip() in ("봉투를 눌러 열어 주세요", "건너뛰기")
-                    and n.get("bounds") not in ("", "[0,0][0,0]")
-                    for n in tree.iter("node")
-                )
-                if not visible_button and all(label in text(tree) for label in ("다시 보기", "이서준", "김하은")):
+                if replay_button(tree) is not None:
                     accessible_cover = True
                     break
             (OUT / f"{theme}-intro-after-open-accessibility.xml").write_text(raw, encoding="utf-8")
@@ -242,10 +278,12 @@ def visit(theme, scale, intro=False):
             record["cover_to_envelope_mae"] = changed
             record["cover_after_replay_mae"] = restored
             record["accessible_cover_after_replay"] = accessible_cover
-            opened = changed >= 25 and restored <= 6
+            opened = changed >= 25 and restored <= 6 and accessible_cover
             record["envelope_opened_to_cover"] = opened
+            print("UI07F_REPLAY", theme, starts, frame_deltas, restored, accessible_cover, flush=True)
             if not opened:
-                raise RuntimeError(f"Envelope replay did not restore the cover: {changed=}, {restored=}")
+                reason = "No visible envelope" if changed < 25 else "Cover not restored"
+                raise RuntimeError(f"{reason}: {changed=}, {restored=}, {accessible_cover=}")
         else:
             adb("shell", "input", "swipe", "520", "1650", "520", "560", "520")
             time.sleep(1)
