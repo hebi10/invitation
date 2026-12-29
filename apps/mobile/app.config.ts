@@ -42,6 +42,8 @@ const config: ExpoConfig = {
   ],
   android: {
     package: 'kr.msgnote.mobileinvitation',
+    // The release step regenerates icon-v3.png for the older artwork. Keep Android independent.
+    icon: './assets/android-launcher-a2.png',
     versionCode: parseAndroidVersionCode(process.env.EXPO_ANDROID_VERSION_CODE),
     predictiveBackGestureEnabled: false,
     intentFilters: [
@@ -80,8 +82,8 @@ const config: ExpoConfig = {
       'android.permission.ACCESS_WIFI_STATE',
     ],
     adaptiveIcon: {
-      foregroundImage: './assets/icon-v3.png',
-      backgroundColor: '#faf8f5',
+      foregroundImage: './assets/android-launcher-a2-foreground.png',
+      backgroundColor: '#eadfcf',
     },
   },
   ios: {

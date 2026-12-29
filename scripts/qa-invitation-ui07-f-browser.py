@@ -397,6 +397,20 @@ def intro_case(page, theme, style, row):
     else:
         intro.get_by_role("button", name="건너뛰기").click()
     intro.wait_for(state="detached", timeout=6000)
+    if style == "envelope-tap":
+        # The initial envelope was opened manually. Replay once and let it open on its own.
+        replay = page.get_by_role("navigation", name="첫 화면 미리보기").get_by_role(
+            "button", name="다시 보기", exact=True
+        )
+        replay.click()
+        intro.wait_for(state="visible", timeout=6000)
+        assert intro.get_attribute("role") == "dialog"
+        page.locator(f'[data-intro-design="{theme}"][data-opening="envelope"][data-opened="true"]').wait_for(
+            state="visible", timeout=6000
+        )
+        intro.wait_for(state="detached", timeout=6000)
+        assert replay.is_visible() and replay.is_enabled()
+        row["envelope_replay_verified"] = True
     assert not page.locator("[data-wedding-intro-pending]").count()
     assert not page.evaluate("document.body.style.overflow === 'hidden'")
     assert main.is_visible()
@@ -481,6 +495,8 @@ report["summary"] = {
     "screenshots": sum(len(item["screens"]) for item in report["cases"]),
     "ics_downloads_verified": sum(bool(item.get("ics_verified")) for item in report["cases"]),
     "intro_to_cover_cases": sum(item["passed"] and item["scenario"] == "intro" for item in report["cases"]),
+    "envelope_replays": sum(item["passed"] and item.get("envelope_replay_verified", False)
+                            for item in report["cases"]),
     "failed": [{
         "theme": item["theme"], "width": item["width"],
         "scenario": item["scenario"], "error": item.get("error")

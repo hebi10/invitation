@@ -138,8 +138,13 @@ assert.match(captureWorkflow, /expected_main_sha:/);
 assert.doesNotMatch(captureWorkflow, /  pull_request:/);
 assert.match(captureWorkflow, /scripts\/capture-mobile-android\.py/);
 assert.match(config, /package: 'kr\.msgnote\.mobileinvitation'/);
-assert.match(config, /icon: '\.\/assets\/icon-v3\.png'/);
-assert.match(config, /backgroundColor: '#faf8f5'/);
+const androidConfig = config.slice(config.indexOf('  android: {'), config.indexOf('  ios: {'));
+assert.match(androidConfig, /\bicon: '\.\/assets\/android-launcher-a2\.png'/);
+assert.match(androidConfig, /adaptiveIcon:\s*\{\s*foregroundImage: '\.\/assets\/android-launcher-a2-foreground\.png'/);
+assert.match(androidConfig, /backgroundColor: '#eadfcf'/);
+for (const generator of ['scripts/build-store-rebrand.py', 'scripts/build-wedding-editorial-icon.mjs']) {
+  assert.doesNotMatch(read(generator), /android-launcher-a2/, 'Legacy artwork must not overwrite Android icons');
+}
 assert.match(config, /predictiveBackGestureEnabled: false/);
 assert.match(config, /'android\.permission\.CAMERA'/);
 assert.match(config, /'android\.permission\.RECORD_AUDIO'/);
