@@ -80,6 +80,12 @@ def check_home_trial(browser, screen):
         store = "https://play.google.com/store/apps/details?id=kr.msgnote.mobileinvitation&hl=ko"
         assert page.locator(f'a[href="{store}"]').count() >= 2
         shots = [snapshot(page, "home", screen, full=True)]
+        with ctx.expect_page(timeout=30000) as popup:
+            page.get_by_role("link", name="청첩장 샘플 크게 보기 · 새 창").click()
+        standalone = popup.value
+        standalone.wait_for_url(BASE + "/sample-invitation/")
+        expect(standalone.locator("#wedding-cover-title")).to_contain_text("이서준", timeout=30000)
+        standalone.close()
 
         def click(label):
             page.get_by_role("button", name=label, exact=True).click()
@@ -141,7 +147,12 @@ def check_home_trial(browser, screen):
         expect(dialog).to_contain_text("개인정보")
         page.keyboard.press("Escape")
         expect(dialog).to_have_count(0)
-        assert not writes and page.url == BASE + "/"
+        assert page.url == BASE + "/"
+        click("미리보기")
+        page.get_by_role("link", name="기본형 청첩장 샘플 보기").click()
+        page.wait_for_url(BASE + "/sample-invitation/", timeout=30000)
+        expect(page.locator("#wedding-cover-title")).to_contain_text("이서준", timeout=30000)
+        assert not writes
         print("HOME_TRIAL_OK", screen, len(THEMES), "designs, 6 images, no API writes", flush=True)
         return shots
     finally:

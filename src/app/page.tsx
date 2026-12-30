@@ -16,12 +16,11 @@ export default function Home() {
         </nav>
       </header>
       <section className={styles.hero} aria-labelledby="service-title">
-        <HomeTryout>
-          <Link href={SAMPLE_INVITATION_PATH} target="_blank" rel="noopener noreferrer"
-            aria-label="기본형 청첩장 샘플 보기 (새 창)" className={styles.previewOpen}>기본형 청첩장 샘플 보기</Link>
-        </HomeTryout>
+        <HomeTryout />
       </section>
-      <AppFeatures />
+      <AppFeatures>
+        <Link href={SAMPLE_INVITATION_PATH} className={styles.textLink} prefetch={false}>기본형 청첩장 샘플 보기</Link>
+      </AppFeatures>
       <section className={styles.workspace} aria-labelledby="workspace-title">
         <h2 id="workspace-title">웹 편집기도 둘러보세요</h2>
         <p>공용 샘플에서 인사말이나 사진을 바꾸고 저장해 보세요. 하객에게 보이는 결과와 관리자가 디자인을 설정하는 화면까지 확인할 수 있어요.</p>

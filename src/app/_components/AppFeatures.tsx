@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { getHomeLinkRenderProps, PLAY_STORE_URL } from './homeInteractionPolicy';
 import styles from '../page.module.css';
 
@@ -22,7 +22,7 @@ export const APP_FEATURES = [
     detail: '청첩장을 열 때 나오는 짧은 영상을 고르세요. 5초 분량의 인트로를 미리 재생해 보고 사진과 어울리는지 확인할 수 있어요.',
   },
   {
-    label: '미리보기', image: '/images/home-wedding/app/preview.png',
+    label: '미리보기', image: '/images/home-wedding/app/preview.png', showSample: true,
     alt: '사진 아래에 두 사람의 이름과 날짜가 놓인 전통 한지 디자인 표지',
     detail: '같은 사진과 문구를 6가지 디자인에 담아 비교해 보세요. 전송 전에 하객에게 보일 표지와 이름, 예식 날짜를 확인할 수 있어요.',
   },
@@ -38,7 +38,7 @@ export const APP_FEATURES = [
   },
 ];
 
-export default function AppFeatures() {
+export default function AppFeatures({ children }: { children?: ReactNode }) {
   const [selected, select] = useState(0);
   const feature = APP_FEATURES[selected];
   return <section id="app-features" aria-labelledby="features-title" className={styles.features}>
@@ -56,6 +56,7 @@ export default function AppFeatures() {
       <div id="feature-description" aria-live="polite" aria-atomic="true">
         <h3>{feature.label}</h3>
         <p>{feature.detail}</p>
+        {feature.showSample && children}
       </div>
     </div>
     <a id="feature-image" className={styles.featureImage} href={feature.image} {...getHomeLinkRenderProps(true)}>
