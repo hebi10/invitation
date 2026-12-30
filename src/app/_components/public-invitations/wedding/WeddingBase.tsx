@@ -5,6 +5,7 @@ import { guideSummary as summarizeGuides, orderedVenueGuides } from '@/contracts
 import WeddingGallery from './WeddingGallery';
 import GiftInfoThemed from '@/components/sections/GiftInfo/GiftInfoThemed';
 import GuestbookThemed from '@/components/sections/Guestbook/GuestbookThemed';
+import type { BankAccount } from '@/types/invitationPage';
 import type { Comment } from '@/services/commentService';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import { toKoreanWeddingInstant } from '@/lib/weddingCalendar';
@@ -77,6 +78,11 @@ export default function WeddingBase({
     return parents ? [{ parents, order: person.order?.trim(), name: person.name }] : [];
   });
   const features = resolveInvitationFeatures(page.productTier, page.features);
+  const hasAccountText = (account: BankAccount) =>
+    Boolean(account.bank?.trim() || account.accountNumber?.trim() || account.accountHolder?.trim());
+  const groomAccounts = state.giftInfo?.groomAccounts?.filter(hasAccountText) ?? [];
+  const brideAccounts = state.giftInfo?.brideAccounts?.filter(hasAccountText) ?? [];
+  const showGift = shouldShowGiftInfo(state) && groomAccounts.length + brideAccounts.length > 0;
   const venuePhone = storedContent.ceremonyContact.replace(/[^\d+]/g, '');
   const hasAdditionalGuide = Boolean(
     storedContent.reception || storedContent.venueGuide.length || storedContent.wreathGuide.length
@@ -185,16 +191,17 @@ export default function WeddingBase({
                   <strong>{contact.name || contact.role}</strong>
                 </div>
                 <div className={styles.contactActions}>
-                  <a href={sampleContacts ? undefined : `tel:${contact.phone}`} aria-disabled={sampleContacts || undefined}
-                    data-example-action={sampleContacts ? 'tel' : undefined}
-                    aria-label={`${contact.label}에게 전화하기${sampleContacts ? ' (예시)' : ''}`}>
-                    <span>전화</span>
-                  </a>
-                  <a href={sampleContacts ? undefined : `sms:${contact.phone}`} aria-disabled={sampleContacts || undefined}
-                    data-example-action={sampleContacts ? 'sms' : undefined}
-                    aria-label={`${contact.label}에게 문자 보내기${sampleContacts ? ' (예시)' : ''}`}>
-                    <span>문자</span>
-                  </a>
+                  {sampleContacts ? <>
+                    <span data-example-action="tel" role="img" aria-label="전화 버튼 예시"><span>전화</span></span>
+                    <span data-example-action="sms" role="img" aria-label="문자 버튼 예시"><span>문자</span></span>
+                  </> : <>
+                    <a href={`tel:${contact.phone}`} aria-label={`${contact.label}에게 전화하기`}>
+                      <span>전화</span>
+                    </a>
+                    <a href={`sms:${contact.phone}`} aria-label={`${contact.label}에게 문자 보내기`}>
+                      <span>문자</span>
+                    </a>
+                  </>}
                 </div>
               </li>
             ))}
@@ -401,11 +408,11 @@ export default function WeddingBase({
         </section>
       ) : null}
 
-      {shouldShowGiftInfo(state) ? (
+      {showGift ? (
         <div id="wedding-accounts" data-wedding-section="gift">
           <GiftInfoThemed
-            groomAccounts={state.giftInfo?.groomAccounts ?? []}
-            brideAccounts={state.giftInfo?.brideAccounts ?? []}
+            groomAccounts={groomAccounts}
+            brideAccounts={brideAccounts}
             message={state.giftInfo?.message?.trim() ?? ''}
             styles={styles}
             title={<>{sectionLabel('Account')}마음 전하실 곳</>}
@@ -435,7 +442,7 @@ export default function WeddingBase({
       <nav className={styles.returnLinks} aria-label="예식 정보 다시 보기">
         <a href="#wedding-info">예식 안내</a>
         <a href="#wedding-location">오시는 길</a>
-        {shouldShowGiftInfo(state) ? <a href="#wedding-accounts">마음 전하기</a> : null}
+        {showGift ? <a href="#wedding-accounts">마음 전하기</a> : null}
       </nav>
     </main>
   );

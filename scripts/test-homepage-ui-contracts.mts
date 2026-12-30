@@ -222,7 +222,9 @@ for (const { themeKey } of guideSamplePages) {
     '3시간', '배송 안내', '축하 화환', '디자인 확인용 가상 지도', '000-0000-0000',
     '엘리베이터', '가든 01번'].every(text => sample.includes(text)),
     themeKey + ' should show the complete fictional invitation.');
-  assert(!/href="(?:tel|sms):/.test(sample) && sample.includes('id="wedding-contact"'),
+  assert(!/href="(?:tel|sms):/.test(sample) && sample.includes('id="wedding-contact"') &&
+    (sample.match(/data-example-action="tel"/g) ?? []).length === 6 &&
+    (sample.match(/data-example-action="sms"/g) ?? []).length === 6,
     themeKey + ' should show family contacts without initiating calls or messages.');
   const client = new QueryClient();
   try {

@@ -5,11 +5,12 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as guideFields from '../apps/mobile/src/features/manage/weddingGuideFields';
 import * as guide from '../src/contracts/weddingGuide';
+import * as weddingCopy from '../src/contracts/weddingCopy';
 import * as rows from '../apps/mobile/src/features/manage/editorDelimitedRows';
 import { EMPTY_FORM, readAccountItems } from '../apps/mobile/src/features/manage/shared';
 
 // Render the step with native controls replaced by their accessible props.
-type Field = { nextInput?: () => void; accessibilityLabel?: string; keyboardType?: string; value?: string; onChangeText(text: string): void };
+type Field = { label?: string; helperText?: string; nextInput?: () => void; accessibilityLabel?: string; keyboardType?: string; value?: string; onChangeText(text: string): void };
 type Press = {
   onPress?: () => void; accessibilityState?: { selected?: boolean }; disabled?: boolean;
   fullWidth?: boolean; labelStyle?: { width?: string };
@@ -42,6 +43,7 @@ function render(node: ReturnType<typeof jsx> | null) {
     buttons.set(name, node.props as Press);
   }
   if (node.type === 'field' && node.props.accessibilityLabel) fields.set(node.props.accessibilityLabel, node.props);
+  if (node.type === 'field' && node.props.label === '인사말') fields.set(node.props.label, node.props);
   render(node.props.children as ReturnType<typeof jsx>);
 }
 function loadComponent(path: string) {
@@ -69,6 +71,7 @@ function loadComponent(path: string) {
     if (id === './GuideChoiceField') return loadComponent('GuideChoiceField');
     if (id === '../weddingGuideFields') return guideFields;
     if (id.endsWith('/contracts/weddingGuide')) return guide;
+    if (id.endsWith('/contracts/weddingCopy')) return weddingCopy;
     if (id === './DelimitedRowsEditor' || id === '../DelimitedRowsEditor') return loadComponent('DelimitedRowsEditor');
     if (id.includes('/components/')) return {};
     throw new Error('Unexpected editor dependency: ' + id);
@@ -83,6 +86,8 @@ const renderStep = () => {
   render(GreetingEditorStep({ form, onUpdateField: (key, value) => Object.assign(form, { [key]: value }) }));
 };
 renderStep();
+assert.match(fields.get('인사말')?.helperText ?? '', /예시 문구가 자동 입력/);
+assert.equal(fields.get('인사말')?.value, '');
 assert.ok(actions.has('계좌번호 입력'), '인사말 상단에서 계좌번호 입력으로 이동할 수 있어야 합니다.');
 assert.ok(!actions.has('이 항목 삭제'), '빈 입력칸에는 삭제 버튼을 표시하지 않습니다.');
 for (const side of ['신랑측', '신부측']) {

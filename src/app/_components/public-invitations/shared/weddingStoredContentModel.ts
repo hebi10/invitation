@@ -1,3 +1,4 @@
+import { guideSlots } from '@/contracts/weddingGuide';
 import { resolveReceptionScheduleDetail } from '@/lib/invitationThemePageData';
 import type {
   InvitationPage,
@@ -21,6 +22,12 @@ export type WeddingStoredContentModel = {
   wreathGuide: GuideItem[];
 };
 
+const guideLabels = new Set([
+  ...guideSlots('venueGuide').map(slot => slot.title),
+  ...guideSlots('wreathGuide').map(slot => slot.title),
+  '주차', '주차권', '화환', '화환안내',
+]);
+
 function normalizeGuideItems(items?: GuideItem[]) {
   return (items ?? []).flatMap((item) => {
     const normalized = {
@@ -28,6 +35,8 @@ function normalizeGuideItems(items?: GuideItem[]) {
       title: item.title.trim(),
     };
 
+    // Keep custom title-only notes, but suppress unfilled form labels.
+    if (!normalized.content && guideLabels.has(normalized.title)) return [];
     return normalized.title || normalized.content ? [normalized] : [];
   });
 }

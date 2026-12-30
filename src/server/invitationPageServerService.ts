@@ -21,6 +21,7 @@ import {
 import {
   createInvitationPageDisplayName,
   generateInvitationPageSlugSuffix,
+  invitationDraftNames,
   mergeInvitationPageSeed,
   normalizeInvitationPageSlugInput,
   type InvitationPageDisplayPeriodRecord as DisplayPeriodRecord,
@@ -669,9 +670,7 @@ export async function createServerInvitationPageDraftFromSeed(
     throw new Error('Invitation page seed was not found.');
   }
 
-  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
-  const groomName = (input.groomName ?? (eventType === 'wedding' ? '' : seed.couple.groom.name ?? seed.groomName)).trim();
-  const brideName = (input.brideName ?? (eventType === 'wedding' ? '' : seed.couple.bride.name ?? seed.brideName)).trim();
+  const { eventType, groomName, brideName } = invitationDraftNames(input, seed);
 
   if (!groomName || !brideName) {
     throw new Error('Groom and bride names are required.');

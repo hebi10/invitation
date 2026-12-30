@@ -1365,10 +1365,13 @@ export function buildStepValidation(
         return { valid: messages.length === 0, messages };
       }
 
-      if (!hasText(formState?.couple.groom.name)) {
+      const wedding = (formState?.eventType ?? DEFAULT_EVENT_TYPE) === 'wedding';
+      const groom = formState?.couple.groom.name.trim();
+      const bride = formState?.couple.bride.name.trim();
+      if (!groom || (wedding && (groom === PLACEHOLDER_GROOM || groom === '신랑 입력 전'))) {
         messages.push('신랑 이름을 입력해 주세요.');
       }
-      if (!hasText(formState?.couple.bride.name)) {
+      if (!bride || (wedding && (bride === PLACEHOLDER_BRIDE || bride === '신부 입력 전'))) {
         messages.push('신부 이름을 입력해 주세요.');
       }
       const badPhone = formState && invalidFamilyPhone(projectWeddingGuestSections(formState).couple);

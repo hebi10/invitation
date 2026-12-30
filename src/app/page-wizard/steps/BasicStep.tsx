@@ -201,19 +201,19 @@ export default function BasicStep({
       <div className={panelStyles.basicNameFields}>
         <WizardField label="신랑 이름" className={styles.field}>
           {renderFieldMeta('신랑 이름', 'required')}
-          <input className={styles.input} value={formState.couple.groom.name}
+          <input className={styles.input} value={formState.couple.groom.name === '신랑 입력 전' ? '' : formState.couple.groom.name}
             aria-required="true" placeholder="예: 김신랑"
             onChange={(event) => onPersonFieldChange('groom', 'name', event.target.value)} />
         </WizardField>
         <WizardField label="신부 이름" className={styles.field}>
           {renderFieldMeta('신부 이름', 'required')}
-          <input className={styles.input} value={formState.couple.bride.name}
+          <input className={styles.input} value={formState.couple.bride.name === '신부 입력 전' ? '' : formState.couple.bride.name}
             aria-required="true" placeholder="예: 한신부"
             onChange={(event) => onPersonFieldChange('bride', 'name', event.target.value)} />
         </WizardField>
       </div>
       {(formState.eventType ?? 'wedding') === 'wedding' ? (
-        <p className={styles.fieldHint}>기본 제목은 두 분의 이름으로 자동 입력됩니다. 가족 정보 등 선택 항목은 입력한 내용만 표시됩니다.</p>
+        <p className={styles.fieldHint}>두 분의 이름으로 청첩장 제목이 자동 입력됩니다. 가족 정보는 입력한 내용만 표시됩니다.</p>
       ) : null}
     </section>
   );

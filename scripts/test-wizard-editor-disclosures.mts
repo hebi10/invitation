@@ -172,4 +172,13 @@ for (const [groom, bride] of [['김신랑', '이신부'], ['박새이름', '최�
   assert.ok(names.includes(`value="${bride}"`));
 }
 
+assert.doesNotMatch(renderNames('신랑 입력 전', '신부 입력 전'), /입력 전/);
+const greeting = renderToStaticMarkup(React.createElement(GreetingStep, {
+  mode: 'greeting', formState: config, previewFormState: config, updateForm: noop,
+  onPersonFieldChange: noop, onParentFieldChange: noop,
+}));
+assert.match(greeting, /예시 문구가 자동으로 입력됩니다/);
+assert.match(greeting, /서명은 비워 두면 청첩장에 표시되지 않습니다/);
+assert.doesNotMatch(greeting, /필수/);
+
 console.log('wizard editor disclosure rendering checks passed');
