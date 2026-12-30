@@ -35,8 +35,8 @@ import {
 } from './birthday/birthdayThemes';
 import {
   createEventInvitationLayout,
-  eventInvitationViewport,
   getEventInvitationMetadata,
+  weddingInvitationViewport,
 } from './EventInvitationLayout';
 import { EventInvitationRoutePage } from './EventInvitationPage';
 import type { EventInvitationRouteOptions } from './eventPageThemes';
@@ -133,7 +133,7 @@ function createWeddingBackedRenderer(
     getMetadata(page) {
       return getEventInvitationMetadata(page);
     },
-    viewport: eventInvitationViewport,
+    viewport: weddingInvitationViewport,
     isThemeSupported(theme): theme is InvitationThemeKey {
       return eventType === 'wedding' ? isWeddingPreviewThemeKey(theme) : isInvitationThemeKey(theme);
     },

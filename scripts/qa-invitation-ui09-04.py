@@ -120,6 +120,26 @@ def exercise(page, theme):
     assert not form.is_visible(), "Space must collapse the authoring form"
     return {"demo_submissions": 3, "pagination_roundtrip": True, "keyboard_summary": True}
 
+def check_guest_colors(page, theme, screenshots):
+    # CSS values alone can miss Chromium's paint-time darkening of images and text.
+    cover = f'main[data-design="{theme}"] [data-cover-position]'
+    page.locator(cover + " [data-wedding-cover-photo]").evaluate("photo => photo.decode()")
+    page.evaluate("document.fonts.ready")
+    light = capture(page, theme, "390-cover-light", cover)
+    screenshots.append(light)
+    session = page.context.new_cdp_session(page)
+    page.emulate_media(color_scheme="dark")
+    session.send("Emulation.setAutoDarkModeOverride", {"enabled": True})
+    assert page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches")
+    assert page.locator('head meta[name="color-scheme"]').get_attribute("content") == "only light"
+    for selector in ("html", cover, GUESTBOOK, "#wedding-accounts"):
+        scheme = page.locator(selector).evaluate("node => getComputedStyle(node).colorScheme")
+        assert set(scheme.split()) == {"only", "light"}, (theme, selector, scheme)
+    dark = capture(page, theme, "390-cover-auto-dark", cover)
+    screenshots.append(dark)
+    assert light["sha256"] == dark["sha256"], (theme, "Auto Dark changed the wedding cover")
+    print("WEDDING_AUTO_DARK_OK", theme, dark["sha256"], flush=True)
+
 def check_guest_sample(page, theme, screenshots):
     query = urlencode({"theme": theme, "view": "guest", "intro": "none"})
     response = page.goto(BASE + "/sample-invitation/?" + query, wait_until="domcontentloaded", timeout=90000)
@@ -140,6 +160,7 @@ def check_guest_sample(page, theme, screenshots):
         assert side.get_by_text("가상은행", exact=True).is_visible()
         assert side.get_by_text("000-000-000000", exact=True).is_visible()
     screenshots.append(capture(page, theme, "390-guest-accounts", "#wedding-accounts"))
+    check_guest_colors(page, theme, screenshots)
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])

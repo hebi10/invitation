@@ -32,6 +32,11 @@
 
 .page *, .page *::before, .page *::after { box-sizing: border-box; }
 .page ::selection { background: #e9e1f0; color: var(--ink); }
+
+/* Admin thumbnails use div.page. Only a full invitation should affect the document. */
+main.page { color-scheme: only light; }
+:global(html):has(main.page) { color-scheme: only light; }
+
 :global(html):has(.page) {
   --wedding-invitation-width: 430px;
   --paper: #ffffff;
@@ -1537,7 +1542,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   --paper: #f6f0e4; --paper-soft: #fffbf2; --ink: #15120e; --accent: #4f2728;
   --muted: #6d5540; --line: #c5ac85; --control-line: #947649; --input-surface: #fffdf6;
   --radius: 6px;
-  background: linear-gradient(#f9f7e9aa, #f9f7e9aa), url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
+  background: linear-gradient(#f9f7e9aa, #f9f7e9aa), url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto var(--paper);
 }
 .page[data-design='hanji'] .opening { margin-top: 11px; padding-bottom: 31px; }
 .corner {
@@ -1774,7 +1779,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   --paper: #f8efe9; --ink: #211813; --accent: #995355; --muted: #74524b;
   --line: #d7bfa9; --control-line: #a07768; --paper-soft: #fff8ed; --radius: 5px;
   --input-surface: #fffaf1;
-  background: linear-gradient(#f5e2dbce,#f8efe9df),url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto;
+  background: linear-gradient(#f5e2dbce,#f8efe9df),url('/images/wedding-intro/ivory-paper.webp') center top / 100% auto var(--paper);
 }
 .page[data-design='postcard'] :is(.title, .heading) {
   display: flex;
