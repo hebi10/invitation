@@ -48,6 +48,7 @@ export interface EventSummaryRecord {
   displayName: string | null;
   summary: string | null;
   supportedVariants: string[];
+  salesIssued?: true;
   published: boolean;
   defaultTheme: InvitationThemeKey;
   featureFlags: Record<string, unknown>;
@@ -278,6 +279,7 @@ export function normalizeEventSummaryRecord(
     displayName: readNonEmptyString(data.displayName),
     summary: readNonEmptyString(data.summary),
     supportedVariants,
+    ...(data.salesIssued === true && { salesIssued: true as const }),
     published: visibilityPublished,
     defaultTheme: normalizeInvitationTheme(data.defaultTheme),
     featureFlags: isRecord(data.featureFlags) ? data.featureFlags : {},
@@ -390,7 +392,9 @@ export function buildInvitationPageConfigRecordFromEventContent(
   const normalizedConfig = normalizeInvitationConfigSeed(
     eventSummary.slug,
     contentCandidate,
-    sampleConfig
+    sampleConfig,
+    // Only the server-issued, untouched private draft can start without names.
+    eventSummary.salesIssued === true && !eventSummary.published && data.version === 1
   );
   if (!normalizedConfig) {
     return null;

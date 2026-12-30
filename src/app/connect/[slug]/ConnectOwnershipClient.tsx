@@ -89,6 +89,7 @@ export default function ConnectOwnershipClient({ slug }: ConnectOwnershipClientP
   const [token, setToken] = useState('');
   const [tokenMarker, setTokenMarker] = useState('');
   const [linkValidated, setLinkValidated] = useState(false);
+  const [salesIssued, setSalesIssued] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [verificationMessage, setVerificationMessage] = useState('');
@@ -154,6 +155,7 @@ export default function ConnectOwnershipClient({ slug }: ConnectOwnershipClientP
         }
 
         setDisplayName(invite.displayName);
+        setSalesIssued(invite.salesIssued);
         if (invite.status === 'valid') {
           setLinkValidated(true);
           return;
@@ -317,23 +319,42 @@ export default function ConnectOwnershipClient({ slug }: ConnectOwnershipClientP
 
   const terminalContent = getTerminalContent(state);
   const pageName = displayName || slug;
+  const sale = salesIssued && linkValidated && !terminalContent && state !== 'error';
 
   return (
     <main className={styles.page} data-operation-ui>
       <div className={styles.shell}>
         <header className={styles.header}>
-          <h1 className={styles.title}>{pageName}</h1>
-          <p className={styles.description}>
-            청첩장을 관리할 계정을 확인하고 연결하면 편집을 시작할 수 있습니다.
-          </p>
+          {sale ? (
+            <>
+              <p className={styles.product}>프리미엄 · 디자인 6종</p>
+              <h1 className={styles.title}>모바일 청첩장 만들기</h1>
+              <p className={styles.description}>
+                계정을 연결하면 두 분의 이름부터 직접 입력할 수 있습니다.<br />
+                작성 중에는 비공개로 저장되고, 검토 요청 후 관리자가 승인하면 하객에게 공개됩니다.
+              </p>
+              <ol className={styles.steps} aria-label="제작 순서">
+                <li aria-current={state === 'login-required' || state === 'verification-required' ? 'step' : undefined}>1. 로그인·가입</li>
+                <li aria-current={state === 'confirm-account' || state === 'connecting' ? 'step' : undefined}>2. 계정 연결</li>
+                <li>3. 직접 작성</li>
+              </ol>
+            </>
+          ) : (
+            <>
+              <h1 className={styles.title}>{pageName}</h1>
+              <p className={styles.description}>
+                청첩장을 관리할 계정을 확인하고 연결하면 편집을 시작할 수 있습니다.
+              </p>
+            </>
+          )}
         </header>
 
         {state === 'login-required' ? (
           <div className={styles.authSlot}>
             <FirebaseAuthLoginCard
-              title="고객 계정으로 계속하기"
+              title={sale ? '사용할 계정으로 로그인' : '고객 계정으로 계속하기'}
               description="청첩장을 관리할 계정으로 로그인하거나 새로 가입해 주세요."
-              helperText="이메일 가입은 인증을 마친 뒤 연결할 계정을 확인해 주세요."
+              helperText={sale ? '이메일로 가입했다면 인증 후 이 화면으로 돌아와 주세요.' : '이메일 가입은 인증을 마친 뒤 연결할 계정을 확인해 주세요.'}
               returnTo={buildConnectReturnTo(slug, token)}
               allowSignUp
             />
@@ -361,7 +382,8 @@ export default function ConnectOwnershipClient({ slug }: ConnectOwnershipClientP
                 <h2 className={styles.statusTitle}>이 계정에 청첩장을 연결할까요?</h2>
                 <p className={styles.statusDescription}>
                   {authUser?.email ?? '현재 로그인한 계정'}에 {pageName} 청첩장을 연결합니다.
-                  연결 후 이 계정으로 내용을 확인하고 편집할 수 있습니다.
+                  {sale ? '한 번 연결한 후에는 같은 계정의 내 이벤트에서 작성과 관리를 이어갈 수 있습니다.'
+                : '연결 후 이 계정으로 내용을 확인하고 편집할 수 있습니다.'}
                 </p>
                 <div className={styles.actions}>
                   <button type="button" className={styles.primaryButton}

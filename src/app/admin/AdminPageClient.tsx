@@ -569,6 +569,8 @@ export default function AdminPageClient({
               selectedSlug={selectedEventSlug}
               selectedDetailTab={safeSearchParams.get('detail')}
               mobileReadOnly={mobileViewportState !== 'desktop'}
+              salesAdminUid={!experience ? adminUser?.uid : undefined}
+              onSaleIssued={setOwnershipInvite}
               currentPage={currentEventPage}
               pageSize={currentEventPageSize}
               updatingPublishedSlug={updatingPublishedPageSlug}

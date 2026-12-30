@@ -40,6 +40,7 @@ export interface EventOwnershipInviteTarget {
 }
 
 export interface EventOwnershipInviteInspection extends EventOwnershipInviteTarget {
+  salesIssued?: true;
   status: EventOwnershipInviteStatus;
 }
 
@@ -289,7 +290,10 @@ export async function inspectStoredEventOwnershipInvite(input: {
       ? eventSnapshot.data()!.ownerUid.trim()
       : '';
   if (!ownerUid) {
-    return { ...target, status: 'valid' };
+    return {
+      ...target, status: 'valid',
+      ...(eventSnapshot.data()?.salesIssued === true && { salesIssued: true as const }),
+    };
   }
 
   const adminSnapshot = await db.collection(ADMIN_USERS_COLLECTION).doc(ownerUid).get();
