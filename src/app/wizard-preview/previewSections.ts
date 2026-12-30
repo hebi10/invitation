@@ -24,3 +24,12 @@ export const previewSections: Record<PreviewStep, { label: string; selector: str
 export function isPreviewStep(value: unknown): value is PreviewStep {
   return typeof value === 'string' && Object.hasOwn(previewSections, value);
 }
+
+// scrollIntoView는 같은 출처의 부모 문서도 움직이므로 미리보기 창만 스크롤합니다.
+export function scrollPreviewSection(
+  target: { getBoundingClientRect(): { top: number } } | null,
+  viewport: { scrollY: number; scrollTo(options: ScrollToOptions): void } = window,
+) {
+  const top = target ? viewport.scrollY + target.getBoundingClientRect().top : 0;
+  viewport.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+}

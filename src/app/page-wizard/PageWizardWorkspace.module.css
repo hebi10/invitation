@@ -161,6 +161,7 @@
 .content { min-width: 0; padding: 28px 32px 32px; background: var(--workspace-surface); }
 .sectionIntro { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
 .sectionHeader { min-width: 0; }
+.sectionHeader[data-step-key] { scroll-margin-top: 108px; }
 .sectionTitleRow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .sectionHeader h2 { font-size: 24px; font-weight: 700; letter-spacing: -.025em; line-height: 1.4; }
 .sectionPosition { color: var(--workspace-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -339,7 +340,7 @@
   .setupLayout .sectionTitleRow { display: flex; }
   .sectionHeader p { margin-top: 0; font-size: 13px; }
   .sectionTools button { min-height: 44px; }
-  .stepSection { scroll-margin-top: 80px; }
+  .sectionHeader[data-step-key], .stepSection { scroll-margin-top: 80px; }
   .stepList { gap: 32px; }
   .editorFields :is(input, textarea, select) { font-size: 16px; }
   .actionBarInner { min-height: 72px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 8px; }

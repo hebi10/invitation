@@ -362,3 +362,20 @@ test('Leaving the editor cancels recovery for a pending frame', () => {
   preview.advance(60000);
   assert.equal(preview.frame.key, key);
 });
+
+test('미리보기 이동은 프레임의 현재 스크롤을 기준으로 문서 안에서만 이동한다', () => {
+  const positions: ScrollToOptions[] = [];
+  const viewport = {
+    scrollY: 400,
+    scrollTo(options: ScrollToOptions) {
+      positions.push(options);
+    },
+  };
+  const section = (top: number) => ({ getBoundingClientRect: () => ({ top }) });
+  previewSections.scrollPreviewSection(section(720), viewport);
+  previewSections.scrollPreviewSection(section(-260), viewport);
+  previewSections.scrollPreviewSection(section(-401), viewport);
+  previewSections.scrollPreviewSection(null, viewport);
+  assert.deepEqual(positions.map(({ top }) => top), [1120, 140, 0, 0]);
+  assert.ok(positions.every(({ behavior }) => behavior === 'instant'));
+});

@@ -17,7 +17,7 @@ import { applyDerivedWizardDefaults, buildWeddingDateObject } from '../page-wiza
 import styles from '../page-wizard/WeddingWizardPreview.module.css';
 import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
 import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
-import { isPreviewStep, previewSections, type PreviewStep } from './previewSections';
+import { isPreviewStep, previewSections, scrollPreviewSection, type PreviewStep } from './previewSections';
 
 const themes = getWeddingPreviewThemeKeys();
 const idle = () => {};
@@ -149,12 +149,8 @@ export default function WizardPreviewClient() {
         const details = target?.querySelector('details');
         if (details) details.open = true;
       }
-      if (!target) {
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        return;
-      }
-      target.dataset.wizardPreviewFocus = 'true';
-      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (target) target.dataset.wizardPreviewFocus = 'true';
+      scrollPreviewSection(target);
     });
     return () => {
       window.cancelAnimationFrame(frame);

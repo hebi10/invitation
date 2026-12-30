@@ -367,3 +367,10 @@ const workspaceSource = readFileSync(new URL('../src/app/page-wizard/PageWizardW
 assert.match(workspaceSource, /handleSectionSelect\('accounts'\)[\s\S]*?계좌번호 입력·수정[\s\S]*?<summary>추가 내용 확인·수정/,
   '최종 확인에서 추가 내용을 펼치지 않아도 계좌 입력으로 바로 이동할 수 있어야 합니다.');
 assert.doesNotMatch(workspaceSource, /inert=\{/, '팝업 배경 차단은 useDialogLayer 한 곳에서 관리해야 종료 후 입력이 복구됩니다.');
+
+assert.match(workspaceSource, /<header[^>]*data-step-key=\{tabbedStepKey\}[^>]*tabIndex=\{tabbedStepKey \? -1 : undefined\}/,
+  '일정과 최종 확인에서는 탭 앞의 단계 제목에 초점을 맞춰야 합니다.');
+assert.match(workspaceSource, /activeStepKey === 'schedule' \|\| activeStepKey === 'final'/);
+const previewClient = readFileSync(new URL('../src/app/wizard-preview/WizardPreviewClient.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(previewClient, /\.scrollIntoView\(/, '미리보기에서 편집 화면까지 스크롤하면 안 됩니다.');
+assert.match(previewClient, /scrollPreviewSection\(target\)/);

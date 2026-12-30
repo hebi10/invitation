@@ -215,6 +215,9 @@ export default function PageWizardWorkspace({
   );
   const isFinalSection = activeSection.id === 'review';
   const weddingEditor = Boolean(fullPreview) && !setupOnly;
+  // 탭 아래의 패널로 이동하면 상단 고정 바가 탭을 가릴 수 있습니다.
+  const tabbedStepKey = weddingEditor && (activeStepKey === 'schedule' || activeStepKey === 'final')
+    ? activeStepKey : undefined;
   const guestPath = savedPreviewPath?.(previewTheme);
   const shareMode = Boolean(sharePreview) && isFinalSection && previewMode === 'sharing';
   const showPublicationReviewAction = isFinalSection && Boolean(onRequestPublicationReview);
@@ -322,7 +325,7 @@ export default function PageWizardWorkspace({
   </>;
 
   const reviewSummary = isFinalSection ? (
-    <section className={styles.reviewSummary} aria-label="입력 내용 검토" data-step-key="final" tabIndex={-1}>
+    <section className={styles.reviewSummary} aria-label="입력 내용 검토" data-step-key={tabbedStepKey ? undefined : 'final'} tabIndex={-1}>
       <h3>입력한 내용</h3>
       <dl className={styles.reviewFacts}>
         {mainReviewFacts.map((fact) => (
@@ -373,7 +376,7 @@ export default function PageWizardWorkspace({
             key={step.key}
             className={styles.stepSection}
             data-single-step={isOnlyStepWithSectionTitle ? true : undefined}
-            data-step-key={step.key === 'final' ? undefined : step.key}
+            data-step-key={step.key === 'final' || step.key === tabbedStepKey ? undefined : step.key}
             aria-labelledby={`wizard-step-${step.key}`}
             aria-current={isActiveStep ? 'step' : undefined}
             tabIndex={-1}
@@ -548,7 +551,8 @@ export default function PageWizardWorkspace({
 
         <main className={styles.content}>
           <div className={styles.sectionIntro}>
-            <header className={styles.sectionHeader}>
+            <header className={styles.sectionHeader} data-step-key={tabbedStepKey}
+              tabIndex={tabbedStepKey ? -1 : undefined}>
               <div className={styles.sectionTitleRow}>
                 <h2>{weddingEditor && !isOptionalSection ? `${sectionNumber}. ${sectionHeading} (${sectionNumber}/${primarySections.length})` : sectionHeading}</h2>
                 {!weddingEditor && <span className={styles.sectionPosition}>{sectionPosition}</span>}
