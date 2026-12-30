@@ -96,8 +96,8 @@ export default function ExperienceStartButton() {
           <strong>공용 샘플로 편집과 저장을 체험해 보세요.</strong>
           <ul>
             <li>내 청첩장에서 「내용 수정」을 누르고 인사말을 바꿔 보세요. 저장한 뒤 하객 화면에서 확인할 수 있어요.</li>
-            <li>모든 체험자가 같은 청첩장을 함께 수정합니다. 오늘의 입력은 다시 시작해도 유지되며, 매일 00:00(KST)에 초기화됩니다.</li>
-            <li>다른 체험자도 저장한 내용을 볼 수 있어요. 실제 이름, 연락처와 계좌번호는 입력하지 마세요.</li>
+            <li>다른 체험자도 저장한 내용을 볼 수 있어요. 공용 샘플은 매일 한국 시간 자정에 초기화돼요.</li>
+            <li>실제 이름, 연락처, 계좌번호 등 개인정보는 입력하지 마세요.</li>
           </ul>
           <div className={styles.noticeActions}>
             <button type="button" onClick={closeNotice} disabled={loading}>
