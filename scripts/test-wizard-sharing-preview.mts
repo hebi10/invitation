@@ -123,11 +123,10 @@ const imageProps: React.ComponentProps<typeof ImagesStep> = {
 const renderFinal = (admin = false) => renderToStaticMarkup(React.createElement(FinalReviewTabs, {
   review: React.createElement('div', null, '입력 요약'),
   onTabChange: noop,
-  children: React.createElement(FinalStep, {
+}, React.createElement(FinalStep, {
     formState: config, previewFormState: config, updateForm: () => { updates += 1; },
     published: true, setPublished: noop, canManagePublication: admin,
-  }, React.createElement(ImagesStep, { ...imageProps, mode: 'sharing' })),
-}));
+  }, React.createElement(ImagesStep, { ...imageProps, mode: 'sharing' }))));
 
 const customer = renderFinal();
 assert.equal((customer.match(/role="tab"/g) ?? []).length, 2);
@@ -313,7 +312,7 @@ assert.equal(config.metadata.images.kakaoCard, '/images/custom-kakao.jpg');
   assert.match(draftMarkup, /저장하고 검토 요청/);
   assert.doesNotMatch(draftMarkup, /최종 저장 완료|공개 노출 중/);
   for (const active of ['primary', 'details', 'parking', 'wreath'] as const) {
-    const html = renderToStaticMarkup(React.createElement(ScheduleTabs, { active, onChange: noop, children: '내용' }));
+    const html = renderToStaticMarkup(React.createElement(ScheduleTabs, { active, onChange: noop }, '내용'));
     assert.equal((html.match(/role="tab"/g) ?? []).length, 4);
     assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
     assert.match(html, /기본 일정·지도[\s\S]*본식·피로연[\s\S]*주차·교통[\s\S]*화환 안내/);
