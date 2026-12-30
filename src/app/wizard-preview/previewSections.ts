@@ -1,6 +1,6 @@
 import type { WizardStepKey } from '../page-wizard/pageWizardData';
 
-export type PreviewStep = WizardStepKey | 'family' | 'guide' | 'cover';
+export type PreviewStep = WizardStepKey | 'family' | 'guide' | 'wreath' | 'cover';
 
 export const previewSections: Record<PreviewStep, { label: string; selector: string }> = {
   cover: { label: '표지 배치', selector: 'main > :first-child' },
@@ -9,6 +9,7 @@ export const previewSections: Record<PreviewStep, { label: string; selector: str
   slug: { label: '표지', selector: 'main > :first-child' },
   basic: { label: '기본·가족 정보', selector: 'main > :first-child' },
   family: { label: '가족 연락처', selector: '[data-wedding-section="contact"]' },
+  wreath: { label: '화환 안내', selector: '[data-wreath-guides]' },
   guide: { label: '교통·방문 안내', selector: '[data-wedding-section="transport"]' },
   schedule: { label: '예식 안내', selector: '[data-wedding-section="ceremony"]' },
   venue: { label: '오시는 길', selector: '[data-wedding-section="schedule"]' },

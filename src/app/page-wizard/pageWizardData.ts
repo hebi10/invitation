@@ -1,3 +1,4 @@
+import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
 import { invalidFamilyPhone, isValidPhone } from '@/contracts/weddingContact';
 import { weddingCopyForNames } from '@/contracts/weddingCopy';
 import { getAllWeddingPageSeeds } from '@/config/weddingPages';
@@ -1355,7 +1356,7 @@ export function buildStepValidation(
       if (!hasText(formState?.couple.bride.name)) {
         messages.push('신부 이름을 입력해 주세요.');
       }
-      const badPhone = formState && invalidFamilyPhone(formState.couple);
+      const badPhone = formState && invalidFamilyPhone(projectWeddingGuestSections(formState).couple);
       if (badPhone) messages.push(badPhone + ' 연락처 형식을 확인해 주세요.');
       return { valid: messages.length === 0, messages };
     }
@@ -1456,6 +1457,9 @@ export function buildStepValidation(
     }
     case 'extra': {
       const messages: string[] = [];
+      if (formState?.pageData?.showAccounts === false && (formState.eventType ?? 'wedding') === 'wedding') {
+        return { valid: true, messages };
+      }
       const accounts = [
         ...(formState?.pageData?.giftInfo?.groomAccounts ?? []),
         ...(formState?.pageData?.giftInfo?.brideAccounts ?? []),

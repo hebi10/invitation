@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { isValidPhone } from '@/contracts/weddingContact';
 import type { BankAccount, PersonInfo } from '@/types/invitationPage';
 import { createEmptyAccount } from './pageWizardEditorUtils';
 
@@ -6,13 +7,17 @@ import styles from './pageWizardEditorPanels.module.css';
 
 const MAX_REPEATABLE_ITEMS = 3;
 
-function RepeatableEditor({ title, summary, initiallyOpen, children }: {
+function RepeatableEditor({ title, summary, initiallyOpen, flat, children }: {
   title: string;
   summary: string;
   initiallyOpen: boolean;
+  flat?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
+  if (flat) {
+    return <div className={styles.repeatableRow} role="group" aria-label={title}>{children}</div>;
+  }
 
   return (
     <details className={styles.repeatableCard} open={open}
@@ -40,6 +45,9 @@ interface PersonEditorCardProps {
   person: PersonInfo;
   disabled: boolean;
   nameReadOnly?: boolean;
+  initiallyOpen?: boolean;
+  visible?: boolean;
+  onVisibilityChange?: (visible: boolean) => void;
   onPersonFieldChange: (
     role: PersonRole,
     field: 'name' | 'order' | 'phone',
@@ -54,6 +62,8 @@ interface PersonEditorCardProps {
 }
 
 interface GuideSectionPanelProps {
+  flat?: boolean;
+  renderContentActions?: (item: GuideItem, index: number, focus: () => void) => ReactNode;
   kind: 'venueGuide' | 'wreathGuide';
   title: string;
   description: string;
@@ -88,25 +98,28 @@ interface AccountSectionPanelProps {
 
 function renderFieldMeta(
   label: string,
-  requirement: 'required' | 'optional',
-  hint?: string
+  requirement: 'required' | 'optional'
 ) {
   return (
-    <>
-      <span className={styles.labelRow}>
-        <span className={styles.label}>{label}</span>
-        <span
-          className={
-            requirement === 'required'
-              ? styles.fieldBadgeRequired
-              : styles.fieldBadgeOptional
-          }
-        >
-          {requirement === 'required' ? '필수' : '선택'}
-        </span>
-      </span>
-      {hint ? <span className={styles.fieldHint}>{hint}</span> : null}
-    </>
+    <span className={styles.labelRow}>
+      <span className={styles.label}>{label}</span>
+      {requirement === 'required' && <span className={styles.fieldBadgeRequired}>필수</span>}
+    </span>
+  );
+}
+
+export function VisibilitySwitch({ label, checked, disabled, onChange }: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button type="button" role="switch" aria-label={label} aria-checked={checked}
+      className={styles.visibilitySwitch} disabled={disabled} onClick={() => onChange(!checked)}>
+      <span aria-hidden="true">{checked ? '표시' : '숨김'}</span>
+      <span className={styles.switchTrack} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -116,181 +129,140 @@ export function PersonEditorCard({
   person,
   disabled,
   nameReadOnly = false,
+  initiallyOpen = false,
+  visible = true,
+  onVisibilityChange,
   onPersonFieldChange,
   onParentFieldChange,
 }: PersonEditorCardProps) {
-  const [parentsOpen, setParentsOpen] = useState(false);
+  const id = useId();
+  const side = role === 'groom' ? '신랑' : '신부';
   const familyNames = [person.father?.name, person.mother?.name].filter(Boolean).join(' · ');
   const familySummary = [person.order, familyNames, person.phone?.trim() ? '연락처 입력됨' : '']
     .filter(Boolean).join(' · ');
-  const editor = (
-    <div className={`${styles.subCard} ${styles.personCard}`} data-preview-step="family">
-      <div className={styles.subCardHeader}>
-        <div className={styles.familyHeading}>
-          <div>
-          {!nameReadOnly ? <h3 className={styles.subCardTitle}>{label}</h3> : null}
-          <p className={styles.subCardDescription}>
-            {nameReadOnly
-              ? '가족 정보는 선택입니다. 연락처는 공개할 때만 입력해 주세요.'
-              : '이름을 입력해 주세요. 연락처는 공개할 때만 입력해 주세요.'}
-          </p>
-          </div>
-        </div>
-        <button type="button" className={styles.familyToggle} aria-expanded={parentsOpen}
-          aria-controls={`parents-${role}`} onClick={() => setParentsOpen(open => !open)}>
-          {parentsOpen ? '부모님 정보 접기' : '부모님 정보 보기'}
-        </button>
-      </div>
+  const hasPhoneError = visible && [person, person.father, person.mother].some(member => !isValidPhone(member?.phone));
+  const [open, setOpen] = useState(hasPhoneError || (visible && initiallyOpen));
 
-      <div className={styles.personFields}>
-        {!nameReadOnly && (
-        <label className={`${styles.field} ${styles.nameField}`}>
+  const personFields = (
+    <div className={styles.personFields}>
+      {!nameReadOnly && (
+        <label className={styles.field}>
           {renderFieldMeta('이름', 'required')}
-          <input
-            className={styles.input}
-            value={person.name ?? ''}
-            placeholder="예: 김신랑"
-            onChange={(event) =>
-              onPersonFieldChange(role, 'name', event.target.value)
-            }
-            disabled={disabled}
-          />
+          <input className={styles.input} value={person.name ?? ''}
+            placeholder={role === 'groom' ? '예: 김신랑' : '예: 한신부'}
+            onChange={event => onPersonFieldChange(role, 'name', event.target.value)}
+            disabled={disabled} />
         </label>
-        )}
-
-        <label className={`${styles.field} ${styles.relationField}`}>
-          {renderFieldMeta('호칭', 'optional')}
-          <input
-            className={styles.input}
-            value={person.order ?? ''}
-            placeholder="예: 장남"
-            onChange={(event) =>
-              onPersonFieldChange(role, 'order', event.target.value)
-            }
-            disabled={disabled}
-          />
-        </label>
-
-        <label className={`${styles.field} ${styles.phoneField}`}>
-          {renderFieldMeta('연락처', 'optional')}
-          <input
-            className={styles.input}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            value={person.phone ?? ''}
-            placeholder="예: 010-1234-5678"
-            onChange={(event) =>
-              onPersonFieldChange(role, 'phone', event.target.value)
-            }
-            disabled={disabled}
-          />
-        </label>
-      </div>
-
-      <details id={`parents-${role}`} className={styles.detailsGroup} open={parentsOpen}
-        onToggle={event => setParentsOpen(event.currentTarget.open)}>
-        <summary className={styles.detailsSummary}>
-          부모님 정보
-          <span className={styles.familySummary}>
-            {[person.father?.name, person.mother?.name].filter(Boolean).join(' · ') || '선택 입력'}
-          </span>
-        </summary>
-        <div className={styles.detailsBody}>
-          <p className={styles.familyHint}>입력하지 않아도 됩니다. 표시하지 않을 분의 관계·이름·연락처는 모두 비워 주세요.</p>
-          <div className={styles.parentGrid}>
-          {(['father', 'mother'] as const).map((parentRole) => {
-            const parent = person[parentRole];
-
-            return (
-              <div key={parentRole} className={styles.nestedCard}>
-                <h4 className={styles.nestedCardTitle}>
-                  {parentRole === 'father' ? '아버님 정보' : '어머님 정보'}
-                </h4>
-
-                <div className={styles.personFields}>
-                  <label className={`${styles.field} ${styles.relationField}`}>
-                    {renderFieldMeta('관계', 'optional')}
-                    <input
-                      className={styles.input}
-                      value={parent?.relation ?? ''}
-                      placeholder={
-                        parentRole === 'father' ? '예: 아버지' : '예: 어머니'
-                      }
-                      onChange={(event) =>
-                        onParentFieldChange(
-                          role,
-                          parentRole,
-                          'relation',
-                          event.target.value
-                        )
-                      }
-                      disabled={disabled}
-                    />
-                  </label>
-
-                  <label className={`${styles.field} ${styles.nameField}`}>
-                    {renderFieldMeta('이름', 'optional')}
-                    <input
-                      className={styles.input}
-                      value={parent?.name ?? ''}
-                      placeholder="예: 김민수"
-                      onChange={(event) =>
-                        onParentFieldChange(
-                          role,
-                          parentRole,
-                          'name',
-                          event.target.value
-                        )
-                      }
-                      disabled={disabled}
-                    />
-                  </label>
-
-                  <label className={`${styles.field} ${styles.phoneField}`}>
-                    {renderFieldMeta('연락처', 'optional')}
-                    <input
-                      className={styles.input}
-                      type="tel"
-                      inputMode="tel"
-                      value={parent?.phone ?? ''}
-                      placeholder="예: 010-1234-5678"
-                      onChange={(event) =>
-                        onParentFieldChange(
-                          role,
-                          parentRole,
-                          'phone',
-                          event.target.value
-                        )
-                      }
-                      disabled={disabled}
-                    />
-                  </label>
-                </div>
-              </div>
-            );
-          })}
-          </div>
-        </div>
-      </details>
+      )}
+      <label className={styles.field}>
+        {renderFieldMeta('호칭', 'optional')}
+        <input className={styles.input} value={person.order ?? ''}
+          placeholder={role === 'groom' ? '예: 장남' : '예: 장녀'}
+          onChange={event => onPersonFieldChange(role, 'order', event.target.value)}
+          disabled={disabled} />
+      </label>
+      <label className={styles.field}>
+        {renderFieldMeta(nameReadOnly ? side + ' 연락처' : '연락처', 'optional')}
+        <input className={styles.input} type="tel" inputMode="tel" autoComplete="tel"
+          value={person.phone ?? ''} placeholder="예: 010-1234-5678"
+          aria-invalid={(visible && !isValidPhone(person.phone)) || undefined}
+          onChange={event => onPersonFieldChange(role, 'phone', event.target.value)}
+          disabled={disabled} />
+      </label>
     </div>
   );
 
-  return nameReadOnly ? (
-    <details className={styles.familyDisclosure} data-preview-step="family">
-      <summary className={styles.familyDisclosureSummary}>
-        <span>{role === 'groom' ? '신랑측 가족·연락처' : '신부측 가족·연락처'}</span>
-        <span className={styles.familyOptional}>선택</span>
-        <span className={styles.familyDisclosureDescription}>
-          {familySummary || '가족과 공개할 연락처를 추가할 수 있습니다'}
-        </span>
-      </summary>
-      {editor}
-    </details>
-  ) : editor;
+  const parents = (
+    <div className={styles.parentGrid}>
+      {(['father', 'mother'] as const).map(parentRole => {
+        const parent = person[parentRole];
+        const father = parentRole === 'father';
+        return (
+          <div key={parentRole} className={styles.nestedCard} role="group"
+            aria-label={side + (father ? '측 아버님' : '측 어머님')}>
+            <h4 className={styles.nestedCardTitle}>{father ? '아버님 정보' : '어머님 정보'}</h4>
+            <div className={styles.personFields}>
+              <label className={`${styles.field} ${styles.relationField}`}>
+                {renderFieldMeta('관계', 'optional')}
+                <input className={styles.input} value={parent?.relation ?? ''}
+                  placeholder={father ? '예: 아버지' : '예: 어머니'}
+                  onChange={event => onParentFieldChange(role, parentRole, 'relation', event.target.value)}
+                  disabled={disabled} />
+              </label>
+              <label className={`${styles.field} ${styles.nameField}`}>
+                {renderFieldMeta('이름', 'optional')}
+                <input className={styles.input} value={parent?.name ?? ''}
+                  placeholder={father ? '예: 김민수' : '예: 이정희'}
+                  onChange={event => onParentFieldChange(role, parentRole, 'name', event.target.value)}
+                  disabled={disabled} />
+              </label>
+              <label className={`${styles.field} ${styles.phoneField}`}>
+                {renderFieldMeta('연락처', 'optional')}
+                <input className={styles.input} type="tel" inputMode="tel"
+                  value={parent?.phone ?? ''} placeholder="예: 010-1234-5678"
+                  aria-invalid={(visible && !isValidPhone(parent?.phone)) || undefined}
+                  onChange={event => onParentFieldChange(role, parentRole, 'phone', event.target.value)}
+                  disabled={disabled} />
+              </label>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  if (!nameReadOnly) {
+    return (
+      <div className={`${styles.subCard} ${styles.personCard}`} data-preview-step="family">
+        <div className={styles.subCardHeader}>
+          <div>
+            <h3 className={styles.subCardTitle}>{label}</h3>
+            <p className={styles.subCardDescription}>이름을 입력해 주세요. 연락처는 공개할 때만 입력해 주세요.</p>
+          </div>
+          <button type="button" className={styles.familyToggle} aria-expanded={open}
+            aria-controls={id} onClick={() => setOpen(!open)}>
+            {open ? '부모님 정보 접기' : '부모님 정보 보기'}
+          </button>
+        </div>
+        {personFields}
+        <div id={id} hidden={!open}>
+          <p className={styles.familyHint}>표시하지 않을 분의 관계·이름·연락처는 모두 비워 주세요.</p>
+          {parents}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className={styles.familyDisclosure} data-preview-step="family" aria-label={side + '측 가족 정보'}>
+      <div className={styles.visibilityRow}>
+        <button type="button" className={styles.familyDisclosureSummary}
+          aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} disabled={disabled}>
+          <span>{side}측 가족 정보</span>
+          <span className={styles.disclosureAction}>{open ? '접기' : '펼치기'}</span>
+          {familySummary && <span className={styles.familyDisclosureDescription}>{familySummary}</span>}
+        </button>
+        {onVisibilityChange && (
+          <VisibilitySwitch label={side + '측 가족 정보 표시'} checked={visible} disabled={disabled}
+            onChange={value => {
+              onVisibilityChange(value);
+              setOpen(value);
+            }} />
+        )}
+      </div>
+      <div id={id} hidden={!open}>
+        <div className={styles.familyBody}>
+          {personFields}
+          {parents}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function GuideSectionPanel({
+  flat = false,
+  renderContentActions,
   kind,
   title,
   description,
@@ -301,6 +273,7 @@ export function GuideSectionPanel({
   onChange,
 }: GuideSectionPanelProps) {
   const canAdd = !disabled && items.length < MAX_REPEATABLE_ITEMS;
+  const contentFields = useRef<Array<HTMLTextAreaElement | null>>([]);
 
   return (
     <section className={styles.section}>
@@ -308,12 +281,9 @@ export function GuideSectionPanel({
         <div>
           <div className={styles.sectionTitleRow}>
             <h2 className={styles.sectionTitle}>{title}</h2>
-            <span className={styles.fieldBadgeOptional}>선택</span>
           </div>
           <p className={styles.sectionDescription}>{description}</p>
-          <p className={styles.countText}>
-            현재 {items.length} / {MAX_REPEATABLE_ITEMS}개
-          </p>
+          {!flat && <p className={styles.countText}>현재 {items.length} / {MAX_REPEATABLE_ITEMS}개</p>}
         </div>
         <button
           type="button"
@@ -321,7 +291,7 @@ export function GuideSectionPanel({
           onClick={() => onAdd(kind)}
           disabled={!canAdd}
         >
-          항목 추가
+          항목 추가{flat ? ` (${items.length}/${MAX_REPEATABLE_ITEMS})` : ''}
         </button>
       </div>
 
@@ -329,6 +299,7 @@ export function GuideSectionPanel({
         {items.length > 0 ? (
           items.map((item, index) => (
             <RepeatableEditor key={`${kind}-${index}`}
+              flat={flat}
               title={item.title.trim() || `안내 항목 ${index + 1}`}
               summary={item.content.trim() || '제목과 안내 내용을 입력해 주세요.'}
               initiallyOpen={!item.title.trim() && !item.content.trim()}>
@@ -346,11 +317,11 @@ export function GuideSectionPanel({
 
               <div className={styles.fieldGrid}>
                 <label className={styles.field}>
-                  {renderFieldMeta('제목', 'optional', '예: 주차 안내, 식사 안내')}
+                  {renderFieldMeta('제목', 'optional')}
                   <input
                     className={styles.input}
                     value={item.title}
-                    placeholder="예: 주차 안내"
+                    placeholder={flat && kind === 'wreathGuide' ? '예: 화환 배송지' : '예: 방문 안내'}
                     onChange={(event) =>
                       onChange(kind, index, 'title', event.target.value)
                     }
@@ -358,16 +329,18 @@ export function GuideSectionPanel({
                   />
                 </label>
 
+                {renderContentActions && (
+                  <div className={styles.fieldWide}>
+                    {renderContentActions(item, index, () => contentFields.current[index]?.focus())}
+                  </div>
+                )}
                 <label className={`${styles.field} ${styles.fieldWide}`}>
-                  {renderFieldMeta(
-                    '내용',
-                    'optional',
-                    '예식장 방문 전에 꼭 알아야 할 핵심 정보만 간단히 적어 주세요.'
-                  )}
+                  {renderFieldMeta('내용', 'optional')}
                   <textarea
+                    ref={element => { contentFields.current[index] = element; }}
                     className={styles.textarea}
                     value={item.content}
-                    placeholder="예: 예식장 지하 주차장을 2시간 무료로 이용하실 수 있습니다."
+                    placeholder={flat && kind === 'wreathGuide' ? '예: 1층 로비로 보내 주세요.' : '예: 2번 출구에서 도보 5분입니다.'}
                     onChange={(event) =>
                       onChange(kind, index, 'content', event.target.value)
                     }
@@ -378,7 +351,7 @@ export function GuideSectionPanel({
             </RepeatableEditor>
           ))
         ) : (
-          <div className={styles.emptyCard}>등록된 안내 항목이 없습니다.</div>
+          !flat && <div className={styles.emptyCard}>등록된 안내 항목이 없습니다.</div>
         )}
       </div>
     </section>
@@ -399,101 +372,77 @@ export function AccountSectionPanel({
   const canAdd = !disabled && accounts.length < MAX_REPEATABLE_ITEMS;
   const placeholder = showFirstRow && accounts.length === 0;
   const rows = placeholder ? [createEmptyAccount()] : accounts;
-  const requirement = placeholder ? 'optional' : 'required';
-  const addButton = !placeholder && (
-    <button
-      type="button"
-      className={`${styles.ghostButton} ${styles.panelHeaderButton}`}
-      onClick={() => onAdd(kind)}
-      disabled={!canAdd}
-    >
-      {accounts.length > 0 ? '부모님 계좌 추가하기' : '계좌 추가하기'}
-    </button>
-  );
-
+  const holder = kind === 'groomAccounts' ? '예: 김신랑' : '예: 한신부';
   return (
-    <div className={styles.subCard}>
-      <div className={styles.subCardHeader}>
+    <section className={styles.subCard} aria-label={title}>
+      <div className={showFirstRow ? styles.visibilityRow : styles.subCardHeader}>
         <div>
           <h3 className={styles.subCardTitle}>{title}</h3>
-          <p className={styles.subCardDescription}>{description}</p>
-          <p className={styles.countText}>
-            현재 {accounts.length} / {MAX_REPEATABLE_ITEMS}개
-          </p>
+          {!showFirstRow && (
+            <>
+              <p className={styles.subCardDescription}>{description}</p>
+              <p className={styles.countText}>현재 {accounts.length} / {MAX_REPEATABLE_ITEMS}개</p>
+            </>
+          )}
         </div>
-        {!showFirstRow && addButton}
+        <button type="button" className={styles.ghostButton}
+          onClick={() => onAdd(kind)} disabled={!canAdd || placeholder}
+          aria-label={title + ' 추가'}>
+          {showFirstRow
+            ? `계좌 추가 (${accounts.length}/${MAX_REPEATABLE_ITEMS})`
+            : accounts.length > 0 ? '부모님 계좌 추가하기' : '계좌 추가하기'}
+        </button>
       </div>
 
       <div className={styles.stackColumn}>
-        {rows.length > 0 ? (
-          rows.map((account, index) => (
-            <RepeatableEditor key={`${kind}-${index}`}
+        {rows.length > 0 ? rows.map((account, index) => {
+          const started = [account.bank, account.accountNumber, account.accountHolder].some(value => value.trim());
+          const requirement = !showFirstRow && !placeholder ? 'required' : 'optional';
+          return (
+            <RepeatableEditor key={`${kind}-${index}`} flat={showFirstRow}
               title={[account.accountHolder, account.bank].filter(Boolean).join(' · ') || `계좌 ${index + 1}`}
               summary={account.accountNumber || '은행명, 계좌번호, 예금주를 입력해 주세요.'}
               initiallyOpen={!account.bank.trim() || !account.accountNumber.trim() || !account.accountHolder.trim()}>
-              <div className={styles.fieldGrid}>
+              <div className={showFirstRow ? styles.accountFields : styles.fieldGrid}>
                 <label className={styles.field}>
                   {renderFieldMeta('은행명', requirement)}
-                  <input
-                    className={styles.input}
-                    value={account.bank}
-                    placeholder="예: 국민은행"
-                    onChange={(event) =>
-                      onChange(kind, index, 'bank', event.target.value)
-                    }
-                    disabled={disabled}
-                  />
+                  <input className={styles.input}
+                    value={account.bank} placeholder="예: 국민은행"
+                    aria-required={started || undefined}
+                    aria-invalid={(started && !account.bank.trim()) || undefined}
+                    onChange={event => onChange(kind, index, 'bank', event.target.value)}
+                    disabled={disabled} />
                 </label>
-
                 <label className={styles.field}>
-                  {renderFieldMeta(
-                    '계좌번호',
-                    requirement,
-                    '숫자만 입력해도 됩니다. 앞자리 0을 포함해 정확히 적어 주세요.'
-                  )}
-                  <input
-                    className={styles.input}
-                    inputMode="numeric"
-                    value={account.accountNumber}
-                    placeholder="예: 123456-78-901234"
-                    onChange={(event) =>
-                      onChange(kind, index, 'accountNumber', event.target.value)
-                    }
-                    disabled={disabled}
-                  />
+                  {renderFieldMeta('계좌번호', requirement)}
+                  <input className={styles.input} inputMode="numeric"
+                    value={account.accountNumber} placeholder="예: 123456-78-901234"
+                    aria-required={started || undefined}
+                    aria-invalid={(started && !account.accountNumber.trim()) || undefined}
+                    onChange={event => onChange(kind, index, 'accountNumber', event.target.value)}
+                    disabled={disabled} />
                 </label>
-
-                <label className={`${styles.field} ${styles.fieldWide}`}>
+                <label className={styles.field}>
                   {renderFieldMeta('예금주', requirement)}
-                  <input
-                    className={styles.input}
-                    value={account.accountHolder}
-                    placeholder="예: 나신부"
-                    onChange={(event) =>
-                      onChange(kind, index, 'accountHolder', event.target.value)
-                    }
-                    disabled={disabled}
-                  />
+                  <input className={styles.input}
+                    value={account.accountHolder} placeholder={showFirstRow ? holder : '예: 김민수'}
+                    aria-required={started || undefined}
+                    aria-invalid={(started && !account.accountHolder.trim()) || undefined}
+                    onChange={event => onChange(kind, index, 'accountHolder', event.target.value)}
+                    disabled={disabled} />
                 </label>
               </div>
               {!placeholder && (
-                <button
-                  type="button"
-                  className={styles.textButton}
+                <button type="button" className={styles.textButton}
                   aria-label={`${title} ${index + 1}번째 항목 삭제하기`}
-                  onClick={() => onRemove(kind, index)}
-                  disabled={disabled}
-                >
-                  항목 삭제하기
+                  onClick={() => onRemove(kind, index)} disabled={disabled}>
+                  {showFirstRow ? '계좌 삭제' : '항목 삭제하기'}
                 </button>
               )}
             </RepeatableEditor>
-          ))
-        ) : (
-          <div className={styles.emptyCard}>등록된 계좌가 없습니다.</div>
-        )}
-        {showFirstRow && addButton}
+          );
+        }) : <div className={styles.emptyCard}>등록된 계좌가 없습니다.</div>}
       </div>
-    </div>
+    </section>
   );
 }

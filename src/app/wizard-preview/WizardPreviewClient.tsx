@@ -16,6 +16,7 @@ import type { WeddingThemeKey } from '@/lib/invitationThemes';
 import { applyDerivedWizardDefaults, buildWeddingDateObject } from '../page-wizard/pageWizardData';
 import styles from '../page-wizard/WeddingWizardPreview.module.css';
 import WeddingIntroOverlay from '@/components/sections/WeddingIntro/WeddingIntroOverlay';
+import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
 import { isPreviewStep, previewSections, type PreviewStep } from './previewSections';
 
 const themes = getWeddingPreviewThemeKeys();
@@ -26,7 +27,8 @@ const previewRenderers = new Map(themes.map(theme => [theme, withWeddingClosing(
   { theme, canvasClassName: closingStyles.canvas },
 )]));
 
-export function buildPreview(seed: InvitationPageSeed, theme: InvitationThemeKey, showSampleCover = true): WeddingPageReadyState {
+export function buildPreview(source: InvitationPageSeed, theme: InvitationThemeKey, showSampleCover = true): WeddingPageReadyState {
+  const seed = projectWeddingGuestSections(source);
   const derived = applyDerivedWizardDefaults(seed);
   const groom = seed.couple.groom.name.trim() || sampleWeddingPage.groomName;
   const bride = seed.couple.bride.name.trim() || sampleWeddingPage.brideName;
@@ -137,6 +139,16 @@ export default function WizardPreviewClient() {
     let target: HTMLElement | null = null;
     const frame = window.requestAnimationFrame(() => {
       target = document.querySelector<HTMLElement>(previewSections[focus.step].selector);
+      if (focus.step === 'guide' || focus.step === 'wreath') {
+        const transport = document.querySelector<HTMLElement>(previewSections.guide.selector);
+        const details = transport?.querySelector('details');
+        if (details) details.open = true;
+        target ??= transport;
+      }
+      if (focus.step === 'family' || focus.step === 'extra') {
+        const details = target?.querySelector('details');
+        if (details) details.open = true;
+      }
       if (!target) {
         window.scrollTo({ top: 0, behavior: 'instant' });
         return;

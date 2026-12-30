@@ -14,6 +14,7 @@ import {
   getInvitationPublicAccessState,
   shouldRunClientInvitationPageQuery,
 } from '@/lib/invitationPublicAccess';
+import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
 import { resolveInvitationPageDataByTheme, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import { resolveWeddingCoverImage } from '@/lib/weddingCoverImage';
 import { getCurrentFirebaseIdToken } from '@/services/adminAuth';
@@ -385,7 +386,7 @@ export function useWeddingInvitationState(
   const [sourcePage, setPageConfig] = useState<InvitationPage | null>(initialPage);
   // The query cache is shared by slug. Apply historical data only after reading it.
   const pageConfig = useMemo(
-    () => sourcePage && resolveWeddingPageForRoute(sourcePage, options.legacyWeddingTheme),
+    () => sourcePage && resolveWeddingPageForRoute(projectWeddingGuestSections(sourcePage), options.legacyWeddingTheme),
     [sourcePage, options.legacyWeddingTheme]
   );
   const [isLoading, setIsLoading] = useState(true);

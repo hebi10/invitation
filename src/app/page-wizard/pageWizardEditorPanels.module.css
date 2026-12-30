@@ -522,9 +522,9 @@
 }
 
 .familyHint {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--operation-color-text-secondary);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -587,15 +587,6 @@
   background: transparent;
 }
 
-.basicContent {
-  display: grid;
-  gap: 16px;
-}
-
-.basicContent > :first-child {
-  min-width: 0;
-}
-
 .basicNameFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -605,50 +596,199 @@
 .signatureField { width: 100%; max-width: 360px; }
 .greetingMessage { min-height: 280px; line-height: 1.8; }
 
-.accountSections { display: grid; gap: 32px; min-width: 0; }
+.accountSections {
+  container-type: inline-size;
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.accountFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.repeatableRow {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.repeatableRow > .textButton {
+  justify-self: end;
+}
+
+.repeatableRow .subCardHeader {
+  flex-direction: row;
+  align-items: center;
+}
+
+.repeatableRow .textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+}
+
+.visibilityRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.visibilityRow .subCardTitle {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.visibilitySwitch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--operation-color-text-secondary, #52525b);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.switchTrack {
+  display: flex;
+  align-items: center;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #80808a;
+}
+
+.switchTrack::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-radius: 50%;
+}
+
+.visibilitySwitch[aria-checked='true'] {
+  color: var(--operation-color-text, #18181b);
+}
+
+.visibilitySwitch[aria-checked='true'] .switchTrack {
+  justify-content: flex-end;
+  background: var(--operation-color-action, #18181b);
+}
+
+@media (forced-colors: active) {
+  .switchTrack::before { background: ButtonText; forced-color-adjust: none; }
+}
 
 .musicStep { gap: 24px; }
 .musicStep .musicPanel { padding: 0; border: 0; background: transparent; }
 .musicStep .musicControlFields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
 
 .familyDisclosure {
+  container-type: inline-size;
   min-width: 0;
-  border: 0;
-  background: var(--operation-color-surface-muted);
+  padding: 12px 16px;
+  border: 1px solid var(--operation-color-border, #e4e4e7);
+  border-radius: 10px;
+  background: var(--operation-color-surface, #fff);
 }
 
 .familyDisclosureSummary {
-  padding: 16px 20px;
-  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--operation-color-text, #18181b);
+  font: inherit;
   font-size: 15px;
   font-weight: 500;
-  line-height: 1.6;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
 }
 
-.familyDisclosureSummary:focus-visible {
-  outline: 2px solid var(--operation-color-focus);
+.familyDisclosureSummary .disclosureAction {
+  color: var(--operation-color-text-secondary, #52525b);
+  font-size: 13px;
+}
+
+.familyDisclosureSummary:focus-visible,
+.visibilitySwitch:focus-visible {
+  outline: 2px solid var(--operation-color-focus, #3f3f46);
   outline-offset: 3px;
 }
 
-.familyOptional {
-  margin-left: 8px;
-  color: var(--operation-color-text-secondary);
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .familyDisclosureDescription {
-  display: block;
-  margin-top: 4px;
+  width: 100%;
   color: var(--operation-color-text-secondary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 
-.familyDisclosure > .personCard {
-  padding: 4px 20px 20px;
-  border: 0;
+.familyBody {
+  display: grid;
+  gap: 20px;
+  padding-block: 12px 4px;
+}
+
+.familyBody .parentGrid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.familyBody .parentGrid .personFields {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+.familyBody .parentGrid .phoneField {
+  grid-column: auto;
+}
+
+.familyBody .nestedCard {
+  gap: 8px;
+}
+
+.familyBody .nestedCardTitle {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.familyBody .input,
+.accountFields .input {
+  border-color: var(--operation-color-border-strong, #d4d4d8);
+  border-radius: 8px;
+  padding-inline: 12px;
+}
+
+@container (max-width: 480px) {
+  .accountFields,
+  .familyBody .personFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .familyBody .parentGrid .personFields {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+  }
+
+  .familyBody .parentGrid .phoneField {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 640px) {
@@ -657,8 +797,7 @@
   .familyHeading { gap: 12px; }
   .personCard .subCardTitle, .basicCard .subCardTitle { font-size: 18px; }
   .familyToggle { align-self: flex-end; }
-  .familyDisclosureSummary { padding: 16px; }
-  .familyDisclosure > .personCard { padding: 4px 16px 16px; }
+  .familyDisclosure { padding: 10px 12px; }
   .subCard {
     padding: 0;
   }

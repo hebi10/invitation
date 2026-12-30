@@ -204,21 +204,7 @@ export function renderFieldMeta(
     <>
       <span className={styles.fieldLabelRow}>
         <span className={styles.fieldLabel}>{label}</span>
-        <span
-          className={
-            requirement === 'required'
-              ? styles.requiredBadge
-              : requirement === 'auto'
-                ? styles.autoBadge
-                : styles.optionalBadge
-          }
-        >
-          {requirement === 'required'
-            ? '필수'
-            : requirement === 'auto'
-              ? '자동입력'
-              : '선택'}
-        </span>
+        {requirement === 'required' ? <span className={styles.requiredBadge}>필수</span> : null}
       </span>
       {hint ? <span className={styles.fieldHint}>{hint}</span> : null}
     </>

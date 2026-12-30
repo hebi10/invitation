@@ -6,15 +6,13 @@ import { applyWizardLibraryImageSelection } from '../wizardImageLibrarySelection
 import DemoExperienceImagePicker from './DemoExperienceImagePicker';
 import ExistingImagePicker from './ExistingImagePicker';
 import WeddingCoverSettings from './WeddingCoverSettings';
+import ShareImageField, { SHARE_PRESETS } from './ShareImageField';
 import previewStyles from './ShareImagePreview.module.css';
 import imageStyles from './ImagesStep.module.css';
 
-const SHARE_PRESETS = [
-  { url: '/images/share-defaults/ivory-flowers.webp', label: '아이보리 꽃' },
-  { url: '/images/share-defaults/rings-ribbon.webp', label: '반지와 리본' },
-];
-
-type SingleImageCardProps = {
+export type SingleImageCardProps = {
+  shareConfig?: ImagesStepProps['previewFormState'];
+  protectedMediaLoading?: boolean;
   title: string;
   description: string;
   imageUrl: string;
@@ -224,6 +222,7 @@ export default function ImagesStep({
   const isFirstBirthday = formState.eventType === 'first-birthday';
   const isGeneralEvent = formState.eventType === 'general-event';
   const isWedding = formState.eventType === 'wedding';
+  const SharingCard = mode === 'sharing' && isWedding ? ShareImageField : SingleImageCard;
 
   const [isGalleryExpanded, setIsGalleryExpanded] = useState(false);
   const [selectedGalleryIndex, setSelectedGalleryIndex] = useState(0);
@@ -524,7 +523,10 @@ export default function ImagesStep({
         )}
       </section> : null}
 
-      {mode !== 'photos' ? <SingleImageCard
+      {mode !== 'photos' ? <SharingCard
+        key={formState.slug + ':social'}
+        shareConfig={previewFormState}
+        protectedMediaLoading={protectedMediaLoading}
         resolveImageDisplayUrl={resolveImageDisplayUrl}
         title="공유 미리보기 이미지"
         description="카카오톡이나 SNS에 초대장 링크를 붙여넣었을 때 보이는 사진입니다."
@@ -551,7 +553,10 @@ export default function ImagesStep({
         onLibrarySelect={url => selectLibraryImage('sharePreview', url)}
       /> : null}
 
-      {mode !== 'photos' ? <SingleImageCard
+      {mode !== 'photos' ? <SharingCard
+        key={formState.slug + ':kakao'}
+        shareConfig={previewFormState}
+        protectedMediaLoading={protectedMediaLoading}
         resolveImageDisplayUrl={resolveImageDisplayUrl}
         title="카카오 카드 이미지"
         description="청첩장의 카카오톡 공유 버튼을 눌렀을 때 보내는 카드 사진입니다."

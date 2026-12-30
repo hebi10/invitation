@@ -1,6 +1,7 @@
 import type { NoticeState } from './pageWizardShared';
 import type { WizardStepKey, SlugStepState } from './pageWizardData';
 import { buildWeddingDateObject, formatDateLabel, formatTimeLabel } from './pageWizardData';
+import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
 import type { BankAccount, InvitationPageSeed } from '@/types/invitationPage';
 import { normalizeWeddingIntroStyle, WEDDING_INTRO_OPTIONS } from '@/lib/weddingIntro';
 import { getWeddingIntroSettings } from '@/lib/weddingIntroSettings';
@@ -186,11 +187,12 @@ export function buildWizardReviewFacts(config: InvitationPageSeed, imagesValid: 
     { label: '대표 이미지', value: `${config.metadata.images.wedding?.trim() ? '등록됨' : '미등록'}${imagesValid ? '' : ' · 사진 설정 확인 필요'}` },
   );
   if (eventType === 'wedding') {
-    const gift = config.pageData?.giftInfo;
+    const guest = projectWeddingGuestSections(config);
+    const gift = guest.pageData?.giftInfo;
     facts.push(
       { label: '갤러리', value: `${config.pageData?.galleryImages?.length ?? 0}장` },
-      { label: '계좌 안내', value: `신랑측 ${gift?.groomAccounts?.length ?? 0}개 · 신부측 ${gift?.brideAccounts?.length ?? 0}개` },
-      { label: '연락처', value: `신랑 ${config.couple.groom.phone?.trim() || '미공개'} · 신부 ${config.couple.bride.phone?.trim() || '미공개'}` },
+      { label: '계좌 안내', value: config.pageData?.showAccounts === false ? '표시 안 함' : `신랑측 ${gift?.groomAccounts?.length ?? 0}개 · 신부측 ${gift?.brideAccounts?.length ?? 0}개` },
+      { label: '연락처', value: `신랑 ${guest.couple.groom.phone?.trim() || '미공개'} · 신부 ${guest.couple.bride.phone?.trim() || '미공개'}` },
     );
   }
   return facts;

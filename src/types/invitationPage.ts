@@ -139,6 +139,11 @@ export interface InvitationPageDataBase {
 export type InvitationThemePageDataOverride = Partial<InvitationPageDataBase>;
 
 export interface InvitationPageData extends InvitationPageDataBase {
+  /** Absent on older invitations. These apply to every wedding design. */
+  showGroomFamily?: boolean;
+  showBrideFamily?: boolean;
+  showAccounts?: boolean;
+  showWreathGuide?: boolean;
   themeOverrides?: Partial<
     Record<InvitationThemeKey, InvitationThemePageDataOverride>
   >;
