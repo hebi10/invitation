@@ -1,0 +1,25 @@
+name: Verify invitation 214 on the designated test URL
+on:
+  push:
+    branches: ['qa/invitation-live-dark-214']
+permissions:
+  contents: read
+
+jobs:
+  compare-colors:
+    if: github.repository == 'hebi10/invitation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Set up isolated Chromium
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.56.0 pillow==11.3.0
+          python -m playwright install --with-deps chromium
+      - name: Compare the live test invitation in light, dark and auto dark
+        run: python scripts/qa-live-dark-214.py
