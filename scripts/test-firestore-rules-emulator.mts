@@ -299,6 +299,12 @@ for (const field of ['showGroomFamily', 'showBrideFamily', 'showAccounts', 'show
   await toggleContent.update({ 'content.pageData': { [field]: true } });
   await expectAllowed(await restGet('events/event-1/content/current'), field + ' visible again');
 }
+const flatContent = toggleContent.parent.doc('legacy-flat');
+await flatContent.set({ pageData: { showAccounts: false } });
+await expectDenied(await restGet('events/event-1/content/legacy-flat'), 'hidden flat legacy account');
+await expectAllowed(await restGet('events/event-1/content/legacy-flat', 'owner-1'), 'owner of flat content');
+await flatContent.update({ 'pageData.showAccounts': true });
+await expectAllowed(await restGet('events/event-1/content/legacy-flat'), 'visible flat legacy account');
 await expectDenied(await restGet('events/event-2'), 'private event read by visitor');
 await expectAllowed(
   await restGet('events/event-active-window/content/current'),

@@ -184,8 +184,8 @@ service cloud.firestore {
     // An editor document can retain hidden information. Guests receive the
     // filtered server page instead of direct access to such documents.
     function hasNoHiddenSections(data) {
-      let content = data.get('content', {});
-      let page = content is map ? content.get('pageData', {}) : {};
+      let content = data.get('content', null);
+      let page = content is map ? content.get('pageData', {}) : data.get('pageData', {});
       return page == null || (page is map &&
         page.get('showAccounts', true) == true &&
         page.get('showGroomFamily', true) == true &&
