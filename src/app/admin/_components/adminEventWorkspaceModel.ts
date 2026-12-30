@@ -31,7 +31,7 @@ type AdminEventReviewFilter = 'all' | keyof typeof ADMIN_EVENT_REVIEW_LABELS;
 export type AdminEnabledEventTypeKey = Exclude<EventTypeKey, 'seventieth' | 'etc'>;
 export type AdminEventTypeFilter = 'all' | AdminEnabledEventTypeKey;
 export type AdminEventOwnershipFilter =
-  | 'all'
+  | 'all' | 'unlinked'
   | InvitationPageSummary['ownershipKind'];
 export type AdminEventSort = 'updated' | 'event-date' | 'name';
 export type AdminEventCapabilityKey =
@@ -80,7 +80,7 @@ export const ADMIN_EVENT_TYPE_OPTIONS = listEnabledEventTypes();
 export const ADMIN_EVENT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 export type AdminEventPageSize = (typeof ADMIN_EVENT_PAGE_SIZE_OPTIONS)[number];
 export const ADMIN_EVENTS_PER_PAGE: AdminEventPageSize = ADMIN_EVENT_PAGE_SIZE_OPTIONS[0];
-export type AdminEventCountFilter = 'all' | 'published' | 'private' | 'unassigned' |
+export type AdminEventCountFilter = 'all' | 'published' | 'private' | 'unassigned' | 'unlinked' |
   Exclude<AdminEventVisibilityFilter, 'all' | 'private'> | Exclude<AdminEventReviewFilter, 'all'>;
 
 function isAdminEnabledEventType(value: string): value is AdminEnabledEventTypeKey {
@@ -105,7 +105,7 @@ export function parseAdminEventReview(value: string | null): AdminEventReviewFil
 }
 
 export function parseAdminEventOwnership(value: string | null) {
-  return value === 'customer' || value === 'admin' || value === 'unassigned'
+  return value === 'customer' || value === 'admin' || value === 'unassigned' || value === 'unlinked'
     ? value
     : 'all';
 }
@@ -163,7 +163,7 @@ export function filterAdminEvents(
 
   return [...pages]
     .filter((page) => {
-      const searchable = `${page.displayName} ${page.slug} ${page.description} ${page.venue} ${getEventTypeDisplayLabel(page.eventType)} ${page.ownerDisplayName ?? ''} ${page.ownerEmail ?? ''}`
+      const searchable = `${page.displayName} /${page.slug} ${page.description} ${page.venue} ${getEventTypeDisplayLabel(page.eventType)} ${page.ownerDisplayName ?? ''} ${page.ownerEmail ?? ''}`
         .toLocaleLowerCase('ko-KR');
       return (
         ADMIN_EVENT_TYPE_OPTIONS.includes(page.eventType) &&
@@ -171,7 +171,8 @@ export function filterAdminEvents(
         (filters.eventType === 'all' || page.eventType === filters.eventType) &&
         (filters.published === 'all' ||
           page.published === (filters.published === 'published')) &&
-        (filters.ownership === 'all' || page.ownershipKind === filters.ownership) &&
+        (filters.ownership === 'all' || page.ownershipKind === filters.ownership ||
+          (filters.ownership === 'unlinked' && page.ownershipKind !== 'customer')) &&
         (!filters.review || filters.review === 'all' || getAdminEventReviewStatus(page) === filters.review) &&
         (!filters.visibility || filters.visibility === 'all' || matchesAdminEventVisibility(page, filters.visibility, now))
       );
@@ -203,6 +204,7 @@ export function getAdminEventCounts(pages: InvitationPageSummary[], now = new Da
     total: enabledPages.length,
     published: enabledPages.filter((page) => page.published).length,
     private: enabledPages.filter((page) => !page.published).length,
+    unlinked: enabledPages.filter((page) => page.ownershipKind !== 'customer').length,
     unassigned: enabledPages.filter((page) => page.ownershipKind === 'unassigned').length,
     visibility,
     review,
@@ -214,7 +216,7 @@ export function getAdminEventCountQuery(
 ): Record<string, string | null> {
   const reset = getAdminEventFilterResetQuery();
   if (filter === 'all') return reset;
-  if (filter === 'unassigned') return { ...reset, ownership: filter };
+  if (filter === 'unassigned' || filter === 'unlinked') return { ...reset, ownership: filter };
   if (filter === 'published' || filter === 'private') return { ...reset, published: filter };
   if (filter === 'pending' || filter === 'stale') return { ...reset, review: filter };
   return { ...reset, visibility: filter };
@@ -410,6 +412,12 @@ export function getAdminEventPublicationPage(
   }
 
   return previewedPage;
+}
+
+export function getAdminCustomerLabel(page: InvitationPageSummary) {
+  if (page.ownershipKind === 'admin') return '미연결 (관리자 소유)';
+  if (page.ownershipKind === 'unassigned') return '고객 미연결';
+  return page.ownerEmail?.trim() || page.ownerDisplayName?.trim() || '고객 연결됨 · 이메일 미등록';
 }
 
 export function getAdminEventVisibility(

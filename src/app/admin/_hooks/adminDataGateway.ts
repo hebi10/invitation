@@ -1,3 +1,4 @@
+import type { AdminEventSettings } from '@/lib/adminEventSettings';
 import {
   assignAdminCustomerEventOwnership,
   clearAdminCustomerEventOwnership,
@@ -15,7 +16,7 @@ import {
   type AdminEventDeletionResult,
 } from '@/services/adminEventService';
 import {
-  deleteComment,
+  moderateAdminComment,
   getAllComments,
   type Comment,
 } from '@/services/commentService';
@@ -56,8 +57,9 @@ export interface AdminDataGateway {
   getComments(): Promise<Comment[]>;
   getCustomerAccounts(): Promise<AdminCustomerAccountsSnapshot>;
   deleteComment(comment: Comment): Promise<void>;
+  setCommentHidden?(comment: Comment, hidden: boolean): Promise<void>;
   deleteEvent(slug: string, options?: { retry?: boolean }): Promise<AdminEventDeletionResult>;
-  setPublished(page: InvitationPageSummary, published: boolean): Promise<void>;
+  setPublished(page: InvitationPageSummary, published: boolean, settings?: AdminEventSettings): Promise<void>;
   setTier(page: InvitationPageSummary, tier: InvitationProductTier): Promise<void>;
   setVariant(
     page: InvitationPageSummary,
@@ -77,17 +79,21 @@ export interface AdminDataGateway {
 export const productionAdminDataGateway: AdminDataGateway = {
   getDashboardSummary: getAdminDashboardSummary,
   getPages: getAllManagedInvitationPages,
-  getComments: getAllComments,
+  getComments: () => getAllComments(true),
   getCustomerAccounts: getAdminCustomerAccountsSnapshot,
   async deleteComment(comment) {
-    await deleteComment(comment.id, comment.collectionName);
+    await moderateAdminComment(comment, 'scheduleDelete');
+  },
+  async setCommentHidden(comment, hidden) {
+    await moderateAdminComment(comment, hidden ? 'hide' : 'restore');
   },
   deleteEvent(slug, options = {}) {
     return deleteAdminEventByPageSlug(slug, options);
   },
-  async setPublished(page, published) {
+  async setPublished(page, published, settings) {
     await setInvitationPagePublished(page.slug, published, {
-      expectedVersion: published ? page.contentVersion ?? 0 : undefined,
+      ...(settings ? { settings } : {}),
+      expectedVersion: published || settings ? page.contentVersion ?? 0 : undefined,
       expectedReviewRequestedAt: published ? page.publicationReview?.requestedAt : undefined,
     });
   },

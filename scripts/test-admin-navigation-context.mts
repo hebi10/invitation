@@ -111,7 +111,7 @@ function renderEventDetail(page: InvitationPageSummary, selectedDetailTab: 'over
     onDetailTabChange: noAction, onNavigate: noAction, updatingPublished: false, updatingTier: false,
     updatingVariantToken: null, deleting: false, issuingInvite: false, comments: [], commentsLoading: false,
     commentsRefreshing: false, commentsError: null, customerAccounts: [], accountsLoading: false, accountsError: null,
-    ownershipActionToken: null, onClose: noAction, onTogglePublished: noAction, onChangeTier: noAction,
+    ownershipActionToken: null, onClose: noAction, onTogglePublished: async () => true, onChangeTier: noAction,
     onEnableVariant: noAction, onDisableVariant: noAction, onRefreshEvent: noAction, onRefreshComments: noAction,
     onRefreshAccounts: noAction, onDeleteComment: noAction, onAssignCustomerOwnership: noAction,
     onClearCustomerOwnership: noAction, onIssueOwnershipInvite: noAction, onDelete: noAction,
@@ -129,7 +129,7 @@ const legacyList = renderToStaticMarkup(React.createElement(resolveComponent(Adm
 for (const markup of [legacyList, renderEventDetail(legacyWedding)]) {
   assert.match(markup, /href="\/previous-wedding"/, '이전 개별 내용이 있는 청첩장의 관리자 대표 미리보기는 기본 주소를 열어야 합니다.');
 }
-const renderedPreviewPaths = [...detailMarkup.matchAll(/<a[^>]+href="([^"]+)"[^>]*>\s*미리보기\s*<\/a>/g)].map((match) => match[1]);
+const renderedPreviewPaths = [...detailMarkup.matchAll(/<a[^>]+href="([^"]+)"[^>]*>\s*하객 화면 보기\s*<\/a>/g)].map((match) => match[1]);
 assert.deepEqual(renderedPreviewPaths, [
   '/birthday-minseo-picnic/birthday-minimal',
 ], 'one detail preview action uses the event type');
@@ -137,12 +137,19 @@ const reviewMarkup = renderEventDetail({
   ...birthdayPage,
   publicationReview: { status: 'pending', requestedContentVersion: 3, requestedAt: '2026-12-10T00:00:00Z' },
 });
-assert.ok(reviewMarkup.indexOf('최신 미리보기 열기') < reviewMarkup.indexOf('확인한 내용 공개'));
-assert.match(reviewMarkup, /<button[^>]+disabled=""[^>]*>확인한 내용 공개<\/button>/);
+assert.ok(reviewMarkup.indexOf('최신 미리보기 열기') < reviewMarkup.indexOf('공개 설정 열기'));
+assert.match(reviewMarkup, /<button[^>]+disabled=""[^>]*>공개 설정 열기<\/button>/);
 const heldPage = { ...birthdayPage, billingAccessHeld: true };
 assert.match(renderEventDetail(heldPage), /환불 검토로 공개 이용이 보류되었습니다/);
 const heldPeriodMarkup = renderEventDetail(heldPage, 'period');
-assert.match(heldPeriodMarkup, /<select[^>]+disabled=""[^>]*aria-label="민서 생일 공개 설정"/);
+assert.match(heldPeriodMarkup, /<input[^>]+type="radio"[^>]*disabled=""/);
+assert.match(heldPeriodMarkup, /민서 생일 공개 설정/);
+const periodMarkup = renderEventDetail({ ...birthdayPage, ownershipKind: 'customer', ownerEmail: 'owner@example.test' }, 'period');
+for (const label of ['행사일', '/birthday-minseo-picnic', 'owner@example.test', '하객 화면 보기', '편집하기', '1. 공개 상태', '2. 노출 기간', '설정 저장', '되돌리기']) {
+  assert.ok(periodMarkup.includes(label), label);
+}
+assert.equal((periodMarkup.match(/type="radio"/g) ?? []).length, 2);
+assert.doesNotMatch(periodMarkup, /<select/);
 assert.match(heldPeriodMarkup, /href="\/admin\?view=home"/);
 assert.doesNotMatch(heldPeriodMarkup, /최신 내용을 미리 본 뒤 공개/);
 const listMarkup = renderToStaticMarkup(React.createElement(resolveComponent(AdminEventList), {
@@ -150,7 +157,7 @@ const listMarkup = renderToStaticMarkup(React.createElement(resolveComponent(Adm
   pages: [birthdayPage], selectedSlug: birthdayPage.slug, onSelect: noAction, routes: contextualRoutes, experience: false,
 }));
 for (const markup of [detailMarkup, listMarkup]) {
-  const editHref = markup.match(/<a[^>]+href="([^"]+)"[^>]*>\s*편집\s*<\/a>/)?.[1];
+  const editHref = markup.match(/<a[^>]+href="([^"]+)"[^>]*>\s*편집(?:하기)?\s*<\/a>/)?.[1];
   assert.ok(editHref, 'the administrator edit action must be available');
   const renderedEditUrl = new URL(editHref.replaceAll('&amp;', '&'), 'https://invitation.test');
   assert.equal(renderedEditUrl.searchParams.get('returnTo'), adminContext);

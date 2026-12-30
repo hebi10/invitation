@@ -1,170 +1,175 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-
+import { useRef, useState } from 'react';
+import { getAdminSettingsSnapshot, type AdminEventSettings } from '@/lib/adminEventSettings';
 import type { InvitationPageSummary } from '@/services/invitationPageService';
-import { deleteDisplayPeriod, setDisplayPeriod } from '@/services/displayPeriodService';
 
 import { validateAdminEventPeriodInput } from './adminEventWorkspaceModel';
-import { useAdminOverlay } from './AdminOverlayProvider';
 import { useAdminWorkGuard } from './AdminWorkGuard';
 import styles from '../page.module.css';
+import detail from './AdminEventDetailPage.module.css';
 
 interface AdminEventPeriodTabProps {
   page: InvitationPageSummary;
-  readOnly?: boolean;
-  onUpdated: () => void | Promise<void>;
+  readOnly: boolean;
+  requiresReviewPreview: boolean;
+  publicationOnly?: boolean;
+  onSave: (page: InvitationPageSummary, published: boolean, settings?: AdminEventSettings) => Promise<boolean>;
 }
 
 function toDateInputValue(value: Date | null) {
   if (!value || Number.isNaN(value.getTime())) return '';
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(value);
 }
 
-export default function AdminEventPeriodTab({
-  page,
-  readOnly = false,
-  onUpdated,
-}: AdminEventPeriodTabProps) {
-  const { showToast } = useAdminOverlay();
-  const [enabled, setEnabled] = useState(page.displayPeriodEnabled);
-  const [startDate, setStartDate] = useState(toDateInputValue(page.displayPeriodStart));
-  const [endDate, setEndDate] = useState(toDateInputValue(page.displayPeriodEnd));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const saveInProgress = useRef(false);
-  const loadedSlug = useRef(page.slug);
-  const [savedValues, setSavedValues] = useState({
+function readSettings(page: InvitationPageSummary) {
+  return {
+    published: page.published,
     enabled: page.displayPeriodEnabled,
     startDate: toDateInputValue(page.displayPeriodStart),
     endDate: toDateInputValue(page.displayPeriodEnd),
-  });
-  const dirty = enabled !== savedValues.enabled ||
-    (enabled && (startDate !== savedValues.startDate || endDate !== savedValues.endDate));
-  const dirtyRef = useRef(dirty);
-  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+  };
+}
 
-  useEffect(() => {
-    if (loadedSlug.current === page.slug && dirtyRef.current) return;
-    loadedSlug.current = page.slug;
-    setEnabled(page.displayPeriodEnabled);
-    setStartDate(toDateInputValue(page.displayPeriodStart));
-    setEndDate(toDateInputValue(page.displayPeriodEnd));
-    setSavedValues({ enabled: page.displayPeriodEnabled, startDate: toDateInputValue(page.displayPeriodStart), endDate: toDateInputValue(page.displayPeriodEnd) });
+type Values = ReturnType<typeof readSettings>;
+type Draft = { source: InvitationPageSummary; values: Values };
+
+function periodChanged(before: Values, after: Values) {
+  return before.enabled !== after.enabled ||
+    (after.enabled && (before.startDate !== after.startDate || before.endDate !== after.endDate));
+}
+
+function getSettings(source: InvitationPageSummary, values: Values): AdminEventSettings {
+  const expected = getAdminSettingsSnapshot(source);
+  const before = readSettings(source);
+  if (!periodChanged(before, values)) return { expected, period: null };
+  if (!values.enabled) return { expected, period: { enabled: false, startAt: null, endAt: null } };
+  return {
+    expected,
+    period: {
+      enabled: true,
+      startAt: before.enabled && values.startDate === before.startDate
+        ? expected.startAt : new Date(`${values.startDate}T00:00:00+09:00`).getTime(),
+      endAt: before.enabled && values.endDate === before.endDate
+        ? expected.endAt : new Date(`${values.endDate}T23:59:59+09:00`).getTime(),
+    },
+  };
+}
+
+export default function AdminEventPeriodTab({
+  page, readOnly, requiresReviewPreview, publicationOnly = false, onSave,
+}: AdminEventPeriodTabProps) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const saveInProgress = useRef(false);
+  // A background refetch must not silently rebase edits onto another administrator's changes.
+  const source = draft?.source ?? page;
+  const before = readSettings(source);
+  const values = draft?.values ?? before;
+  const { enabled, published, startDate, endDate } = values;
+  const dirty = draft !== null;
+  const conflict = dirty && (
+    source.slug !== page.slug || source.contentVersion !== page.contentVersion ||
+    source.publicationReview?.requestedAt !== page.publicationReview?.requestedAt ||
+    source.publicationReview?.status !== page.publicationReview?.status ||
+    source.published !== page.published || source.displayPeriodEnabled !== page.displayPeriodEnabled ||
+    source.displayPeriodStart?.getTime() !== page.displayPeriodStart?.getTime() ||
+    source.displayPeriodEnd?.getTime() !== page.displayPeriodEnd?.getTime()
+  );
+  const locked = readOnly || saving || conflict;
+  const change = (patch: Partial<Values>) => {
+    const next = { ...values, ...patch };
     setError('');
-  }, [page.displayPeriodEnabled, page.displayPeriodEnd, page.displayPeriodStart, page.slug]);
+    setDraft(next.published !== before.published || periodChanged(before, next) ? { source, values: next } : null);
+  };
+  const cancelChanges = () => { setDraft(null); setError(''); };
 
-  const saveChanges = useCallback(async (): Promise<boolean> => {
-    if (readOnly || saveInProgress.current) return false;
+  const saveChanges = async (): Promise<boolean> => {
+    if (locked || saveInProgress.current || (published && requiresReviewPreview)) return false;
     if (!dirty) return true;
-    const validationError = validateAdminEventPeriodInput({ enabled, startDate, endDate });
-    if (validationError) {
-      setError(validationError);
-      return false;
+    if (!publicationOnly && (periodChanged(before, values) || published)) {
+      const validationError = validateAdminEventPeriodInput({ enabled, startDate, endDate });
+      if (validationError) {
+        setError(validationError);
+        return false;
+      }
     }
-
     saveInProgress.current = true;
     setSaving(true);
     setError('');
     try {
-      if (enabled) {
-        await setDisplayPeriod(
-          page.slug,
-          new Date(`${startDate}T00:00:00`),
-          new Date(`${endDate}T23:59:59`),
-          true
-        );
-      } else {
-        await deleteDisplayPeriod(page.slug);
-      }
-      await onUpdated();
-      setSavedValues({ enabled, startDate, endDate });
-      showToast({
-        title: enabled ? '노출 기간을 저장했습니다.' : '기간 제한을 해제했습니다.',
-        tone: 'success',
-      });
-      return true;
-    } catch (saveError) {
-      console.error(saveError);
-      setError('노출 기간을 저장하지 못했습니다.');
-      showToast({ title: '노출 기간 저장에 실패했습니다.', tone: 'error' });
+      const saved = await onSave(source, published, publicationOnly ? undefined : getSettings(source, values));
+      if (saved) cancelChanges();
+      return saved;
+    } catch {
+      setError('설정을 저장하지 못했습니다. 다시 시도해 주세요.');
       return false;
     } finally {
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [dirty, enabled, endDate, onUpdated, page.slug, readOnly, showToast, startDate]);
-
-  useAdminWorkGuard({ dirty: !readOnly && dirty, busy: saving, save: saveChanges });
-
-  const cancelChanges = () => {
-    setEnabled(savedValues.enabled);
-    setStartDate(savedValues.startDate);
-    setEndDate(savedValues.endDate);
-    setError('');
   };
+
+  useAdminWorkGuard({ dirty, busy: saving, save: saveChanges });
 
   return (
     <form className={styles.eventManagementForm} onSubmit={(event) => { event.preventDefault(); void saveChanges(); }}>
-      <div className={styles.eventManagementHeading}>
+      <p id="admin-settings-help" className={detail.help}>
+        선택한 내용은 즉시 적용되지 않습니다. ‘설정 저장’을 누르면 {publicationOnly ? '공개 여부가 변경됩니다.' : '공개 여부와 노출 기간이 함께 변경됩니다.'}
+      </p>
+      <fieldset className={detail.publication} aria-label={`${page.displayName} 공개 설정`} aria-describedby="admin-settings-help">
+        <legend>{publicationOnly ? '공개 상태' : '1. 공개 상태'}</legend>
         <div>
-          <h3>노출 기간</h3>
-          <p>기간 제한을 끄면 공개 상태인 동안 계속 노출됩니다.</p>
-          <p>시작일 0시부터 종료일 23:59:59까지 포함합니다. 같은 날도 설정할 수 있습니다.</p>
-          <p>{page.published ? '공개로 설정되어 있습니다. 저장한 기간에 따라 실제 노출 여부가 결정됩니다.' : '현재 비공개입니다. 기간을 저장해도 공개 상태는 바뀌지 않습니다.'}</p>
+          {[true, false].map((choice) => (
+            <label key={String(choice)} data-selected={published === choice}>
+              <input type="radio" name="published" checked={published === choice}
+                disabled={locked || (choice && requiresReviewPreview)} onChange={() => change({ published: choice })} />
+              <span>
+                <strong>{choice ? '공개' : '비공개'}</strong>
+                <small>{choice
+                  ? enabled ? '설정한 노출 기간에 하객이 링크를 열 수 있습니다.' : '하객이 링크를 열 수 있습니다.'
+                  : '저장하면 하객의 접근이 차단됩니다.'}</small>
+              </span>
+            </label>
+          ))}
         </div>
-      </div>
-
-      <label className={styles.eventManagementToggle}>
-        <input
-          type="checkbox"
-          checked={enabled}
-          disabled={readOnly || saving}
-          onChange={(event) => setEnabled(event.target.checked)}
-        />
-        <span>노출 기간 제한 사용</span>
-      </label>
-
-      {enabled ? (
-        <div className={styles.eventManagementFieldGrid}>
-          <label className="admin-field">
-            <span className="admin-field-label">시작일</span>
-            <input
-              className="admin-input"
-              type="date"
-              value={startDate}
-              disabled={readOnly || saving}
-              onChange={(event) => setStartDate(event.target.value)}
-            />
-          </label>
-          <label className="admin-field">
-            <span className="admin-field-label">종료일</span>
-            <input
-              className="admin-input"
-              type="date"
-              value={endDate}
-              disabled={readOnly || saving}
-              onChange={(event) => setEndDate(event.target.value)}
-            />
-          </label>
-        </div>
-      ) : null}
-
+        {requiresReviewPreview ? <p className={detail.help}>최신 내용을 하객 화면에서 미리 본 뒤 공개해 주세요.</p> : null}
+      </fieldset>
+      {!publicationOnly ? <>
+        <h3 className={detail.periodHeading}>2. 노출 기간</h3>
+        <label className={styles.eventManagementToggle}>
+          <input type="checkbox" checked={enabled} disabled={locked} onChange={(event) => change({ enabled: event.target.checked })} />
+          <span>노출 기간 제한 사용</span>
+        </label>
+        {enabled ? (
+          <div className={styles.eventManagementFieldGrid}>
+            <label className="admin-field">
+              <span className="admin-field-label">시작일</span>
+              <input className="admin-input" type="date" value={startDate} disabled={locked}
+                onChange={(event) => change({ startDate: event.target.value })} />
+            </label>
+            <label className="admin-field">
+              <span className="admin-field-label">종료일</span>
+              <input className="admin-input" type="date" value={endDate} disabled={locked}
+                onChange={(event) => change({ endDate: event.target.value })} />
+            </label>
+          </div>
+        ) : null}
+        <p className={detail.help}>{!published ? '비공개 상태에서는 노출 기간을 설정해도 하객에게 보이지 않습니다.' :
+          enabled ? '변경한 날짜는 한국 시간 기준 시작일 00:00부터 종료일 23:59:59까지 적용됩니다.' : '기간 제한 없이 하객에게 공개됩니다.'}</p>
+      </> : null}
+      {conflict && !saving ? <p className={styles.eventManagementError} role="alert">다른 곳에서 변경된 내용이 있습니다. ‘되돌리기’로 최신 설정을 확인한 뒤 다시 수정해 주세요.</p> : null}
       {error ? <p className={styles.eventManagementError} role="alert">{error}</p> : null}
-      <p role="status">{saving ? '변경 내용을 저장하고 있습니다.' : dirty ? '저장하지 않은 변경사항이 있습니다.' : '저장된 설정입니다.'}</p>
       <div className={styles.eventManagementActions}>
-        <button type="button" className="admin-button admin-button-secondary" onClick={cancelChanges} disabled={readOnly || saving || !dirty}>
-          변경 취소
+        <button type="button" className="admin-button admin-button-secondary" onClick={cancelChanges} disabled={saving || !dirty}>
+          되돌리기
         </button>
-        <button
-          type="submit"
-          className="admin-button admin-button-primary"
-          disabled={readOnly || saving || !dirty}
-        >
-          {saving ? '저장 중' : error ? '기간 저장 다시 시도' : '기간 저장'}
+        <button type="submit" className="admin-button admin-button-primary"
+          disabled={locked || !dirty || (published && requiresReviewPreview)}>
+          {saving ? '저장 중' : '설정 저장'}
         </button>
       </div>
     </form>

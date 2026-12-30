@@ -221,3 +221,30 @@ await premiumOnly.hook.handleChangeTier({ ...page, productTier: 'standard' } as 
 assert.deepEqual(tierWrites, ['premium'], '과거 청첩장은 프리미엄 상품으로 정리할 수 있어야 합니다.');
 assert.equal(premiumOnly.toasts.at(-1)?.title, '프리미엄 상품으로 변경했습니다.');
 premiumOnly.close();
+
+const combinedWrites: unknown[] = [];
+const combined = fixture({ setPublished: async (...args: unknown[]) => { combinedWrites.push(args); } });
+const settings = { expected: { published: false, enabled: false, startAt: null, endAt: null },
+  period: { enabled: true, startAt: 1000, endAt: 2000 } };
+assert.equal(await combined.hook.handleTogglePublished(page as never, true, settings), true);
+assert.deepEqual(combinedWrites, [[page, true, settings]], '공개와 기간은 한 요청으로 저장합니다.');
+assert.equal(await combined.hook.handleTogglePublished(page as never, false, settings), true);
+assert.equal(combinedWrites.length, 2, '공개 여부가 같아도 기간만 저장할 수 있습니다.');
+assert.equal(await combined.hook.handleTogglePublished({ ...page, billingAccessHeld: true } as never, false, settings), false);
+assert.equal(combinedWrites.length, 2, '환불 보류 중에는 통합 설정을 저장하지 않습니다.');
+combined.close();
+const canceledSettings = fixture({}, 'pages', async () => false);
+assert.equal(await canceledSettings.hook.handleTogglePublished(page as never, true, settings), false);
+assert.ok(!canceledSettings.calls.includes('publish'));
+canceledSettings.close();
+
+const hiddenChanges: boolean[] = [];
+const moderation = fixture({ setCommentHidden: async (_: unknown, hidden: boolean) => hiddenChanges.push(hidden) }, 'comments');
+await moderation.hook.handleSetCommentHidden(comment as never);
+await moderation.hook.handleSetCommentHidden({ ...comment, status: 'hidden' } as never);
+assert.deepEqual(hiddenChanges, [true, false]);
+assert.ok(moderation.calls.includes('comments'));
+moderation.close();
+const canceledModeration = fixture({ setCommentHidden: async () => assert.fail('취소한 작업은 실행하지 않습니다.') }, 'comments', async () => false);
+await canceledModeration.hook.handleSetCommentHidden(comment as never);
+canceledModeration.close();

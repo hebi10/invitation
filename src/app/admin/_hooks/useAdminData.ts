@@ -35,6 +35,7 @@ import type { InvitationProductTier } from '@/types/invitationPage';
 
 import { RECENT_COMMENT_DAYS, type AdminTab } from '../_components/adminPageUtils';
 import type { AdminDataGateway } from './adminDataGateway';
+import type { AdminEventSettings } from '@/lib/adminEventSettings';
 import { getAdminDataLoadPolicy } from './adminDataLoadPolicy';
 import { invalidateAdminOwnershipInviteStatus } from './adminOwnershipInviteQuery';
 import { lockAdminMutation, settleAdminRefreshTasks } from './adminDataMutationPolicy';
@@ -74,6 +75,7 @@ export function useAdminData({
 }: UseAdminDataParams) {
   const queryClient = useQueryClient();
   const mutationInProgress = useRef(false);
+  const [updatingCommentToken, setUpdatingCommentToken] = useState<string | null>(null);
   const [deletingCommentToken, setDeletingCommentToken] = useState<string | null>(null);
   const [updatingPublishedPageSlug, setUpdatingPublishedPageSlug] = useState<string | null>(null);
   const [updatingVariantToken, setUpdatingVariantToken] = useState<string | null>(null);
@@ -301,11 +303,39 @@ export function useAdminData({
     });
   }, [refreshAdminData]);
 
+  const handleSetCommentHidden = useCallback(
+    async (comment: Comment) => {
+      if (!gateway.setCommentHidden) return;
+      const hidden = comment.status !== 'hidden';
+      const approved = await confirm({
+        title: hidden ? '방명록을 숨길까요?' : '방명록을 공개로 전환할까요?',
+        description: `/${comment.pageSlug} · ${comment.author} 님의 글을 ${hidden ? '하객 화면에서 숨깁니다.' : '공개된 방명록에 다시 표시합니다.'}`,
+        confirmLabel: hidden ? '숨김' : '공개로 전환',
+        cancelLabel: '취소',
+      });
+      if (!approved) return;
+      setUpdatingCommentToken(`${comment.collectionName ?? 'comments'}:${comment.id}`);
+      try {
+        await gateway.setCommentHidden(comment, hidden);
+        const refreshed = await refreshAdminData({ summary: true, comments: true });
+        showMutationSuccess({ title: hidden ? '방명록을 숨겼습니다.' : '방명록을 공개로 전환했습니다.', tone: 'success' }, refreshed);
+      } catch (error) {
+        if (error instanceof Error && 'status' in error && error.status === 409) {
+          await refreshAdminData({ comments: true });
+        }
+        showToast({ title: '방명록을 변경하지 못했습니다. 최신 상태를 확인해 주세요.', tone: 'error' });
+      } finally {
+        setUpdatingCommentToken(null);
+      }
+    },
+    [confirm, gateway, refreshAdminData, showToast, showMutationSuccess]
+  );
+
   const handleDeleteComment = useCallback(
     async (comment: Comment) => {
       const approved = await confirm({
-        title: '댓글을 삭제할까요?',
-        description: `${comment.author} 님의 댓글 “${comment.message.slice(0, 80)}${comment.message.length > 80 ? '…' : ''}”을 삭제합니다. 삭제 후에는 복구할 수 없습니다.`,
+        title: '방명록을 삭제할까요?',
+        description: `/${comment.pageSlug} · ${comment.author} 님의 글 “${comment.message.slice(0, 80)}${comment.message.length > 80 ? '…' : ''}”을 삭제합니다. 관리자 목록에서는 복구할 수 없습니다.`,
         confirmLabel: '삭제',
         cancelLabel: '취소',
         tone: 'danger',
@@ -612,17 +642,23 @@ export function useAdminData({
   );
 
   const handleTogglePublished = useCallback(
-    async (page: InvitationPageSummary, nextPublished: boolean) => {
+    async (page: InvitationPageSummary, nextPublished: boolean, settings?: AdminEventSettings): Promise<boolean> => {
       const billingHoldNotice = '환불 검토로 이용이 보류되었습니다. 운영 홈에서 보류 상태를 확인해 주세요.';
-      if (nextPublished && page.billingAccessHeld) {
+      if ((nextPublished || settings) && page.billingAccessHeld) {
         showToast({ title: billingHoldNotice, tone: 'error' });
-        return;
+        return false;
       }
-      if (nextPublished === page.published) {
-        return;
+      if (!settings && nextPublished === page.published) {
+        return false;
       }
 
-      const approved = await confirm({
+      const approved = await confirm(settings ? {
+        title: '공개 설정과 노출 기간을 저장할까요?',
+        description: `${page.displayName} (/${page.slug}) · ${nextPublished ? '공개' : '비공개'}${settings.period ? settings.period.enabled ? ' · 지정한 기간 적용' : ' · 기간 제한 해제' : ' · 기존 기간 유지'}`,
+        confirmLabel: '설정 저장',
+        cancelLabel: '취소',
+        tone: nextPublished ? 'primary' : 'danger',
+      } : {
         title: nextPublished
           ? page.publicationReview ? '검토한 내용으로 공개 설정을 켤까요?' : '공개 설정을 켤까요?'
           : '페이지를 비공개로 전환할까요?',
@@ -635,22 +671,23 @@ export function useAdminData({
       });
 
       if (!approved) {
-        return;
+        return false;
       }
 
       setUpdatingPublishedPageSlug(page.slug);
 
       try {
-        await gateway.setPublished(page, nextPublished);
+        await gateway.setPublished(page, nextPublished, settings);
         const refreshed = await refreshAdminData({
           summary: true,
           pages: true,
           invitationPageSlug: page.slug,
         });
         showMutationSuccess({
-          title: nextPublished ? '공개 설정을 저장했습니다.' : '페이지를 비공개로 전환했습니다.',
+          title: settings ? '공개 설정과 노출 기간을 저장했습니다.' : nextPublished ? '공개 설정을 저장했습니다.' : '페이지를 비공개로 전환했습니다.',
           tone: 'success',
         }, refreshed);
+        return true;
       } catch (error) {
         console.error(error);
         if (error instanceof Error && 'status' in error && error.status === 409) {
@@ -663,12 +700,13 @@ export function useAdminData({
               ? '내용이 변경되었습니다. 최신 내용을 미리 본 뒤 다시 시도해 주세요.'
               : toUserFacingKoreanErrorMessage(error, '공개 상태가 변경되었습니다. 다시 확인해 주세요.');
           showToast({ title, tone: 'error' });
-          return;
+          return false;
         }
         showToast({
           title: toUserFacingKoreanErrorMessage(error, nextPublished ? '페이지 공개에 실패했습니다.' : '페이지 비공개 전환에 실패했습니다.'),
           tone: 'error',
         });
+        return false;
       } finally {
         setUpdatingPublishedPageSlug(null);
       }
@@ -828,6 +866,7 @@ export function useAdminData({
   }, [queryClient]);
 
   const mutations = useMemo(() => ({
+    handleSetCommentHidden: lockAdminMutation(mutationInProgress, handleSetCommentHidden, undefined),
     handleDeleteComment: lockAdminMutation(mutationInProgress, handleDeleteComment, undefined),
     handleDeletePage: lockAdminMutation(mutationInProgress, handleDeletePage, undefined),
     handleAssignCustomerOwnership: lockAdminMutation(mutationInProgress, handleAssignCustomerOwnership, undefined),
@@ -835,11 +874,11 @@ export function useAdminData({
     handleIssueOwnershipInvite: lockAdminMutation(mutationInProgress, handleIssueOwnershipInvite, null),
     handleGrantCustomerWalletCredit: lockAdminMutation(mutationInProgress, handleGrantCustomerWalletCredit, undefined),
     handleDeleteCustomerAccount: lockAdminMutation(mutationInProgress, handleDeleteCustomerAccount, undefined),
-    handleTogglePublished: lockAdminMutation(mutationInProgress, handleTogglePublished, undefined),
+    handleTogglePublished: lockAdminMutation(mutationInProgress, handleTogglePublished, false),
     handleEnableVariant: lockAdminMutation(mutationInProgress, handleEnableVariant, undefined),
     handleDisableVariant: lockAdminMutation(mutationInProgress, handleDisableVariant, undefined),
     handleChangeTier: lockAdminMutation(mutationInProgress, handleChangeTier, undefined),
-  }), [handleDeleteComment, handleDeletePage, handleAssignCustomerOwnership,
+  }), [handleSetCommentHidden, handleDeleteComment, handleDeletePage, handleAssignCustomerOwnership,
     handleClearCustomerOwnership, handleIssueOwnershipInvite, handleGrantCustomerWalletCredit,
     handleDeleteCustomerAccount, handleTogglePublished, handleEnableVariant,
     handleDisableVariant, handleChangeTier]);
@@ -869,6 +908,7 @@ export function useAdminData({
     updatingTierPageSlug,
     deletingPageSlug,
     deletingCommentToken,
+    updatingCommentToken,
     deletingCustomerUid,
     ownershipActionToken,
     issuingOwnershipInviteSlug,

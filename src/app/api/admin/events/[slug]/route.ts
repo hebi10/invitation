@@ -1,3 +1,4 @@
+import { isAdminEventSettings } from '@/lib/adminEventSettings';
 import { NextResponse } from 'next/server';
 
 import { isInvitationVersionError, requireInvitationContentVersion } from '@/lib/invitationContentVersion';
@@ -22,6 +23,7 @@ type DeleteEventRequestBody = {
 };
 
 type UpdateEventRequestBody = {
+  settings?: unknown;
   published?: unknown;
   defaultTheme?: unknown;
   expectedVersion?: unknown;
@@ -95,6 +97,11 @@ export async function PATCH(
     if (!slug || typeof body?.published !== 'boolean') {
       return NextResponse.json({ error: '청첩장 주소와 공개 설정을 확인해 주세요.' }, { status: 400 });
     }
+    const settings = body.settings;
+    if (settings !== undefined && (!isAdminEventSettings(settings) || slug.includes('/') ||
+        body.config !== undefined || body.defaultTheme !== undefined)) {
+      return NextResponse.json({ error: '공개 설정과 노출 기간을 확인해 주세요.' }, { status: 400 });
+    }
     const defaultTheme = isInvitationThemeKey(body.defaultTheme) ? body.defaultTheme : undefined;
 
     if (body.config !== undefined) {
@@ -114,7 +121,7 @@ export async function PATCH(
       return NextResponse.json({ success: true, editableConfig });
     }
 
-    const expectedVersion = body.published || body.expectedVersion !== undefined
+    const expectedVersion = body.published || settings !== undefined || body.expectedVersion !== undefined
       ? requireInvitationContentVersion(body.expectedVersion)
       : undefined;
     const expectedReviewRequestedAt = body.expectedReviewRequestedAt;
@@ -127,6 +134,7 @@ export async function PATCH(
       expectedVersion,
       expectedReviewRequestedAt,
       requireReviewMatch: true,
+      ...(settings ? { settings } : {}),
     });
     return NextResponse.json({ success: true });
   } catch (error) {
