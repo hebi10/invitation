@@ -1,3 +1,4 @@
+import { resolveWeddingGreeting } from '@/contracts/weddingCopy';
 import {
   DEFAULT_INVITATION_MUSIC_VOLUME,
   clampInvitationMusicVolume,
@@ -109,8 +110,10 @@ export default function PageWizardStepPreview({
     formState.pageData?.reception?.time?.trim() || '피로연 시간이 입력되지 않았습니다.';
   const receptionLocationLabel =
     formState.pageData?.reception?.location?.trim() || '피로연 장소가 입력되지 않았습니다.';
-  const greetingMessage =
-    formState.pageData?.greetingMessage?.trim() || '인사말을 아직 입력하지 않았습니다.';
+  const isWedding = (formState.eventType ?? 'wedding') === 'wedding';
+  const greetingMessage = isWedding
+    ? resolveWeddingGreeting(formState.pageData?.greetingMessage)
+    : formState.pageData?.greetingMessage?.trim() || '인사말을 아직 입력하지 않았습니다.';
   const coverImage = formState.metadata.images.wedding?.trim();
   const galleryImages = (formState.pageData?.galleryImages ?? []).filter((imageUrl) =>
     hasText(imageUrl)
@@ -380,9 +383,11 @@ export default function PageWizardStepPreview({
           <p className={styles.previewQuoteText}>
             {greetingMessage.length > 140 ? `${greetingMessage.slice(0, 140)}…` : greetingMessage}
           </p>
-          <span className={styles.previewQuoteAuthor}>
-            {formState.pageData?.greetingAuthor?.trim() || '인사말 서명을 아직 입력하지 않았습니다.'}
-          </span>
+          {!isWedding || formState.pageData?.greetingAuthor?.trim() ? (
+            <span className={styles.previewQuoteAuthor}>
+              {formState.pageData?.greetingAuthor?.trim() || '인사말 서명을 아직 입력하지 않았습니다.'}
+            </span>
+          ) : null}
         </div>
       </section>
     );

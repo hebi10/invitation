@@ -151,7 +151,7 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
           : viewingTop ? describeWeddingIntro(theme, choice) : `편집 위치 · ${previewSections[focusedStep].label}`}</p>
         <details className={styles.previewHelp}>
           <summary>미리보기 안내</summary>
-          <p className={styles.hint}>저장 전 내용이 반영됩니다. {showSampleCover ? '예시 문구와 사진은' : '예시 문구는'} 저장되지 않습니다. 지도는 실제 페이지에서 확인할 수 있고, 미리보기 방명록은 연습용입니다.{onThemeChange ? ' 디자인 선택은 미리보기에만 적용됩니다.' : ''}</p>
+          <p className={styles.hint}>저장 전 내용이 반영됩니다. 인사말이 비어 있으면 예시 문구가 자동으로 저장됩니다. 미리보기용 이름과 예식 정보{showSampleCover ? ' 및 사진은' : '는'} 저장되지 않습니다. 지도는 실제 페이지에서 확인할 수 있고, 미리보기 방명록은 연습용입니다.{onThemeChange ? ' 디자인 선택은 미리보기에만 적용됩니다.' : ''}</p>
         </details>
       </div>
     </div>

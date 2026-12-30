@@ -73,7 +73,8 @@ const { INITIAL_TRIAL, TRIAL_PHOTOS, buildTrialPreview, isHomeTrial } = await im
 const { TrialControls } = await import('../src/app/_components/HomeTryout.tsx');
 const { sampleWeddingPage, sampleWeddingComments } = await import('../src/config/homeWeddingSample.ts');
 const { default: WeddingBase } = await import('../src/app/_components/public-invitations/wedding/WeddingBase.tsx');
-const sampleBefore = JSON.stringify(sampleWeddingPage);
+const { fullSampleWeddingPage } = await import('../src/config/homeWeddingSample.ts');
+const sampleBefore = JSON.stringify([sampleWeddingPage, fullSampleWeddingPage]);
 const changed = {
   ...INITIAL_TRIAL, groom: '김라온', bride: '윤가람', photo: 1, venue: '햇살홀',
   date: '2028-02-29', time: '11:45', greeting: '함께 걸어온 날들에 감사해요.',
@@ -87,7 +88,7 @@ for (const [section, expected] of [
   ['cover', ['신랑 이름', '신부 이름', '표지 사진', '김라온']],
   ['schedule', ['예식 날짜', '예식 시간', '예식장', '햇살홀']],
   ['greeting', ['초대의 글', changed.greeting]],
-  ['final', ['완성', 'Google Play']],
+  ['final', ['완성', 'Google Play', '공유 카드 예시', '김라온 · 윤가람', '햇살홀']],
 ] as const) {
   const controls = renderToStaticMarkup(React.createElement(TrialControls, {
     trial: { ...changed, section }, onChange: () => {}, onExit: () => {}, onPreview: () => {},
@@ -215,6 +216,14 @@ for (const { themeKey } of guideSamplePages) {
 
 // Use the same public renderer as the embedded sample, with only fictional data.
 for (const { themeKey } of guideSamplePages) {
+  const sample = await renderSample({ embed: '1', theme: themeKey });
+  assert(['2층 그랜드홀', '가상시 가든구 봄길 17', '이서준 · 김하은 올림', '입장하실 수 있습니다',
+    '1층 가든 연회장', '정원역', '셔틀버스', '봄길 공영주차장', '가상시 가든구 봄길 25',
+    '3시간', '배송 안내', '축하 화환', '디자인 확인용 가상 지도', '000-0000-0000',
+    '엘리베이터', '가든 01번'].every(text => sample.includes(text)),
+    themeKey + ' should show the complete fictional invitation.');
+  assert(!/href="(?:tel|sms):/.test(sample) && sample.includes('id="wedding-contact"'),
+    themeKey + ' should show family contacts without initiating calls or messages.');
   const client = new QueryClient();
   try {
     const preview = buildTrialPreview({ ...changed, theme: themeKey });
@@ -238,7 +247,7 @@ for (const { themeKey } of guideSamplePages) {
     client.clear();
   }
 }
-assert(JSON.stringify(sampleWeddingPage) === sampleBefore, 'Editing the trial must leave the sample intact.');
+assert(JSON.stringify([sampleWeddingPage, fullSampleWeddingPage]) === sampleBefore, 'Editing the trial must leave the sample intact.');
 
 if (findings.length > 0) {
   for (const finding of findings) {

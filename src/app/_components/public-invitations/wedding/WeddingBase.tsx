@@ -39,13 +39,14 @@ const guestbookAction: Partial<Record<InvitationThemeKey, string>> = {
 };
 
 export default function WeddingBase({
-  state, theme, demoComments, readOnlyGuestbook = false, showMap = true, sampleMap = false,
+  state, theme, demoComments, readOnlyGuestbook = false, showMap = true, sampleMap = false, sampleContacts = false,
 }: WeddingThemeRendererProps & {
   theme: InvitationThemeKey;
   demoComments?: Comment[];
   readOnlyGuestbook?: boolean;
   showMap?: boolean;
   sampleMap?: boolean;
+  sampleContacts?: boolean;
 }) {
   useImmediateWeddingPageReveal(state);
   const pageRef = useRef<HTMLElement>(null);
@@ -64,15 +65,16 @@ export default function WeddingBase({
   const pageData = getThemePageData(page, theme);
   const ceremony = getCeremonySchedule(page, pageData);
   const ceremonyAddress = getCeremonyAddress(page, pageData).trim();
+  const room = ceremony?.location?.trim();
   const weddingMonth = String(page.weddingDateTime.month + 1).padStart(2, '0');
   const issueLabel = state.weddingDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const storedContent = buildWeddingStoredContent(page, pageData);
   const heroImageUrl = state.mainImageUrl.trim();
   const invitationMessage = storedContent.greetingMessage;
   const invitationAuthor = storedContent.greetingAuthor;
-  const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap((person, index) => {
+  const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap(person => {
     const parents = [person.father?.name?.trim(), person.mother?.name?.trim()].filter(Boolean).join(' · ');
-    return parents ? [{ parents, order: person.order?.trim() || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
+    return parents ? [{ parents, order: person.order?.trim(), name: person.name }] : [];
   });
   const features = resolveInvitationFeatures(page.productTier, page.features);
   const venuePhone = storedContent.ceremonyContact.replace(/[^\d+]/g, '');
@@ -145,7 +147,7 @@ export default function WeddingBase({
         <FamilyRow key={index}>
           <span>{family.parents}</span>
           <span className={styles.familyChild}>
-            <span className={styles.familyOrder}>의 {family.order}</span>{' '}
+            {family.order ? <span className={styles.familyOrder}>의 {family.order}</span> : null}{' '}
             <strong>{family.name}</strong>
           </span>
         </FamilyRow>
@@ -183,10 +185,14 @@ export default function WeddingBase({
                   <strong>{contact.name || contact.role}</strong>
                 </div>
                 <div className={styles.contactActions}>
-                  <a href={`tel:${contact.phone}`} aria-label={`${contact.label}에게 전화하기`}>
+                  <a href={sampleContacts ? undefined : `tel:${contact.phone}`} aria-disabled={sampleContacts || undefined}
+                    data-example-action={sampleContacts ? 'tel' : undefined}
+                    aria-label={`${contact.label}에게 전화하기${sampleContacts ? ' (예시)' : ''}`}>
                     <span>전화</span>
                   </a>
-                  <a href={`sms:${contact.phone}`} aria-label={`${contact.label}에게 문자 보내기`}>
+                  <a href={sampleContacts ? undefined : `sms:${contact.phone}`} aria-disabled={sampleContacts || undefined}
+                    data-example-action={sampleContacts ? 'sms' : undefined}
+                    aria-label={`${contact.label}에게 문자 보내기${sampleContacts ? ' (예시)' : ''}`}>
                     <span>문자</span>
                   </a>
                 </div>
@@ -366,7 +372,11 @@ export default function WeddingBase({
           address={ceremonyAddress}
           copyAddress={ceremonyAddress !== page.venue.trim() ? ceremonyAddress : ''}
           venueName={page.venue}
-          venueContact={venuePhone ? { href: `tel:${venuePhone}`, label: storedContent.ceremonyContact } : undefined}
+          room={room && room !== ceremonyAddress && !page.venue.includes(room) ? room : undefined}
+          venueContact={venuePhone ? {
+            ...(!sampleContacts ? { href: `tel:${venuePhone}` } : {}),
+            label: storedContent.ceremonyContact,
+          } : undefined}
           showMap={showMap}
           sampleMap={sampleMap}
           kakaoMapConfig={pageData?.kakaoMap}
@@ -396,7 +406,7 @@ export default function WeddingBase({
           <GiftInfoThemed
             groomAccounts={state.giftInfo?.groomAccounts ?? []}
             brideAccounts={state.giftInfo?.brideAccounts ?? []}
-            message={isBase ? state.giftInfo?.message : state.giftInfo?.message ?? ''}
+            message={state.giftInfo?.message?.trim() ?? ''}
             styles={styles}
             title={<>{sectionLabel('Account')}마음 전하실 곳</>}
             groomSectionTitle="신랑측 마음 전하실 곳"

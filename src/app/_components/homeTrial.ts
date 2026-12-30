@@ -1,5 +1,6 @@
+import { resolveWeddingGreeting } from '@/contracts/weddingCopy';
 import { formatWeddingTimeLabel, isValidWeddingDateTime } from '@/contracts/weddingDateTime';
-import { GUEST_SAMPLE_COVER, SAMPLE_WEDDING_COVER, SAMPLE_WEDDING_IMAGES, sampleWeddingPage } from '@/config/homeWeddingSample';
+import { GUEST_SAMPLE_COVER, SAMPLE_WEDDING_COVER, SAMPLE_WEDDING_IMAGES, fullSampleWeddingPage } from '@/config/homeWeddingSample';
 import { isWeddingInvitationThemeKey, type WeddingThemeKey } from '@/lib/invitationThemes';
 import { toKoreanWeddingInstant } from '@/lib/weddingCalendar';
 import type { InvitationPage } from '@/types/invitationPage';
@@ -23,12 +24,12 @@ export interface HomeTrial {
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
-const { year, month, day, hour, minute } = sampleWeddingPage.weddingDateTime;
+const { year, month, day, hour, minute } = fullSampleWeddingPage.weddingDateTime;
 export const INITIAL_TRIAL: HomeTrial = {
   theme: 'simple', section: 'cover', photo: 0,
-  groom: sampleWeddingPage.groomName, bride: sampleWeddingPage.brideName,
-  venue: sampleWeddingPage.venue,
-  greeting: sampleWeddingPage.pageData?.greetingMessage ?? '',
+  groom: fullSampleWeddingPage.groomName, bride: fullSampleWeddingPage.brideName,
+  venue: fullSampleWeddingPage.venue,
+  greeting: fullSampleWeddingPage.pageData?.greetingMessage ?? '',
   date: [year, two(month + 1), two(day)].join('-'),
   time: [two(hour), two(minute)].join(':'),
 };
@@ -60,8 +61,8 @@ export function buildTrialPreview(trial: HomeTrial) {
   const groomName = trial.groom.trim() || INITIAL_TRIAL.groom;
   const brideName = trial.bride.trim() || INITIAL_TRIAL.bride;
   const venue = trial.venue.trim() || INITIAL_TRIAL.venue;
-  const groom = { ...sampleWeddingPage.couple.groom, name: groomName };
-  const bride = { ...sampleWeddingPage.couple.bride, name: brideName };
+  const groom = { ...fullSampleWeddingPage.couple.groom, name: groomName };
+  const bride = { ...fullSampleWeddingPage.couple.bride, name: brideName };
   const displayName = groomName + ' · ' + brideName;
   const weddingDateTime = weddingTime(trial.date, trial.time);
   const weddingDate = toKoreanWeddingInstant(weddingDateTime);
@@ -69,19 +70,27 @@ export function buildTrialPreview(trial: HomeTrial) {
     timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
   });
   const image = TRIAL_PHOTOS[trial.photo];
+  const ceremonyTime = formatWeddingTimeLabel(weddingDateTime);
+  const shareCard = {
+    title: displayName + '의 결혼식에 초대합니다',
+    description: date + ' ' + ceremonyTime + ' · ' + venue,
+  };
   const pageConfig: InvitationPage = {
-    ...sampleWeddingPage,
+    ...fullSampleWeddingPage,
     groomName, brideName, displayName, couple: { groom, bride }, venue, date, weddingDateTime,
+    description: shareCard.description,
     metadata: {
-      ...sampleWeddingPage.metadata,
-      images: { ...sampleWeddingPage.metadata.images, wedding: image },
+      ...fullSampleWeddingPage.metadata, ...shareCard,
+      openGraph: { ...shareCard }, twitter: { ...shareCard },
+      images: { ...fullSampleWeddingPage.metadata.images, wedding: image },
     },
     pageData: {
-      ...sampleWeddingPage.pageData,
+      ...fullSampleWeddingPage.pageData,
       groom, bride, venueName: venue,
-      ceremonyTime: formatWeddingTimeLabel(weddingDateTime),
-      greetingAuthor: displayName,
-      greetingMessage: trial.greeting.trim() || INITIAL_TRIAL.greeting,
+      ceremonyTime,
+      ceremony: { ...fullSampleWeddingPage.pageData?.ceremony, time: ceremonyTime },
+      greetingAuthor: displayName + ' 올림',
+      greetingMessage: resolveWeddingGreeting(trial.greeting),
     },
   };
   return { pageConfig, weddingDate, heroImageUrl: image, mainImageUrl: image };

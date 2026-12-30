@@ -1,6 +1,6 @@
 import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
 import { invalidFamilyPhone, isValidPhone } from '@/contracts/weddingContact';
-import { weddingCopyForNames } from '@/contracts/weddingCopy';
+import { DEFAULT_WEDDING_GREETING, resolveWeddingGreeting, weddingCopyForNames } from '@/contracts/weddingCopy';
 import { getAllWeddingPageSeeds } from '@/config/weddingPages';
 import { initializeDraftIntro } from '@/lib/invitationIntroSavePolicy';
 import { findInvitationMusicTrackById } from '@/lib/musicLibrary';
@@ -598,11 +598,7 @@ export const CUSTOMER_WIZARD_STEPS = buildWizardStepsFromKeys(
 );
 
 export const WIZARD_STEPS = CREATE_WIZARD_STEPS;
-export const DEFAULT_GREETING_MESSAGE = `두 사람이 사랑으로 하나가 되는 순간을
-함께해 주시는 모든 분들께 감사드립니다.
-
-새로운 시작을 따뜻한 마음으로
-축복해 주시면 더없는 기쁨이겠습니다.`;
+export const DEFAULT_GREETING_MESSAGE = DEFAULT_WEDDING_GREETING;
 
 export const DEFAULT_BIRTHDAY_GREETING_MESSAGE = `소중한 분들과 함께
 특별한 날을 나누고 싶어요.
@@ -619,12 +615,7 @@ export const DEFAULT_OPENING_GREETING_MESSAGE = `새로운 공간의 시작을
 export const GREETING_TEMPLATES = [
   {
     label: '격식형',
-    value:
-      `두 사람이 사랑으로 하나가 되는 순간을
-함께해 주시는 모든 분들께 감사드립니다.
-
-새로운 시작을 따뜻한 마음으로
-축복해 주시면 더없는 기쁨이겠습니다.`,
+    value: DEFAULT_GREETING_MESSAGE,
   },
   {
     label: '따뜻한형',
@@ -984,13 +975,13 @@ export function applyDerivedWizardDefaults(config: InvitationPageSeed) {
   nextConfig.brideName = composer.keepBrideName ? brideName : '';
   nextConfig.displayName =
     nextConfig.displayName.trim() || composer.displayName(composerContext);
-  nextConfig.description =
-    nextConfig.description.trim() ||
-    composer.description(composerContext, nextConfig.displayName);
+  const defaultDescription = composer.description(composerContext, nextConfig.displayName);
+  nextConfig.description = nextConfig.description.trim() ||
+    (normalizedEventType === 'wedding' ? '' : defaultDescription);
   nextConfig.metadata.title =
     nextConfig.metadata.title.trim() || nextConfig.displayName;
   nextConfig.metadata.description =
-    nextConfig.metadata.description.trim() || nextConfig.description;
+    nextConfig.metadata.description.trim() || nextConfig.description || defaultDescription;
   nextConfig.metadata.openGraph.title =
     nextConfig.metadata.openGraph.title.trim() || nextConfig.metadata.title;
   nextConfig.metadata.openGraph.description =
@@ -1028,9 +1019,16 @@ export function applyDerivedWizardDefaults(config: InvitationPageSeed) {
   if (nextConfig.pageData) {
     nextConfig.pageData.venueName =
       nextConfig.pageData.venueName?.trim() || nextConfig.venue;
-    nextConfig.pageData.greetingAuthor =
-      nextConfig.pageData.greetingAuthor?.trim() ||
-      composer.greetingAuthor(composerContext, nextConfig.displayName);
+    if (normalizedEventType === 'wedding') {
+      if (nextConfig.pageData.themeOverrides?.simple?.greetingMessage === undefined) {
+        nextConfig.pageData.greetingMessage = resolveWeddingGreeting(nextConfig.pageData.greetingMessage);
+      }
+      nextConfig.pageData.greetingAuthor = nextConfig.pageData.greetingAuthor?.trim() ?? '';
+    } else {
+      nextConfig.pageData.greetingAuthor =
+        nextConfig.pageData.greetingAuthor?.trim() ||
+        composer.greetingAuthor(composerContext, nextConfig.displayName);
+    }
     nextConfig.pageData.groom = cloneConfig(nextConfig.couple.groom);
     nextConfig.pageData.bride = cloneConfig(nextConfig.couple.bride);
   }
@@ -1116,6 +1114,11 @@ export function createInitialWizardConfig(eventType: EventTypeKey = DEFAULT_EVEN
     },
   };
 
+  if (nextConfig.eventType === 'wedding') {
+    nextConfig.pageData.ceremonyTimeNote = '';
+    delete nextConfig.pageData.themeOverrides;
+  }
+
   if (nextConfig.eventType === 'general-event') {
     nextConfig.description = GENERAL_EVENT_DEFAULT_DESCRIPTION;
     nextConfig.pageData.generalEventTheme = GENERAL_EVENT_DEFAULT_THEME;
@@ -1174,6 +1177,18 @@ export function prepareWizardConfigForSave(config: InvitationPageSeed, slug: str
     // formatted defaults. A generated time or empty list must not replace simple.
     const before = serializeWizardConfig(stored, slug);
     if (before.pageData) prepared.pageData = applyFieldChanges(stored.pageData, before.pageData, prepared.pageData);
+  }
+  // Resolve an old shared design's own value only after diffing the original fields.
+  const simple = prepared.pageData?.themeOverrides?.simple;
+  if ((config.eventType ?? 'wedding') === 'wedding' && prepared.pageData) {
+    if (simple?.greetingMessage !== undefined) {
+      prepared.pageData.themeOverrides = {
+        ...prepared.pageData.themeOverrides,
+        simple: { ...simple, greetingMessage: resolveWeddingGreeting(simple.greetingMessage) },
+      };
+    } else {
+      prepared.pageData.greetingMessage = resolveWeddingGreeting(prepared.pageData.greetingMessage);
+    }
   }
   return prepared;
 }
@@ -1422,7 +1437,7 @@ export function buildStepValidation(
       return buildStepValidation('schedule', theme, formState, slugState);
     case 'greeting': {
       const messages: string[] = [];
-      if (!hasText(formState?.pageData?.greetingMessage)) {
+      if ((formState?.eventType ?? DEFAULT_EVENT_TYPE) !== 'wedding' && !hasText(formState?.pageData?.greetingMessage)) {
         messages.push(
           formState?.eventType === 'birthday'
             ? '초대 문구를 입력해 주세요.'

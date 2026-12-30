@@ -1,6 +1,7 @@
 import { useContext, useRef } from 'react';
 import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { resolveWeddingGreeting } from '../../../../../../../src/contracts/weddingCopy';
 import { ActionButton } from '../../../../components/ActionButton';
 import { AppText } from '../../../../components/AppText';
 import { Disclosure } from '../../../../components/Disclosure';
@@ -21,10 +22,11 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
   // Match the simple invitation's page width and horizontal gutters in WeddingBase.module.css.
   const gutter = Math.min(24, Math.max(18, width * 0.052));
   const previewWidth = Math.min(width, 430) - gutter * 2;
-  const message = form.greetingMessage.replace(/<br\s*\/?>/gi, '\n').trim();
+  const isWedding = form.weddingIntro !== undefined;
+  const greeting = isWedding ? resolveWeddingGreeting(form.greetingMessage) : form.greetingMessage;
+  const message = greeting.replace(/<br\s*\/?>/gi, '\n').trim();
   const author = form.greetingAuthor.trim();
   const hasAccounts = Boolean(form.groomAccounts.length || form.brideAccounts.length);
-  const isWedding = form.weddingIntro !== undefined;
   const reveal = useContext(EditorScrollContext);
   const accountSection = useRef<View>(null);
   const accounts = useRowsDisclosure(
@@ -53,6 +55,7 @@ export function GreetingEditorStep({ form, rowError, onUpdateField }: GreetingEd
           value={form.greetingMessage}
           onChangeText={(value) => onUpdateField('greetingMessage', value)}
           placeholder="하객분들께 전하고 싶은 인사말을 입력해 주세요"
+          helperText={isWedding ? '비워 두면 격식형 예시 문구가 자동 입력됩니다. 아래 미리보기에서 확인하세요.' : undefined}
           multiline
         />
         <TextField

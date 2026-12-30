@@ -96,7 +96,7 @@ export function BasicEditorStep({
             onChangeText={(value) => onUpdateField('displayName', value)}
             placeholder="예: 김도윤 · 이서연 결혼합니다"
             helperText={automatic.displayName
-              ? '이름을 바꾸면 제목도 바뀝니다.'
+              ? '비워 두면 두 분의 이름으로 제목이 자동 입력됩니다.'
               : '직접 입력한 제목은 이름을 바꿔도 유지됩니다.'}
           />
           {automatic.displayName ? (

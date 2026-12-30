@@ -1,4 +1,5 @@
 import { MAX_PREVIEW_PHOTOS, previewPageUrl } from '../../../../../src/contracts/mobileDraftPreview';
+import { resolveWeddingGreeting } from '../../../../../src/contracts/weddingCopy';
 import { isValidWeddingDateTime, parseLegacyWeddingTime } from '../../../../../src/contracts/weddingDateTime';
 import { readEditorImageData, readNativeEditorMedia, isStableNativeMediaReference } from '../../lib/nativeEditorMedia';
 import { normalizePhotoLayout } from '../../lib/weddingPhoto';
@@ -50,7 +51,9 @@ export function prepareLiveDraft(
     showCountdown,
     pageData: {
       subtitle: data.subtitle, venueName: data.venueName,
-      greetingMessage: data.greetingMessage, greetingAuthor: data.greetingAuthor,
+      greetingMessage: (config.eventType ?? 'wedding') === 'wedding'
+        ? resolveWeddingGreeting(data.greetingMessage) : data.greetingMessage,
+      greetingAuthor: data.greetingAuthor,
       ceremonyAddress: data.ceremonyAddress, ceremonyTime: data.ceremonyTime, ceremonyTimeNote: data.ceremonyTimeNote, ceremonyContact: data.ceremonyContact,
       ceremony: ceremony && { time: ceremony.time, location: ceremony.location },
       reception: reception && { time: reception.time, location: reception.location },

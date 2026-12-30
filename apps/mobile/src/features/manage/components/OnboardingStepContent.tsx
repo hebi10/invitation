@@ -39,6 +39,7 @@ export function OnboardingStepContent({
             value={form.displayName}
             onChangeText={(value) => onUpdateField('displayName', value)}
             placeholder="예: 박준호 김소민 결혼합니다"
+            helperText={form.weddingIntro !== undefined ? '비워 두면 두 분의 이름으로 제목이 자동 입력됩니다.' : undefined}
           />
           <TextField
             label="소개 글 (선택)"
@@ -84,6 +85,7 @@ export function OnboardingStepContent({
             value={form.greetingMessage}
             onChangeText={(value) => onUpdateField('greetingMessage', value)}
             placeholder="하객분들께 전할 인사말을 입력해 주세요"
+            helperText={form.weddingIntro !== undefined ? '비워 두면 격식형 예시 문구가 자동 입력됩니다.' : undefined}
             multiline
           />
           <ActionButton

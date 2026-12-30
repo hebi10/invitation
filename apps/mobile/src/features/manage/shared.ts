@@ -437,7 +437,7 @@ export function getOnboardingValidationMessage(stepIndex: number, form: ManageFo
       return '신부 이름을 입력해 주세요.';
     }
 
-    if (!form.displayName.trim()) {
+    if (form.weddingIntro === undefined && !form.displayName.trim()) {
       return '페이지 제목을 입력해 주세요.';
     }
   }
@@ -455,7 +455,7 @@ export function getOnboardingValidationMessage(stepIndex: number, form: ManageFo
     }
   }
 
-  if (stepIndex === 2 && !form.greetingMessage.trim()) {
+  if (stepIndex === 2 && form.weddingIntro === undefined && !form.greetingMessage.trim()) {
     return '인사말을 입력해 주세요.';
   }
 

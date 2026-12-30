@@ -725,7 +725,9 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   text-decoration: none;
 }
 
+.page .contactActions a[data-example-action='tel'],
 .page .contactActions a[href^='tel:'] { --contact-symbol: url('/images/wedding-concepts/contact/phone.svg'); }
+.page .contactActions a[data-example-action='sms'],
 .page .contactActions a[href^='sms:'] { --contact-symbol: url('/images/wedding-concepts/contact/message-circle.svg'); }
 
 /* Keep text actions on browsers without mask support and in high contrast mode. */

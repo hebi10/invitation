@@ -167,7 +167,7 @@ export function normalizeFormConfig(config: InvitationPageSeed): InvitationPageS
   const venueName = nextConfig.pageData?.venueName ?? nextConfig.venue;
   const greetingAuthor =
     nextConfig.pageData?.greetingAuthor ??
-    `${nextConfig.couple.groom.name} · ${nextConfig.couple.bride.name}`;
+    ((nextConfig.eventType ?? 'wedding') === 'wedding' ? '' : `${nextConfig.couple.groom.name} · ${nextConfig.couple.bride.name}`);
   const normalizedMusicSelection = normalizeInvitationMusicSelection({
     categoryId: nextConfig.musicCategoryId,
     trackId: nextConfig.musicTrackId,
@@ -348,7 +348,7 @@ export function prepareConfigForSave(
       galleryImages,
       greetingAuthor:
         nextConfig.pageData?.greetingAuthor?.trim() ||
-        `${nextConfig.couple.groom.name.trim()} · ${nextConfig.couple.bride.name.trim()}`,
+        ((nextConfig.eventType ?? 'wedding') === 'wedding' ? '' : `${nextConfig.couple.groom.name.trim()} · ${nextConfig.couple.bride.name.trim()}`),
       ceremony: {
         ...(ceremonyTime ? { time: ceremonyTime } : {}),
         ...(ceremonyLocation ? { location: ceremonyLocation } : {}),

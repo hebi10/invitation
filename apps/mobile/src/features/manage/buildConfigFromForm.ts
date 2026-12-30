@@ -8,9 +8,9 @@ import type {
   MobileInvitationPageData,
   MobileInvitationSeed,
 } from '../../types/mobileInvitation';
-import { weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
+import { resolveWeddingGreeting, weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
 import { isSameWeddingIntro, readWeddingIntroDraft } from '../../lib/weddingIntro';
-import { editorWeddingCopy } from './editorReadiness';
+import { automaticWeddingCopy, editorWeddingCopy, weddingDisplayCopy } from './editorReadiness';
 import { resolveWeddingDateTimeForSave } from './editorWeddingDateTime';
 import { applyWeddingPageEdits, getEditorPageData, getSimpleWeddingFields } from './weddingPageData';
 
@@ -45,9 +45,16 @@ export function buildConfigFromForm({
     const baseline = serializeForm({ dashboard, form: buildManageFormFromDashboard(dashboard) });
     next.pageData = applyWeddingPageEdits(stored, baseline.pageData ?? {}, next.pageData);
   }
-  // Photo settings are one value. Merging nested fields would resurrect cleared overrides.
-  if (next.pageData && form.photoLayout && (dashboard.page.config.eventType ?? 'wedding') === 'wedding') {
-    next.pageData.photoLayout = form.photoLayout;
+  if (next.pageData && (dashboard.page.config.eventType ?? 'wedding') === 'wedding') {
+    // 기본 문구를 직접 작성한 변경으로 오인하지 않도록 테마별 값을 병합한 뒤 적용합니다.
+    const simple = next.pageData.themeOverrides?.simple;
+    if (simple?.greetingMessage !== undefined) {
+      simple.greetingMessage = resolveWeddingGreeting(simple.greetingMessage);
+    } else {
+      next.pageData.greetingMessage = resolveWeddingGreeting(next.pageData.greetingMessage);
+    }
+    // Photo settings are one value. Merging nested fields would resurrect cleared overrides.
+    if (form.photoLayout) next.pageData.photoLayout = form.photoLayout;
   }
   return next;
 }
@@ -137,11 +144,13 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
       : form.mapUrl.trim();
 
   const { weddingIntro, ...original } = dashboard.page.config;
+  const isWedding = (original.eventType ?? 'wedding') === 'wedding';
+  const copy = isWedding ? weddingDisplayCopy(form) : form;
   const musicPath = dashboard.page.features.showMusic ? form.musicStoragePath.trim() : '';
   const musicTrack = dashboard.page.features.showMusic ? form.musicTrackId.trim() : '';
   const nextConfig: MobileInvitationSeed = {
     ...original,
-    displayName: form.displayName.trim(),
+    displayName: copy.displayName.trim(),
     description: form.description.trim(),
     ...(schedule ? { date: schedule.date, weddingDateTime: schedule.weddingDateTime } : {}),
     venue: form.venue.trim(),
@@ -224,7 +233,7 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
         level: nextKakaoLevel,
         markerTitle: resolvedMarkerTitle,
       },
-      greetingMessage: form.greetingMessage.trim(),
+      greetingMessage: isWedding ? form.greetingMessage : form.greetingMessage.trim(),
       greetingAuthor: form.greetingAuthor.trim(),
       galleryImages: nextGalleryImages,
       coverImageThumbnailUrl: isTemporaryImagePreviewUrl(form.coverImageThumbnailUrl)
@@ -269,27 +278,32 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
 
   // Cards authored separately on the web keep their own text until the user
   // explicitly changes the corresponding shared field in the app.
-  const copyForNames = (original.eventType ?? 'wedding') === 'wedding' ? editorWeddingCopy : weddingCopyForNames;
+  const copyForNames = isWedding ? editorWeddingCopy : weddingCopyForNames;
   const change = weddingCopyChanges(
     copyForNames(original.couple.groom.name, original.couple.bride.name),
     copyForNames(groomName, brideName)
   );
-  const shareTitle = form.shareTitle.trim();
-  const shareDescription = form.shareDescription.trim();
-  const titleEdited = shareTitle !== change.title(existingMetadata.title ?? '').trim();
-  const descriptionEdited = shareDescription !== change.description(existingMetadata.description ?? '').trim();
+  const shareTitle = copy.shareTitle.trim();
+  const shareDescription = copy.shareDescription.trim();
+  const automatic = isWedding ? automaticWeddingCopy(form) : null;
+  function cardText(key: 'title' | 'description', value: string | undefined, resolved: string) {
+    const previous = existingMetadata[key] ?? '';
+    if (!value || (isWedding && (!value.trim() || value === previous))) return resolved;
+    const generated = key === 'title' ? automatic?.shareTitle : automatic?.shareDescription;
+    return !generated && resolved !== change[key](previous).trim() ? resolved : change[key](value);
+  }
   function updateCard(card: MobileInvitationMetadataText) {
     return {
       ...card,
-      title: titleEdited || !card.title ? shareTitle : change.title(card.title),
-      description: descriptionEdited || !card.description ? shareDescription : change.description(card.description),
+      title: cardText('title', card.title, shareTitle),
+      description: cardText('description', card.description, shareDescription),
     };
   }
 
   nextConfig.metadata = {
     ...existingMetadata,
-    title: form.shareTitle.trim(),
-    description: form.shareDescription.trim(),
+    title: shareTitle,
+    description: shareDescription,
     images: {
       ...existingMetadataImages,
       wedding: form.coverImageUrl.trim(),

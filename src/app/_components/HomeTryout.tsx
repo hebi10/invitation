@@ -2,18 +2,19 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import { DEFAULT_WEDDING_GREETING } from '@/contracts/weddingCopy';
 import { SAMPLE_INVITATION_PATH } from '@/config/homeWeddingSample';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
 import { getHomeLinkRenderProps, PLAY_STORE_URL } from './homeInteractionPolicy';
 import {
-  INITIAL_TRIAL, isHomeTrial, TRIAL_LIMITS, TRIAL_PHOTOS, TRIAL_READY, TRIAL_UPDATE, type HomeTrial,
+  buildTrialPreview, INITIAL_TRIAL, isHomeTrial, TRIAL_LIMITS, TRIAL_PHOTOS, TRIAL_READY, TRIAL_UPDATE, type HomeTrial,
 } from './homeTrial';
 import styles from '../page.module.css';
 
 const steps = [
-  { section: 'cover', label: '표지', hint: '이름과 사진을 바꾸면 청첩장 첫 화면이 달라져요.' },
+  { section: 'cover', label: '표지', hint: '이름과 사진을 바꿔 보세요. 실제 청첩장을 공개할 때는 두 분 이름과 예식 일시, 예식장 이름, 주소를 직접 입력해 주세요.' },
   { section: 'schedule', label: '일정·장소', hint: '날짜와 시간은 예식 안내에, 예식장 이름은 오시는 길에 보여요.' },
-  { section: 'greeting', label: '인사말', hint: '하객에게 전할 인사말을 적어 보세요. 줄바꿈도 초대의 글에 그대로 보여요.' },
+  { section: 'greeting', label: '인사말', hint: '인사말을 비우면 예시 문구가 자동으로 들어가요. 직접 쓴 인사말은 줄바꿈까지 그대로 보여요.' },
   { section: 'final', label: '완성', hint: '표지부터 방명록까지 내려 보세요. 같은 내용으로 다른 디자인도 비교할 수 있어요.' },
 ] as const;
 const photoLabels = ['두 사람', '꽃길', '부케'];
@@ -37,6 +38,7 @@ export function TrialControls({ trial, onChange, onExit, onPreview }: ControlsPr
   const next = steps[index + 1];
   const update = (changes: Partial<HomeTrial>) => onChange({ ...trial, ...changes });
   const invalidDate = !isHomeTrial(trial);
+  const previewCard = active === 'final' && !invalidDate ? buildTrialPreview(trial).pageConfig.metadata : null;
 
   return <>
     <div className={styles.trialHeading}>
@@ -95,8 +97,13 @@ export function TrialControls({ trial, onChange, onExit, onPreview }: ControlsPr
       </>}
       {active === 'greeting' && <label>초대의 글
         <textarea rows={7} value={trial.greeting} maxLength={TRIAL_LIMITS.greeting}
-          placeholder={INITIAL_TRIAL.greeting} onChange={event => update({ greeting: event.target.value })} />
+          placeholder={DEFAULT_WEDDING_GREETING} onChange={event => update({ greeting: event.target.value })} />
       </label>}
+      {previewCard && <div>
+        <p className={styles.privacy}>공유 카드 예시</p>
+        <strong>{previewCard.title}</strong>
+        <p>{previewCard.description}</p>
+      </div>}
       {active === 'final' && <p>실제 청첩장은 Android 앱에서 새로 만들 수 있어요. 앱에서 사진을 올리고 공개한 뒤 링크나 카카오톡으로 전하세요.</p>}
       {invalidDate && <p role="alert">날짜와 시간을 모두 입력하면 미리보기가 바뀝니다.
         <button type="button" className={styles.textLink} onClick={() =>
@@ -159,7 +166,7 @@ export default function HomeTryout() {
       {trial ? <TrialControls trial={trial} onChange={change} onExit={() => change(null)}
         onPreview={() => { setTrial({ ...trial }); show(preview.current); }} /> : <>
         <h1 id="service-title" className={styles.title}>두 분의 이름과 사진으로<br />모바일 청첩장을 만들어 보세요</h1>
-        <p className={styles.description}>이름과 예식 일정, 인사말을 바꿔 보고 {WEDDING_INVITATION_THEME_KEYS.length}가지 디자인에서 하객에게 어떻게 보이는지 확인하세요.</p>
+        <p className={styles.description}>이름과 예식 일정, 인사말을 바꿔 보세요. {WEDDING_INVITATION_THEME_KEYS.length}가지 디자인에 가족 연락처부터 주차·화환 안내까지 채워 두었어요. 실제 청첩장에서는 비워 둔 선택 항목이 보이지 않아요.</p>
         <div className={styles.heroLinks}>
           <DownloadLink />
           <button type="button" className={styles.secondaryLink} onClick={() => change(INITIAL_TRIAL)}>직접 체험하기</button>

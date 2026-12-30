@@ -212,6 +212,9 @@ export default function BasicStep({
             onChange={(event) => onPersonFieldChange('bride', 'name', event.target.value)} />
         </WizardField>
       </div>
+      {(formState.eventType ?? 'wedding') === 'wedding' ? (
+        <p className={styles.fieldHint}>기본 제목은 두 분의 이름으로 자동 입력됩니다. 가족 정보 등 선택 항목은 입력한 내용만 표시됩니다.</p>
+      ) : null}
     </section>
   );
 }

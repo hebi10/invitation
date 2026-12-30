@@ -148,10 +148,6 @@ export function buildDraftConfigFromSeed(
     };
   }
 
-  if (nextSeed.pageData) {
-    nextSeed.pageData.greetingAuthor = `${overrides.groomName} · ${overrides.brideName}`;
-  }
-
   nextSeed.metadata.title = '';
   nextSeed.metadata.description = '';
   nextSeed.metadata.images.wedding = '';
@@ -179,6 +175,7 @@ export function buildDraftConfigFromSeed(
   nextSeed.pageData = {
     ...nextSeed.pageData,
     ...(overrides.eventType === 'wedding' ? {
+      ceremonyTimeNote: '',
       ceremony: { time: '', location: '' },
       reception: { time: '', location: '' },
     } : {}),

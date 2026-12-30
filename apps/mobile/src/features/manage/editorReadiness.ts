@@ -17,6 +17,17 @@ function namesOf(form: ManageFormState) {
   return editorWeddingCopy(form.groom.name, form.bride.name);
 }
 
+// 저장할 때와 공유 카드 미리보기에서 같은 문구를 사용합니다.
+export function weddingDisplayCopy(form: ManageFormState) {
+  const names = namesOf(form);
+  const displayName = form.displayName.trim() || (names.complete ? names.title : '');
+  return {
+    displayName,
+    shareTitle: form.shareTitle.trim() || displayName,
+    shareDescription: form.shareDescription.trim() || form.description.trim() || (names.complete ? names.description : ''),
+  };
+}
+
 export function automaticWeddingCopy(form: ManageFormState) {
   const names = namesOf(form);
   const wedding = form.weddingIntro !== undefined;
@@ -27,7 +38,7 @@ export function automaticWeddingCopy(form: ManageFormState) {
   return {
     displayName: title(form.displayName),
     shareTitle: title(form.shareTitle),
-    description: description(form.description),
+    description: Boolean(form.description.trim()) && description(form.description),
     shareDescription: description(form.shareDescription),
   };
 }
@@ -46,10 +57,12 @@ export function suggestWeddingCopy(form: ManageFormState, previous: ManageFormSt
   return {
     ...form,
     displayName: automatic.displayName ? title(form.displayName) : form.displayName,
-    shareTitle: automatic.shareTitle ? title(form.shareTitle) : form.shareTitle,
+    shareTitle: automatic.shareTitle && (form.shareTitle.trim() || automatic.displayName)
+      ? title(form.shareTitle) : form.shareTitle,
     greetingAuthor: change.title(form.greetingAuthor),
     description: automatic.description ? description(form.description) : form.description,
-    shareDescription: automatic.shareDescription ? description(form.shareDescription) : form.shareDescription,
+    shareDescription: automatic.shareDescription && (form.shareDescription.trim() || !form.description.trim())
+      ? description(form.shareDescription) : form.shareDescription,
   };
 }
 

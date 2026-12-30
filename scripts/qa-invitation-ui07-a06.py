@@ -80,6 +80,13 @@ def check_home_trial(browser, screen):
         store = "https://play.google.com/store/apps/details?id=kr.msgnote.mobileinvitation&hl=ko"
         assert page.locator(f'a[href="{store}"]').count() >= 2
         shots = [snapshot(page, "home", screen, full=True)]
+        expect(sample.locator("#wedding-location")).to_contain_text("가상시 가든구 봄길 17")
+        expect(sample.locator('a[href^="tel:"], a[href^="sms:"]')).to_have_count(0)
+        details = sample.locator('[data-wedding-section="transport"] details')
+        details.locator("summary").first.click()
+        expect(details.get_by_text("배송 안내", exact=True)).to_be_visible()
+        expect(details).to_contain_text("봄길 공영주차장")
+        details.locator("summary").first.click()
         with ctx.expect_page(timeout=30000) as popup:
             page.get_by_role("link", name="청첩장 샘플 크게 보기 · 새 창").click()
         standalone = popup.value
@@ -113,8 +120,10 @@ def check_home_trial(browser, screen):
         expect(sample.locator("#wedding-location")).to_contain_text("햇살홀")
         check_width()
         click("인사말")
-        page.get_by_label("초대의 글").fill("우리의 봄날에 함께해 주세요.")
         greeting = sample.locator('[data-wedding-section="invitation"]')
+        page.get_by_label("초대의 글").fill("")
+        expect(greeting).to_contain_text("두 사람이 사랑으로 하나가 되는 순간을")
+        page.get_by_label("초대의 글").fill("우리의 봄날에 함께해 주세요.")
         expect(greeting).to_contain_text("우리의 봄날에 함께해 주세요.")
         click("하객 화면 보기")
         expect(greeting).to_be_in_viewport()

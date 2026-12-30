@@ -7,6 +7,7 @@ import { withWeddingClosing } from '../_components/weddingPageRenderers';
 import closingStyles from '../_components/WeddingClosing.module.css';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
 import type { InvitationPage, InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
+import { resolveWeddingGreeting } from '@/contracts/weddingCopy';
 import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_COVER, SAMPLE_WEDDING_IMAGES } from '@/config/homeWeddingSample';
 import { resolveInvitationPageDataByTheme, resolveWeddingPageForRoute } from '@/lib/invitationThemePageData';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
@@ -64,8 +65,8 @@ export function buildPreview(source: InvitationPageSeed, theme: InvitationThemeK
     themeOverrides: undefined,
     groom: page.couple.groom,
     bride: page.couple.bride,
-    greetingMessage: data?.greetingMessage?.trim() || sampleWeddingPage.pageData?.greetingMessage,
-    greetingAuthor: data?.greetingAuthor?.trim() || `${groom} · ${bride}`,
+    greetingMessage: resolveWeddingGreeting(data?.greetingMessage),
+    greetingAuthor: data?.greetingAuthor?.trim() ?? '',
     venueName: data?.venueName?.trim() || page.venue,
     ceremonyTime: data?.ceremonyTime?.trim() || sampleWeddingPage.pageData?.ceremonyTime,
     galleryImages: gallery,

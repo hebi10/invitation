@@ -4,7 +4,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AppText } from '../../../components/AppText';
 import { SectionCard } from '../../../components/SectionCard';
 import { useVisualPreferences } from '../../../contexts/PreferencesContext';
-import { automaticWeddingCopy, weddingReadiness, type ReviewStep } from '../editorReadiness';
+import { automaticWeddingCopy, weddingDisplayCopy, weddingReadiness, type ReviewStep } from '../editorReadiness';
 import { hasValidCoordinates, parseOptionalNumber, type ManageFormState } from '../shared';
 import { PreviewImage } from './steps/PhotoFrame';
 
@@ -52,18 +52,15 @@ export function ShareCardPreview({ form, onImages }: { form: ManageFormState; on
     form.sharePreviewImageThumbnailUrl || form.sharePreviewImageUrl ||
     form.coverImageThumbnailUrl || form.coverImageUrl ||
     form.galleryImageThumbnailUrls[0] || form.galleryImages[0];
-  const title = form.shareTitle.trim() || form.displayName.trim() ||
-    `${form.groom.name.trim() || '신랑'} · ${form.bride.name.trim() || '신부'} 결혼식 초대`;
+  const { shareTitle, shareDescription } = weddingDisplayCopy(form);
   return (
     <View style={styles.card}>
       <AppText variant="caption" color={palette.textMuted}>카카오톡 공유 예시 · 실제 표시는 기기에 따라 달라질 수 있습니다.</AppText>
       <View style={{ backgroundColor: palette.surfaceMuted }}>
         {image ? <PreviewImage uri={image} alt="공유 카드 사진" style={styles.image} /> : null}
         <View style={styles.copy}>
-          <AppText variant="title" numberOfLines={2}>{title}</AppText>
-          <AppText variant="muted" numberOfLines={3}>
-            {form.shareDescription.trim() || form.description.trim() || [form.venue, '소중한 분들을 모시고 저희의 새로운 시작을 함께하고자 합니다.'].filter(Boolean).join('\n')}
-          </AppText>
+          <AppText variant="title" numberOfLines={2}>{shareTitle || '두 분의 이름을 입력해 주세요.'}</AppText>
+          {shareDescription ? <AppText variant="muted" numberOfLines={3}>{shareDescription}</AppText> : null}
         </View>
       </View>
       {onImages ? <ActionButton variant="secondary" onPress={onImages} fullWidth>공유 사진 선택</ActionButton> : null}

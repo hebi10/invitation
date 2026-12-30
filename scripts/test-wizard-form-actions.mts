@@ -4,6 +4,7 @@ import { buildStepValidation, createInitialWizardConfig, isValidPhone, prepareWi
 import { createWizardFormActions } from '../src/app/page-wizard/pageWizardFormActions.ts';
 import { projectWeddingGuestSections, weddingSectionVisibility } from '../src/lib/weddingSectionVisibility.ts';
 import { buildServerTrustedMobileInvitationPageConfigForSave } from '../src/server/invitationContentSavePolicy.ts';
+import { buildDraftConfigFromSeed } from '../src/services/invitationPageSeedDrafts.ts';
 import { guideEditor } from '../src/contracts/weddingGuide.ts';
 import type { EventTypeKey } from '../src/lib/eventTypes.ts';
 
@@ -12,6 +13,26 @@ function editor(eventType: EventTypeKey = 'wedding') {
   const actions = createWizardFormActions({ eventType, updateForm: update => update(draft) });
   return { draft, actions };
 }
+
+const seed = createInitialWizardConfig('wedding');
+seed.pageData = { ...seed.pageData, ceremonyTimeNote: '예시 입장', greetingAuthor: '예시 서명', greetingMessage: '예시 원본' };
+const unfilled = buildDraftConfigFromSeed(seed, {
+  eventType: 'wedding', slug: 'wedding-draft', groomName: '가람', brideName: '라온', productTier: 'premium', theme: 'simple',
+});
+assert.equal(unfilled.pageData?.ceremonyTimeNote, '');
+assert.equal(unfilled.pageData?.greetingAuthor, '');
+assert.equal(unfilled.pageData?.greetingMessage, '');
+const freshWedding = editor();
+freshWedding.actions.handlePersonFieldChange('groom', 'name', '도윤');
+freshWedding.actions.handlePersonFieldChange('bride', 'name', '수빈');
+assert.equal(freshWedding.draft.displayName, '도윤 ♥ 수빈');
+assert.equal(freshWedding.draft.description, '');
+assert.equal(freshWedding.draft.pageData?.greetingAuthor, '');
+assert.equal(freshWedding.draft.pageData?.greetingMessage, '', '입력 중에는 기본 문구가 입력란을 덮지 않습니다.');
+const greetingStep = (state: typeof freshWedding.draft) =>
+  buildStepValidation('greeting', 'simple', state, {} as Parameters<typeof buildStepValidation>[3]);
+assert.equal(greetingStep(freshWedding.draft).valid, true);
+assert.equal(greetingStep({ ...freshWedding.draft, eventType: 'birthday' }).valid, false);
 
 // Name changes must keep automatic labels current without replacing authored copy.
 const wedding = editor();

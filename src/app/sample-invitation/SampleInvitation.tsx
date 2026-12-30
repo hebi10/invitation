@@ -17,7 +17,7 @@ import { WeddingClosing } from '../_components/WeddingClosing';
 import { getClosingImage } from '../_components/weddingPageRenderers';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
-import { sampleWeddingPage, sampleWeddingComments as defaultComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER, GUEST_SAMPLE_COVER } from '@/config/homeWeddingSample';
+import { fullSampleWeddingPage, sampleWeddingPage, sampleWeddingComments as defaultComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER, GUEST_SAMPLE_COVER } from '@/config/homeWeddingSample';
 import { getHomeLinkRenderProps, PLAY_STORE_URL } from '../_components/homeInteractionPolicy';
 import styles from './page.module.css';
 
@@ -33,6 +33,13 @@ const sampleState: WeddingPageReadyState = {
     brideAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신부' }],
     message: '예시 계좌입니다. 실제로 송금할 수 없습니다.',
   },
+};
+
+// Keep the richer home example out of existing app and visual verification fixtures.
+const fullSampleState: WeddingPageReadyState = {
+  ...sampleState,
+  pageConfig: fullSampleWeddingPage,
+  giftInfo: fullSampleWeddingPage.pageData?.giftInfo,
 };
 
 // Keep the three sample messages while avoiding the original couple's names in a custom preview.
@@ -308,7 +315,9 @@ function SampleContent(props: SampleProps) {
       setReplay(value => value + 1);
     }}>다시 보기</button>
   ) : null;
-  const weddingState = trial ? { ...sampleState, ...buildTrialPreview(trial) }
+  const showcase = !guestView && !qaUI07 && !mobilePreview && !intro && !qaMusic;
+  const weddingState = trial ? { ...fullSampleState, ...buildTrialPreview(trial) }
+    : showcase ? fullSampleState
     : guestView ? guestState : qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
   const galleryFixture = (images: string[]) => qaR08GalleryCount === null || !images.length
     ? images
@@ -363,7 +372,8 @@ function SampleContent(props: SampleProps) {
       demoComments={sampleWeddingComments}
       readOnlyGuestbook={!qaUI07}
       showMap={qaUI07 && qaUI07Map !== 'off'}
-      sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView || !!trial}
+      sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView || showcase || !!trial}
+      sampleContacts={showcase || !!trial}
     />
   );
   return <div className={styles.sample} data-sample-design={theme} id="theme-preview">
@@ -382,6 +392,7 @@ function SampleContent(props: SampleProps) {
     </nav> : null}
     {!guestView && !intro && !mobilePreview && <p className={styles.notice}>
       {sampleThemeName} {trial ? '체험 · 저장되지 않는 미리보기' : '샘플 · AI 생성 사진과 예시 메시지'}
+      {showcase ? ' · 전화·문자는 연결되지 않습니다.' : null}
       {!embedded && !qaUI07 && (theme === 'hanji'
         ? <Link href="/sample-invitation/?theme=hanji&intro=type" prefetch={false}>낙관 보기</Link>
         : replayButton)}

@@ -241,17 +241,18 @@ function buildDraftConfigFromSeed(
     overrides.groomName,
     overrides.brideName
   );
-  nextSeed.description = `${overrides.groomName}님과 ${overrides.brideName}님의 모바일 청첩장입니다.`;
+  const shareDescription = `${overrides.groomName}님과 ${overrides.brideName}님의 모바일 청첩장입니다.`;
+  if (overrides.eventType !== 'wedding') nextSeed.description = shareDescription;
   nextSeed.date = '';
   nextSeed.venue = '';
   nextSeed.metadata.title = nextSeed.displayName;
-  nextSeed.metadata.description = nextSeed.description;
+  nextSeed.metadata.description = shareDescription;
   nextSeed.metadata.keywords = [overrides.groomName, overrides.brideName, '청첩장'];
   nextSeed.metadata.images = { wedding: '', favicon: '/favicon.ico', social: '', kakaoCard: '' };
   nextSeed.metadata.openGraph.title = nextSeed.displayName;
-  nextSeed.metadata.openGraph.description = nextSeed.description;
+  nextSeed.metadata.openGraph.description = shareDescription;
   nextSeed.metadata.twitter.title = nextSeed.displayName;
-  nextSeed.metadata.twitter.description = nextSeed.description;
+  nextSeed.metadata.twitter.description = shareDescription;
   const { weddingCover, birthdayTheme, generalEventTheme, mapProviders, kakaoMap } = nextSeed.pageData ?? {};
   nextSeed.pageData = {
     ...(weddingCover && { weddingCover }),
@@ -668,15 +669,15 @@ export async function createServerInvitationPageDraftFromSeed(
     throw new Error('Invitation page seed was not found.');
   }
 
-  const groomName = (input.groomName ?? seed.couple.groom.name ?? seed.groomName).trim();
-  const brideName = (input.brideName ?? seed.couple.bride.name ?? seed.brideName).trim();
+  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
+  const groomName = (input.groomName ?? (eventType === 'wedding' ? '' : seed.couple.groom.name ?? seed.groomName)).trim();
+  const brideName = (input.brideName ?? (eventType === 'wedding' ? '' : seed.couple.bride.name ?? seed.brideName)).trim();
 
   if (!groomName || !brideName) {
     throw new Error('Groom and bride names are required.');
   }
 
   const slug = await createUniqueInvitationPageSlug(input.slugBase);
-  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
   const defaultTheme = resolveInvitationCreationTheme(eventType, normalizeInvitationTheme(input.defaultTheme));
   const config = buildDraftConfigFromSeed(seed, {
     slug,
