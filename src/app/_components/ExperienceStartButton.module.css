@@ -10,7 +10,9 @@
 }
 
 .audience {
-  white-space: nowrap;
+  line-height: 1.7;
+  word-break: keep-all;
+  font-size: 13px;
 }
 
 .trigger {
@@ -92,6 +94,16 @@
 .noticeActions button:last-child {
   background: #292b27;
   color: #fff;
+}
+
+.notice p a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #36473c;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .notice p {

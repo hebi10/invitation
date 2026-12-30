@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { buildTrialPreview, isHomeTrial, TRIAL_READY, TRIAL_UPDATE, type HomeTrial } from '../_components/homeTrial';
+import { previewSections, scrollPreviewSection } from '../wizard-preview/previewSections';
 import { CENTER_CROP } from '@/contracts/weddingPhoto';
 import AppQueryProvider from '../AppQueryProvider';
 import WeddingBase from '../_components/public-invitations/wedding/WeddingBase';
@@ -16,7 +18,7 @@ import { getClosingImage } from '../_components/weddingPageRenderers';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
 import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER, GUEST_SAMPLE_COVER } from '@/config/homeWeddingSample';
-import { getHomeLinkRenderProps } from '../_components/homeInteractionPolicy';
+import { getHomeLinkRenderProps, PLAY_STORE_URL } from '../_components/homeInteractionPolicy';
 import styles from './page.module.css';
 
 const sampleState: WeddingPageReadyState = {
@@ -32,6 +34,11 @@ const sampleState: WeddingPageReadyState = {
     message: '예시 계좌입니다. 실제로 송금할 수 없습니다.',
   },
 };
+
+// Keep the three sample messages while avoiding the original couple's names in a custom preview.
+const trialComments = sampleWeddingComments.map(comment => comment.id === 'sample-2'
+  ? { ...comment, message: '결혼 축하해! 예식 날 만나자. 두 사람의 새로운 시작을 응원할게.' }
+  : comment);
 
 const sampleDirections = {
   ceremonyAddress: '가상시 가든구 봄길 17 · 2층',
@@ -253,11 +260,43 @@ export default function SampleInvitation(props: SampleProps) {
   return <AppQueryProvider><SampleContent {...props} /></AppQueryProvider>;
 }
 
+function useHomeTrial(enabled: boolean) {
+  const [trial, setTrial] = useState<HomeTrial | null>(null);
+
+  useEffect(() => {
+    if (!enabled || window.parent === window) return;
+    const receive = (event: MessageEvent) => {
+      if (event.source !== window.parent || event.origin !== window.location.origin ||
+          event.data?.type !== TRIAL_UPDATE) return;
+      const draft: unknown = event.data.trial;
+      if (draft === null || isHomeTrial(draft)) setTrial(draft);
+    };
+    window.addEventListener('message', receive);
+    window.parent.postMessage({ type: TRIAL_READY }, window.location.origin);
+    return () => window.removeEventListener('message', receive);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const frame = window.requestAnimationFrame(() => {
+      const section = trial?.section;
+      const target = section && section !== 'cover' && section !== 'final'
+        ? document.querySelector(previewSections[section].selector) : null;
+      scrollPreviewSection(target);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [enabled, trial]);
+
+  return enabled ? trial : null;
+}
+
 function SampleContent({
-  embedded = false, guestView = false, mobilePreview = false, intro, theme = 'simple',
+  embedded = false, guestView = false, mobilePreview = false, intro, theme: initialTheme = 'simple',
   qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off',
   qaMapProviders = 'default', qaR08GalleryCount = null, qaR08NoCover = false,
 }: SampleProps) {
+  const trial = useHomeTrial(embedded && !guestView && !mobilePreview && !qaUI07);
+  const theme = trial?.theme ?? initialTheme;
   const [replay, setReplay] = useState(0);
   const choice = intro ?? (qaUI07 ? 'none' : 'auto');
   const canReplay = resolveWeddingOpening(theme, choice).kind !== 'none';
@@ -267,7 +306,8 @@ function SampleContent({
       setReplay(value => value + 1);
     }}>다시 보기</button>
   ) : null;
-  const weddingState = guestView ? guestState : qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
+  const weddingState = trial ? { ...sampleState, ...buildTrialPreview(trial) }
+    : guestView ? guestState : qaUI07 ? makeQAUI07State(qaUI07Case) : sampleState;
   const galleryFixture = (images: string[]) => qaR08GalleryCount === null || !images.length
     ? images
     : Array.from({ length: qaR08GalleryCount }, (_, index) => images[index % images.length]);
@@ -318,10 +358,10 @@ function SampleContent({
       state={mapState}
       options={{ slug: sampleWeddingPage.slug, theme }}
       theme={theme}
-      demoComments={sampleWeddingComments}
+      demoComments={trial ? trialComments : sampleWeddingComments}
       readOnlyGuestbook={!qaUI07}
       showMap={qaUI07 && qaUI07Map !== 'off'}
-      sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView}
+      sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView || !!trial}
     />
   );
   return <div className={styles.sample} data-sample-design={theme} id="theme-preview">
@@ -339,7 +379,7 @@ function SampleContent({
       ))}
     </nav> : null}
     {!guestView && !intro && !mobilePreview && <p className={styles.notice}>
-      {sampleThemeName} 샘플 · AI 생성 사진과 예시 메시지
+      {sampleThemeName} {trial ? '체험 · 저장되지 않는 미리보기' : '샘플 · AI 생성 사진과 예시 메시지'}
       {!embedded && !qaUI07 && (theme === 'hanji'
         ? <Link href="/sample-invitation/?theme=hanji&intro=type" prefetch={false}>낙관 보기</Link>
         : replayButton)}
@@ -362,6 +402,7 @@ function SampleContent({
         <nav aria-label="샘플 다음 단계">
           <Link href="/">홈으로 돌아가기</Link>
           <Link href="/sample-invitation/intro-comparison/" prefetch={false}>인트로 비교</Link>
+          <a href={PLAY_STORE_URL} {...getHomeLinkRenderProps(true)}>Google Play에서 다운로드 <span>새 창</span></a>
           <a href="https://kmong.com/gig/686626" {...getHomeLinkRenderProps(true)}>제작 문의 <span>새 창</span></a>
         </nav>
       </footer>

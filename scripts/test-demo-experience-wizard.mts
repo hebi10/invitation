@@ -36,8 +36,6 @@ assert.match(navigationHook, /getEditPath/);
 assert.doesNotMatch(navigationHook, /`\/page-wizard\/\$\{/);
 assert.doesNotMatch(experienceWizardPage, /getServerInvitationPageBySlug/);
 
-console.log('demo experience wizard checks passed');
-
 const config = createDemoExperienceSeedEvents('2026-09-11')[6].config;
 const slugState = { slugInput: config.slug, persistedSlug: config.slug };
 assert.equal(buildStepValidation('images', 'simple', config, slugState).valid, false);
@@ -50,9 +48,33 @@ assert.equal(resolveExperienceGuideStep('/experience/my-invitations', { customer
 assert.equal(resolveExperienceGuideStep('/experience/page-wizard/demo/result', { wizardStep: 'final' }), null);
 assert.equal(resolveExperienceGuideStep('/experience/page-wizard/demo/result', { resultReady: true })?.id, 'result');
 assert.equal(resolveExperienceGuideStep('/experience/page-wizard/demo', { wizardStep: 'venue' })?.id, 'schedule');
-assert.equal(resolveExperienceGuideStep('/experience/page-wizard/demo', { wizardStep: 'music' })?.id, 'media');
+for (const [wizardStep, id, topic] of [
+  ['basic', 'basic', '표지'],
+  ['schedule', 'schedule', '오시는 길'],
+  ['greeting', 'greeting', '초대의 글'],
+  ['images', 'media', '갤러리'],
+  ['intro', 'intro', '첫 화면 연출'],
+  ['music', 'music', '배경음악 사용'],
+  ['extra', 'accounts', '마음 전하실 곳'],
+  ['final', 'review', '공유 카드 설정'],
+] as const) {
+  const guide = resolveExperienceGuideStep('/experience/page-wizard/demo', { wizardStep });
+  assert.equal(guide?.id, id);
+  const copy = [guide?.stage, guide?.title, guide?.description, ...(guide?.tasks ?? [])].join(' ');
+  assert.ok(copy.includes(topic), wizardStep);
+  assert.doesNotMatch(copy, /저장 후 다음/);
+}
 assert.equal(resolveExperienceGuideStep('/experience/preview/demo/simple', {}), null);
-assert.equal(resolveExperienceGuideStep('/experience/preview/demo/simple', { previewReady: true })?.id, 'preview');
+const preview = resolveExperienceGuideStep('/experience/preview/demo/simple', { previewReady: true });
+assert.equal(preview?.id, 'preview');
+for (const feature of ['외부 공유', '방명록', '배경음악']) assert.ok(preview?.description.includes(feature), feature);
+const admin = resolveExperienceGuideStep('/experience/admin/events', {});
+assert.equal(admin?.id, 'admin');
+const adminCopy = [admin?.description, ...(admin?.tasks ?? [])].join(' ');
+assert.match(adminCopy, /기본 정보.*디자인/);
+assert.doesNotMatch(adminCopy, /공개·노출|고객 연결/);
 assert.equal(resolveExperienceGuideStep('/my-invitations', { customerReady: true }), null);
 assert.match(experienceWizardPage, /redirect/);
 assert.match(experienceWizardPage, /DEMO_EXPERIENCE_DAILY_SLUG/);
+
+console.log('demo experience wizard checks passed');

@@ -61,7 +61,7 @@ export default function ExperienceStartButton() {
 
   return (
     <div className={styles.wrapper}>
-      <span className={styles.audience}>채용 담당자이신가요?</span>
+      <span className={styles.audience}>여러 사람이 함께 쓰는 샘플입니다. 실제 개인정보는 입력하지 마세요.</span>
       <button
         ref={triggerRef}
         type="button"
@@ -70,7 +70,7 @@ export default function ExperienceStartButton() {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        프로젝트 체험하기
+        전체 편집기 체험하기
       </button>
       {open ? (
         <dialog
@@ -93,11 +93,11 @@ export default function ExperienceStartButton() {
             }
           }}
         >
-          <strong>고객 편집부터 운영 관리까지 체험해 보세요.</strong>
+          <strong>공용 샘플로 편집과 저장을 체험해 보세요.</strong>
           <ul>
-            <li>안내에 따라 청첩장을 수정하고 저장한 결과를 확인한 뒤, 관리자 화면을 살펴봅니다.</li>
+            <li>내 청첩장에서 「내용 수정」을 누르고 인사말을 바꿔 보세요. 저장한 뒤 하객 화면에서 확인할 수 있어요.</li>
             <li>모든 체험자가 같은 청첩장을 함께 수정합니다. 오늘의 입력은 다시 시작해도 유지되며, 매일 00:00(KST)에 초기화됩니다.</li>
-            <li>이름·연락처 등 실제 개인정보는 입력하지 마세요.</li>
+            <li>다른 체험자도 저장한 내용을 볼 수 있어요. 실제 이름, 연락처와 계좌번호는 입력하지 마세요.</li>
           </ul>
           <div className={styles.noticeActions}>
             <button type="button" onClick={closeNotice} disabled={loading}>
@@ -109,7 +109,8 @@ export default function ExperienceStartButton() {
           </div>
           {errorMessage ? (
             <p role="alert">
-              {errorMessage} 잠시 후 다시 시도해 주세요.
+              {errorMessage} 잠시 후 다시 시도하거나
+              <a href="#tryout" onClick={() => setOpen(false)}>홈에서 저장 없이 체험하기</a>
             </p>
           ) : null}
         </dialog>
