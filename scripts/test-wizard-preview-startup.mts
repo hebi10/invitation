@@ -36,6 +36,7 @@ function createPreview() {
   let tree: unknown;
   let frame: Element;
   let currentWindow: FrameWindow;
+  const frameScrolls: ScrollIntoViewOptions[] = [];
   const messages: Array<{ message: Message; source: FrameWindow }> = [];
   const listeners = new Map<string, Set<(event: unknown) => void>>();
   const timers = new Map<number, { at: number; callback: () => void }>();
@@ -102,7 +103,10 @@ function createPreview() {
       } };
     }
     frame = nextFrame;
-    (frame.props.ref as { current: unknown }).current = { contentWindow: currentWindow };
+    (frame.props.ref as { current: unknown }).current = {
+      contentWindow: currentWindow,
+      scrollIntoView: (options: ScrollIntoViewOptions) => frameScrolls.push(options),
+    };
   };
   const flush = () => {
     for (let count = 0; count < 20; count += 1) {
@@ -121,6 +125,7 @@ function createPreview() {
     get currentWindow() { return currentWindow; },
     get props() { return props; },
     get messages() { return messages; },
+    frameScrolls,
     get status() { return text(elements(tree).find(element => element.props?.role === 'status')); },
     get positionDisabled() { return elements(tree).find(element => element.type === 'button')!.props.disabled; },
     get canRetry() { return elements(tree).some(element => element.type === 'button' && text(element) === '다시 불러오기'); },
@@ -378,4 +383,21 @@ test('미리보기 이동은 프레임의 현재 스크롤을 기준으로 문�
   previewSections.scrollPreviewSection(null, viewport);
   assert.deepEqual(positions.map(({ top }) => top), [1120, 140, 0, 0]);
   assert.ok(positions.every(({ behavior }) => behavior === 'instant'));
+});
+
+test('일반 탭 이동은 편집기를 유지하고 직접 재생할 때만 미리보기 창을 노출한다', () => {
+  const preview = createPreview();
+  preview.flush();
+  preview.receive('wedding-wizard-preview:rendered');
+  for (const activeStepKey of ['schedule', 'guide', 'wreath', 'final', 'intro']) {
+    preview.update({ activeStepKey });
+  }
+  assert.equal(preview.frameScrolls.length, 0);
+  preview.update({ introPreview: { choice: 'envelope-tap' } });
+  assert.equal(preview.frameScrolls.length, 1);
+  assert.equal(preview.frameScrolls[0].block, 'nearest');
+  assert.equal(preview.frameScrolls[0].behavior, 'instant');
+  preview.update({ introPreview: null, activeStepKey: 'schedule' });
+  assert.equal(preview.frameScrolls.length, 1);
+  preview.unmount();
 });
