@@ -287,7 +287,9 @@ try {
   const kakaoMap = { latitude: 37.513859279255, longitude: 127.101857941447, level: 3, markerTitle: '잠실' };
   const edited = structuredClone(editable.config);
   const naverMapUrl = 'https://map.naver.com/p/entry/subway-station/216';
-  edited.pageData = { ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap, naverMapUrl };
+  edited.pageData = {
+    ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap, naverMapUrl, mapProviders: ['naver', 'kakao', 'google'],
+  };
   const request = {
     slug, isAdmin: true, published: editable.published, defaultTheme: editable.defaultTheme,
     expectedVersion: editable.version, config: prepareWizardConfigForSave(edited, slug, editable.config),
@@ -310,6 +312,10 @@ try {
   assert.deepEqual(stored.pageData.galleryImages, []);
   assert.equal((await eventRef.get()).data()?.ownerUid, ownerUid);
   const { updateWizardEditorConfig } = await import('@/app/page-wizard/pageWizardEditorUtils');
+  const invalidLink = updateWizardEditorConfig(reloaded.config, draft => {
+    draft.pageData!.naverMapUrl = 'https://example.org/not-a-map';
+  });
+  assert.throws(() => prepareWizardConfigForSave(invalidLink, slug, reloaded.config), /네이버 지도 장소 링크/);
   const moved = updateWizardEditorConfig(reloaded.config, draft => {
     draft.pageData!.ceremonyAddress = '서울 송파구 올림픽로 300';
   });

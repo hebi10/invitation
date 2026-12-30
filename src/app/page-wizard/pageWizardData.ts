@@ -1164,10 +1164,17 @@ export function createInitialWizardConfig(eventType: EventTypeKey = DEFAULT_EVEN
   return nextConfig;
 }
 
+function hasInvalidVenueLink(config: InvitationPageSeed | null) {
+  const data = config?.pageData;
+  return (config?.eventType ?? 'wedding') === 'wedding' &&
+    (data?.mapProviders?.includes('naver') ?? true) && hasInvalidNaverPlaceUrl(data?.naverMapUrl);
+}
+
 export function prepareWizardConfigForSave(config: InvitationPageSeed, slug: string, stored?: InvitationPageSeed | null) {
   if (config.weddingDateTime.day === MISSING_SCHEDULE_PART || config.weddingDateTime.hour === MISSING_SCHEDULE_PART) {
     throw new Error('일정과 장소에서 날짜와 시간을 모두 입력해 주세요.');
   }
+  if (hasInvalidVenueLink(config)) throw new Error(NAVER_PLACE_ERROR);
   const prepared = serializeWizardConfig(config, slug);
   if ((config.eventType ?? 'wedding') === 'wedding' && stored?.slug === slug &&
       stored.pageData?.themeOverrides?.simple && prepared.pageData) {
@@ -1408,11 +1415,7 @@ export function buildStepValidation(
       if (!isValidUrl(formState?.pageData?.mapUrl)) {
         messages.push('지도 링크는 http 또는 https로 시작해야 합니다.');
       }
-      if ((formState?.eventType ?? 'wedding') === 'wedding' &&
-          (formState?.pageData?.mapProviders?.includes('naver') ?? true) &&
-          hasInvalidNaverPlaceUrl(formState?.pageData?.naverMapUrl)) {
-        messages.push(NAVER_PLACE_ERROR);
-      }
+      if (hasInvalidVenueLink(formState)) messages.push(NAVER_PLACE_ERROR);
       if (!isValidPhone(formState?.pageData?.ceremonyContact)) {
         messages.push(
           formState?.eventType === 'birthday'

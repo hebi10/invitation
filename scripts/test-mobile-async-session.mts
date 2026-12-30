@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { rebaseEditorDraft, resolveEditorSavePolicy } from '../apps/mobile/src/features/manage/editorSavePolicy';
 import { MobileApiError } from '../apps/mobile/src/lib/apiErrors';
+import * as naverMapLink from '../src/contracts/naverMapLink';
 import * as editorReadiness from '../apps/mobile/src/features/manage/editorReadiness';
 import { readEditorRows, validateEditorRows } from '../apps/mobile/src/features/manage/editorDelimitedRows';
 import { parseInvitationIntroChoice } from '../apps/mobile/src/lib/invitationIntroCatalog';
@@ -236,6 +237,7 @@ assert.deepEqual(publicationProofs, ['proof-page-c', undefined, 'proof-page-c'])
     if (id === '@react-navigation/native') return { useIsFocused: () => false };
     if (id === '../../../lib/invitationIntroCatalog') return { parseInvitationIntroChoice };
     if (id === '../editorSavePolicy') return { rebaseEditorDraft, resolveEditorSavePolicy };
+    if (id.endsWith('/src/contracts/naverMapLink')) return naverMapLink;
     if (id === '../editorReadiness') return editorReadiness;
     if (id === '../editorDelimitedRows') return { readEditorRows, validateEditorRows };
     if (id === '../editorWeddingDateTime') return { getWeddingDateTimeInputError, readWeddingDateTimeInputs };
