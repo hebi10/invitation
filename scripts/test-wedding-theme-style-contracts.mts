@@ -34,6 +34,8 @@ const activeThemeCss = [readWeddingStyles('src/app/_components/public-invitation
 const activeThemePages = [read('src/app/_components/public-invitations/wedding/WeddingBase.tsx')];
 const coverSource = read('src/app/_components/public-invitations/wedding/WeddingCover.tsx');
 const coverCss = read('src/app/_components/public-invitations/wedding/WeddingCover.module.css');
+assert.match(activeThemeCss[0], /:global\(html\):has\(main\.page\)\s*\{[^}]*color-scheme:\s*only light/);
+assert.match(activeThemeCss[0], /main\.page\s*\{[^}]*color-scheme:\s*only light/);
 const sharedBaseRule = activeThemeCss[0].match(/\.page\s*\{([^}]*)\}/s)?.[1] ?? '';
 for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']) {
   const themeRule = activeThemeCss[0].match(new RegExp(`\\.page\\[data-design=['"]${theme}['"]\\]\\s*\\{([^}]*)\\}`))?.[1] ?? '';

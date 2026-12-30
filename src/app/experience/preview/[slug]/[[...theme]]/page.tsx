@@ -4,6 +4,8 @@ import { BASE_WEDDING_THEME, isWeddingInvitationThemeKey } from '@/lib/invitatio
 
 import ExperienceInvitationPreviewClient from './ExperienceInvitationPreviewClient';
 
+export { weddingInvitationViewport as viewport } from '@/app/_components/EventInvitationLayout';
+
 export default async function ExperienceInvitationPreviewPage({
   params,
 }: {

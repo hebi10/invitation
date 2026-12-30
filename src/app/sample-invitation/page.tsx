@@ -4,6 +4,8 @@ import { isWeddingInvitationThemeKey } from '@/lib/invitationThemes';
 import { isWeddingIntroChoice } from '@/lib/weddingIntroSettings';
 import SampleInvitation from './SampleInvitation';
 
+export { weddingInvitationViewport as viewport } from '@/app/_components/EventInvitationLayout';
+
 type SamplePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };

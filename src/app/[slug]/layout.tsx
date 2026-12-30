@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { cache, type ReactNode } from 'react';
 
-import { eventInvitationViewport } from '@/app/_components/EventInvitationLayout';
 import { resolveEventPageRenderer } from '@/app/_components/eventPageRendererRegistry';
 import PublicInvitationProviders from '@/app/PublicInvitationProviders';
 import { DEFAULT_INVITATION_THEME } from '@/lib/invitationThemes';
@@ -14,7 +13,20 @@ import {
 } from './serverInvitationPageCache';
 
 export const dynamic = 'force-dynamic';
-export const viewport: Viewport = eventInvitationViewport;
+
+const getRenderer = cache(async (slug: string) => {
+  const eventType = await getServerInvitationPageEventTypeBySlug(slug);
+  return resolveEventPageRenderer(eventType).renderer;
+});
+
+export async function generateViewport({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Viewport> {
+  const { slug } = await params;
+  return (await getRenderer(slug)).viewport;
+}
 
 export async function generateMetadata({
   params,
@@ -22,11 +34,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const [page, eventType] = await Promise.all([
+  const [page, renderer] = await Promise.all([
     getCachedServerPublicInvitationPageBySlug(slug),
-    getServerInvitationPageEventTypeBySlug(slug),
+    getRenderer(slug),
   ]);
-  const { renderer } = resolveEventPageRenderer(eventType);
 
   if (page) {
     return renderer.getMetadata(page);
@@ -49,8 +60,7 @@ export default async function EventInvitationLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const eventType = await getServerInvitationPageEventTypeBySlug(slug);
-  const { renderer } = resolveEventPageRenderer(eventType);
+  const renderer = await getRenderer(slug);
   const Layout = renderer.createLayout(DEFAULT_INVITATION_THEME);
 
   return (

@@ -6,6 +6,7 @@ import {
   resolveInvitationAssetUrl,
   resolveInvitationFaviconUrl,
 } from '@/lib/invitationMetadata';
+import { isWeddingInvitationThemeKey } from '@/lib/invitationThemes';
 import type { InvitationPage } from '@/types/invitationPage';
 
 import { type EventThemeKey, getEventThemeDefinition } from './eventPageThemes';
@@ -14,6 +15,21 @@ export const eventInvitationViewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
 };
+
+// Keep the authored colors (including the dark magazine design) from first paint.
+export const weddingInvitationViewport: Viewport = {
+  ...eventInvitationViewport,
+  colorScheme: 'only light',
+};
+
+export async function generateInvitationPreviewViewport({
+  params,
+}: {
+  params: Promise<{ theme: string }>;
+}): Promise<Viewport> {
+  const { theme } = await params;
+  return isWeddingInvitationThemeKey(theme) ? weddingInvitationViewport : eventInvitationViewport;
+}
 
 const genericInvitationMetadata: Metadata = {
   metadataBase: PUBLIC_SITE_URL,
