@@ -46,6 +46,42 @@ const firestore = { db: {}, modules: {
     });
   },
 } };
+// Run administrator server transactions over the same records, replacing only Firebase IO.
+function serverCollection(collectionPath: string) {
+  return {
+    path: collectionPath,
+    doc(id: string) {
+      const ref = { id, path: `${collectionPath}/${id}` };
+      return {
+        ...ref,
+        collection: (name: string) => serverCollection(`${ref.path}/${name}`),
+        get: async () => serverSnapshot(ref),
+      };
+    },
+  };
+}
+function serverSnapshot(ref: Ref) {
+  const data = structuredClone(records.get(ref.path));
+  return { id: ref.id, exists: Boolean(data), data: () => data };
+}
+const serverDb = {
+  collection: serverCollection,
+  async runTransaction(callback: (tx: unknown) => Promise<void>) {
+    beforeTransaction?.();
+    beforeTransaction = null;
+    const staged: Array<[Ref, Data]> = [];
+    const write = (ref: Ref, patch: Data) => staged.push([ref, structuredClone(patch)]);
+    await callback({ get: async (ref: Ref) => serverSnapshot(ref), update: write, set: write });
+    if (failWrite) throw new Error('network unavailable');
+    for (const [ref, patch] of staged) {
+      writes.push(patch);
+      const current = records.get(ref.path)!;
+      const merged = { ...current, ...patch };
+      if (patch.visibility) merged.visibility = { ...(current.visibility as Data), ...(patch.visibility as Data) };
+      records.set(ref.path, merged);
+    }
+  },
+};
 const nativeRequire = createRequire(import.meta.url);
 const modules = new Map<string, { exports: unknown }>();
 function load(file: string): unknown {
@@ -57,10 +93,11 @@ function load(file: string): unknown {
   const code = ts.transpileModule(readFileSync(absolute, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
-  runInNewContext(code, { module: loaded, exports: loaded.exports, Date, Error, console, URL,
+  runInNewContext(code, { module: loaded, exports: loaded.exports, Date, Error, console, URL, Buffer, structuredClone,
     process: { env: { NEXT_PUBLIC_USE_FIREBASE: 'true' } },
     require(id: string) {
-      if (id === 'server-only') return {};
+      if (id === 'server-only' || id === 'firebase-admin/firestore') return {};
+      if (id.endsWith('/firebaseAdmin')) return { getServerFirestore: () => serverDb };
       if (id === '@/lib/firebase') return { USE_FIREBASE: true, ensureFirebaseInit: async () => ({ auth: null }) };
       if (id === './adminAuth') return { refreshCurrentFirebaseSession: async () => ({ isAdmin: admin }) };
       if (id === './clientFirestoreRepositoryCore' || id === '../clientFirestoreRepositoryCore') return {
@@ -74,7 +111,6 @@ function load(file: string): unknown {
   });
   return loaded.exports;
 }
-const service = load('src/services/invitationPageService.ts') as typeof import('../src/services/invitationPageService');
 const clientEventRepository = load('src/services/repositories/clientEventRepositoryCore.ts') as typeof import('../src/services/repositories/clientEventRepositoryCore');
 function seed() {
   records.clear(); writes.length = 0; admin = true; failWrite = false; beforeTransaction = null;
@@ -165,3 +201,89 @@ await periods.setDisplayPeriod('design-test', start, end, true);
 assert.equal((records.get(eventPath)?.displayPeriod as Data).isActive, true);
 assert.equal(records.get(`${eventPath}/content/current`)?.version, 11);
 console.log('Admin visibility and period atomic field isolation checks passed');
+
+const { isAdminEventSettings } = load('src/lib/adminEventSettings.ts') as typeof import('../src/lib/adminEventSettings');
+const { firestoreEventRepository } = load('src/server/repositories/eventRepository.ts') as typeof import('../src/server/repositories/eventRepository');
+const settings = {
+  expected: { published: false, enabled: true, startAt: Date.parse('2026-10-01'), endAt: Date.parse('2026-10-30') },
+  period: { enabled: true, startAt: start.getTime(), endAt: end.getTime() },
+};
+assert.ok(isAdminEventSettings(settings));
+for (const period of [
+  { enabled: true, startAt: 2, endAt: 1 }, { enabled: false, startAt: 1, endAt: 2 },
+  { enabled: true, startAt: null, endAt: 2 }, { enabled: true, startAt: 1, endAt: Infinity },
+]) assert.equal(isAdminEventSettings({ ...settings, period }), false);
+
+const saveSettings = (published = false) => firestoreEventRepository.setPublicationBySlug('design-test', {
+  settings, published, expectedVersion: 11, requireReviewMatch: true,
+});
+seed();
+records.get(eventPath)!.defaultToPublic = true;
+await saveSettings();
+assert.equal(writes.length, 1);
+assert.equal(records.get(eventPath)?.defaultToPublic, true);
+assert.equal(records.get(eventPath)?.published, false);
+assert.equal((records.get(eventPath)?.displayPeriod as Data).endDate?.valueOf(), end.getTime());
+await assert.rejects(saveSettings(), { status: 409 }, 'A stale period cannot be saved again.');
+assert.equal(writes.length, 1);
+
+seed();
+records.get(`${eventPath}/content/current`)!.content = {
+  slug: 'design-test', eventType: 'wedding', displayName: '김해나 · 이재호', groomName: '김해나', brideName: '이재호',
+  couple: { groom: { name: '김해나' }, bride: { name: '이재호' } },
+  weddingDateTime: { year: 2028, month: 1, day: 29, hour: 14, minute: 30 },
+  venue: '한강 행사장', pageData: { ceremonyAddress: '서울특별시 마포구 월드컵로 123' },
+};
+failWrite = true;
+await assert.rejects(saveSettings(true), /network unavailable/);
+assert.equal(writes.length, 0);
+assert.equal(records.get(eventPath)?.published, false);
+assert.equal((records.get(eventPath)?.displayPeriod as Data).startDate?.valueOf(), settings.expected.startAt);
+failWrite = false;
+await saveSettings(true);
+assert.equal(writes.length, 1);
+assert.equal(records.get(eventPath)?.published, true);
+assert.equal((records.get(eventPath)?.visibility as Data).published, true);
+assert.equal((records.get(eventPath)?.visibility as Data).displayEndAt?.valueOf(), end.getTime());
+assert.equal((records.get(eventPath)?.displayPeriod as Data).endDate?.valueOf(), end.getTime());
+assert.equal(records.get(`${eventPath}/content/current`)?.version, 11);
+assert.equal(records.get(eventPath)?.ownerUid, 'customer-before');
+assert.equal(records.get(eventPath)?.defaultTheme, 'simple');
+
+for (const change of [
+  () => { records.get(eventPath)!.billingAccessHold = { reason: 'review' }; },
+  () => { (records.get(eventPath)!.visibility as Data).published = true; },
+  () => { records.get(`${eventPath}/content/current`)!.version = 12; },
+  () => { records.get('eventSlugIndex/design-test')!.status = 'revoked'; },
+]) {
+  seed();
+  beforeTransaction = change;
+  await assert.rejects(saveSettings(), { status: 409 });
+  assert.equal(writes.length, 0);
+}
+seed();
+records.get(eventPath)!.publicationReview = {
+  requestedByUid: 'customer-before', requestedAt: start, requestedContentVersion: 11,
+};
+await assert.rejects(saveSettings(true), { status: 409 });
+assert.equal(writes.length, 0);
+
+const { moderateAdminEventComment } = load('src/server/repositories/eventCommentRepository.ts') as typeof import('../src/server/repositories/eventCommentRepository');
+const commentsPath = `${eventPath}/comments`;
+const commentPath = `${commentsPath}/c1`;
+seed();
+records.set(commentPath, { pageSlug: 'design-test', status: 'public', deleted: false });
+const moderate = (action: 'hide' | 'restore' | 'scheduleDelete') =>
+  moderateAdminEventComment('design-test', commentsPath, 'c1', action);
+await moderate('hide');
+assert.equal(records.get(commentPath)?.status, 'hidden');
+await moderate('restore');
+assert.equal(records.get(commentPath)?.status, 'public');
+await assert.rejects(moderateAdminEventComment('design-test', 'events/other/comments', 'c1', 'hide'), { status: 409 });
+await moderate('scheduleDelete');
+assert.equal(records.get(commentPath)?.status, 'pending_delete');
+const scheduled = records.get(commentPath)?.scheduledDeleteAt;
+for (const action of ['hide', 'restore', 'scheduleDelete'] as const) await assert.rejects(moderate(action), { status: 409 });
+assert.equal(records.get(commentPath)?.scheduledDeleteAt, scheduled);
+assert.equal(writes.length, 3);
+console.log('Admin combined settings and guestbook transaction checks passed');

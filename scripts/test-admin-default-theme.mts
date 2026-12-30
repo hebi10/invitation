@@ -167,21 +167,23 @@ async function testDesignSelectionRecovery() {
     return [element, ...Object.values(element.props).flatMap(nodes)];
   }
   const find = (predicate: (node: Element) => boolean) => nodes(tree).find(predicate);
-  const button = () => find((node) => node.type === 'button' && node.props['aria-label'] === '전통 한지 기본 주소에 사용')!;
+  const button = () => find((node) => node.type === 'button' && node.props['aria-label'] === '전통 한지 기본 주소로 지정')!;
   render();
   const expectedLinks = ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'].map(theme => `/design-test/${theme}`);
   const customerLinks = () => nodes(tree).filter(node => node.type === 'a').map(node => node.props.href);
   assert.deepEqual(customerLinks(), expectedLinks);
+  assert.equal(nodes(tree).filter(node => node.props.children === '현재 기본 주소 적용 중').length, 1);
+  assert.ok(nodes(tree).filter(node => node.type === 'a').every(node => node.props.children === '이 디자인으로 보기'));
   const covers = nodes(tree).filter(node => node.type === 'cover');
   assert.deepEqual(covers.map(node => node.props.theme), ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard']);
   assert.ok(covers.every(node => node.props.time), '관리자용 표지에도 샘플 예식 시간을 표시해야 합니다.');
-  const simpleButton = () => find(node => node.type === 'button' && node.props['aria-label'] === '기본형 기본 주소에 사용')!;
+  const simpleButton = () => find(node => node.type === 'button' && node.props['aria-label'] === '기본형 기본 주소로 지정')!;
   assert.equal(simpleButton().props.disabled, true);
   assert.equal(saveCount, 0, '미리보기 목록을 여는 것만으로는 기본 주소를 저장하지 않아야 합니다.');
   const click = button().props.onClick as () => Promise<void>;
   const first = click(); const duplicate = click();
   assert.equal(saveCount, 1, '화면이 다시 그려지기 전 연속 클릭도 한 번만 저장해야 합니다.');
-  const otherDesign = find((node) => node.type === 'button' && node.props['aria-label'] === '가든 보태니컬 기본 주소에 사용');
+  const otherDesign = find((node) => node.type === 'button' && node.props['aria-label'] === '가든 보태니컬 기본 주소로 지정');
   assert.ok(otherDesign);
   await (otherDesign.props.onClick as () => Promise<void>)();
   assert.equal(saveCount, 1, '다른 디자인의 빠른 연속 클릭도 진행 중인 저장을 중복 실행하지 않아야 합니다.');

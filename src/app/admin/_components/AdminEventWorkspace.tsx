@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 import type { InvitationPageSummary } from '@/services/invitationPageService';
+import type { AdminEventSettings } from '@/lib/adminEventSettings';
 import { getEventTypeDisplayLabel } from '@/lib/eventTypes';
 import type { AppRoutes } from '@/lib/demoExperienceRoutes';
 import type { InvitationThemeKey } from '@/lib/invitationThemes';
@@ -19,6 +20,7 @@ import {
   getAdminEventFilterResetQuery,
   shouldClearMissingAdminEvent,
   type AdminEventPageSize,
+  type AdminEventCountFilter,
   type AdminEventFilters as AdminEventFiltersState,
 } from './adminEventWorkspaceModel';
 import AdminEventFilters from './AdminEventFilters';
@@ -59,14 +61,15 @@ interface AdminEventWorkspaceProps {
   onNavigate: (updates: Record<string, string | null>) => void;
   onRefresh: () => void | Promise<void>;
   onRetry: () => void;
-  onTogglePublished: (page: InvitationPageSummary, next: boolean) => void;
+  onTogglePublished: (page: InvitationPageSummary, next: boolean, settings?: AdminEventSettings) => Promise<boolean>;
+  onSetCommentHidden?: (comment: Comment) => Promise<void>;
   onChangeTier: (page: InvitationPageSummary, next: InvitationProductTier) => void;
   onEnableVariant: (page: InvitationPageSummary, variantKey: InvitationThemeKey) => void;
   onDisableVariant: (page: InvitationPageSummary, variantKey: InvitationThemeKey) => void;
   onIssueOwnershipInvite: (slug: string) => void;
   onRefreshComments: () => void;
   onRefreshAccounts: () => void;
-  onDeleteComment: (comment: Comment) => void;
+  onDeleteComment: (comment: Comment) => Promise<void>;
   onAssignCustomerOwnership: (uid: string, pageSlug: string) => void;
   onClearCustomerOwnership: (pageSlug: string) => void;
   onDelete: (page: InvitationPageSummary) => void;
@@ -110,6 +113,7 @@ export default function AdminEventWorkspace({
   onRefreshComments,
   onRefreshAccounts,
   onDeleteComment,
+  onSetCommentHidden,
   onAssignCustomerOwnership,
   onClearCustomerOwnership,
   onDelete,
@@ -118,6 +122,16 @@ export default function AdminEventWorkspace({
 }: AdminEventWorkspaceProps) {
   const now = new Date();
   const counts = getAdminEventCounts(pages, now);
+  const summaryFilters: [AdminEventCountFilter, string, number, boolean][] = [
+    ['all', '전체', counts.total, !filters.query && filters.eventType === 'all' &&
+      filters.published === 'all' && filters.ownership === 'all' &&
+      (!filters.visibility || filters.visibility === 'all') && (!filters.review || filters.review === 'all')],
+    ['published', '공개 설정', counts.published, filters.published === 'published'],
+    ['live', '노출 중', counts.visibility.live, filters.visibility === 'live'],
+    ['scheduled', '공개 예약', counts.visibility.scheduled, filters.visibility === 'scheduled'],
+    ['private', '비공개 설정', counts.private, filters.published === 'private'],
+    ['unlinked', '고객 미연결', counts.unlinked, filters.ownership === 'unlinked'],
+  ];
   const filteredPages = filterAdminEvents(pages, filters, now);
   const eventPage = getAdminEventPage(filteredPages, currentPage, pageSize);
   const selectedPage = selectedSlug ? pages.find((page) => page.slug === selectedSlug) : null;
@@ -197,7 +211,7 @@ export default function AdminEventWorkspace({
           <h1 ref={listHeadingRef} tabIndex={-1} className={styles.eventWorkspaceTitle}>이벤트 관리</h1>
           <p className={styles.eventWorkspaceDescription}>
             {experience
-              ? '15개의 예시와 모두가 함께 수정하는 금일 체험 청첩장을 확인하세요.'
+              ? '예시와 모두가 함께 수정하는 금일 체험 청첩장을 확인하세요.'
               : '이벤트를 찾아 상태를 확인하고 편집 화면으로 이동하세요.'}
           </p>
         </div>
@@ -225,22 +239,13 @@ export default function AdminEventWorkspace({
         </div>
       </header>
 
-      <div className={styles.eventCounts} aria-label="이벤트 현황">
-        <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('all'))}>
-          전체 {counts.total}
-        </button>
-        <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('published'))}>
-          공개 설정 {counts.published}
-        </button>
-        <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('live'))}>
-          하객에게 노출 중 {counts.visibility.live}
-        </button>
-        <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('private'))}>
-          비공개 설정 {counts.private}
-        </button>
-        <button type="button" onClick={() => onQueryChange(getAdminEventCountQuery('unassigned'))}>
-          고객 미연결 {counts.unassigned}
-        </button>
+      <div className={styles.eventCounts} role="group" aria-label="이벤트 현황">
+        {summaryFilters.map(([key, label, count, active]) => (
+          <button key={key} type="button" aria-pressed={active}
+            onClick={() => onQueryChange(getAdminEventCountQuery(key))}>
+            {label} <strong>{!pages.length && (loading || error) ? '…' : count}</strong>
+          </button>
+        ))}
       </div>
 
       <AdminEventFilters
@@ -343,6 +348,7 @@ export default function AdminEventWorkspace({
             onRefreshComments={onRefreshComments}
             onRefreshAccounts={onRefreshAccounts}
             onDeleteComment={onDeleteComment}
+            onSetCommentHidden={onSetCommentHidden}
             onAssignCustomerOwnership={onAssignCustomerOwnership}
             onClearCustomerOwnership={onClearCustomerOwnership}
             onIssueOwnershipInvite={onIssueOwnershipInvite}

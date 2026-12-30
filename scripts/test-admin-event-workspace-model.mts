@@ -135,6 +135,11 @@ assert.equal(parseAdminEventPublished('published'), 'published');
 assert.equal(parseAdminEventPublished('unknown'), 'all');
 assert.equal(parseAdminEventOwnership('customer'), 'customer');
 assert.equal(parseAdminEventOwnership('unknown'), 'all');
+assert.equal(parseAdminEventOwnership('unlinked'), 'unlinked');
+const mixedOwnership = [...pages, makePage('admin-owned', 'wedding', { ownershipKind: 'admin' })];
+assert.equal(getAdminEventCounts(mixedOwnership).unlinked, 5);
+assert.equal(filterAdminEvents(mixedOwnership, { ...DEFAULT_ADMIN_EVENT_FILTERS, ownership: 'unlinked' }).length, 5);
+assert.equal(filterAdminEvents(mixedOwnership, { ...DEFAULT_ADMIN_EVENT_FILTERS, query: '/admin-owned' }).length, 1);
 assert.equal(parseAdminEventSort('name'), 'name');
 assert.equal(parseAdminEventSort('unknown'), 'updated');
 assert.deepEqual(ADMIN_EVENT_PAGE_SIZE_OPTIONS, [10, 20, 50, 100]);
@@ -149,6 +154,7 @@ const basicCounts = {
   published: 1,
   private: 4,
   unassigned: 4,
+  unlinked: 4,
   visibility: { live: 1, 'due-soon': 0, scheduled: 0, expired: 0, 'period-error': 0, held: 0, deleting: 0, private: 4 },
   review: { pending: 0, stale: 0 },
 };
@@ -374,12 +380,19 @@ const memoryManagerSource = readSource('src/components/admin/MemoryPageManager/M
 
 assert.match(detailPanelSource, /role="tablist"/);
 assert.match(adminShellSource, /customerPageHref/);
-assert.match(adminShellSource, />\s*고객 페이지\s*</);
+assert.match(adminShellSource, />\s*고객용 화면 전환\s*</);
 assert.match(adminShellSource, /target="_blank"/);
 assert.match(detailPanelSource, /AdminEventPeriodTab/);
 assert.match(detailPanelSource, /AdminEventCustomerTab/);
 assert.match(detailPanelSource, /AdminEventCommentsTab/);
 assert.match(periodTabSource, /validateAdminEventPeriodInput/);
+assert.match(periodTabSource, /type="radio"/);
+assert.match(periodTabSource, /설정 저장/);
+assert.match(periodTabSource, /되돌리기/);
+assert.doesNotMatch(periodTabSource, /setDisplayPeriod|deleteDisplayPeriod/, '공개와 기간을 두 요청으로 나눠 저장하면 안 됩니다.');
+assert.match(adminEventFiltersSource, /aria-expanded=\{advancedOpen\}/);
+assert.match(commentsTabSource, /공개로 전환/);
+assert.doesNotMatch(commentsTabSource, /workspace\.actions/);
 assert.match(customerTabSource, /onAssign/);
 assert.match(commentsTabSource, /filterAdminEventComments/);
 assert.match(imageManagerSource, /lockedPageSlug/);

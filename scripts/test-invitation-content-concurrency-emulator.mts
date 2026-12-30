@@ -308,6 +308,46 @@ try {
   assert.deepEqual(stored.pageData.galleryImages, []);
   assert.equal((await eventRef.get()).data()?.ownerUid, ownerUid);
   console.log('real Firestore web wizard admin address edit, reload and stale save protection passed');
+
+  // Same synthetic event, independently versioned content and admin settings.
+  const expected = { published: true, enabled: false, startAt: null, endAt: null };
+  const period = {
+    enabled: true,
+    startAt: Date.parse('2027-03-01T00:00:00+09:00'),
+    endAt: Date.parse('2027-03-02T23:59:59+09:00'),
+  };
+  const apply = firestoreEventRepository.setPublicationBySlug.bind(firestoreEventRepository, slug);
+  await apply({ published: false, expectedVersion: 9, settings: { expected, period } });
+  const savedSettings = (await eventRef.get()).data()!;
+  assert.equal(savedSettings.published, false);
+  assert.equal(savedSettings.visibility.published, false);
+  assert.equal(savedSettings.visibility.displayStartAt.toMillis(), period.startAt);
+  assert.equal(savedSettings.displayPeriod.endDate.toMillis(), period.endAt);
+  assert.equal(savedSettings.ownerUid, ownerUid);
+  assert.equal(savedSettings.defaultTheme, editable.defaultTheme);
+  const stale = { ...period, published: false, startAt: period.startAt + 1 };
+  await assert.rejects(apply({ published: true, expectedVersion: 9, settings: {
+    expected: stale, period: { enabled: false, startAt: null, endAt: null },
+  } }), { status: 409 });
+  const unchanged = (await eventRef.get()).data()!;
+  assert.equal(unchanged.visibility.published, false);
+  assert.equal(unchanged.displayPeriod.isActive, true);
+  assert.equal(unchanged.displayPeriod.startDate.toMillis(), period.startAt);
+  assert.equal((await contentRef.get()).data()?.version, 9);
+
+  const { moderateAdminEventComment } = await import('@/server/repositories/eventCommentRepository');
+  const synthetic = eventRef.collection('comments').doc(randomUUID());
+  await synthetic.create({ pageSlug: slug, eventId, status: 'public', deleted: false });
+  const moderate = (action: 'hide' | 'restore' | 'scheduleDelete') =>
+    moderateAdminEventComment(slug, synthetic.parent.path, synthetic.id, action);
+  await moderate('hide');
+  assert.equal((await synthetic.get()).data()?.status, 'hidden');
+  await moderate('restore');
+  assert.equal((await synthetic.get()).data()?.status, 'public');
+  await moderate('scheduleDelete');
+  await assert.rejects(moderate('restore'), { status: 409 });
+  assert.equal((await synthetic.get()).data()?.status, 'pending_delete');
+  console.log('Firestore combined publication, stale settings and moderation checks passed');
 } finally {
   await clientSdk.terminate(clientDb);
   await clientApps.deleteApp(clientApp);

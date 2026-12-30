@@ -150,7 +150,7 @@ export default function AdminOverview({
               {recentComments.map((comment) => (
                 <li key={`${comment.pageSlug}-${comment.id}`}>
                   <button type="button" className={styles.commentButton} onClick={() => openComments(comment.pageSlug)}>
-                    <span className={styles.commentHeading}><strong>{comment.author || '작성자 미상'}</strong>
+                    <span className={styles.commentHeading}><strong>{comment.author || '작성자 미상'}{comment.status === 'hidden' ? ' · 숨김' : ''}</strong>
                       <small>{formatDateTime(comment.createdAt)}</small></span>
                     <span className={styles.message}>{comment.message}</span>
                     <small>{pageNames.get(comment.pageSlug) ?? comment.pageSlug}</small>

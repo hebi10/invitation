@@ -63,7 +63,7 @@ export default function AdminShell({
             target="_blank"
             rel="noreferrer"
           >
-            고객 페이지
+            고객용 화면 전환
           </a>
           <button
             type="button"

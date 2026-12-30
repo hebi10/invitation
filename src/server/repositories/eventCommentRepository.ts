@@ -15,6 +15,7 @@ import {
 } from '@/lib/guestbookComments';
 import {
   EVENTS_COLLECTION,
+  EVENT_SLUG_INDEX_COLLECTION,
   resolveStoredEventBySlug,
 } from './eventRepository';
 
@@ -94,6 +95,42 @@ export async function moderateOwnedEventComment(
     }
     const patch = buildGuestbookCommentStatusPatch(action, now);
     if (patch.status !== status) transaction.set(comment, { ...patch }, { merge: true });
+  });
+}
+
+// The caller authenticates the administrator. Never use a client-supplied collection as a write path.
+export async function moderateAdminEventComment(
+  pageSlug: string,
+  expectedCollection: string,
+  id: string,
+  action: GuestbookCommentAction
+) {
+  const db = getServerFirestore();
+  if (!db) throw new Error('Server Firestore is not available.');
+  const target = (await resolveStoredEventBySlug(pageSlug))?.summary;
+  const conflict = () => Object.assign(new Error('방명록 상태가 변경되었습니다. 목록을 다시 확인해 주세요.'), { status: 409 });
+  if (!target || target.slug !== pageSlug || !id || id.includes('/')) throw conflict();
+  const event = db.collection(EVENTS_COLLECTION).doc(target.eventId);
+  const collection = event.collection(COMMENTS_COLLECTION);
+  if (collection.path !== expectedCollection) throw conflict();
+  const comment = collection.doc(id);
+  const index = db.collection(EVENT_SLUG_INDEX_COLLECTION).doc(pageSlug);
+  await db.runTransaction(async (transaction) => {
+    const [eventSnapshot, commentSnapshot, indexSnapshot] = await Promise.all([
+      transaction.get(event), transaction.get(comment), transaction.get(index),
+    ]);
+    const current = eventSnapshot.exists && normalizeEventSummaryRecord(eventSnapshot.id, eventSnapshot.data() ?? {});
+    const data = commentSnapshot.data();
+    const slugIndex = indexSnapshot.data();
+    if (!current || current.eventId !== target.eventId || current.slug !== pageSlug ||
+        !slugIndex || slugIndex.slug !== pageSlug || slugIndex.eventId !== target.eventId || (slugIndex.status ?? 'active') !== 'active' ||
+        isEventDeletionBlockingAccess(current.deletion) || !data || !belongsToEvent(target, data)) throw conflict();
+
+    const status = readGuestbookCommentStatus(data);
+    // A concurrent deletion must never be restored or have its recovery window extended.
+    if (status === 'pending_delete' || (action === 'hide' && status !== 'public') ||
+        (action === 'restore' && status !== 'hidden')) throw conflict();
+    transaction.update(comment, { ...buildGuestbookCommentStatusPatch(action) });
   });
 }
 

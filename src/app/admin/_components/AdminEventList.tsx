@@ -1,4 +1,4 @@
-import { getAdminEventDefaultPreviewHref, getAdminEventReviewLabel, getAdminEventVisibility } from './adminEventWorkspaceModel';
+import { getAdminCustomerLabel, getAdminEventDefaultPreviewHref, getAdminEventReviewLabel, getAdminEventVisibility } from './adminEventWorkspaceModel';
 import { getEventTypeDisplayLabel } from '@/lib/eventTypes';
 import type { InvitationPageSummary } from '@/services/invitationPageService';
 import type { AppRoutes } from '@/lib/demoExperienceRoutes';
@@ -41,12 +41,6 @@ function formatUpdatedAt(value: Date | null) {
   }).format(value);
 }
 
-function getOwnershipLabel(page: InvitationPageSummary) {
-  if (page.ownershipKind === 'customer') return '고객 연결';
-  if (page.ownershipKind === 'admin') return '관리자 소유';
-  return '고객 미연결';
-}
-
 export default function AdminEventList({
   pages,
   now,
@@ -70,7 +64,7 @@ export default function AdminEventList({
           <tr>
             <th scope="col">이벤트</th>
             <th scope="col">행사 정보</th>
-            <th scope="col">{pages.every((page) => page.eventType === 'wedding') ? '디자인' : '유형 · 디자인'}</th>
+            <th scope="col">디자인</th>
             <th scope="col">공개 · 노출</th>
             <th scope="col">고객 연결</th>
             <th scope="col">최근 수정</th>
@@ -100,11 +94,12 @@ export default function AdminEventList({
                       <small>금일 체험 청첩장</small>
                     ) : null}
                     <span>/{page.slug}</span>
+                    <small className={styles.eventType}>{getEventTypeDisplayLabel(page.eventType, 'admin')}</small>
                   </button>
-                  <small className={styles.compactEventContext}>{formatDate(page.date)} · {getOwnershipLabel(page)}</small>
+                  <small className={styles.compactEventContext}>{formatDate(page.date)} · {getInvitationThemeAdminLabel(page.defaultTheme)}</small>
                 </td>
                 <td><div className={styles.cellStack}><span>{formatDate(page.date)}</span><small>{page.venue || '장소 미입력'}</small></div></td>
-                <td>{page.eventType === 'wedding' ? getInvitationThemeAdminLabel(page.defaultTheme) : getEventTypeDisplayLabel(page.eventType, 'admin')}</td>
+                <td>{getInvitationThemeAdminLabel(page.defaultTheme)}</td>
                 <td>
                   <span className={styles.eventState} data-state={page.published ? 'published' : 'private'}>
                     {page.published ? '공개 설정' : '비공개 설정'}
@@ -112,7 +107,12 @@ export default function AdminEventList({
                   <small className={styles.visibility} title={visibility.description ?? undefined}>{visibility.label}</small>
                   {reviewLabel ? <small className={styles.visibility}>{reviewLabel}</small> : null}
                 </td>
-                <td>{getOwnershipLabel(page)}</td>
+                <td>
+                  <div className={styles.cellStack} data-warning={page.ownershipKind !== 'customer'}>
+                    {page.ownershipKind === 'customer' && page.ownerEmail && page.ownerDisplayName ? <span>{page.ownerDisplayName}</span> : null}
+                    <span>{getAdminCustomerLabel(page)}</span>
+                  </div>
+                </td>
                 <td>{formatUpdatedAt(page.updatedAt)}</td>
                 <td>
                   <div className={styles.rowActions}>

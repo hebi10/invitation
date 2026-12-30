@@ -1,4 +1,5 @@
 import 'server-only';
+import type { AdminEventSettings } from '@/lib/adminEventSettings';
 import { InvitationVersionConflictError, readInvitationContentVersion, requireInvitationContentVersion } from '@/lib/invitationContentVersion';
 import type { Transaction } from 'firebase-admin/firestore';
 
@@ -83,6 +84,7 @@ interface EnsureEventMirrorOptions {
 }
 
 interface EventPublicationInput {
+  settings?: AdminEventSettings;
   published?: boolean;
   expectedVersion?: number;
   expectedReviewRequestedAt?: string;
@@ -1061,6 +1063,22 @@ export const firestoreEventRepository: EventRepository = {
       if (input.expectedVersion !== undefined && input.expectedVersion !== version) {
         throw new InvitationVersionConflictError(version);
       }
+      const settings = input.settings;
+      if (settings) {
+        const { expected } = settings;
+        if (!current || current.slug !== normalizedPageSlug || current.eventId !== eventId ||
+            !index || index.eventId !== eventId || index.slug !== normalizedPageSlug ||
+            (indexSnapshot.data()?.status ?? 'active') !== 'active' ||
+            current.published !== expected.published ||
+            (current.displayPeriod?.isActive ?? false) !== expected.enabled ||
+            (current.displayPeriod?.startDate?.getTime() ?? null) !== expected.startAt ||
+            (current.displayPeriod?.endDate?.getTime() ?? null) !== expected.endAt) {
+          throw Object.assign(new Error('공개 설정이나 노출 기간이 변경되었습니다. 최신 설정을 다시 확인해 주세요.'), { status: 409 });
+        }
+        if (current.billingAccessHeld) {
+          throw Object.assign(new Error('환불 검토로 이용이 보류되었습니다. 운영 홈에서 확인해 주세요.'), { status: 409 });
+        }
+      }
       const review = current && getInvitationPublicationReviewState(current, version);
       if (input.expectedReviewRequestedAt !== undefined ||
           (input.published === true && input.requireReviewMatch && review)) {
@@ -1083,6 +1101,27 @@ export const firestoreEventRepository: EventRepository = {
       }
 
       const now = new Date();
+      if (settings) {
+        // One merge after all checks. A period-only change must not consume a first-publication choice,
+        // clear a review request or rewrite the editor's content version, theme or ownership.
+        const period = settings.period;
+        const publicationChanged = published !== settings.expected.published;
+        if (!publicationChanged && !period) return;
+        const startDate = period && period.startAt !== null ? new Date(period.startAt) : null;
+        const endDate = period && period.endAt !== null ? new Date(period.endAt) : null;
+        transaction.set(eventRef, {
+          updatedAt: now,
+          ...(publicationChanged ? { published } : {}),
+          ...(publicationChanged && eventSnapshot.data()?.defaultToPublic === true ? { defaultToPublic: false } : {}),
+          ...(publicationChanged && published ? { publicationReview: null } : {}),
+          ...(period ? { displayPeriod: { isActive: period.enabled, startDate, endDate } } : {}),
+          visibility: {
+            ...(publicationChanged ? { published } : {}),
+            ...(period ? { displayStartAt: startDate, displayEndAt: endDate } : {}),
+          },
+        }, { merge: true });
+        return;
+      }
       const summary = buildEventSummaryFromRepositoryState({
         pageSlug: normalizedPageSlug, eventId, existing: current, forceCreate: true, now,
         registry: {

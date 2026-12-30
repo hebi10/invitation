@@ -9,6 +9,7 @@ export interface RepositoryComment {
   createdAt: Date;
   pageSlug: string;
   collectionName?: string;
+  status?: 'public' | 'hidden';
 }
 
 export function buildEventCommentCollectionPath(eventId: string) {

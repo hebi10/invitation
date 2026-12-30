@@ -1,16 +1,16 @@
 [data-admin-ui] {
-  --admin-color-bg: var(--operation-color-canvas);
-  --admin-color-surface: var(--operation-color-surface);
-  --admin-color-surface-muted: var(--operation-color-surface-muted);
-  --admin-color-surface-elevated: var(--operation-color-surface-elevated);
-  --admin-color-border: var(--operation-color-border);
-  --admin-color-border-strong: var(--operation-color-border-strong);
-  --admin-color-text: var(--operation-color-text);
-  --admin-color-text-secondary: var(--operation-color-text-secondary);
-  --admin-color-text-muted: var(--operation-color-text-muted);
-  --admin-color-primary: var(--operation-color-action);
-  --admin-color-primary-strong: var(--operation-color-action-strong);
-  --admin-color-primary-soft: var(--operation-color-selection);
+  --admin-color-bg: #f8f8fa;
+  --admin-color-surface: #fff;
+  --admin-color-surface-muted: #f4f4f5;
+  --admin-color-surface-elevated: #fff;
+  --admin-color-border: #e1e1e6;
+  --admin-color-border-strong: #a1a1aa;
+  --admin-color-text: #18181b;
+  --admin-color-text-secondary: #45454e;
+  --admin-color-text-muted: #63636e;
+  --admin-color-primary: #18181b;
+  --admin-color-primary-strong: #09090b;
+  --admin-color-primary-soft: #ebebef;
   --admin-color-success: var(--operation-color-success);
   --admin-color-success-soft: var(--operation-color-success-soft);
   --admin-color-warning: var(--operation-color-warning);
@@ -25,9 +25,9 @@
   --admin-space-5: 20px;
   --admin-space-6: 24px;
   --admin-space-7: 32px;
-  --admin-radius-sm: var(--operation-radius-control);
-  --admin-radius-md: var(--operation-radius-panel);
-  --admin-radius-lg: var(--operation-radius-panel);
+  --admin-radius-sm: 6px;
+  --admin-radius-md: 8px;
+  --admin-radius-lg: 10px;
   --admin-control-height-sm: 36px;
   --admin-control-height-md: 40px;
   --admin-control-height-lg: 44px;
@@ -168,8 +168,8 @@
 }
 
 [data-admin-ui] .admin-button-danger {
-  background: var(--admin-color-danger-soft);
-  border-color: color-mix(in srgb, var(--admin-color-danger) 32%, white);
+  background: var(--admin-color-surface);
+  border-color: var(--admin-color-danger);
   color: var(--admin-color-danger);
   font-weight: 700;
 }
@@ -187,5 +187,15 @@
 
 [data-admin-ui] .admin-button-danger:hover:not(:disabled) {
   background: var(--admin-color-danger-soft);
-  border-color: color-mix(in srgb, var(--admin-color-danger) 46%, white);
+  border-color: var(--admin-color-danger);
+}
+
+[data-admin-ui] .admin-button:disabled,
+[data-admin-ui] .admin-button[aria-disabled='true'] {
+  opacity: .56;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  [data-admin-ui] .admin-button { min-height: 44px; }
 }

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {
-  isGuestbookCommentVisibleToPublic,
+  readGuestbookCommentStatus,
   readGuestbookCommentDate,
 } from '@/lib/guestbookComments';
 import type { Comment } from '@/services/commentService';
@@ -14,16 +14,19 @@ function normalizeAdminComment(
   id: string,
   data: Record<string, unknown>,
   options: {
+    includeHidden: boolean;
     eventId: string;
     pageSlug: string;
   }
 ): Comment | null {
-  if (!isGuestbookCommentVisibleToPublic(data)) {
+  const status = readGuestbookCommentStatus(data);
+  if (status === 'pending_delete' || (status === 'hidden' && !options.includeHidden)) {
     return null;
   }
 
   return {
     id,
+    ...(options.includeHidden ? { status } : {}),
     author: typeof data.author === 'string' ? data.author : '',
     message: typeof data.message === 'string' ? data.message : '',
     createdAt: readGuestbookCommentDate(data.createdAt) ?? new Date(0),
@@ -32,7 +35,7 @@ function normalizeAdminComment(
   };
 }
 
-export async function listAdminComments() {
+export async function listAdminComments(includeHidden = false) {
   const eventSummaries = await listStoredEventSummaries();
   const commentGroups = await Promise.all(
     eventSummaries.map(async (summary) => {
@@ -41,6 +44,7 @@ export async function listAdminComments() {
       return records
         .map((record) =>
           normalizeAdminComment(record.id, record.data, {
+            includeHidden,
             eventId: summary.eventId,
             pageSlug: record.pageSlug || summary.slug,
           })

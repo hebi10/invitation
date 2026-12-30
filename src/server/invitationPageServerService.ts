@@ -1,3 +1,4 @@
+import type { AdminEventSettings } from '@/lib/adminEventSettings';
 import { getInvitationDisplayPeriodEnd, INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS } from '@/lib/invitationProductPolicy';
 import { requireInvitationContentVersion } from '@/lib/invitationContentVersion';
 import 'server-only';
@@ -749,6 +750,7 @@ export async function setServerInvitationPagePublished(
     defaultTheme?: InvitationThemeKey;
     expectedVersion?: number;
     expectedReviewRequestedAt?: string;
+    settings?: AdminEventSettings;
     requireReviewMatch?: boolean;
     allowFirstPublication?: boolean;
   } = {}

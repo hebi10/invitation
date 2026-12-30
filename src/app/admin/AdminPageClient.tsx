@@ -158,6 +158,8 @@ export default function AdminPageClient({
     requestedCommentPageSlug ?? selectedEventSlug ?? 'all';
   const isEventCommentFilterActive = selectedPageSlug !== 'all';
   const commentAgeFilter = parseCommentAge(safeSearchParams.get('commentAge'));
+  const statusParam = safeSearchParams.get('commentStatus');
+  const commentStatus = statusParam === 'hidden' || statusParam === 'public' ? statusParam : 'all';
   const currentPage = numberFromParam(safeSearchParams.get('commentPage'), 1);
   const currentEventPage = numberFromParam(safeSearchParams.get('page'), 1);
   const currentEventPageSize = parseAdminEventPageSize(
@@ -209,6 +211,7 @@ export default function AdminPageClient({
     updatingTierPageSlug,
     deletingPageSlug,
     deletingCommentToken,
+    updatingCommentToken,
     commentsLoading,
     commentsRefreshing,
     accountsLoading,
@@ -228,6 +231,7 @@ export default function AdminPageClient({
     fetchCustomerAccounts,
     fetchSummarySources,
     handleDeleteComment,
+    handleSetCommentHidden,
     handleDeletePage,
     handleAssignCustomerOwnership,
     handleClearCustomerOwnership,
@@ -352,7 +356,7 @@ export default function AdminPageClient({
     [categoryPages]
   );
 
-  const filteredComments = useMemo(() => {
+  const scopedComments = useMemo(() => {
     return comments.filter((comment) => {
       const matchesScope = shouldIncludeAdminComment({
         commentPageSlug: comment.pageSlug,
@@ -376,6 +380,9 @@ export default function AdminPageClient({
     selectedPageSlug,
   ]);
 
+  const filteredComments = commentStatus === 'all' ? scopedComments : scopedComments.filter(
+    (comment) => commentStatus === 'hidden' ? comment.status === 'hidden' : comment.status !== 'hidden'
+  );
   const totalCommentPages = Math.max(
     1,
     Math.ceil(filteredComments.length / COMMENTS_PER_PAGE)
@@ -522,7 +529,7 @@ export default function AdminPageClient({
   return (
     <AdminWorkGuardProvider blocked={Boolean(
       updatingPublishedPageSlug || updatingVariantToken || updatingTierPageSlug ||
-      deletingPageSlug || deletingCommentToken || deletingCustomerUid || ownershipActionToken ||
+      deletingPageSlug || deletingCommentToken || updatingCommentToken || deletingCustomerUid || ownershipActionToken ||
       issuingOwnershipInviteSlug || walletGrantActionToken
     )}>
     <div className={styles.container}>
@@ -581,7 +588,7 @@ export default function AdminPageClient({
               onNavigate={navigateQuery}
               onRefresh={() => refreshPages()}
               onRetry={() => void retryPages()}
-              onTogglePublished={(page, next) => void handleTogglePublished(page, next)}
+              onTogglePublished={handleTogglePublished}
               onChangeTier={(page, next) => void handleChangeTier(page, next)}
               onEnableVariant={(page, theme) => void handleEnableVariant(page, theme)}
               onDisableVariant={(page, theme) => void handleDisableVariant(page, theme)}
@@ -589,6 +596,7 @@ export default function AdminPageClient({
               onRefreshComments={() => void fetchComments()}
               onRefreshAccounts={() => void fetchCustomerAccounts()}
               onDeleteComment={(comment) => handleDeleteComment(comment)}
+              onSetCommentHidden={gateway.setCommentHidden ? handleSetCommentHidden : undefined}
               onAssignCustomerOwnership={(uid, slug) =>
                 void handleAssignCustomerOwnership(uid, slug)
               }
@@ -614,6 +622,16 @@ export default function AdminPageClient({
           {renderedActiveTab === 'comments' ? (
             <AdminCommentsTab
               deletingCommentToken={deletingCommentToken}
+              updatingCommentToken={updatingCommentToken}
+              eventDetailHref={(slug) => {
+                const next = new URLSearchParams(safeSearchParams.toString());
+                next.set('section', 'events');
+                next.set('tab', 'pages');
+                next.set('event', slug);
+                next.set('detail', 'comments');
+                next.delete('view');
+                return `${routes.admin()}?${next}`;
+              }}
               eventScopeLoading={commentScopeDependsOnPages && (pagesLoading || pagesRefreshing)}
               eventScopeError={commentScopeDependsOnPages ? pagesError : null}
               hasPreviousEventScope={pages.length > 0}
@@ -622,6 +640,8 @@ export default function AdminPageClient({
               commentsRefreshing={commentsRefreshing}
               commentsError={commentsError}
               comments={comments}
+              commentStatus={commentStatus}
+              scopedComments={scopedComments}
               filteredComments={filteredComments}
               currentComments={currentComments}
               currentPage={normalizedCurrentPage}
@@ -636,6 +656,7 @@ export default function AdminPageClient({
               onRetryComments={() => void retryComments()}
               onQueryChange={updateQuery}
               onDeleteComment={(comment) => handleDeleteComment(comment)}
+              onSetCommentHidden={gateway.setCommentHidden ? handleSetCommentHidden : undefined}
               mobileReadOnly={mobileViewportState !== 'desktop'}
             />
           ) : null}

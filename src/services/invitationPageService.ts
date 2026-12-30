@@ -1,3 +1,4 @@
+import type { AdminEventSettings } from '@/lib/adminEventSettings';
 import { getInvitationDisplayPeriodEnd, INVITATION_INITIAL_DISPLAY_PERIOD_MONTHS } from '@/lib/invitationProductPolicy';
 import { InvitationVersionConflictError, requireInvitationContentVersion } from '@/lib/invitationContentVersion';
 import { readEventDeletionMetadata } from '@/server/eventDeletionPolicy';
@@ -715,6 +716,7 @@ export async function setAdminInvitationPageDefaultTheme(pageSlug: string, theme
 }
 
 type AdminInvitationPublicationInput = {
+  settings?: AdminEventSettings;
   published: boolean;
   expectedVersion?: number;
   expectedReviewRequestedAt?: string;
@@ -756,7 +758,7 @@ async function updateAdminInvitationPublication(pageSlug: string, input: AdminIn
 export async function setInvitationPagePublished(
   pageSlug: string,
   published: boolean,
-  options: Pick<AdminInvitationPublicationInput, 'expectedVersion' | 'expectedReviewRequestedAt'> = {}
+  options: Pick<AdminInvitationPublicationInput, 'expectedVersion' | 'expectedReviewRequestedAt' | 'settings'> = {}
 ) {
   await updateAdminInvitationPublication(pageSlug, { published, ...options });
 }

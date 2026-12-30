@@ -1,10 +1,9 @@
-import { getAdminEventReviewLabel, getAdminEventVisibility } from './adminEventWorkspaceModel';
+import { getAdminCustomerLabel, getAdminEventDefaultPreviewHref, getAdminEventReviewLabel, getAdminEventVisibility } from './adminEventWorkspaceModel';
 import { getEventTypeDisplayLabel } from '@/lib/eventTypes';
 import type { InvitationPageSummary } from '@/services/invitationPageService';
 import type { AppRoutes } from '@/lib/demoExperienceRoutes';
 
 import { getInvitationThemeAdminLabel } from '@/lib/invitationThemes';
-import { buildEventPreviewPath } from '@/lib/eventPreviewLinks';
 
 import styles from './AdminEventList.module.css';
 
@@ -30,12 +29,6 @@ function formatDate(value: string) {
   }).format(date);
 }
 
-function getOwnershipLabel(page: InvitationPageSummary) {
-  if (page.ownershipKind === 'customer') return '고객 연결됨';
-  if (page.ownershipKind === 'admin') return '관리자 소유';
-  return '고객 미연결';
-}
-
 export default function AdminEventMobileList({
   pages,
   now,
@@ -53,7 +46,7 @@ export default function AdminEventMobileList({
         const isReadOnlySeed = experience && page.slug.startsWith('demo-seed-');
         const visibility = getAdminEventVisibility(page, now);
         const reviewLabel = getAdminEventReviewLabel(page);
-        const previewHref = experience ? routes.preview(page.slug, page.defaultTheme) : buildEventPreviewPath(page.slug, page.eventType, page.defaultTheme);
+        const previewHref = getAdminEventDefaultPreviewHref(page, routes, experience);
 
         return (
           <article
@@ -64,9 +57,10 @@ export default function AdminEventMobileList({
             <div className={styles.eventMobileCardHeader}>
               <div className={styles.eventMobileCardText}>
                 <p className={styles.eventMobileCardType}>
-                  {page.eventType === 'wedding' ? getInvitationThemeAdminLabel(page.defaultTheme) : getEventTypeDisplayLabel(page.eventType, 'admin')}
+                  {getEventTypeDisplayLabel(page.eventType, 'admin')} · {getInvitationThemeAdminLabel(page.defaultTheme)}
                 </p>
                 <h2 className={styles.eventMobileCardTitle}>{page.displayName}</h2>
+                <p className={styles.eventMobileCardDate}>/{page.slug}</p>
                 {experience && page.slug === 'daily-experience-wedding' ? (
                   <small>금일 체험 청첩장</small>
                 ) : null}
@@ -81,7 +75,7 @@ export default function AdminEventMobileList({
               </span>
             </div>
 
-            <p className={styles.eventMobileCardOwnership}>{getOwnershipLabel(page)} · {visibility.label}</p>
+            <p className={styles.eventMobileCardOwnership}><span data-warning={page.ownershipKind !== 'customer'}>{getAdminCustomerLabel(page)}</span> · {visibility.label}</p>
             {reviewLabel ? <p className={styles.eventMobileCardOwnership}>{reviewLabel}</p> : null}
 
             <div className={styles.eventMobileCardActions}>

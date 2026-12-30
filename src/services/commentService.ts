@@ -1,3 +1,4 @@
+import type { GuestbookCommentAction } from '@/lib/guestbookComments';
 import {
   commentRepository,
   type Comment,
@@ -73,6 +74,7 @@ function normalizeAdminComment(input: Record<string, unknown>): Comment | null {
     author: typeof input.author === 'string' ? input.author : '',
     message: typeof input.message === 'string' ? input.message : '',
     createdAt: readCommentDate(input.createdAt),
+    ...(input.status === 'public' || input.status === 'hidden' ? { status: input.status } : {}),
     pageSlug,
   };
 
@@ -94,8 +96,18 @@ async function getAdminAuthHeaders() {
   };
 }
 
-async function fetchAdminComments() {
+export async function moderateAdminComment(comment: Comment, action: GuestbookCommentAction) {
+  const { id, pageSlug, collectionName } = comment;
   const response = await fetch('/api/admin/comments', {
+    method: 'PATCH',
+    headers: { ...(await getAdminAuthHeaders()), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, pageSlug, collectionName, action }),
+  });
+  if (!response.ok) throw Object.assign(new Error('방명록을 변경하지 못했습니다.'), { status: response.status });
+}
+
+async function fetchAdminComments(includeHidden: boolean) {
+  const response = await fetch(includeHidden ? '/api/admin/comments?includeHidden=1' : '/api/admin/comments', {
     method: 'GET',
     headers: await getAdminAuthHeaders(),
     cache: 'no-store',
@@ -174,13 +186,13 @@ export async function deleteComment(
   await commentRepository.scheduleDelete(commentId, collectionName);
 }
 
-export async function getAllComments(): Promise<Comment[]> {
+export async function getAllComments(includeHidden = false): Promise<Comment[]> {
   if (!commentRepository.isAvailable()) {
     return sortComments([...mockComments.values()].flat());
   }
 
   if (typeof window !== 'undefined') {
-    return sortComments(await fetchAdminComments());
+    return sortComments(await fetchAdminComments(includeHidden));
   }
 
   return sortComments(await commentRepository.list());
