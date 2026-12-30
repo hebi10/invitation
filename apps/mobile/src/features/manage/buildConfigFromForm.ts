@@ -10,7 +10,7 @@ import type {
 } from '../../types/mobileInvitation';
 import { resolveWeddingGreeting, weddingCopyChanges, weddingCopyForNames } from '../../../../../src/contracts/weddingCopy';
 import { isSameWeddingIntro, readWeddingIntroDraft } from '../../lib/weddingIntro';
-import { automaticWeddingCopy, editorWeddingCopy, weddingDisplayCopy } from './editorReadiness';
+import { editorWeddingCopy, suggestWeddingCopy, weddingDisplayCopy } from './editorReadiness';
 import { resolveWeddingDateTimeForSave } from './editorWeddingDateTime';
 import { applyWeddingPageEdits, getEditorPageData, getSimpleWeddingFields } from './weddingPageData';
 
@@ -285,12 +285,17 @@ function serializeForm({ dashboard, form }: BuildConfigFromFormInput): MobileInv
   );
   const shareTitle = copy.shareTitle.trim();
   const shareDescription = copy.shareDescription.trim();
-  const automatic = isWedding ? automaticWeddingCopy(form) : null;
+  // Compare raw input with the suggestion a rename alone would have produced.
+  // A manually entered default is still an edit, while an empty fallback is not.
+  const renamed = groomName !== original.couple.groom.name.trim() || brideName !== original.couple.bride.name.trim();
+  const saved = isWedding && renamed ? buildManageFormFromDashboard(dashboard) : null;
+  const suggested = saved ? suggestWeddingCopy({ ...saved, groom: form.groom, bride: form.bride }, saved) : null;
   function cardText(key: 'title' | 'description', value: string | undefined, resolved: string) {
     const previous = existingMetadata[key] ?? '';
     if (!value || (isWedding && (!value.trim() || value === previous))) return resolved;
-    const generated = key === 'title' ? automatic?.shareTitle : automatic?.shareDescription;
-    return !generated && resolved !== change[key](previous).trim() ? resolved : change[key](value);
+    const field = key === 'title' ? 'shareTitle' : 'shareDescription';
+    const expected = suggested?.[field] ?? change[key](previous);
+    return form[field].trim() !== expected.trim() ? resolved : change[key](value);
   }
   function updateCard(card: MobileInvitationMetadataText) {
     return {

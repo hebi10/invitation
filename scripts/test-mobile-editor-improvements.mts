@@ -220,6 +220,26 @@ const maintained = buildConfigFromForm({ dashboard: separate, form: buildManageF
 assert.equal(maintained.pageData?.greetingMessage, authored.greetingMessage);
 assert.deepEqual(maintained.pageData?.themeOverrides, separate.page.config.pageData?.themeOverrides);
 assert.deepEqual(maintained.metadata?.openGraph, separate.page.config.metadata?.openGraph);
+
+// 앱에서 기본 문구를 직접 입력한 경우에만 해당 공유 필드를 두 카드에 반영합니다.
+const cardsPage = reopen({ ...customSaved, metadata: {
+  title: '처음 제목', description: '처음 설명',
+  openGraph: { title: '링크 전용 제목', description: '링크 전용 설명' },
+  twitter: { title: '별도 제목', description: '별도 설명' },
+} });
+const cardsForm = buildManageFormFromDashboard(cardsPage);
+const titleReset = buildConfigFromForm({ dashboard: cardsPage, form: { ...cardsForm, shareTitle: '도윤 · 서연' } });
+const descriptionReset = buildConfigFromForm({ dashboard: cardsPage, form: {
+  ...cardsForm, shareDescription: '도윤님과 서연님의 모바일 청첩장입니다.',
+} });
+for (const channel of ['openGraph', 'twitter'] as const) {
+  const originalCard = cardsPage.page.config.metadata?.[channel];
+  assert.equal(titleReset.metadata?.[channel]?.title, '도윤 · 서연');
+  assert.equal(titleReset.metadata?.[channel]?.description, originalCard?.description);
+  assert.equal(descriptionReset.metadata?.[channel]?.description, '도윤님과 서연님의 모바일 청첩장입니다.');
+  assert.equal(descriptionReset.metadata?.[channel]?.title, originalCard?.title);
+}
+
 const legacyBlank = reopen({ ...customSaved, pageData: { greetingMessage: '', themeOverrides: { simple: { greetingMessage: '기존 기본형 문구' } } } });
 const legacyResaved = buildConfigFromForm({ dashboard: legacyBlank, form: buildManageFormFromDashboard(legacyBlank) });
 assert.equal(legacyResaved.pageData?.greetingMessage, '', '이전 공통 문구가 비어도 기본형 전용 문구를 덮어쓰지 않습니다.');
