@@ -71,11 +71,15 @@ def diagnose(a, b):
     return (diff_count(a, b), rgb.getbbox(), max(high for low, high in rgb.getextrema()))
 
 
-def sample(region, page, session, scheme, auto):
-    mode(page, session, scheme, auto)
-    first = pixels(region)
-    second = pixels(region)
-    return first, second
+def stable_pixels(region):
+    # Wait for the element itself to settle, without masking pixels or rounding RGB.
+    previous = pixels(region)
+    for _ in range(5):
+        current = pixels(region)
+        if previous.size == current.size and diff_count(previous, current) == 0:
+            return current
+        previous = current
+    raise AssertionError("region did not settle")
 
 
 def calibrate(browser):
@@ -84,28 +88,33 @@ def calibrate(browser):
     try:
         page = ctx.new_page()
         session = ctx.new_cdp_session(page)
+        mode(page, session, "dark", True)
         page.set_content('<!doctype html><meta name="viewport" content="width=device-width"><body style="background:white;color:black;margin:0;height:100vh">Control</body>')
+        first_auto = pixels(page.locator("body"))
         mode(page, session, "light", False)
         normal = pixels(page.locator("body"))
         mode(page, session, "dark", True)
         changed = diff_count(normal, pixels(page.locator("body")))
+        startup = diff_count(normal, first_auto)
+        assert startup > 10000, "Cold Auto Dark control did not change"
+        print("CONTROL startup_pixels", startup, flush=True)
         assert changed > 10000, "Auto Dark control did not change"
         print("CONTROL changed_pixels", changed, flush=True)
     finally:
         ctx.close()
 
 
-def check(browser, theme):
+def visit(browser, theme, preference, auto):
     url = BASE + theme + "/"
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1,
                               is_mobile=True, has_touch=True, locale="ko-KR", timezone_id="Asia/Seoul",
-                              color_scheme="dark", reduced_motion="reduce", service_workers="block")
+                              color_scheme=preference, reduced_motion="reduce", service_workers="block")
     try:
         ctx.route("**/*", lambda route: guard(route, url))
         page = ctx.new_page()
         page.set_default_timeout(18000)
         session = ctx.new_cdp_session(page)
-        session.send("Emulation.setAutoDarkModeOverride", {"enabled": True})
+        session.send("Emulation.setAutoDarkModeOverride", {"enabled": auto})
         response = page.goto(url, wait_until="domcontentloaded", timeout=50000)
         assert response and response.status == 200 and page.url == url, "unexpected response or redirect"
         main = page.locator(f'main[data-design="{theme}"]')
@@ -117,7 +126,7 @@ def check(browser, theme):
         page.locator("[data-wedding-cover-photo]").first.evaluate("el => el.decode()")
         page.locator("[data-share-design]").wait_for(state="visible")
         page.evaluate("document.fonts.ready")
-        assert page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches")
+        assert page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") == (preference == "dark")
         colors = main.evaluate("""m => {
             const style = getComputedStyle(m);
             return [style.backgroundColor, style.color, getComputedStyle(m.querySelector('h1')).color];
@@ -130,9 +139,14 @@ def check(browser, theme):
         for selector in ["html", "#wedding-info", "#wedding-location"]:
             scheme = page.locator(selector).evaluate("el => getComputedStyle(el).colorScheme")
             assert set(scheme.split()) == {"light", "only"}, selector + " color scheme"
-        differences = []
+        icon = page.locator("[data-wedding-music-icon]").first
+        icon.wait_for(state="visible")
+        icon_style = icon.evaluate("""el => {
+            const s = getComputedStyle(el);
+            return [s.color, s.backgroundColor, s.borderColor, s.borderRadius, s.filter, s.opacity];
+        }""")
+        frames = {}
         for name, selector in AREAS.items():
-            print("CHECK", theme, name, flush=True)
             region = page.locator(selector)
             region.wait_for(state="visible")
             region.evaluate("""async node => {
@@ -140,38 +154,35 @@ def check(browser, theme):
                 await Promise.all([...node.querySelectorAll('img')].filter(img => img.width > 0)
                     .map(img => img.decode()));
                 await document.fonts.ready;
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
             }""")
             scheme = region.evaluate("el => getComputedStyle(el).colorScheme")
             assert set(scheme.split()) == {"light", "only"}, name + " color scheme"
-            # Two shots in each mode expose variation unrelated to theme choice.
             if name == "cover":
-                bounds = region.evaluate("""node => {
-                    const root = node.getBoundingClientRect();
-                    return ['[data-wedding-music-icon]', '[data-wedding-cover-photo]', 'main h1'].map(query => {
-                        const item = document.querySelector(query);
-                        if (!item) return null;
-                        const b = item.getBoundingClientRect();
-                        return [b.x - root.x, b.y - root.y, b.width, b.height].map(Math.round);
-                    });
-                }""")
-                print("REGIONS", theme, "icon/photo/title", bounds, flush=True)
-            a0, auto = sample(region, page, session, "dark", True)
-            l0, light = sample(region, page, session, "light", False)
-            d0, dark = sample(region, page, session, "dark", False)
-            controls = (diff_count(l0, light), diff_count(d0, dark), diff_count(a0, auto))
-            delta = (diff_count(light, dark), diff_count(light, auto))
-            print("PIXELS", theme, name, "dark", delta[0], "auto", delta[1], flush=True)
-            if any(controls) or any(delta):
-                print("DIFF", theme, name, "same-mode", controls,
-                      "light-dark", diagnose(light, dark), "light-auto", diagnose(light, auto),
-                      "first pair", diagnose(l0, d0), diagnose(l0, a0), flush=True)
-            if any(delta):
-                differences.append(name)
-            mode(page, session, "dark", True)
-        assert not differences, "changed pixels in " + ",".join(differences)
-        print("LIVE_PASS", theme, len(AREAS), flush=True)
+                frames["music"] = stable_pixels(icon)
+            frames[name] = stable_pixels(region)
+        return frames, icon_style
     finally:
         ctx.close()
+
+
+def check(browser, theme):
+    # Start in each preference before initial navigation. Every visit is a new,
+    # isolated mobile context, with no state or previous compositing layer to reuse.
+    light, icon = visit(browser, theme, "light", False)
+    dark, dark_icon = visit(browser, theme, "dark", False)
+    auto, auto_icon = visit(browser, theme, "dark", True)
+    assert icon == dark_icon == auto_icon, "music button styling changed"
+    differences = []
+    for name in [*AREAS, "music"]:
+        d1 = diagnose(light[name], dark[name])
+        d2 = diagnose(light[name], auto[name])
+        print("PIXELS", theme, name, "dark", d1[0], "auto", d2[0], flush=True)
+        if d1[0] != 0 or d2[0] != 0:
+            print("DIFF", theme, name, "light-dark", d1, "light-auto", d2, flush=True)
+            differences.append(name)
+    assert not differences, "changed pixels in " + ",".join(differences)
+    print("LIVE_PASS", theme, len(light), flush=True)
 
 
 with sync_playwright() as pw:
