@@ -342,9 +342,9 @@ function EventDetailWorkspace({
         ) : null}
 
         {activeTab !== 'overview' && activeTab !== 'design' ? (
-          <div className={styles.eventManagementPanel}>
+          <div className={styles.eventManagementPanel} data-period={activeTab === 'period'}>
             <div className={styles.eventManagementToolbar}>
-              <p>{tabs.find((tab) => tab.key === activeTab)?.label}</p>
+              {activeTab === 'period' ? <h2>공개 및 노출 기간 설정</h2> : <p>{tabs.find((tab) => tab.key === activeTab)?.label}</p>}
               <a
                 className="admin-button admin-button-secondary"
                 onClick={(event) => {
@@ -366,13 +366,19 @@ function EventDetailWorkspace({
 
             {activeTab === 'period' ? (
               <>
-              {publicationNotice}
-              <AdminEventPeriodTab
-                page={page}
-                readOnly={isReadOnlySeed || publicationBlocked}
-                requiresReviewPreview={requiresReviewPreview}
-                onSave={onTogglePublished}
-              />
+                {publicationNotice ?? (
+                  <p className={detailStyles.savedAccess}>
+                    <span>현재 하객 접근 상태</span>
+                    <strong>{visibility.label}</strong>
+                    <span>{getPeriodLabel(page)}</span>
+                  </p>
+                )}
+                <AdminEventPeriodTab
+                  page={page}
+                  readOnly={isReadOnlySeed || publicationBlocked}
+                  requiresReviewPreview={requiresReviewPreview}
+                  onSave={onTogglePublished}
+                />
               </>
             ) : null}
             {activeTab === 'ownership' ? (

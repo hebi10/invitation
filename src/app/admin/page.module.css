@@ -715,6 +715,19 @@
   gap: 16px;
 }
 
+.eventManagementPanel[data-period='true'] {
+  padding: clamp(14px, 2vw, 24px);
+  background: var(--admin-color-surface);
+  border: 1px solid var(--admin-color-border);
+  border-radius: var(--admin-radius-md);
+}
+.eventManagementPanel[data-period='true'] .eventManagementToolbar { flex-wrap: wrap; }
+.eventManagementToolbar h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--admin-color-text);
+  font-weight: 700;
+}
 .eventManagementToolbar,
 .eventManagementHeading,
 .eventManagementActions,

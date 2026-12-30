@@ -145,11 +145,19 @@ const heldPeriodMarkup = renderEventDetail(heldPage, 'period');
 assert.match(heldPeriodMarkup, /<input[^>]+type="radio"[^>]*disabled=""/);
 assert.match(heldPeriodMarkup, /민서 생일 공개 설정/);
 const periodMarkup = renderEventDetail({ ...birthdayPage, ownershipKind: 'customer', ownerEmail: 'owner@example.test' }, 'period');
-for (const label of ['행사일', '/birthday-minseo-picnic', 'owner@example.test', '하객 화면 보기', '편집하기', '1. 공개 상태', '2. 노출 기간', '설정 저장', '되돌리기']) {
+for (const label of ['행사일', '/birthday-minseo-picnic', 'owner@example.test', '하객 화면 보기', '편집하기', '공개 및 노출 기간 설정', '현재 하객 접근 상태', '1. 공개 상태', '2. 노출 기간', '설정 저장', '되돌리기']) {
   assert.ok(periodMarkup.includes(label), label);
 }
 assert.equal((periodMarkup.match(/type="radio"/g) ?? []).length, 2);
 assert.doesNotMatch(periodMarkup, /<select/);
+const scheduledSettings = renderEventDetail({
+  ...birthdayPage, displayPeriodEnabled: true,
+  displayPeriodStart: new Date('2027-02-28T15:00:00Z'),
+  displayPeriodEnd: new Date('2027-03-02T14:59:59Z'),
+}, 'period');
+assert.match(scheduledSettings, /type="date"[^>]*value="2027-03-01"/);
+assert.match(scheduledSettings, /type="date"[^>]*value="2027-03-02"/);
+assert.match(scheduledSettings, /type="submit"[^>]*disabled=""[^>]*>설정 저장/);
 assert.match(heldPeriodMarkup, /href="\/admin\?view=home"/);
 assert.doesNotMatch(heldPeriodMarkup, /최신 내용을 미리 본 뒤 공개/);
 const listMarkup = renderToStaticMarkup(React.createElement(resolveComponent(AdminEventList), {
