@@ -8,7 +8,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 BASE = os.environ.get("INVITATION_LOCAL_BASE", "http://127.0.0.1:3000").rstrip("/")
 OUT = Path("artifacts/ui-07-a06")
@@ -60,6 +60,92 @@ def check_disclosure_keyboard(page, selector: str, index: int = 0):
     assert parent.evaluate("(el) => el.open"), "Enter must open: " + selector
     page.keyboard.press("Space")
     assert not parent.evaluate("(el) => el.open"), "Space must close: " + selector
+
+
+def check_home_trial(browser, screen):
+    """Exercise the public sample from its parent frame, without starting a shared session."""
+    width, height, _ = VIEWPORTS[screen]
+    ctx = browser.new_context(viewport={"width": width, "height": height}, locale="ko-KR",
+                              reduced_motion="reduce", color_scheme="light")
+    try:
+        page = ctx.new_page()
+        writes = []
+        page.on("request", lambda req: writes.append(req.method) if "/api/" in req.url
+                and req.method not in ("GET", "HEAD", "OPTIONS") else None)
+        page.goto(BASE + "/", wait_until="load", timeout=90000)
+        page.add_style_tag(content="nextjs-portal { display: none !important; }")
+        sample = page.frame_locator('iframe[src="/sample-invitation/?embed=1"]')
+        title = sample.locator("#wedding-cover-title")
+        expect(title).to_contain_text("이서준", timeout=30000)
+        store = "https://play.google.com/store/apps/details?id=kr.msgnote.mobileinvitation&hl=ko"
+        assert page.locator(f'a[href="{store}"]').count() >= 2
+        shots = [snapshot(page, "home", screen, full=True)]
+
+        def click(label):
+            page.get_by_role("button", name=label, exact=True).click()
+
+        def check_width():
+            assert page.evaluate("""() => [...document.querySelectorAll(
+              'main, main section, main button, main input, main select, main textarea, main iframe'
+            )].every(el => el.getBoundingClientRect().left >= -1 &&
+                            el.getBoundingClientRect().right <= innerWidth + 1)"""), screen
+
+        click("직접 체험하기")
+        page.get_by_label("신랑 이름", exact=True).fill("김라온")
+        page.get_by_label("신부 이름", exact=True).fill("윤가람")
+        click("꽃길")
+        expect(title).to_contain_text("김라온")
+        expect(title).to_contain_text("윤가람")
+        expect(sample.locator("[data-wedding-cover-photo]").first).to_have_attribute(
+            "src", "/images/home-wedding/archway.webp")
+        check_width()
+        click("일정·장소")
+        page.get_by_label("예식 날짜").fill("2028-02-29")
+        page.get_by_label("예식 시간").fill("11:45")
+        expect(sample.locator("main")).to_contain_text("오전 11:45")
+        page.get_by_label("예식장 이름").fill("햇살홀")
+        expect(sample.locator("#wedding-location")).to_contain_text("햇살홀")
+        check_width()
+        click("인사말")
+        page.get_by_label("초대의 글").fill("우리의 봄날에 함께해 주세요.")
+        greeting = sample.locator('[data-wedding-section="invitation"]')
+        expect(greeting).to_contain_text("우리의 봄날에 함께해 주세요.")
+        click("하객 화면 보기")
+        expect(greeting).to_be_in_viewport()
+        check_width()
+        shots.append(snapshot(page, "trial", screen, full=True))
+        click("입력으로 돌아가기")
+        click("완성본 확인")
+        for theme in THEMES:
+            page.locator("#tryout select").select_option(theme)
+            expect(sample.locator("main")).to_have_attribute("data-design", theme)
+            expect(title).to_contain_text("김라온")
+            expect(greeting).to_contain_text("우리의 봄날에 함께해 주세요.")
+        click("처음 예시로 되돌리기")
+        expect(title).to_contain_text("이서준")
+        expect(sample.locator("main")).to_have_attribute("data-design", "simple")
+        page.get_by_label("신랑 이름", exact=True).fill("김라온")
+        expect(title).to_contain_text("김라온")
+        click("체험 종료")
+        expect(title).to_contain_text("이서준")
+        for button in page.locator("#app-features button").all():
+            button.click()
+            expect(button).to_have_attribute("aria-pressed", "true")
+            image = page.locator("#feature-image img")
+            image.scroll_into_view_if_needed()
+            assert image.evaluate("(img) => img.decode().then(() => img.naturalWidth)") == 1080
+            check_width()
+        assert page.locator("#app-features button").count() == 6
+        click("전체 편집기 체험하기")
+        dialog = page.get_by_role("dialog", name="체험 시작 안내")
+        expect(dialog).to_contain_text("개인정보")
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        assert not writes and page.url == BASE + "/"
+        print("HOME_TRIAL_OK", screen, len(THEMES), "designs, 6 images, no API writes", flush=True)
+        return shots
+    finally:
+        ctx.close()
 
 
 with sync_playwright() as pw:
@@ -175,6 +261,15 @@ with sync_playwright() as pw:
                 finally:
                     manifest["cases"].append(record)
                     ctx.close()
+        manifest["home_trial"] = {}
+        for screen in ("mobile320", "mobile390", "desktop1440"):
+            try:
+                shots = check_home_trial(browser, screen)
+                manifest["home_trial"][screen] = {"success": True, "screenshots": shots}
+            except Exception as error:
+                failure = str(error)[:1400]
+                print("HOME_TRIAL_FAIL", screen, failure, flush=True)
+                manifest["home_trial"][screen] = {"success": False, "error": failure}
     finally:
         browser.close()
 
@@ -189,3 +284,5 @@ manifest["summary"] = {
 print("A06_BROWSER_SUMMARY",json.dumps(manifest["summary"],ensure_ascii=False),flush=True)
 if manifest["summary"]["passed"] != len(THEMES) * len(VIEWPORTS):
     raise SystemExit("A06 browser validation failed; inspect redacted fictional sample evidence")
+if not all(result["success"] for result in manifest["home_trial"].values()):
+    raise SystemExit("Homepage trial validation failed; inspect the fictional preview results")

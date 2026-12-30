@@ -17,7 +17,7 @@ import { WeddingClosing } from '../_components/WeddingClosing';
 import { getClosingImage } from '../_components/weddingPageRenderers';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS, type WeddingThemeKey } from '@/lib/invitationThemes';
 import type { WeddingPageReadyState } from '../_components/weddingPageState';
-import { sampleWeddingPage, sampleWeddingComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER, GUEST_SAMPLE_COVER } from '@/config/homeWeddingSample';
+import { sampleWeddingPage, sampleWeddingComments as defaultComments, SAMPLE_WEDDING_IMAGES, SAMPLE_WEDDING_COVER, GUEST_SAMPLE_COVER } from '@/config/homeWeddingSample';
 import { getHomeLinkRenderProps, PLAY_STORE_URL } from '../_components/homeInteractionPolicy';
 import styles from './page.module.css';
 
@@ -36,7 +36,7 @@ const sampleState: WeddingPageReadyState = {
 };
 
 // Keep the three sample messages while avoiding the original couple's names in a custom preview.
-const trialComments = sampleWeddingComments.map(comment => comment.id === 'sample-2'
+const trialComments = defaultComments.map(comment => comment.id === 'sample-2'
   ? { ...comment, message: '결혼 축하해! 예식 날 만나자. 두 사람의 새로운 시작을 응원할게.' }
   : comment);
 
@@ -290,13 +290,15 @@ function useHomeTrial(enabled: boolean) {
   return enabled ? trial : null;
 }
 
-function SampleContent({
-  embedded = false, guestView = false, mobilePreview = false, intro, theme: initialTheme = 'simple',
-  qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off',
-  qaMapProviders = 'default', qaR08GalleryCount = null, qaR08NoCover = false,
-}: SampleProps) {
+function SampleContent(props: SampleProps) {
+  const {
+    embedded = false, guestView = false, mobilePreview = false, intro,
+    qaMusic = false, qaUI07 = false, qaUI07Case = 'full', qaUI07Map = 'off',
+    qaMapProviders = 'default', qaR08GalleryCount = null, qaR08NoCover = false,
+  } = props;
   const trial = useHomeTrial(embedded && !guestView && !mobilePreview && !qaUI07);
-  const theme = trial?.theme ?? initialTheme;
+  const { theme = 'simple' } = trial ?? props;
+  const sampleWeddingComments = trial ? trialComments : defaultComments;
   const [replay, setReplay] = useState(0);
   const choice = intro ?? (qaUI07 ? 'none' : 'auto');
   const canReplay = resolveWeddingOpening(theme, choice).kind !== 'none';
@@ -358,7 +360,7 @@ function SampleContent({
       state={mapState}
       options={{ slug: sampleWeddingPage.slug, theme }}
       theme={theme}
-      demoComments={trial ? trialComments : sampleWeddingComments}
+      demoComments={sampleWeddingComments}
       readOnlyGuestbook={!qaUI07}
       showMap={qaUI07 && qaUI07Map !== 'off'}
       sampleMap={qaUI07 && qaUI07Map === 'off' && (qaUI07Case === 'full' || qaUI07Case === 'reference') || guestView || !!trial}

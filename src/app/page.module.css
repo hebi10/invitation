@@ -164,3 +164,12 @@
   .featureChoices { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 18px; }
   .pair:has([type=date]) { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep a full 320px canvas for the smallest guest previews. */
+@media (max-width: 367px) {
+  .preview { width: calc(100% + 32px); margin-inline: -16px; }
+  .previewHeading { padding-inline: 16px; }
+  .phone { padding: 0; border: 0; border-radius: 0; }
+  .phoneSpeaker { display: none; }
+  .phoneScreen { border-radius: 0; }
+}
