@@ -117,6 +117,7 @@ export function buildAdminInvitationPageSummary(
     updatedAt: summary.lastSavedAt ?? summary.updatedAt,
     published: summary.visibility?.published ?? summary.published,
     ...(summary.billingAccessHeld ? { billingAccessHeld: true } : {}),
+    ...(summary.salesIssued ? { salesIssued: true } : {}),
     defaultTheme: normalizeInvitationThemeKey(summary.defaultTheme),
     ...(resolveLegacyWeddingTheme(page, summary.defaultTheme) ? { hasLegacyWeddingDefault: true } : {}),
     productTier,

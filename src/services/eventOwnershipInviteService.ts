@@ -159,6 +159,7 @@ export async function inspectOwnershipInvite(pageSlug: string, token: string) {
         status?: unknown;
         slug?: unknown;
         displayName?: unknown;
+        salesIssued?: unknown;
         error?: unknown;
       }
     | null;
@@ -169,6 +170,7 @@ export async function inspectOwnershipInvite(pageSlug: string, token: string) {
 
   return {
     status: normalizeStatus(payload?.status),
+    salesIssued: payload?.salesIssued === true,
     slug:
       typeof payload?.slug === 'string' && payload.slug.trim()
         ? payload.slug.trim()

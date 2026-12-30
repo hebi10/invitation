@@ -705,6 +705,44 @@ async function writeEventContentMirror(
     );
 }
 
+// The caller commits the order and the ownership invite in this same transaction.
+// Do not use slug repair or upsert here. Even an orphaned document reserves the address.
+export async function stageNewSalesInvitation(
+  transaction: Transaction, config: InvitationPageSeed, now: Date, endDate: Date
+) {
+  const db = getServerFirestore();
+  if (!db) throw new Error('Server Firestore is not available.');
+  const { slug } = config;
+  const eventId = buildInitialEventIdFromSlug(slug);
+  const eventRef = db.collection(EVENTS_COLLECTION).doc(eventId);
+  const contentRef = eventRef.collection(EVENT_CONTENT_COLLECTION).doc(EVENT_CURRENT_CONTENT_DOC);
+  const indexRef = db.collection(EVENT_SLUG_INDEX_COLLECTION).doc(slug);
+  const snapshots = await transaction.getAll(eventRef, contentRef, indexRef);
+  if (snapshots.some(snapshot => snapshot.exists)) {
+    throw Object.assign(new Error('발급 주소가 겹쳤습니다. 다시 시도해 주세요.'), { status: 409 });
+  }
+  const content = { slug, config, version: 1, createdAt: now, updatedAt: now, seedSourceSlug: null };
+  const summary = buildEventSummaryFromRepositoryState({
+    pageSlug: slug, eventId, now, content,
+    registry: {
+      docId: slug, pageSlug: slug, published: false, defaultTheme: DEFAULT_INVITATION_THEME,
+      hasCustomConfig: true, createdAt: now, updatedAt: now,
+    },
+    displayPeriod: {
+      docId: slug, pageSlug: slug, isActive: true, startDate: now, endDate, createdAt: now, updatedAt: now,
+    },
+  });
+  if (!summary) throw new Error('Failed to prepare private invitation.');
+  const title = '새 청첩장 · ' + slug.slice(-6);
+  await writeEventSummaryMirror(transaction, { ...summary, title, displayName: title }, now);
+  transaction.set(eventRef, { salesIssued: true }, { merge: true });
+  await writeEventContentMirror(transaction, summary, content, now);
+  transaction.create(indexRef, {
+    slug, eventId, eventType: 'wedding', status: 'active', targetSlug: null, createdAt: now, updatedAt: now,
+  });
+  return eventRef;
+}
+
 export async function ensureEventMirrorBySlug(
   pageSlug: string,
   options: EnsureEventMirrorOptions = {}
@@ -1080,6 +1118,11 @@ export const firestoreEventRepository: EventRepository = {
         }
       }
       const review = current && getInvitationPublicationReviewState(current, version);
+      if (current?.salesIssued && !current.published && input.published === true &&
+          (!input.requireReviewMatch || review?.status !== 'pending' || input.expectedVersion !== version ||
+            input.expectedReviewRequestedAt !== review.requestedAt || input.restoreSample)) {
+        throw Object.assign(new Error('고객이 최신 내용으로 검토 요청을 보낸 뒤 관리자 화면에서 승인해 주세요.'), { status: 409 });
+      }
       if (input.expectedReviewRequestedAt !== undefined ||
           (input.published === true && input.requireReviewMatch && review)) {
         if (!review || review.requestedAt !== input.expectedReviewRequestedAt) {
@@ -1217,6 +1260,9 @@ export const firestoreEventRepository: EventRepository = {
       const published = (isCustomerSave ? current?.published : input.published) ?? current?.published ?? true;
       const firstPublication = published && current?.published !== true;
       if (firstPublication) {
+        if (current?.salesIssued) {
+          throw Object.assign(new Error('판매용 청첩장은 고객의 검토 요청 후 관리자 상세에서 공개해 주세요.'), { status: 409 });
+        }
         if (input.requireSeparatePublicationReview && current &&
             getInvitationPublicationReviewState(current, currentVersion)) {
           throw Object.assign(

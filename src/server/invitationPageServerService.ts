@@ -312,6 +312,34 @@ function buildDraftConfigFromSeed(
     : nextSeed);
 }
 
+// A paid order starts without customer data. Never inherit a sample's names,
+// photos, optional sections or sharing text.
+export function buildEmptySaleInvitation(slug: string): InvitationPageSeed {
+  const productTier = DEFAULT_INVITATION_PRODUCT_TIER;
+  const blank: InvitationPageSeed = {
+    slug, eventType: 'wedding', weddingDesignAccess: 'six-designs',
+    productTier, features: resolveInvitationFeatures(productTier),
+    displayName: '', description: '', date: '', venue: '', groomName: '', brideName: '',
+    couple: { groom: { name: '' }, bride: { name: '' } },
+    weddingDateTime: { year: 0, month: 0, day: 0, hour: 0, minute: 0 },
+    musicEnabled: false,
+    metadata: {
+      title: '', description: '', keywords: [],
+      images: { wedding: '', favicon: '/favicon.ico', social: '', kakaoCard: '' },
+      openGraph: { title: '', description: '' },
+      twitter: { title: '', description: '' },
+    },
+    pageData: {
+      greetingMessage: '', greetingAuthor: '',
+      galleryImages: [], venueGuide: [], wreathGuide: [],
+      giftInfo: { groomAccounts: [], brideAccounts: [], message: '' },
+    },
+    variants: buildInvitationVariants(slug, ''),
+  };
+  initializeDraftIntro(blank);
+  return withWeddingThemeAvailability(blank);
+}
+
 async function isInvitationPageSlugTaken(pageSlug: string) {
   return firestoreEventRepository.isSlugTaken(pageSlug);
 }

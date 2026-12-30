@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { AdminOwnershipInviteResult } from '@/services/eventOwnershipInviteService';
+import AdminSalesPanel from './AdminSalesPanel';
 
 import type { InvitationPageSummary } from '@/services/invitationPageService';
 import type { AdminEventSettings } from '@/lib/adminEventSettings';
@@ -42,6 +44,8 @@ interface AdminEventWorkspaceProps {
   selectedSlug: string | null;
   selectedDetailTab: string | null;
   mobileReadOnly: boolean;
+  salesAdminUid?: string;
+  onSaleIssued?: (invite: AdminOwnershipInviteResult) => void;
   currentPage: number;
   pageSize: AdminEventPageSize;
   updatingPublishedSlug: string | null;
@@ -86,6 +90,8 @@ export default function AdminEventWorkspace({
   selectedSlug,
   selectedDetailTab,
   mobileReadOnly,
+  salesAdminUid,
+  onSaleIssued,
   currentPage,
   pageSize,
   updatingPublishedSlug,
@@ -120,6 +126,8 @@ export default function AdminEventWorkspace({
   routes,
   experience,
 }: AdminEventWorkspaceProps) {
+  const [salesOpen, setSalesOpen] = useState(false);
+  const canIssueSales = !experience && !mobileReadOnly;
   const now = new Date();
   const counts = getAdminEventCounts(pages, now);
   const summaryFilters: [AdminEventCountFilter, string, number, boolean][] = [
@@ -203,6 +211,24 @@ export default function AdminEventWorkspace({
     onNavigate({ event: slug, detail: null });
   };
 
+  if (!selectedPage && salesOpen && canIssueSales && salesAdminUid && onSaleIssued) {
+    return <AdminSalesPanel
+      key={salesAdminUid}
+      adminUid={salesAdminUid}
+      eventSlugs={new Set(pages.map(page => page.slug))}
+      onIssued={onSaleIssued}
+      onRefresh={onRefresh}
+      onClose={() => {
+        setSalesOpen(false);
+        window.requestAnimationFrame(() => listHeadingRef.current?.focus());
+      }}
+      onOpen={(slug, detail) => {
+        listScroll.current = window.scrollY;
+        onNavigate({ event: slug, detail });
+      }}
+    />;
+  }
+
   return (
     <div className={styles.eventWorkspace}>
       {!selectedPage ? <>
@@ -224,6 +250,11 @@ export default function AdminEventWorkspace({
           >
             {refreshing ? '새로고침 중' : '새로고침'}
           </button>
+          {canIssueSales && salesAdminUid && onSaleIssued ? (
+            <button type="button" className="admin-button admin-button-secondary" onClick={() => setSalesOpen(true)}>
+              판매용 청첩장 발급
+            </button>
+          ) : null}
           <details className={styles.eventCreateMenu}>
             <summary className="admin-button admin-button-primary">
               {experience ? '오늘의 청첩장 편집' : '새 이벤트 만들기'}

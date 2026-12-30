@@ -73,6 +73,7 @@ export interface InvitationPageSummary {
   updatedAt: Date | null;
   published: boolean;
   billingAccessHeld?: boolean;
+  salesIssued?: true;
   defaultTheme: InvitationThemeKey;
   hasLegacyWeddingDefault?: boolean;
   productTier: InvitationProductTier;
@@ -205,6 +206,7 @@ function normalizeAdminInvitationPageSummary(
     updatedAt: readServiceDate(input.updatedAt),
     published: input.published === true,
     ...(input.billingAccessHeld === true ? { billingAccessHeld: true } : {}),
+    ...(input.salesIssued === true ? { salesIssued: true as const } : {}),
     defaultTheme: normalizeInvitationThemeKey(input.defaultTheme),
     ...(input.hasLegacyWeddingDefault === true ? { hasLegacyWeddingDefault: true } : {}),
     productTier,

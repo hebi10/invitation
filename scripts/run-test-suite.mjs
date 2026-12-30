@@ -97,6 +97,8 @@ const core = [
   'test-demo-experience-wizard',
   'test-dummy-event-seeds',
   'test-event-ownership-invite-policy',
+  'test-sales-invitation',
+  'test-sales-invitation-ui',
   'test-event-slug-index',
   'test-first-birthday-page-rendering',
   'test-wedding-hanji',
@@ -214,6 +216,7 @@ const emulator = [
   'test-invitation-content-concurrency-emulator',
   'test-demo-experience-repository-emulator',
   'test-event-ownership-invite-emulator',
+  'test-sales-invitation-emulator',
   'test-firestore-rules-emulator',
   'test-storage-rules-emulator',
   'test-invitation-media-pilot-emulator',
@@ -302,6 +305,7 @@ if (!selectedTests) {
 
 // Hook-based components need React's client server-rendering entrypoint.
 const clientRenderingTests = new Set([
+  'test-sales-invitation-ui',
   ...core.filter(testId => testId.startsWith('test-wedding-ui0')),
   'validate-theme-extension',
   'test-admin-navigation-context',

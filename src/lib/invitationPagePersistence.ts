@@ -216,6 +216,7 @@ export function mergeInvitationPageSeed(
   options: {
     fallbackTheme?: InvitationThemeKey;
     collapseLegacyAllTrue?: boolean;
+    allowBlankWedding?: boolean;
   } = {}
 ): InvitationPageSeed | null {
   const coupleInput = isRecord(candidate.couple) ? candidate.couple : {};
@@ -552,7 +553,7 @@ export function mergeInvitationPageSeed(
 
   if (
     !normalizedSeed.slug ||
-    !hasRequiredNames ||
+    (!hasRequiredNames && !(options.allowBlankWedding && normalizedSeed.eventType === 'wedding')) ||
     !normalizedSeed.metadata.images.favicon ||
     getAvailableInvitationVariantKeys(normalizedSeed.variants).length === 0
   ) {
@@ -565,9 +566,11 @@ export function mergeInvitationPageSeed(
 export function normalizeInvitationConfigSeed(
   docId: string,
   data: Record<string, unknown>,
-  fallbackSeed?: InvitationPageSeed
+  fallbackSeed?: InvitationPageSeed,
+  allowBlankWedding = false
 ) {
   return mergeInvitationPageSeed(fallbackSeed, data, docId, {
+    allowBlankWedding,
     fallbackTheme: normalizeInvitationTheme(data.defaultTheme),
   });
 }

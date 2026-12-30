@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { DocumentSnapshot } from 'firebase-admin/firestore';
+import type { DocumentReference, DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 
 import { getServerFirestore } from '../firebaseAdmin';
 import {
@@ -40,6 +40,7 @@ export interface EventOwnershipInviteTarget {
 }
 
 export interface EventOwnershipInviteInspection extends EventOwnershipInviteTarget {
+  salesIssued?: true;
   status: EventOwnershipInviteStatus;
 }
 
@@ -215,13 +216,34 @@ export async function getStoredEventOwnershipInviteStatus(input: {
   return { status, createdAt, expiresAt, consumedAt };
 }
 
-export async function issueStoredEventOwnershipInvite(input: {
-  pageSlug: string;
-  tokenHash: string;
-  createdByUid: string;
-  createdAt: Date;
-  expiresAt: Date;
-}) {
+type NewInvite = Pick<EventOwnershipInviteRecord, 'tokenHash' | 'createdByUid' | 'createdAt' | 'expiresAt'>;
+
+function activeInvite(input: NewInvite): EventOwnershipInviteRecord {
+  return {
+    tokenHash: input.tokenHash, status: 'active', expiresAt: input.expiresAt,
+    createdAt: input.createdAt, createdByUid: input.createdByUid, consumedAt: null, consumedByUid: null,
+  };
+}
+
+// Initial issuance must join the event creation transaction and never overwrite an invite.
+export function stageInitialOwnershipInvite(transaction: Transaction, event: DocumentReference, input: NewInvite) {
+  const inviteRef = event.collection(OWNERSHIP_INVITES_COLLECTION).doc(CURRENT_OWNERSHIP_INVITE_DOC);
+  transaction.create(inviteRef, activeInvite(input));
+}
+
+export async function getExpiredOwnershipInviteEventIds(events: DocumentReference[], now: Date) {
+  const expired = new Set<string>();
+  if (!events.length) return expired;
+  const refs = events.map(event => event.collection(OWNERSHIP_INVITES_COLLECTION).doc(CURRENT_OWNERSHIP_INVITE_DOC));
+  const snapshots = await requireFirestore().getAll(...refs, { fieldMask: ['status', 'expiresAt'] });
+  snapshots.forEach((snapshot, index) => {
+    const expiresAt = toDate(snapshot.get('expiresAt'));
+    if (snapshot.get('status') === 'active' && expiresAt && expiresAt <= now) expired.add(events[index].id);
+  });
+  return expired;
+}
+
+export async function issueStoredEventOwnershipInvite(input: NewInvite & { pageSlug: string }) {
   const target = await requireTarget(input.pageSlug);
   const db = requireFirestore();
   const eventRef = db.collection(EVENTS_COLLECTION).doc(target.eventId);
@@ -251,15 +273,7 @@ export async function issueStoredEventOwnershipInvite(input: {
       throw getStatusError('different-owner');
     }
 
-    transaction.set(inviteRef, {
-      tokenHash: input.tokenHash,
-      status: 'active',
-      expiresAt: input.expiresAt,
-      createdAt: input.createdAt,
-      createdByUid: input.createdByUid,
-      consumedAt: null,
-      consumedByUid: null,
-    });
+    transaction.set(inviteRef, activeInvite(input));
   });
 
   return target;
@@ -289,7 +303,10 @@ export async function inspectStoredEventOwnershipInvite(input: {
       ? eventSnapshot.data()!.ownerUid.trim()
       : '';
   if (!ownerUid) {
-    return { ...target, status: 'valid' };
+    return {
+      ...target, status: 'valid',
+      ...(eventSnapshot.data()?.salesIssued === true && { salesIssued: true as const }),
+    };
   }
 
   const adminSnapshot = await db.collection(ADMIN_USERS_COLLECTION).doc(ownerUid).get();
