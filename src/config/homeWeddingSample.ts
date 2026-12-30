@@ -1,3 +1,4 @@
+import { composeGuide, guideSlots } from '@/contracts/weddingGuide';
 import { createWeddingPageConfig } from './pages/helpers';
 import type { InvitationPage } from '@/types/invitationPage';
 import type { Comment } from '@/services/commentService';
@@ -39,6 +40,72 @@ const seed = createWeddingPageConfig({
 
 export const sampleWeddingPage: InvitationPage = {
   ...seed, published: true, displayPeriodEnabled: false, displayPeriodStart: null, displayPeriodEnd: null,
+};
+
+// Keep rich, fictional details out of the defaults used by editors and QA fixtures.
+function sampleFamily(person: InvitationPage['couple']['groom'], order: string) {
+  const phone = '000-0000-0000';
+  return {
+    ...person, order, phone,
+    father: person.father && { ...person.father, phone },
+    mother: person.mother && { ...person.mother, phone },
+  };
+}
+
+const fullCouple = {
+  groom: sampleFamily(seed.couple.groom, '장남'),
+  bride: sampleFamily(seed.couple.bride, '장녀'),
+};
+const venue = '메종 가든';
+const shareCard = {
+  title: '이서준 · 김하은의 결혼식에 초대합니다',
+  description: '2027년 4월 17일 토요일 오후 2시, 메종 가든 2층 그랜드홀에서 만나요.',
+};
+const [parking, lot, ticket, address] = guideSlots('venueGuide');
+const [wreath] = guideSlots('wreathGuide');
+
+export const fullSampleWeddingPage: InvitationPage = {
+  ...sampleWeddingPage,
+  displayName: '이서준 · 김하은 결혼합니다',
+  venue,
+  couple: fullCouple,
+  metadata: {
+    ...sampleWeddingPage.metadata,
+    ...shareCard,
+    openGraph: { ...shareCard },
+    twitter: { ...shareCard },
+  },
+  pageData: {
+    ...sampleWeddingPage.pageData,
+    ...fullCouple,
+    subtitle: '봄날, 저희 두 사람이 부부가 됩니다.',
+    greetingAuthor: '이서준 · 김하은 올림',
+    venueName: venue,
+    ceremony: { location: '2층 그랜드홀' },
+    ceremonyTimeNote: '예식 30분 전부터 입장하실 수 있습니다.',
+    ceremonyAddress: '가상시 가든구 봄길 17',
+    ceremonyContact: '000-0000-0000',
+    mapDescription: '정문 오른쪽 엘리베이터를 타고 2층 그랜드홀로 오세요.',
+    reception: { time: '본식 직후부터 2시간 동안', location: '1층 가든 연회장' },
+    venueGuide: [
+      composeGuide(parking, ['예식장 지하 1·2층에 주차하실 수 있습니다. 만차 시 맞은편 공영주차장을 이용해 주세요.']),
+      composeGuide(lot, ['봄길 공영주차장', '지하 1층 A·B 구역', '도보 5분', '1번 출구로 나와 횡단보도를 건너세요.']),
+      composeGuide(ticket, ['3시간', '연회장 입구에서 등록해 주세요.']),
+      composeGuide(address, ['가상시 가든구 봄길 25']),
+      { title: '지하철', content: '정원역 4번 출구에서 봄길을 따라 3분 정도 걸어오세요.' },
+      { title: '버스', content: '가든 01번을 타고 봄길공원 정류장에서 내리시면 바로 앞입니다.' },
+      { title: '셔틀버스', content: '예식 1시간 전부터 정원역 1번 출구에서 15분 간격으로 운행합니다.' },
+    ],
+    wreathGuide: [
+      composeGuide(wreath, ['축하 화환을 보내실 수 있습니다. 따뜻한 마음에 감사드립니다.']),
+      { title: '배송 안내', content: '예식 1시간 전까지 1층 안내 데스크에 신랑·신부 이름을 알려 주세요.' },
+    ],
+    giftInfo: {
+      message: '멀리서 전해 주시는 축하의 마음도 소중히 간직하겠습니다.\n예시 계좌입니다. 실제로 송금할 수 없습니다.',
+      groomAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신랑' }],
+      brideAccounts: [{ bank: '가상은행', accountNumber: '000-000-000000', accountHolder: '샘플 신부' }],
+    },
+  },
 };
 
 export const sampleWeddingComments: Comment[] = [

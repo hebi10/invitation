@@ -712,6 +712,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   margin: 0 0 0 auto;
 }
 
+.page[data-design] .contactSection .contactActions [data-example-action],
 .page[data-design] .contactSection .contactActions a {
   display: inline-grid;
   place-items: center;
@@ -725,14 +726,19 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
   text-decoration: none;
 }
 
+.page .contactActions [data-example-action='tel'],
 .page .contactActions a[href^='tel:'] { --contact-symbol: url('/images/wedding-concepts/contact/phone.svg'); }
+.page .contactActions [data-example-action='sms'],
 .page .contactActions a[href^='sms:'] { --contact-symbol: url('/images/wedding-concepts/contact/message-circle.svg'); }
 
 /* Keep text actions on browsers without mask support and in high contrast mode. */
 @supports (mask-image: none) or (-webkit-mask-image: none) {
   @media not all and (forced-colors: active) {
+    .page .contactActions [data-example-action] span,
     .page .contactActions a span { display: none; }
 
+    .page .contactActions [data-example-action]::before,
+    .page .contactActions [data-example-action]::after,
     .page .contactActions a::before,
     .page .contactActions a::after {
       content: '';
@@ -743,6 +749,7 @@ details[open] > :is(.disclosureSummary, .accountSummary, .formSummary)::after { 
       background: var(--contact-fill);
     }
 
+    .page .contactActions [data-example-action]::after,
     .page .contactActions a::after {
       width: 19px;
       height: 19px;

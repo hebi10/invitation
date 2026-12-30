@@ -16,11 +16,13 @@ function StepGuide({ step, storageKey }: { step: ExperienceGuideStep; storageKey
   const dismissedRef = useRef(false);
   const close = useCallback(() => {
     dismissedRef.current = true;
-    try { window.sessionStorage.setItem(storageKey, 'seen'); } catch { /* 안내 저장이 차단되어도 편집은 계속할 수 있습니다. */ }
+    try { if (step.id === 'customer') window.sessionStorage.setItem(storageKey, 'seen'); } catch { /* 안내 저장이 차단되어도 편집은 계속할 수 있습니다. */ }
     setOpen(false);
-  }, [storageKey]);
+  }, [storageKey, step.id]);
 
   useEffect(() => {
+    // Only the initial shared workspace needs an interruption.
+    if (step.id !== 'customer') return;
     try { if (window.sessionStorage.getItem(storageKey) === 'seen') return; } catch { /* 메모리 상태로 안내를 유지합니다. */ }
     let shown = false;
     const showWhenReady = () => {
@@ -32,15 +34,15 @@ function StepGuide({ step, storageKey }: { step: ExperienceGuideStep; storageKey
     observer.observe(document.body, { childList: true, subtree: true });
     const frame = window.requestAnimationFrame(showWhenReady);
     return () => { observer.disconnect(); window.cancelAnimationFrame(frame); };
-  }, [storageKey]);
+  }, [storageKey, step.id]);
 
   useDialogLayer(dialogRef, { open, onClose: close });
 
   return (
     <>
       <aside className={styles.bar} aria-label="현재 화면 체험 안내">
-        <p>{step.stage} · 실제 화면에서 직접 진행해 주세요.</p>
-        <button type="button" onClick={() => setOpen(true)}>안내 다시 보기</button>
+        <p>{step.title}</p>
+        <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>단계별 안내</button>
       </aside>
       {open ? createPortal(
         <div className={styles.overlay}>

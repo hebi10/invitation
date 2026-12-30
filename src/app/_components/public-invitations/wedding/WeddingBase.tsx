@@ -5,6 +5,7 @@ import { guideSummary as summarizeGuides, orderedVenueGuides } from '@/contracts
 import WeddingGallery from './WeddingGallery';
 import GiftInfoThemed from '@/components/sections/GiftInfo/GiftInfoThemed';
 import GuestbookThemed from '@/components/sections/Guestbook/GuestbookThemed';
+import type { BankAccount } from '@/types/invitationPage';
 import type { Comment } from '@/services/commentService';
 import { resolveInvitationFeatures } from '@/lib/invitationProducts';
 import { toKoreanWeddingInstant } from '@/lib/weddingCalendar';
@@ -39,13 +40,14 @@ const guestbookAction: Partial<Record<InvitationThemeKey, string>> = {
 };
 
 export default function WeddingBase({
-  state, theme, demoComments, readOnlyGuestbook = false, showMap = true, sampleMap = false,
+  state, theme, demoComments, readOnlyGuestbook = false, showMap = true, sampleMap = false, sampleContacts = false,
 }: WeddingThemeRendererProps & {
   theme: InvitationThemeKey;
   demoComments?: Comment[];
   readOnlyGuestbook?: boolean;
   showMap?: boolean;
   sampleMap?: boolean;
+  sampleContacts?: boolean;
 }) {
   useImmediateWeddingPageReveal(state);
   const pageRef = useRef<HTMLElement>(null);
@@ -64,17 +66,23 @@ export default function WeddingBase({
   const pageData = getThemePageData(page, theme);
   const ceremony = getCeremonySchedule(page, pageData);
   const ceremonyAddress = getCeremonyAddress(page, pageData).trim();
+  const room = ceremony?.location?.trim();
   const weddingMonth = String(page.weddingDateTime.month + 1).padStart(2, '0');
   const issueLabel = state.weddingDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const storedContent = buildWeddingStoredContent(page, pageData);
   const heroImageUrl = state.mainImageUrl.trim();
   const invitationMessage = storedContent.greetingMessage;
   const invitationAuthor = storedContent.greetingAuthor;
-  const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap((person, index) => {
+  const invitationFamilies = [page.couple.groom, page.couple.bride].flatMap(person => {
     const parents = [person.father?.name?.trim(), person.mother?.name?.trim()].filter(Boolean).join(' · ');
-    return parents ? [{ parents, order: person.order?.trim() || (index === 0 ? '아들' : '딸'), name: person.name }] : [];
+    return parents ? [{ parents, order: person.order?.trim(), name: person.name }] : [];
   });
   const features = resolveInvitationFeatures(page.productTier, page.features);
+  const hasAccountText = (account: BankAccount) =>
+    Boolean(account.bank?.trim() || account.accountNumber?.trim() || account.accountHolder?.trim());
+  const groomAccounts = state.giftInfo?.groomAccounts?.filter(hasAccountText) ?? [];
+  const brideAccounts = state.giftInfo?.brideAccounts?.filter(hasAccountText) ?? [];
+  const showGift = shouldShowGiftInfo(state) && groomAccounts.length + brideAccounts.length > 0;
   const venuePhone = storedContent.ceremonyContact.replace(/[^\d+]/g, '');
   const hasAdditionalGuide = Boolean(
     storedContent.reception || storedContent.venueGuide.length || storedContent.wreathGuide.length
@@ -145,7 +153,7 @@ export default function WeddingBase({
         <FamilyRow key={index}>
           <span>{family.parents}</span>
           <span className={styles.familyChild}>
-            <span className={styles.familyOrder}>의 {family.order}</span>{' '}
+            {family.order ? <span className={styles.familyOrder}>의 {family.order}</span> : null}{' '}
             <strong>{family.name}</strong>
           </span>
         </FamilyRow>
@@ -183,12 +191,17 @@ export default function WeddingBase({
                   <strong>{contact.name || contact.role}</strong>
                 </div>
                 <div className={styles.contactActions}>
-                  <a href={`tel:${contact.phone}`} aria-label={`${contact.label}에게 전화하기`}>
-                    <span>전화</span>
-                  </a>
-                  <a href={`sms:${contact.phone}`} aria-label={`${contact.label}에게 문자 보내기`}>
-                    <span>문자</span>
-                  </a>
+                  {sampleContacts ? <>
+                    <span data-example-action="tel" role="img" aria-label="전화 버튼 예시"><span>전화</span></span>
+                    <span data-example-action="sms" role="img" aria-label="문자 버튼 예시"><span>문자</span></span>
+                  </> : <>
+                    <a href={`tel:${contact.phone}`} aria-label={`${contact.label}에게 전화하기`}>
+                      <span>전화</span>
+                    </a>
+                    <a href={`sms:${contact.phone}`} aria-label={`${contact.label}에게 문자 보내기`}>
+                      <span>문자</span>
+                    </a>
+                  </>}
                 </div>
               </li>
             ))}
@@ -366,7 +379,11 @@ export default function WeddingBase({
           address={ceremonyAddress}
           copyAddress={ceremonyAddress !== page.venue.trim() ? ceremonyAddress : ''}
           venueName={page.venue}
-          venueContact={venuePhone ? { href: `tel:${venuePhone}`, label: storedContent.ceremonyContact } : undefined}
+          room={room && room !== ceremonyAddress && !page.venue.includes(room) ? room : undefined}
+          venueContact={venuePhone ? {
+            ...(!sampleContacts ? { href: `tel:${venuePhone}` } : {}),
+            label: storedContent.ceremonyContact,
+          } : undefined}
           showMap={showMap}
           sampleMap={sampleMap}
           kakaoMapConfig={pageData?.kakaoMap}
@@ -391,12 +408,12 @@ export default function WeddingBase({
         </section>
       ) : null}
 
-      {shouldShowGiftInfo(state) ? (
+      {showGift ? (
         <div id="wedding-accounts" data-wedding-section="gift">
           <GiftInfoThemed
-            groomAccounts={state.giftInfo?.groomAccounts ?? []}
-            brideAccounts={state.giftInfo?.brideAccounts ?? []}
-            message={isBase ? state.giftInfo?.message : state.giftInfo?.message ?? ''}
+            groomAccounts={groomAccounts}
+            brideAccounts={brideAccounts}
+            message={state.giftInfo?.message?.trim() ?? ''}
             styles={styles}
             title={<>{sectionLabel('Account')}마음 전하실 곳</>}
             groomSectionTitle="신랑측 마음 전하실 곳"
@@ -425,7 +442,7 @@ export default function WeddingBase({
       <nav className={styles.returnLinks} aria-label="예식 정보 다시 보기">
         <a href="#wedding-info">예식 안내</a>
         <a href="#wedding-location">오시는 길</a>
-        {shouldShowGiftInfo(state) ? <a href="#wedding-accounts">마음 전하기</a> : null}
+        {showGift ? <a href="#wedding-accounts">마음 전하기</a> : null}
       </nav>
     </main>
   );

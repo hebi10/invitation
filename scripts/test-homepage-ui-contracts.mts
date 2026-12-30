@@ -1,5 +1,6 @@
 import { createRequire, register } from 'node:module';
 import React from 'react';
+import { existsSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { findGuideSamplePageUrl, guideSamplePages } from '../apps/mobile/src/constants/content.ts';
 import {
@@ -58,6 +59,83 @@ const heroMarkup = renderToStaticMarkup(React.createElement(React.Fragment, null
 assert(heroMarkup.includes('src="/sample-invitation/?embed=1"'), 'Home should start on the base sample.');
 assert(heroMarkup.includes('href="/sample-invitation/"') && /6가지 디자인/.test(heroMarkup),
   'The full sample should let visitors discover all six designs.');
+assert(heroMarkup.includes('href="https://play.google.com/store/apps/details?id=kr.msgnote.mobileinvitation&amp;hl=ko"')
+  && heroMarkup.includes('Google Play에서 다운로드'), 'Android users need the production download link.');
+assert(heroMarkup.includes('직접 체험하기'), 'Visitors should be able to try the sample before signing in.');
+const { default: AppFeatures, APP_FEATURES } = await import('../src/app/_components/AppFeatures.tsx');
+const features = renderToStaticMarkup(React.createElement(AppFeatures));
+assert(APP_FEATURES.length === 6 && APP_FEATURES.every(({ image, label }) =>
+  features.includes(label) && image.startsWith('/images/home-wedding/app/') && existsSync('public' + image)),
+  'Each app feature should lead to a bundled store screenshot.');
+assert((features.match(/<img /g) ?? []).length === 1 && features.includes('loading="lazy"'),
+  'Only load the selected screenshot when the visitor reaches it.');
+const { INITIAL_TRIAL, TRIAL_PHOTOS, buildTrialPreview, isHomeTrial } = await import('../src/app/_components/homeTrial.ts');
+const { TrialControls } = await import('../src/app/_components/HomeTryout.tsx');
+const { sampleWeddingPage, sampleWeddingComments } = await import('../src/config/homeWeddingSample.ts');
+const { default: WeddingBase } = await import('../src/app/_components/public-invitations/wedding/WeddingBase.tsx');
+const { fullSampleWeddingPage } = await import('../src/config/homeWeddingSample.ts');
+const sampleBefore = JSON.stringify([sampleWeddingPage, fullSampleWeddingPage]);
+const changed = {
+  ...INITIAL_TRIAL, groom: '김라온', bride: '윤가람', photo: 1, venue: '햇살홀',
+  date: '2028-02-29', time: '11:45', greeting: '함께 걸어온 날들에 감사해요.',
+};
+assert(isHomeTrial(changed), 'The sample should accept a valid leap day.');
+for (const bad of [{ photo: -1 }, { photo: 99 }, { photo: 'https://example.com' }, { theme: 'fake' },
+  { section: 'admin' }, { date: '2027-02-29' }, { time: '24:00' }, { greeting: 'a'.repeat(301) }, { groom: {} }]) {
+  assert(!isHomeTrial({ ...changed, ...bad }), 'Only bounded, known trial inputs should reach the renderer.');
+}
+for (const [section, expected] of [
+  ['cover', ['신랑 이름', '신부 이름', '표지 사진', '김라온']],
+  ['schedule', ['예식 날짜', '예식 시간', '예식장', '햇살홀']],
+  ['greeting', ['초대의 글', changed.greeting]],
+  ['final', ['완성', 'Google Play', '공유 카드 예시', '김라온 · 윤가람', '햇살홀']],
+] as const) {
+  const controls = renderToStaticMarkup(React.createElement(TrialControls, {
+    trial: { ...changed, section }, onChange: () => {}, onExit: () => {}, onPreview: () => {},
+  }));
+  assert(expected.every(label => controls.includes(label)), section + ' should pair inputs with their guest view.');
+}
+// Exercise the actual handlers without creating a browser or a shared session.
+let draft = INITIAL_TRIAL;
+let exited = false;
+function controls() {
+  const form = TrialControls({
+    trial: draft, onChange: next => { draft = next; }, onPreview: () => {}, onExit: () => { exited = true; },
+  });
+  type Props = { children?: React.ReactNode; onClick?: () => void; onChange?: (event: { target: { value: string } }) => void };
+  const nodes: React.ReactElement<Props>[] = [];
+  function visit(children: React.ReactNode) {
+    React.Children.forEach(children, child => {
+      if (!React.isValidElement<Props>(child)) return;
+      nodes.push(child);
+      visit(child.props.children);
+    });
+  }
+  visit(form);
+  return nodes;
+}
+function tap(text: string) {
+  const button = controls().find(node => node.type === 'button' && node.props.children === text);
+  if (!button?.props.onClick) throw Error('Missing trial action ' + text);
+  button.props.onClick();
+}
+controls().find(node => node.type === 'input')?.props.onChange?.({ target: { value: changed.groom } });
+tap('일정·장소');
+tap('인사말');
+controls().find(node => node.type === 'textarea')?.props.onChange?.({ target: { value: changed.greeting } });
+tap('완성본 확인');
+assert(draft.section === 'final' && draft.groom === changed.groom && draft.greeting === changed.greeting,
+  'The completed sample should retain edits when moving between steps.');
+tap('처음 예시로 되돌리기');
+assert(JSON.stringify(draft) === JSON.stringify(INITIAL_TRIAL), 'Reset must restore every field.');
+tap('체험 종료');
+assert(exited, 'Exit must return to the original home preview.');
+
+for (const file of ['HomeTryout.tsx', 'homeTrial.ts']) {
+  const source = readFileSync('src/app/_components/' + file, 'utf8');
+  assert(!/fetch\s*\(|localStorage|sessionStorage|indexedDB|\/api\/|firebase|sendBeacon/i.test(source),
+    'The quick trial must not write data or start a shared session.');
+}
 const require = createRequire(import.meta.url);
 const { QueryClient, QueryClientProvider } = require('@tanstack/react-query') as typeof import('@tanstack/react-query');
 
@@ -135,6 +213,43 @@ for (const { themeKey } of guideSamplePages) {
     && markup.includes('data-wedding-closing') && markup.includes('디자인 확인용 가상 지도'),
     `${themeKey}: guest-facing invitation sections should include the example map and closing.`);
 }
+
+// Use the same public renderer as the embedded sample, with only fictional data.
+for (const { themeKey } of guideSamplePages) {
+  const sample = await renderSample({ embed: '1', theme: themeKey });
+  assert(['2층 그랜드홀', '가상시 가든구 봄길 17', '이서준 · 김하은 올림', '입장하실 수 있습니다',
+    '1층 가든 연회장', '정원역', '셔틀버스', '봄길 공영주차장', '가상시 가든구 봄길 25',
+    '3시간', '배송 안내', '축하 화환', '디자인 확인용 가상 지도', '000-0000-0000',
+    '엘리베이터', '가든 01번'].every(text => sample.includes(text)),
+    themeKey + ' should show the complete fictional invitation.');
+  assert(!/href="(?:tel|sms):/.test(sample) && sample.includes('id="wedding-contact"') &&
+    (sample.match(/data-example-action="tel"/g) ?? []).length === 6 &&
+    (sample.match(/data-example-action="sms"/g) ?? []).length === 6,
+    themeKey + ' should show family contacts without initiating calls or messages.');
+  const client = new QueryClient();
+  try {
+    const preview = buildTrialPreview({ ...changed, theme: themeKey });
+    assert(preview.weddingDate.toISOString() === '2028-02-29T02:45:00.000Z' &&
+      preview.pageConfig.pageData?.ceremonyTime === '오전 11:45', 'The trial must preserve Korean local time.');
+    const markup = renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+      React.createElement(WeddingBase, {
+        theme: themeKey, demoComments: sampleWeddingComments, readOnlyGuestbook: true,
+        showMap: false, sampleMap: true, options: { theme: themeKey, slug: sampleWeddingPage.slug },
+        state: {
+          ...preview, status: 'ready', blockMessage: null, isLoading: false, setIsLoading: () => {},
+          isRefreshingPage: false, refreshPage: async () => {}, imagesLoading: false,
+          galleryImageUrls: [], galleryPreviewImageUrls: [], preloadImages: [], adminNotice: null, hasGiftAccounts: false,
+        },
+      })
+    ));
+    assert([changed.groom, changed.bride, changed.venue, changed.greeting, TRIAL_PHOTOS[1],
+      'data-design="' + themeKey + '"', '예시 청첩장에서는 방명록을 작성할 수 없습니다'].every(value => markup.includes(value)),
+      themeKey + ' should show the edited guest view without enabling guestbook writes.');
+  } finally {
+    client.clear();
+  }
+}
+assert(JSON.stringify([sampleWeddingPage, fullSampleWeddingPage]) === sampleBefore, 'Editing the trial must leave the sample intact.');
 
 if (findings.length > 0) {
   for (const finding of findings) {

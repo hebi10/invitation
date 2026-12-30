@@ -115,6 +115,22 @@ export function generateInvitationPageSlugSuffix(length = PAGE_SLUG_SUFFIX_LENGT
   }).join('');
 }
 
+// Private wedding drafts can exist before the couple's names are known.
+// These markers are rejected by publication validation and never use sample names.
+export function invitationDraftNames(
+  input: { eventType?: InvitationPageSeed['eventType']; groomName?: string; brideName?: string; published?: boolean },
+  seed: InvitationPageSeed
+) {
+  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
+  const groom = eventType === 'wedding' ? (input.published ? '' : '신랑 입력 전') : seed.couple.groom.name ?? seed.groomName;
+  const bride = eventType === 'wedding' ? (input.published ? '' : '신부 입력 전') : seed.couple.bride.name ?? seed.brideName;
+  return {
+    eventType,
+    groomName: (input.groomName ?? groom).trim(),
+    brideName: (input.brideName ?? bride).trim(),
+  };
+}
+
 export function createInvitationPageDisplayName(groomName: string, brideName: string) {
   return `${groomName} · ${brideName}`;
 }

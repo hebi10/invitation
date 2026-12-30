@@ -747,13 +747,13 @@ export default function PageWizardClient({
         return current;
       }
 
-      const simple = (next.eventType ?? 'wedding') === 'wedding' ? nextPageData.themeOverrides?.simple : undefined;
-      if (!nextPageData.greetingMessage?.trim() && simple?.greetingMessage === undefined) {
+      const isWedding = (next.eventType ?? 'wedding') === 'wedding';
+      if (!isWedding && !nextPageData.greetingMessage?.trim()) {
         nextPageData.greetingMessage = autoGreetingMessage;
         changed = true;
       }
 
-      if (!nextPageData.greetingAuthor?.trim() && simple?.greetingAuthor === undefined) {
+      if (!isWedding && !nextPageData.greetingAuthor?.trim()) {
         nextPageData.greetingAuthor = autoGreetingAuthor;
         changed = true;
       }

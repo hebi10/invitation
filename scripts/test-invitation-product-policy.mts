@@ -39,6 +39,7 @@ legacySeed.pageData = {
   coverImageThumbnailUrl: '/sample/cover-thumbnail.png',
   galleryImageThumbnailUrls: ['/sample/gallery-thumbnail.png'],
   programItems: [{ time: '12:00', title: '샘플 예식 순서' }],
+  ceremonyTimeNote: '예시 입장 안내',
   themeOverrides: { simple: { greetingMessage: '샘플 전용 인사' }, vow: { ceremonyTime: '옛 시간' } },
   weddingCover: { focusX: 30, focusY: 60, textPosition: 'bottom' },
 };
@@ -97,6 +98,9 @@ assert.equal(customerConfig.pageData?.galleryImageThumbnailUrls?.length ?? 0, 0)
 assert.equal(customerConfig.pageData?.galleryImages?.length, 0);
 assert.equal(customerConfig.pageData?.programItems?.length ?? 0, 0);
 assert.equal(customerConfig.pageData?.greetingMessage, '');
+assert.equal(customerConfig.pageData?.greetingAuthor, '');
+assert.equal(customerConfig.description, '');
+assert.equal(customerConfig.metadata.description, '고객신랑님과 고객신부님의 모바일 청첩장입니다.');
 assert.equal(customerConfig.pageData?.ceremonyAddress, '');
 assert.equal(customerConfig.pageData?.giftInfo?.groomAccounts?.length, 0);
 assert.equal(customerConfig.pageData?.giftInfo?.brideAccounts?.length, 0);
@@ -109,6 +113,11 @@ for (const side of ['server', 'pc'] as const) {
   for (const tier of ['standard', 'deluxe', 'premium'] as const) {
     const fixture = creationFixture(side);
     const result = await fixture.create({ seedSlug: legacySeed.slug, slugBase: 'policy-page', productTier: tier, defaultTheme: 'vow' });
+    assert.equal(result.config.couple.groom.name, '신랑 입력 전');
+    assert.equal(result.config.couple.bride.name, '신부 입력 전');
+    assert.equal(result.config.pageData?.ceremonyTimeNote ?? '', '');
+    assert.equal(result.config.pageData?.greetingAuthor, '');
+    assert.equal(result.config.description, '');
     assert.equal(result.config.productTier, 'premium', `${side}: 신규 생성에는 과거 등급을 저장하면 안 됩니다.`);
     assert.deepEqual(result.config.features, {
       maxGalleryImages: 18, showGuestbook: true, showCountdown: true, showMusic: true, shareMode: 'card',

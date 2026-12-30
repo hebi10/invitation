@@ -3,6 +3,7 @@ import { register } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { applyDerivedWizardDefaults, applyWizardDateInputToConfig, applyWizardTimeInputToConfig, buildStepValidation, createInitialWizardConfig, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
+import { DEFAULT_WEDDING_GREETING, resolveWeddingGreeting } from '../src/contracts/weddingCopy.ts';
 import * as editor from '../src/app/page-wizard/pageWizardEditorUtils.ts';
 import { preserveWeddingThemeOverrides } from '../src/lib/invitationThemePageData.ts';
 
@@ -44,6 +45,30 @@ sharedDraft.pageData = {
     emotional: { greetingAuthor: '이전 주소의 작성자', galleryImages: ['/event/legacy.jpg'] },
   },
 };
+const emptyCopy = structuredClone(sharedDraft);
+emptyCopy.couple.groom.name = '가람';
+emptyCopy.couple.bride.name = '라온';
+emptyCopy.pageData = { greetingMessage: '  <br />\n', greetingAuthor: '  ' };
+const autoCopy = prepareWizardConfigForSave(emptyCopy, 'wedding-test');
+assert.equal(autoCopy.pageData?.greetingMessage, DEFAULT_WEDDING_GREETING);
+assert.equal(autoCopy.pageData?.greetingAuthor, '');
+assert.equal(autoCopy.description, '');
+assert.ok(autoCopy.metadata.description.includes('가람') && autoCopy.metadata.description.includes('라온'));
+const autoPreview = buildPreview(emptyCopy, 'simple', false).pageConfig;
+assert.equal(autoPreview.pageData?.greetingMessage, DEFAULT_WEDDING_GREETING);
+assert.equal(autoPreview.pageData?.greetingAuthor, '');
+assert.equal(emptyCopy.pageData.greetingMessage, '  <br />\n', '미리보기와 저장 준비는 입력 중인 원본을 바꾸지 않습니다.');
+assert.equal(resolveWeddingGreeting('  직접 쓴\n문구  '), '  직접 쓴\n문구  ');
+emptyCopy.pageData.greetingMessage = '직접 쓴\n문구';
+assert.equal(prepareWizardConfigForSave(emptyCopy, 'wedding-test').pageData?.greetingMessage, '직접 쓴\n문구');
+const legacy = structuredClone(emptyCopy);
+legacy.pageData = { greetingMessage: '', themeOverrides: { simple: { greetingMessage: '저장한 공통 인사말' } } };
+const savedLegacy = prepareWizardConfigForSave(legacy, legacy.slug, legacy);
+assert.equal(preserveWeddingThemeOverrides(savedLegacy, legacy.pageData).pageData?.themeOverrides?.simple?.greetingMessage, '저장한 공통 인사말');
+const cleared = editor.updateWizardEditorConfig(legacy, draft => { draft.pageData!.greetingMessage = ''; });
+const savedCleared = prepareWizardConfigForSave(cleared, legacy.slug, legacy);
+assert.equal(preserveWeddingThemeOverrides(savedCleared, legacy.pageData).pageData?.themeOverrides?.simple?.greetingMessage, DEFAULT_WEDDING_GREETING);
+assert.equal(legacy.pageData.themeOverrides?.simple?.greetingMessage, '저장한 공통 인사말');
 const savedSnapshot = structuredClone(sharedDraft);
 const initialView = editor.getWizardEditorConfig(sharedDraft);
 assert.equal(initialView.pageData?.greetingAuthor, '공통 작성자');

@@ -211,6 +211,7 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
         nextInput={() => shareDescription.current?.focus()}
         onChangeText={(value) => onUpdateField('shareTitle', value)}
         placeholder="예: 박신랑 김신부 결혼식에 초대합니다."
+        helperText={eventType === 'wedding' ? '비워 두면 청첩장 제목이 자동 입력됩니다.' : undefined}
       />
       <TextField
         label={automatic.shareDescription ? '공유 설명 · 자동' : '공유 설명'}
@@ -218,6 +219,7 @@ export function SettingsEditorStep(props: SettingsEditorStepProps) {
         inputRef={shareDescription}
         onChangeText={(value) => onUpdateField('shareDescription', value)}
         placeholder="미리보기 카드에서 보일 설명을 입력해 주세요."
+        helperText={eventType === 'wedding' ? '비워 두면 소개 글을 사용합니다. 소개 글도 비어 있으면 두 분의 이름으로 예시 문구가 자동 입력됩니다.' : undefined}
         multiline
       />
     </>

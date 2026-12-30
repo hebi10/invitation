@@ -59,13 +59,13 @@ export function createWizardFormActions({ eventType, updateForm }: {
         draft.displayName = composeDisplayName(nextGroomName, nextBrideName);
       }
 
-      if (shouldSyncDerivedText(draft.description, previousDescription)) {
+      if (eventType !== 'wedding' && shouldSyncDerivedText(draft.description, previousDescription)) {
         draft.description = composeDescription(nextGroomName, nextBrideName);
       }
 
       if (draft.pageData) {
         if (
-          shouldSyncDerivedText(
+          eventType !== 'wedding' && shouldSyncDerivedText(
             draft.pageData.greetingMessage ?? '',
             previousGreetingMessage
           )
@@ -77,6 +77,7 @@ export function createWizardFormActions({ eventType, updateForm }: {
         }
 
         if (
+          (eventType !== 'wedding' || draft.pageData.greetingAuthor?.trim()) &&
           shouldSyncDerivedText(
             draft.pageData.greetingAuthor ?? '',
             previousGreetingAuthor

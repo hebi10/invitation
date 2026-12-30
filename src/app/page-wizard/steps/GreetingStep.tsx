@@ -21,7 +21,7 @@ export default function GreetingStep({
   onParentFieldChange,
   mode = 'all',
 }: GreetingStepProps & { mode?: 'all' | 'greeting' | 'family' }) {
-  const isWedding = formState.eventType === 'wedding';
+  const isWedding = (formState.eventType ?? 'wedding') === 'wedding';
   const visibility = weddingSectionVisibility(formState);
   const familyFields = (
     <div className={styles.fieldGrid} data-preview-step="family">
@@ -52,7 +52,7 @@ export default function GreetingStep({
       ))}
     </div>
   );
-  if (mode === 'family') return formState.eventType === 'wedding' ? familyFields : null;
+  if (mode === 'family') return isWedding ? familyFields : null;
   if (formState.eventType === 'first-birthday') {
     return (
       <div className={styles.fieldGrid}>
@@ -132,7 +132,8 @@ export default function GreetingStep({
   return (
     <div className={styles.fieldGrid}>
       <WizardField label={'인사말'} className={styles.field}>
-        {renderFieldMeta('인사말', 'required')}
+        {renderFieldMeta('인사말', isWedding ? 'auto' : 'required',
+          isWedding ? '비워 두면 저장할 때 아래 예시 문구가 자동으로 입력됩니다.' : undefined)}
         <textarea
           className={`${styles.textarea} ${panelStyles.greetingMessage}`}
           value={formState.pageData?.greetingMessage ?? ''}
@@ -163,7 +164,8 @@ export default function GreetingStep({
       />
 
       <WizardField label={'인사말 서명'} className={`${styles.field} ${panelStyles.signatureField}`}>
-        {renderFieldMeta('인사말 서명', 'optional')}
+        {renderFieldMeta('인사말 서명', 'optional',
+          isWedding ? '서명은 비워 두면 청첩장에 표시되지 않습니다.' : undefined)}
         <input
           className={styles.input}
           value={formState.pageData?.greetingAuthor ?? ''}

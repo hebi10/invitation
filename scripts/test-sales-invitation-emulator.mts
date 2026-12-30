@@ -218,7 +218,7 @@ try {
   const form = createWizardFormActions({ eventType: 'wedding', updateForm: update => update(input) });
   form.handlePersonFieldChange('groom', 'name', '테스트신랑');
   form.handlePersonFieldChange('bride', 'name', '테스트신부');
-  assert.equal(input.pageData?.greetingAuthor, '테스트신랑 · 테스트신부');
+  assert.equal(input.pageData?.greetingAuthor, '', '선택 입력인 서명은 이름을 입력해도 비워 둡니다.');
   assert.ok(input.displayName.includes('테스트신랑') && input.displayName.includes('테스트신부'));
   form.handleDateInputChange(String(new Date().getFullYear() + 1) + '-02-10');
   form.handleTimeInputChange('14:30');
@@ -312,13 +312,16 @@ try {
   assert.equal(current.availableThemes.length, 6);
   const reopened = (await open(returning)).config;
   assert.equal(reopened.published, true);
+  assert.equal(reopened.config.pageData.greetingAuthor ?? '', '', '공개 후 다시 열어도 빈 서명은 유지됩니다.');
   const revised = structuredClone(reopened.config);
+  revised.pageData.greetingAuthor = '두 사람이 감사의 마음을 담아';
   revised.pageData.greetingMessage = '수정한 감사 인사입니다.';
   const updated = await read(await editor.POST(request(path + '/editable', returning, {
     config: revised, expectedVersion: reopened.version,
   }), context), 'edit after approval');
   assert.equal(updated.config.published, true);
   assert.equal((await getServerInvitationPageBySlug(slug))?.pageData?.greetingMessage, revised.pageData.greetingMessage);
+  assert.equal((await open(returning)).config.config.pageData.greetingAuthor, revised.pageData.greetingAuthor);
   const { commentId } = await read(await guestbook.POST(request('guestbook/comments', undefined, {
     pageSlug: slug, author: '테스트 하객', message: '결혼을 축하합니다.',
   })), 'post guestbook message');

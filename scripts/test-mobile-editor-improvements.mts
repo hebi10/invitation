@@ -3,10 +3,12 @@ import * as drafts from '../apps/mobile/src/features/manage/editorDraft';
 import { encodeEditorDraft, restoreEditorDraft } from '../apps/mobile/src/features/manage/editorDraft';
 import { rebaseWeddingEditorDraft } from '../apps/mobile/src/features/manage/editorSavePolicy';
 import { createWeddingIntroSettings } from '../apps/mobile/src/lib/weddingIntro';
+import { DEFAULT_WEDDING_GREETING } from '../src/contracts/weddingCopy';
 import { CENTER_CROP } from '../src/contracts/weddingPhoto';
 import type { MobileInvitationDashboard, MobileInvitationSeed } from '../apps/mobile/src/types/mobileInvitation';
+import { prepareLiveDraft } from '../apps/mobile/src/features/manage/liveDraftPreview';
 import { buildConfigFromForm } from '../apps/mobile/src/features/manage/buildConfigFromForm';
-import { buildManageFormFromDashboard, EMPTY_FORM } from '../apps/mobile/src/features/manage/shared';
+import { buildManageFormFromDashboard, EMPTY_FORM, getOnboardingValidationMessage } from '../apps/mobile/src/features/manage/shared';
 import * as readiness from '../apps/mobile/src/features/manage/editorReadiness';
 import { getEditorContactError, suggestWeddingCopy, weddingReadiness } from '../apps/mobile/src/features/manage/editorReadiness';
 
@@ -16,6 +18,7 @@ const blank = {
   groom: { ...EMPTY_FORM.groom, name: '신랑 입력 전' },
   bride: { ...EMPTY_FORM.bride, name: '신부 입력 전' },
   displayName: '신랑 입력 전 · 신부 입력 전',
+  description: '신랑 입력 전님과 신부 입력 전님의 모바일 청첩장입니다.',
   shareDescription: '신랑 입력 전님과 신부 입력 전님의 모바일 청첩장입니다.',
 };
 assert.equal(weddingReadiness(blank).missing.length, 4);
@@ -177,6 +180,76 @@ function reopen(config: MobileInvitationSeed) {
 const couple = suggestWeddingCopy({
   ...ready, groom: { ...ready.groom, name: '도윤' }, bride: { ...ready.bride, name: '서연' },
 }, ready);
+// 예시 문구는 결혼식의 필수 문구에만 적용하고 사용자가 작성한 내용은 그대로 둡니다.
+const emptyCopy = {
+  ...couple, displayName: ' ', subtitle: '', description: '', shareTitle: '', shareDescription: '  ',
+  greetingMessage: ' <br />\n<BR> ', greetingAuthor: '', giftMessage: '',
+};
+assert.equal(getOnboardingValidationMessage(0, emptyCopy), null);
+assert.equal(getOnboardingValidationMessage(2, { ...emptyCopy, greetingMessage: '' }), null);
+assert.equal(suggestWeddingCopy({ ...emptyCopy, groom: { ...emptyCopy.groom, name: '민재' } }, emptyCopy).description, '');
+const defaults = buildConfigFromForm({ dashboard: initialDashboard, form: emptyCopy });
+assert.equal(defaults.displayName, '도윤 · 서연');
+assert.equal(defaults.metadata?.title, defaults.displayName);
+assert.equal(defaults.metadata?.description, '도윤님과 서연님의 모바일 청첩장입니다.');
+assert.equal(defaults.pageData?.greetingMessage, DEFAULT_WEDDING_GREETING);
+assert.equal(prepareLiveDraft({ ...defaults, pageData: { greetingMessage: ' <br> ' } }, false).content.pageData.greetingMessage,
+  DEFAULT_WEDDING_GREETING);
+assert.equal(defaults.pageData?.greetingAuthor, '');
+assert.equal(defaults.pageData?.subtitle, '');
+assert.equal(defaults.description, '');
+assert.equal(defaults.pageData?.giftInfo?.message, '');
+assert.deepEqual(defaults.pageData?.giftInfo?.groomAccounts, []);
+assert.deepEqual(defaults.pageData?.giftInfo?.brideAccounts, []);
+assert.equal(defaults.couple.groom.father?.name, '');
+assert.equal(defaults.couple.bride.mother?.phone, '');
+assert.equal(buildManageFormFromDashboard(reopen(defaults)).greetingMessage, DEFAULT_WEDDING_GREETING);
+const authored = { ...emptyCopy, displayName: '우리의 하루', description: '소중한 분들께', greetingMessage: '첫 줄<br>둘째 줄' };
+const renamedAuthored = suggestWeddingCopy({ ...authored, groom: { ...authored.groom, name: '민재' } }, authored);
+assert.equal(readiness.weddingDisplayCopy(renamedAuthored).shareTitle, authored.displayName);
+assert.equal(readiness.weddingDisplayCopy(renamedAuthored).shareDescription, authored.description);
+const customSaved = buildConfigFromForm({ dashboard: initialDashboard, form: authored });
+assert.equal(customSaved.metadata?.title, authored.displayName);
+assert.equal(customSaved.metadata?.description, authored.description);
+assert.equal(customSaved.pageData?.greetingMessage, authored.greetingMessage);
+const separate = reopen({ ...customSaved,
+  metadata: { title: '', description: '', openGraph: { title: '별도 제목', description: '별도 문구' } },
+  pageData: { ...customSaved.pageData, themeOverrides: { simple: { greetingMessage: '기본형 전용' } } },
+});
+const maintained = buildConfigFromForm({ dashboard: separate, form: buildManageFormFromDashboard(separate) });
+assert.equal(maintained.pageData?.greetingMessage, authored.greetingMessage);
+assert.deepEqual(maintained.pageData?.themeOverrides, separate.page.config.pageData?.themeOverrides);
+assert.deepEqual(maintained.metadata?.openGraph, separate.page.config.metadata?.openGraph);
+
+// 앱에서 기본 문구를 직접 입력한 경우에만 해당 공유 필드를 두 카드에 반영합니다.
+const cardsPage = reopen({ ...customSaved, metadata: {
+  title: '처음 제목', description: '처음 설명',
+  openGraph: { title: '링크 전용 제목', description: '링크 전용 설명' },
+  twitter: { title: '별도 제목', description: '별도 설명' },
+} });
+const cardsForm = buildManageFormFromDashboard(cardsPage);
+const titleReset = buildConfigFromForm({ dashboard: cardsPage, form: { ...cardsForm, shareTitle: '도윤 · 서연' } });
+const descriptionReset = buildConfigFromForm({ dashboard: cardsPage, form: {
+  ...cardsForm, shareDescription: '도윤님과 서연님의 모바일 청첩장입니다.',
+} });
+for (const channel of ['openGraph', 'twitter'] as const) {
+  const originalCard = cardsPage.page.config.metadata?.[channel];
+  assert.equal(titleReset.metadata?.[channel]?.title, '도윤 · 서연');
+  assert.equal(titleReset.metadata?.[channel]?.description, originalCard?.description);
+  assert.equal(descriptionReset.metadata?.[channel]?.description, '도윤님과 서연님의 모바일 청첩장입니다.');
+  assert.equal(descriptionReset.metadata?.[channel]?.title, originalCard?.title);
+}
+
+const legacyBlank = reopen({ ...customSaved, pageData: { greetingMessage: '', themeOverrides: { simple: { greetingMessage: '기존 기본형 문구' } } } });
+const legacyResaved = buildConfigFromForm({ dashboard: legacyBlank, form: buildManageFormFromDashboard(legacyBlank) });
+assert.equal(legacyResaved.pageData?.greetingMessage, '', '이전 공통 문구가 비어도 기본형 전용 문구를 덮어쓰지 않습니다.');
+assert.equal(legacyResaved.pageData?.themeOverrides?.simple?.greetingMessage, '기존 기본형 문구');
+const otherEvent = buildConfigFromForm({ dashboard: reopen({ ...defaults, eventType: 'birthday' }),
+  form: { ...emptyCopy, weddingIntro: undefined, greetingMessage: '' } });
+assert.equal(otherEvent.displayName, '');
+assert.equal(otherEvent.pageData?.greetingMessage, '');
+assert.equal(otherEvent.metadata?.description, '');
+
 for (const role of ['groom', 'bride'] as const) {
   const erased = suggestWeddingCopy({ ...couple, [role]: { ...couple[role], name: '' } }, couple);
   const draftConfig = buildConfigFromForm({ dashboard: initialDashboard, form: readiness.editorFormForStorage(erased, false) });

@@ -86,6 +86,27 @@ for (const html of [simple, nonSimple]) {
   assert.equal((html.match(/data-wedding-closing="true"/g) ?? []).length, 1);
 }
 
+const { prepareWizardConfigForSave } = await import('../src/app/page-wizard/pageWizardData.ts');
+const noCaption = { groomAccounts: state.giftInfo?.groomAccounts ?? [] };
+const customerSave = prepareWizardConfigForSave({
+  ...page, pageData: { greetingMessage: '  ', giftInfo: noCaption },
+}, page.slug);
+for (const theme of WEDDING_INVITATION_THEME_KEYS) {
+  const minimal = render(theme, {
+    ...state, giftInfo: noCaption,
+    pageConfig: { ...page, ...customerSave },
+  });
+  assert.match(minimal, /두 사람이 사랑으로 하나가 되는 순간을/);
+  assert.match(minimal, /저장예금주/);
+  assert.doesNotMatch(minimal, /참석이 어려우신 분들을 위해|저장서명|의 아들|의 딸|저장피로연|가상시|정원역|샘플 신랑|data-wedding-section="transport"/);
+}
+const emptyRows = render('simple', {
+  ...state, giftInfo: { groomAccounts: [{ bank: '  ', accountHolder: '', accountNumber: '' }] },
+  pageConfig: { ...page, pageData: {
+    venueGuide: [{ title: '주차 안내', content: '   ' }], wreathGuide: [{ title: '화환 안내', content: '' }],
+  } },
+});
+assert.doesNotMatch(emptyRows, /wedding-accounts|data-wedding-section="(?:gift|transport)"/);
 const directions = simple.slice(simple.indexOf('id="wedding-location"'), simple.indexOf('data-wedding-section="transport"'));
 assert.match(directions, /data-map-status="loading"/);
 for (const label of ['네이버 지도', '카카오맵', '구글 지도', '주소 복사']) {

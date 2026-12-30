@@ -94,6 +94,9 @@ export default function FinalStep({
       draft.metadata.twitter[field] = value;
     });
   };
+  const copyHint = (formState.eventType ?? 'wedding') === 'wedding' ? (
+    <p className={finalStyles.help}>공유 제목을 비우면 청첩장 제목을 사용합니다. 공유 설명은 소개 글을 사용하고, 소개 글도 없으면 두 분 이름으로 초대 문구를 만듭니다.</p>
+  ) : null;
   const fields = (
     <div className={tabs ? finalStyles.shareFields : styles.fieldGrid}>
       <label className={tabs ? finalStyles.field : styles.field}>
@@ -125,6 +128,7 @@ export default function FinalStep({
           <div className={finalStyles.sharing}>
             <h3>① 링크 주소 직접 붙여넣기 <span>(카톡·문자)</span></h3>
             {fields}
+            {copyHint}
             <p className={finalStyles.help}>
               {hasDistinctCopy ? '기존 카카오톡 문구와 다릅니다. 수정한 항목만 두 공유 방식에 함께 적용됩니다.'
                 : '수정한 제목과 설명은 카카오톡 공유 버튼에도 적용됩니다.'}
@@ -146,6 +150,7 @@ export default function FinalStep({
             <summary className={finalStyles.shareDetailsSummary}>공유 이미지·문구 변경</summary>
             <div className={finalStyles.shareDetailsBody}>
               {fields}
+              {copyHint}
               {children}
             </div>
           </details>

@@ -24,7 +24,8 @@ interface LocationMapProps {
   address: string;
   copyAddress?: string;
   venueName: string;
-  venueContact?: { href: string; label: string };
+  room?: string;
+  venueContact?: { href?: string; label: string };
   showMap?: boolean;
   sampleMap?: boolean;
   kakaoMapConfig?: {
@@ -49,6 +50,7 @@ export default function LocationMap({
   address,
   copyAddress = '',
   venueName,
+  room,
   venueContact,
   showMap = true,
   sampleMap = false,
@@ -312,8 +314,11 @@ export default function LocationMap({
             <div className={styles.venueCard}>
               <div className={styles.venueDetails}>
                 {venueName ? <p className={styles.venueName}>{venueName}</p> : null}
+                {room ? <p className={styles.venueAddress}>{room}</p> : null}
                 {copyAddress ? <address className={styles.venueAddress}>{copyAddress}</address> : null}
-                {venueContact ? <a className={styles.venuePhone} href={venueContact.href} aria-label="예식장에 전화하기">{venueContact.label}</a> : null}
+                {venueContact?.href
+                  ? <a className={styles.venuePhone} href={venueContact.href} aria-label="예식장에 전화하기">{venueContact.label}</a>
+                  : venueContact ? <span className={styles.venueAddress}>{venueContact.label}</span> : null}
               </div>
               {copyButton}
               {copyStatus}

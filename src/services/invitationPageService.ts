@@ -16,6 +16,7 @@ import {
   type InvitationVariantKey,
 } from '@/lib/invitationVariants';
 import {
+  invitationDraftNames,
   mergeInvitationPageSeed,
   normalizeInvitationPageSlugInput,
   type InvitationPageDisplayPeriodRecord as DisplayPeriodRecord,
@@ -629,15 +630,13 @@ export async function createInvitationPageDraftFromSeed(
     throw new Error('청첩장 기본 템플릿을 찾을 수 없습니다.');
   }
 
-  const groomName = (input.groomName ?? seed.couple.groom.name ?? seed.groomName).trim();
-  const brideName = (input.brideName ?? seed.couple.bride.name ?? seed.brideName).trim();
+  const { eventType, groomName, brideName } = invitationDraftNames(input, seed);
 
   if (!groomName || !brideName) {
     throw new Error('신랑과 신부 이름을 모두 입력해 주세요.');
   }
 
   const slug = await createUniqueInvitationPageSlug(firestore, input.slugBase);
-  const eventType = normalizeEventTypeKey(input.eventType, DEFAULT_EVENT_TYPE);
   const defaultTheme = resolveInvitationCreationTheme(eventType, normalizeInvitationTheme(input.defaultTheme));
   const config = buildDraftConfigFromSeed(seed, {
     slug,
