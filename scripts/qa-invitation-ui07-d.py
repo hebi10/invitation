@@ -213,6 +213,23 @@ def verify(page, theme, width, mode, record, font_x2, provider_case='default'):
             record["screens"].append(capture(page, theme, width, mode, "fallback", map_surface, provider_case))
         return
 
+    if provider_case == "naver":
+        # Inspect the real new tab without making an external map request.
+        expected = "https://map.naver.com/p/entry/subway-station/216"
+        naver = map_surface.get_by_role("link", name="네이버 지도")
+        assert naver.get_attribute("href") == expected
+        page.context.route("https://map.naver.com/**", lambda route: route.fulfill(
+            status=200, content_type="text/html", body="<title>Test station</title>"
+        ))
+        with page.context.expect_page(timeout=15000) as opened:
+            naver.click(timeout=15000)
+        destination = opened.value
+        destination.wait_for_url(expected, timeout=15000)
+        assert destination.title() == "Test station"
+        record["intercepted_naver_url"] = destination.url
+        destination.close()
+        print("UI07D_NAVER_PLACE_OK", theme, record["intercepted_naver_url"], flush=True)
+
     assert data["sdk_created"] == 1, "SDK test-double should initialize exactly one map"
     assert data["map_pointer_events"] == "none", "static map should allow page scrolling"
     assert map_surface.locator('[data-ui07d-synthetic-map="true"]').count() == 1
@@ -387,6 +404,7 @@ report["summary"] = {
         for row in report["cases"] if not row["passed"]
     ],
     "production_writes": 0,
+    "intercepted_naver_clicks": sum("intercepted_naver_url" in row for row in report["cases"]),
     "recovered_loading_timeouts": sum(
         len(row.get("attempts", [])) - 1
         for row in report["cases"] if row["passed"]

@@ -371,6 +371,7 @@ export default function WeddingBase({
           sampleMap={sampleMap}
           kakaoMapConfig={pageData?.kakaoMap}
           mapHref={storedContent.mapHref}
+          naverMapUrl={pageData?.naverMapUrl}
           mapProviders={pageData?.mapProviders}
         />
         {storedContent.mapDescription ? <p className={styles.travelNote}>{storedContent.mapDescription}</p> : null}

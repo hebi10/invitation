@@ -287,7 +287,10 @@ function SampleContent({
           ...visualState.pageConfig,
           pageData: {
             ...visualState.pageConfig.pageData,
-            ceremonyAddress: '가상시 검수구 모의로 100',
+            ...(process.env.NODE_ENV !== 'production' && qaMapProviders === 'naver' ? {
+              ceremonyAddress: '서울 송파구 올림픽로 지하 265',
+              naverMapUrl: 'https://map.naver.com/p/entry/subway-station/216',
+            } : { ceremonyAddress: '가상시 검수구 모의로 100' }),
             ...(qaUI07Map === 'coordinates' ? {
               kakaoMap: {
                 latitude: 37.50001,

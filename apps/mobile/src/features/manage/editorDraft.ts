@@ -115,7 +115,7 @@ export function restoreEditorDraft(raw: string, baseline: ManageFormState, versi
 type Field = keyof ManageFormState;
 const groups: Field[][] = [
   ['weddingDateInput', 'weddingTimeInput'],
-  ['ceremonyAddress', 'mapUrl', 'kakaoLatitude', 'kakaoLongitude', 'kakaoLevel', 'kakaoMarkerTitle'],
+  ['ceremonyAddress', 'mapUrl', 'naverMapUrl', 'kakaoLatitude', 'kakaoLongitude', 'kakaoLevel', 'kakaoMarkerTitle'],
   ['coverImageUrl', 'coverImageThumbnailUrl', 'galleryImages', 'galleryImageThumbnailUrls', 'galleryImagesText', 'photoLayout'],
   ['sharePreviewImageUrl', 'sharePreviewImageThumbnailUrl'],
   ['kakaoCardImageUrl', 'kakaoCardImageThumbnailUrl'],
@@ -138,7 +138,7 @@ function describe(field: Field, form: ManageFormState) {
   switch (field) {
     case 'ceremonyAddress':
       return [form.ceremonyAddress, form.kakaoLatitude && form.kakaoLongitude
-        ? [form.kakaoLatitude, form.kakaoLongitude].join(', ') : '지도 핀 없음', form.kakaoMarkerTitle].filter(Boolean).join(' · ');
+        ? [form.kakaoLatitude, form.kakaoLongitude].join(', ') : '지도 핀 없음', form.kakaoMarkerTitle, form.naverMapUrl].filter(Boolean).join(' · ');
     case 'coverImageUrl':
       return [form.coverImageUrl ? '대표 사진 있음' : '대표 사진 없음', '갤러리 ' + form.galleryImages.length + '장',
         form.photoLayout ? '구도 설정 포함' : '기본 구도'].join(' · ');

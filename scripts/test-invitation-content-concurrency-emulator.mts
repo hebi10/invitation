@@ -286,7 +286,10 @@ try {
   const mapUrl = `https://map.kakao.com/link/search/${encodeURIComponent(ceremonyAddress)}`;
   const kakaoMap = { latitude: 37.513859279255, longitude: 127.101857941447, level: 3, markerTitle: '잠실' };
   const edited = structuredClone(editable.config);
-  edited.pageData = { ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap };
+  const naverMapUrl = 'https://map.naver.com/p/entry/subway-station/216';
+  edited.pageData = {
+    ...edited.pageData, ceremonyAddress, mapUrl, kakaoMap, naverMapUrl, mapProviders: ['naver', 'kakao', 'google'],
+  };
   const request = {
     slug, isAdmin: true, published: editable.published, defaultTheme: editable.defaultTheme,
     expectedVersion: editable.version, config: prepareWizardConfigForSave(edited, slug, editable.config),
@@ -298,6 +301,7 @@ try {
   assert.equal(reloaded.version, saved.version);
   assert.equal(reloaded.config.pageData?.ceremonyAddress, ceremonyAddress);
   assert.equal(reloaded.config.pageData?.mapUrl, mapUrl);
+  assert.equal(reloaded.config.pageData?.naverMapUrl, naverMapUrl);
   assert.deepEqual(reloaded.config.pageData?.kakaoMap, kakaoMap);
   assert.equal(reloaded.defaultTheme, editable.defaultTheme);
   assert.equal(reloaded.published, true);
@@ -307,6 +311,22 @@ try {
   assert.equal(stored.weddingDesignAccess, original.weddingDesignAccess);
   assert.deepEqual(stored.pageData.galleryImages, []);
   assert.equal((await eventRef.get()).data()?.ownerUid, ownerUid);
+  const { updateWizardEditorConfig } = await import('@/app/page-wizard/pageWizardEditorUtils');
+  const invalidLink = updateWizardEditorConfig(reloaded.config, draft => {
+    draft.pageData!.naverMapUrl = 'https://example.org/not-a-map';
+  });
+  assert.throws(() => prepareWizardConfigForSave(invalidLink, slug, reloaded.config), /네이버 지도 장소 링크/);
+  const moved = updateWizardEditorConfig(reloaded.config, draft => {
+    draft.pageData!.ceremonyAddress = '서울 송파구 올림픽로 300';
+  });
+  assert.equal(moved.pageData?.naverMapUrl, '');
+  assert.equal(reloaded.config.pageData?.naverMapUrl, naverMapUrl);
+  const cleared = updateWizardEditorConfig(reloaded.config, draft => { draft.pageData!.naverMapUrl = ''; });
+  await wizard.save({
+    ...request, expectedVersion: reloaded.version, config: prepareWizardConfigForSave(cleared, slug, reloaded.config),
+  });
+  assert.equal((await wizard.loadEditable(slug, true)).config.pageData?.naverMapUrl, '');
+  console.log('네이버 장소 링크 저장, 다시 열기, 주소 변경 및 링크 비우기 검증 통과');
   console.log('real Firestore web wizard admin address edit, reload and stale save protection passed');
 } finally {
   await clientSdk.terminate(clientDb);

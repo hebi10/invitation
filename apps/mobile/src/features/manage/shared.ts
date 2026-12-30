@@ -1,3 +1,4 @@
+import { normalizeNaverPlaceUrl } from '../../../../../src/contracts/naverMapLink';
 import type { WeddingPhotoLayout } from '../../lib/weddingPhoto';
 import type {
   MobileInvitationAccountItem,
@@ -47,6 +48,7 @@ export type ManageFormState = WeddingDateTimeInputs & {
   ceremonyContact: string;
   mapDescription: string;
   mapUrl: string;
+  naverMapUrl: string;
   mapProviders: MobileInvitationMapProvider[];
   kakaoLatitude: string;
   kakaoLongitude: string;
@@ -230,6 +232,7 @@ export const EMPTY_FORM: ManageFormState = {
   ceremonyContact: '',
   mapDescription: '',
   mapUrl: '',
+  naverMapUrl: '',
   mapProviders: [...MOBILE_MAP_PROVIDERS],
   kakaoLatitude: '',
   kakaoLongitude: '',
@@ -507,6 +510,7 @@ export function buildManageFormFromDashboard(
     ceremonyContact: readString(pageData.ceremonyContact),
     mapDescription: readString(pageData.mapDescription),
     mapUrl: readString(pageData.mapUrl),
+    naverMapUrl: normalizeNaverPlaceUrl(pageData.naverMapUrl ?? pageData.mapUrl),
     mapProviders: normalizeMobileMapProviders(pageData.mapProviders),
     kakaoLatitude:
       typeof kakaoMap.latitude === 'number' && Number.isFinite(kakaoMap.latitude)

@@ -105,6 +105,7 @@ export interface InvitationPageDataBase {
   greetingMessage?: string;
   greetingAuthor?: string;
   mapUrl?: string;
+  naverMapUrl?: string;
   mapProviders?: WeddingMapProvider[];
   mapDescription?: string;
   venueName?: string;

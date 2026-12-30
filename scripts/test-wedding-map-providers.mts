@@ -40,6 +40,28 @@ assert.deepEqual(
   WEDDING_MAP_PROVIDERS.map((provider) => new URL(buildWeddingMapProviderUrl(provider, exact)).hostname),
   ['map.naver.com', 'map.kakao.com', 'www.google.com'],
 );
+const station = 'https://map.naver.com/p/entry/subway-station/216';
+const shortLink = 'https://naver.me/abcD1234';
+assert.equal(buildWeddingMapProviderUrl('naver', {
+  ...exact, naverMapUrl: 'https://map.naver.com/p/search/예식장/place/12345?c=15.00,0,0,0,dh',
+}), 'https://map.naver.com/p/entry/place/12345');
+for (const naverMapUrl of [station, shortLink, 'https://map.naver.com/p/entry/place/12345',
+  'https://m.place.naver.com/place/12345/home']) {
+  const linked = { ...exact, naverMapUrl };
+  assert.equal(buildWeddingMapProviderUrl('naver', linked), naverMapUrl);
+  assert.equal(buildWeddingMapProviderUrl('naver', { ...pinOnly, naverMapUrl }), naverMapUrl);
+  for (const provider of ['kakao', 'google'] as const) {
+    assert.equal(buildWeddingMapProviderUrl(provider, linked), buildWeddingMapProviderUrl(provider, exact));
+  }
+}
+assert.equal(buildWeddingMapProviderUrl('naver', { ...exact, naverMapUrl: '[네이버 지도]\n예식장\n' + shortLink }), shortLink);
+for (const naverMapUrl of [
+  '', 'javascript:alert(1)', '//naver.me/abcD1234', 'http://naver.me/abcD1234', 'https://naver.me.evil.test/abcD1234',
+  'https://map.naver.com@evil.test/p/entry/place/1', 'https://map.naver.com/p/search/서울',
+  'https://naver.me/foo%2Fbar', shortLink + ' ' + station, 'https://example.org/?link=' + station,
+]) {
+  assert.equal(buildWeddingMapProviderUrl('naver', { ...exact, naverMapUrl }), buildWeddingMapProviderUrl('naver', exact));
+}
 const sample = createInvitationPageFromSeed(getRequiredWeddingPageBySlug('kim-shinlang-na-sinbu'));
 const base = sample as typeof sample;
 const mergedEmpty = mergeInvitationPageSeed(base, { pageData: { mapProviders: [] } }, base.slug);
@@ -63,6 +85,8 @@ const previewRoute = read('src/app/sample-invitation/page.tsx');
 const previewState = read('src/app/sample-invitation/SampleInvitation.tsx');
 for (const [source, pattern] of [
   [web, 'draft.pageData.mapProviders ='],
+  [web, '네이버 지도 장소 링크'],
+  [mobile, '네이버 지도 장소 링크 (선택)'],
   [mobile, 'accessibilityRole="checkbox"'],
   [mobile, 'onSetMapProviders('],
   [state, 'mapProviders: normalizeMobileMapProviders(pageData.mapProviders)'],

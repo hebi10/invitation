@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { type TextInput, Keyboard, Pressable, View } from 'react-native';
 
+import {
+  hasInvalidNaverPlaceUrl, NAVER_PLACE_ERROR, NAVER_PLACE_HINT, normalizeNaverPlaceUrl,
+} from '../../../../../../../src/contracts/naverMapLink';
 import { isValidPhone } from '../../../../../../../src/contracts/weddingContact';
 import type { ReviewTarget } from '../../editorReadiness';
 import { ActionButton } from '../../../../components/ActionButton';
@@ -62,6 +65,8 @@ export function LocationEditorStep({
   const address = form.ceremonyAddress.trim();
   const hasPin = hasValidCoordinates(mapLatitude, mapLongitude);
   const wedding = form.weddingIntro !== undefined;
+  const showNaverLink = wedding && form.mapProviders.includes('naver');
+  const invalidNaverLink = showNaverLink && hasInvalidNaverPlaceUrl(form.naverMapUrl);
   const phone = useRef<TextInput>(null);
   const invalidContact = Boolean(focusContact && !isValidPhone(form.ceremonyContact));
   useEffect(() => {
@@ -134,7 +139,8 @@ export function LocationEditorStep({
       <Disclosure
         title="하객에게 표시할 지도 앱"
         description={form.mapProviders.map(provider => MOBILE_MAP_PROVIDER_LABELS[provider]).join(' · ') || '지도 앱 표시 안 함'}
-        defaultExpanded={!wedding}
+        defaultExpanded={!wedding || invalidNaverLink}
+        expandWhenPopulated
       >
         {MOBILE_MAP_PROVIDERS.map((provider) => {
           const checked = form.mapProviders.includes(provider);
@@ -173,6 +179,19 @@ export function LocationEditorStep({
             </Pressable>
           );
         })}
+        {showNaverLink ? (
+          <TextField
+            label="네이버 지도 장소 링크 (선택)"
+            value={form.naverMapUrl}
+            keyboardType="url"
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder="https://naver.me/…"
+            onChangeText={value => onUpdateField('naverMapUrl', normalizeNaverPlaceUrl(value) || value)}
+            helperText={invalidNaverLink ? undefined : NAVER_PLACE_HINT}
+            errorText={invalidNaverLink ? NAVER_PLACE_ERROR : undefined}
+          />
+        ) : null}
         {!address ? <AppText variant="muted">주소를 입력하면 선택한 지도 앱을 하객에게 표시합니다.</AppText> : null}
       </Disclosure>
 
