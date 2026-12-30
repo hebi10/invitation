@@ -64,6 +64,20 @@ def diff_count(reference, actual):
     return changed.width * changed.height - changed.histogram()[0]
 
 
+def diagnose(a, b):
+    if a.size != b.size:
+        return ("resized", a.size, b.size)
+    rgb = ImageChops.difference(a, b)
+    return (diff_count(a, b), rgb.getbbox(), max(high for low, high in rgb.getextrema()))
+
+
+def sample(region, page, session, scheme, auto):
+    mode(page, session, scheme, auto)
+    first = pixels(region)
+    second = pixels(region)
+    return first, second
+
+
 def calibrate(browser):
     # A plain white page with no color-scheme must actually darken in this runner.
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True)
@@ -116,6 +130,7 @@ def check(browser, theme):
         for selector in ["html", "#wedding-info", "#wedding-location"]:
             scheme = page.locator(selector).evaluate("el => getComputedStyle(el).colorScheme")
             assert set(scheme.split()) == {"light", "only"}, selector + " color scheme"
+        differences = []
         for name, selector in AREAS.items():
             print("CHECK", theme, name, flush=True)
             region = page.locator(selector)
@@ -128,16 +143,32 @@ def check(browser, theme):
             }""")
             scheme = region.evaluate("el => getComputedStyle(el).colorScheme")
             assert set(scheme.split()) == {"light", "only"}, name + " color scheme"
-            # Start in auto dark, then compare the same content and scroll position.
-            auto = pixels(region)
-            mode(page, session, "light", False)
-            light = pixels(region)
-            mode(page, session, "dark", False)
-            dark = pixels(region)
+            # Two shots in each mode expose variation unrelated to theme choice.
+            if name == "cover":
+                bounds = region.evaluate("""node => {
+                    const root = node.getBoundingClientRect();
+                    return ['[data-wedding-music-icon]', '[data-wedding-cover-photo]', 'main h1'].map(query => {
+                        const item = document.querySelector(query);
+                        if (!item) return null;
+                        const b = item.getBoundingClientRect();
+                        return [b.x - root.x, b.y - root.y, b.width, b.height].map(Math.round);
+                    });
+                }""")
+                print("REGIONS", theme, "icon/photo/title", bounds, flush=True)
+            a0, auto = sample(region, page, session, "dark", True)
+            l0, light = sample(region, page, session, "light", False)
+            d0, dark = sample(region, page, session, "dark", False)
+            controls = (diff_count(l0, light), diff_count(d0, dark), diff_count(a0, auto))
             delta = (diff_count(light, dark), diff_count(light, auto))
             print("PIXELS", theme, name, "dark", delta[0], "auto", delta[1], flush=True)
-            assert delta == (0, 0), name + " changed pixels"
+            if any(controls) or any(delta):
+                print("DIFF", theme, name, "same-mode", controls,
+                      "light-dark", diagnose(light, dark), "light-auto", diagnose(light, auto),
+                      "first pair", diagnose(l0, d0), diagnose(l0, a0), flush=True)
+            if any(delta):
+                differences.append(name)
             mode(page, session, "dark", True)
+        assert not differences, "changed pixels in " + ",".join(differences)
         print("LIVE_PASS", theme, len(AREAS), flush=True)
     finally:
         ctx.close()
