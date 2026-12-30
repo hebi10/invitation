@@ -196,6 +196,13 @@
   cursor: not-allowed;
 }
 
+/* 상세 헤더와 메뉴가 별도 스크롤이 없는 body 대신 문서 상단에 고정되도록 합니다. */
+@media (min-width: 768px) {
+  body:not(.no-scroll):has([data-admin-ui] #admin-event-detail) {
+    overflow-x: clip;
+  }
+}
+
 @media (max-width: 767px) {
   [data-admin-ui] .admin-button { min-height: 44px; }
 }

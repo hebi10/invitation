@@ -96,6 +96,8 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
 
   const playFromTop = useCallback(() => {
     setViewingTop(true);
+    // 직접 재생할 때만 화면 밖의 프레임을 가져와 건너뛰기 버튼이 보이게 합니다.
+    frameRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     frameRef.current?.contentWindow?.postMessage({ type: 'wedding-wizard-preview:top', choice }, window.location.origin);
   }, [choice]);
   useEffect(() => {

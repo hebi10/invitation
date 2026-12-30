@@ -378,6 +378,12 @@ const commentsTabSource = readSource('src/app/admin/_components/AdminEventCommen
 const imageManagerSource = readSource('src/components/admin/ImageManager/ImageManager.tsx');
 const memoryManagerSource = readSource('src/components/admin/MemoryPageManager/MemoryPageManager.tsx');
 
+const adminThemeCss = readSource('src/app/admin/admin-theme.css');
+const adminPageCss = readSource('src/app/admin/page.module.css');
+assert.match(detailPanelSource, /id="admin-event-detail"/);
+assert.match(adminPageCss, /\.eventDetailHeader\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/);
+assert.match(adminThemeCss, /body:not\(\.no-scroll\):has\(\[data-admin-ui\] #admin-event-detail\)\s*\{[^}]*overflow-x:\s*clip;/,
+  '관리자 상세에서 body가 고정 헤더의 스크롤 컨테이너가 되면 안 됩니다.');
 assert.match(detailPanelSource, /role="tablist"/);
 assert.match(adminShellSource, /customerPageHref/);
 assert.match(adminShellSource, />\s*고객용 화면 전환\s*</);
