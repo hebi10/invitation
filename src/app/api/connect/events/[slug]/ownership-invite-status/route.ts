@@ -77,6 +77,7 @@ export async function POST(
         status: invite.status,
         slug: tokenMatches ? invite.slug : pageSlug,
         displayName: tokenMatches ? invite.displayName : null,
+        ...(invite.status === 'valid' && invite.salesIssued && { salesIssued: true }),
       },
       { headers: responseHeaders }
     );

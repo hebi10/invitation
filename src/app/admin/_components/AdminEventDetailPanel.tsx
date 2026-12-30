@@ -271,7 +271,14 @@ function EventDetailWorkspace({
         >
         {activeTab === 'overview' ? <>
         {publicationNotice}
-        {showReviewActions ? (
+        {page.salesIssued && !page.published && !publicationBlocked && page.publicationReview?.status !== 'pending' ? (
+          <div className={detailStyles.publicationNotice}>
+            <p>{page.publicationReview?.status === 'stale'
+              ? '검토 요청 후 내용이 바뀌었습니다. 고객이 검토를 다시 요청하면 공개할 수 있습니다.'
+              : page.ownerUid ? '고객이 작성을 마치고 검토를 요청하면 공개할 수 있습니다.'
+              : '고객 연결에 있는 전용 링크를 구매자에게 전달해 주세요.'}</p>
+          </div>
+        ) : showReviewActions ? (
           <section className={detailStyles.review} aria-labelledby="admin-publication-review">
             <h2 id="admin-publication-review">공개 검토{reviewLabel ? ` · ${reviewLabel}` : ''}</h2>
             {page.publicationReview?.status === 'pending' ? <p>{formatDateTime(new Date(page.publicationReview.requestedAt))} 요청</p> : null}
