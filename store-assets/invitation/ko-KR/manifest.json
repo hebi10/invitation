@@ -1,7 +1,7 @@
 {
   "project": "Invitation",
   "title": "맞춤모청 - 모바일 청첩장 · 초대장 만들기",
-  "date": "2026-12-16",
+  "date": "2026-12-21",
   "language": "ko-KR",
   "feature_graphic": {
     "file": "feature-graphic.png",
@@ -9,140 +9,229 @@
     "size_bytes": 912673
   },
   "sources": {
-    "source_sha": "451b57de3e242c4a03fe49105d80473fa825bb4d",
-    "android": "https://github.com/hebi10/invitation/actions/runs/49730863006",
-    "artifact_id": 16968197564,
-    "artifact_sha256": "3bf662b35c4731f10a4309c0865909fbafbc5431e2d9f75eca43ef581b577328",
-    "samples": "apps/mobile/assets/theme-previews",
-    "paper_sha256": "5b965fcd0fbb1a6dd71d0e2a820a944973c673c2b3804d53fdd4d556cfc8988d",
+    "source_sha": "7ddb71f94c1596348f75e110987ce9a6d0bd9079",
+    "android": "https://github.com/hebi10/invitation/actions/runs/50708666460",
+    "artifact_id": 17398899610,
+    "artifact_sha256": "b96a5da4cfb053a3bc188807d5c563d487c4a8a2d2109368336670b8f65a7ab3",
+    "environment": "Android API 35 / Expo Go 55.0.7",
+    "uses_live_account": false,
+    "backgrounds": {
+      "ivory": {
+        "file": "invitation-ivory.png",
+        "sha256": "a774507fcc17123b046f31df258ef4f74b787bcbed15c1e9a75970dd0b2b278a"
+      },
+      "olive": {
+        "file": "invitation-olive.png",
+        "sha256": "5bc406b514ed69ac09d111d63a2813370f534f6ef599d2b4238abda8395916f7"
+      }
+    },
     "prompts": "apps/mobile/store/image-generation-prompts.txt"
   },
   "assets": [
     {
       "index": 1,
       "file": "invitation-phone-01-overview-1080x1920.png",
-      "headline": "우리 사진으로 만든 청첩장",
-      "source": "apps/mobile/assets/theme-previews/simple.jpg",
-      "source_sha256": "404e447604faabf305c1c38fdb2956f5b9dc76956dd5e4b3503d64dd7b65713d",
-      "crop": null,
-      "placed_width": 810,
-      "top": 307,
-      "sha256": "7c635239fde49913150a7e3845e3af1cbbd28002d4653edff7a080d5ea160fbd",
-      "size_bytes": 2632848
+      "headline": "우리 사진을 담은 모바일 청첩장",
+      "background": "olive",
+      "source": "modal-preview.png",
+      "source_sha256": "c7ba70a350e3ffb93f988caae052809038e6d346e8eee4d0d3d29c4747bf28bd",
+      "crop": [
+        419,
+        876,
+        1021,
+        1816
+      ],
+      "placed_width": 856,
+      "placed_height": 1337,
+      "left": 112,
+      "top": 389,
+      "sha256": "56c15300cfda215fba141edd5df212b133bda60699f02cf1089e8ca5f3c4b571",
+      "size_bytes": 2735986
     },
     {
       "index": 2,
       "file": "invitation-phone-02-themes-1080x1920.png",
-      "headline": "여섯 가지 웨딩 디자인",
+      "headline": "같은 사진으로 여섯 가지 디자인",
+      "background": "ivory",
       "source": "my-invitations.png",
-      "source_sha256": "762df4c4c27b4eefe85d3e8494d9d016b8c1f5e4bebea1ca9fb4197e1bd5bf0d",
+      "source_sha256": "90e49565f44c332520a9bf187e14fde04ebd0a06d6fffed988ab678a908a0d07",
       "crop": [
         0,
-        774,
+        910,
         1440,
-        1810
+        2590
       ],
-      "placed_width": 996,
-      "top": 394,
-      "sha256": "12efcdd1e4d7a748807fb11d464731b46841a1d0f9716651a53249c088192ff3",
-      "size_bytes": 1921702
+      "placed_width": 980,
+      "placed_height": 1143,
+      "left": 50,
+      "top": 473,
+      "sha256": "13f0d60ccc9cbf771e7a3d8070f923e5df67f460fe0d000817c7e0502fe3b93b",
+      "size_bytes": 2183587
     },
     {
       "index": 3,
       "file": "invitation-phone-03-create-1080x1920.png",
-      "headline": "두 사람의 이름부터 시작해요",
-      "source": "editor-fixture.png",
-      "source_sha256": "73e279b945243bbabb963901a250643a899ed84c2c6f80e6f6a709ef78f6987e",
+      "headline": "이름부터 공개까지 7단계로 완성",
+      "background": "ivory",
+      "source": "layout-390-editor.png",
+      "source_sha256": "4b1039195f6d3879bb7a765d19723480f2100429190441341a9627aea9b4bfba",
       "crop": [
         0,
-        286,
+        581,
         1440,
-        2666
+        2815
       ],
-      "placed_width": 810,
-      "top": 307,
-      "sha256": "ef62ab36a2cf353673e8d290e1f8cfbd747d7014ccc50cd3730733a6b53f11d6",
-      "size_bytes": 1144204
+      "placed_width": 858,
+      "placed_height": 1331,
+      "left": 111,
+      "top": 393,
+      "sha256": "af4a4246ef5b194c6249ede2d30df1af05d2084a903f2978c9836d84a550d5f4",
+      "size_bytes": 1323140
     },
     {
       "index": 4,
       "file": "invitation-phone-04-media-1080x1920.png",
-      "headline": "인트로와 배경음악 선택",
-      "source": "editor-music.png",
-      "source_sha256": "8808a26fe42cf774c73187bef040fc50b0fefa210f411a297613b00a64f75b79",
+      "headline": "청첩장을 여는 5초 인트로 영상",
+      "background": "olive",
+      "source": "editor-wedding-selected.png",
+      "source_sha256": "514919f583f415367f83750e8db73c1e790a850d7ca011b09062d2d02b9e9f96",
       "crop": [
-        0,
-        286,
-        1440,
-        2666
+        68,
+        1282,
+        1372,
+        2223
       ],
-      "placed_width": 810,
-      "top": 307,
-      "sha256": "6d9c80be998bf2d19892a559229524cbc7da7b3c29d9e7e4305078cb25b6c926",
-      "size_bytes": 1146340
+      "placed_width": 954,
+      "placed_height": 688,
+      "left": 63,
+      "top": 1002,
+      "additional_sources": [
+        {
+          "source": "public/assets/wedding-intro/video-aisle-poster.webp",
+          "source_sha256": "300f918762589feb59b7dfc40f25a6bdd21e4e570f332c7ff75e46a351490153",
+          "crop": null,
+          "placed_width": 310,
+          "placed_height": 551,
+          "left": 63,
+          "top": 431
+        },
+        {
+          "source": "public/assets/wedding-intro/video-hanji-poster.webp",
+          "source_sha256": "ef671fefbaf96f5984e93fd1eaf23d07454756197be95ec0d92dc6fe5c22c744",
+          "crop": null,
+          "placed_width": 310,
+          "placed_height": 551,
+          "left": 385,
+          "top": 431
+        },
+        {
+          "source": "public/assets/wedding-intro/video-waltz-poster.webp",
+          "source_sha256": "a73bdcd6d3d9038085d2561d56c3011b6c4c94ca030f9fec4141455a529254fe",
+          "crop": null,
+          "placed_width": 310,
+          "placed_height": 551,
+          "left": 707,
+          "top": 431
+        }
+      ],
+      "sha256": "e7f06c3ab83892ceeca3b0cdb6b8ba39a260b326f43ba932ed70a7075d7550aa",
+      "size_bytes": 2454201
     },
     {
       "index": 5,
       "file": "invitation-phone-05-venue-1080x1920.png",
-      "headline": "예식장과 오시는 길을 한눈에",
-      "source": "editor-location.png",
-      "source_sha256": "0e23f38b69c915930ab01b6a951002febb19d3a712b00ccab95795099cca3c61",
+      "headline": "예식 시간부터 오시는 길까지",
+      "background": "ivory",
+      "source": "editor-schedule.png",
+      "source_sha256": "5edcf15789f75fa663c3b34aeb2ee35a03494441e29c2d9ac20a3742e35a4848",
       "crop": [
         0,
-        286,
+        1008,
         1440,
-        2666
+        2351
       ],
-      "placed_width": 810,
-      "top": 307,
-      "sha256": "12ea2f60c6220ace286d0f8953ea502420a8c4e5ff3777ba47f0346babc20c7a",
-      "size_bytes": 1136242
+      "placed_width": 792,
+      "placed_height": 739,
+      "left": 144,
+      "top": 383,
+      "additional_sources": [
+        {
+          "source": "editor-location.png",
+          "source_sha256": "11df17ab13e5f534a5b0d3d1f5c7b57d212effd5c0462cb25ffaf0228d5e1e74",
+          "crop": [
+            0,
+            1008,
+            1440,
+            2065
+          ],
+          "placed_width": 792,
+          "placed_height": 581,
+          "left": 144,
+          "top": 1148
+        }
+      ],
+      "sha256": "dd07bb4fa2f2b0b0515977f2aba14447f9d4630d4d3b14470be63d4ac78c6a20",
+      "size_bytes": 1419743
     },
     {
       "index": 6,
       "file": "invitation-phone-06-preview-1080x1920.png",
-      "headline": "하객 화면 그대로 미리보기",
-      "source": "apps/mobile/assets/theme-previews/garden.jpg",
-      "source_sha256": "a6d802838466a6e6a4a08f014f5a95ff22d40e215c0bd4e4f2b1bf4036b33b3f",
-      "crop": null,
-      "placed_width": 810,
-      "top": 307,
-      "sha256": "98aa1c540c3ecb824ae98144b9b674f671c71780c2eca920ec73d1b549de54a6",
-      "size_bytes": 2511342
+      "headline": "보내기 전에 표지 미리보기",
+      "background": "olive",
+      "source": "modal-design-selected.png",
+      "source_sha256": "c9e24d7d4dd1d0585a2ca5a2f4afcdf501423753d1947c7aee3345b6d76895b5",
+      "crop": [
+        419,
+        876,
+        1021,
+        1816
+      ],
+      "placed_width": 856,
+      "placed_height": 1337,
+      "left": 112,
+      "top": 389,
+      "sha256": "ccba9426660c7034912eb12fa488805424108263fb9f1a5309c4f71f76f79383",
+      "size_bytes": 2237942
     },
     {
       "index": 7,
       "file": "invitation-phone-07-share-1080x1920.png",
-      "headline": "카카오톡으로 전하는 초대",
-      "source": "layout-390-preview.png",
-      "source_sha256": "374784e4b3e74d50313231eba0142bd6ac5816ba2b4a11d665af4f1ec94aad53",
+      "headline": "링크 복사와 카카오톡 공유",
+      "background": "ivory",
+      "source": "layout-840-preview.png",
+      "source_sha256": "afb7e0afda2aaab57c0178417078ecdaadfdf19c3d29e8ee8e502842c1ee0720",
       "crop": [
-        59,
-        422,
-        1322,
-        2521
+        181,
+        1716,
+        1259,
+        3008
       ],
-      "placed_width": 790,
-      "top": 307,
-      "sha256": "0d31f6a714d66e57b209422434f4bb6baa085cd8acccbf9be92655df4b134019",
-      "size_bytes": 1359365
+      "placed_width": 986,
+      "placed_height": 1182,
+      "left": 47,
+      "top": 454,
+      "sha256": "328891f3aceb8cfc6ac737c45a6c2298e53a14b159d11ff58b613479b7c61b38",
+      "size_bytes": 1575854
     },
     {
       "index": 8,
       "file": "invitation-phone-08-manage-1080x1920.png",
-      "headline": "방명록에 모인 축하 글",
+      "headline": "하객이 남긴 축하 글을 한곳에",
+      "background": "ivory",
       "source": "modal-guestbook-filled.png",
-      "source_sha256": "26b6333269cd9d117035d89d958971df89d52bf837b2c688018b3146681ebbed",
+      "source_sha256": "7a8e86c1aca62a95d2738ba6f9a35cc74a3d38bac23fc0379b13401b64d2b00d",
       "crop": [
-        56,
-        420,
-        1328,
-        2532
+        0,
+        256,
+        1440,
+        2089
       ],
-      "placed_width": 790,
-      "top": 307,
-      "sha256": "3df0e3011d29127f39e065b93b397876190845667869db9d569ba7a91737c662",
-      "size_bytes": 1182188
+      "placed_width": 948,
+      "placed_height": 1207,
+      "left": 66,
+      "top": 450,
+      "sha256": "0b217a4dd3129e10b0338139940d0c25855861cdf16476f2aebabd2eb4857460",
+      "size_bytes": 1297398
     }
   ]
 }
