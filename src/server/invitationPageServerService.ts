@@ -328,6 +328,7 @@ export function buildEmptySaleInvitation(slug: string): InvitationPageSeed {
       twitter: { title: '', description: '' },
     },
     pageData: {
+      greetingMessage: '', greetingAuthor: '',
       galleryImages: [], venueGuide: [], wreathGuide: [],
       giftInfo: { groomAccounts: [], brideAccounts: [], message: '' },
     },

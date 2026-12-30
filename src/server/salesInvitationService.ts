@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createHash, randomBytes } from 'node:crypto';
+import { buildConnectReturnTo } from '@/lib/customerAuthReturn';
 import { PUBLIC_SITE_ORIGIN } from '@/lib/invitationMetadata';
 import { createOwnershipInviteToken, hashOwnershipInviteToken, OWNERSHIP_INVITE_TTL_MS } from './eventOwnershipInvitePolicy';
 import { buildEmptySaleInvitation } from './invitationPageServerService';
@@ -31,6 +32,8 @@ export async function issueSalesInvitation(body: unknown, adminUid: string) {
   const order = parseSalesOrder(body);
   const slug = 'wedding-' + randomBytes(10).toString('hex');
   const token = createOwnershipInviteToken();
+  const path = buildConnectReturnTo(slug, token);
+  if (!path) throw new Error('Invalid customer connection path.');
   const issuedAt = new Date();
   const expiresAt = new Date(issuedAt.getTime() + OWNERSHIP_INVITE_TTL_MS);
   await createInvitationSale({
@@ -38,7 +41,7 @@ export async function issueSalesInvitation(body: unknown, adminUid: string) {
     issuedAt, expiresAt, createdByUid: adminUid, tokenHash: hashOwnershipInviteToken(token),
   });
   return {
-    slug, url: `${PUBLIC_SITE_ORIGIN}/connect/${slug}#token=${encodeURIComponent(token)}`,
+    slug, url: `${PUBLIC_SITE_ORIGIN}${path}`,
     expiresAt: expiresAt.toISOString(),
   };
 }

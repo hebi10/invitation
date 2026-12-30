@@ -12,7 +12,8 @@ function failure(error: unknown) {
     return NextResponse.json({ error: getSafeHttpErrorMessage(error) }, { status: error.status, headers });
   }
   if (error instanceof Error && 'status' in error && (error.status === 400 || error.status === 409)) {
-    return NextResponse.json({ error: error.message }, { status: error.status, headers });
+    const message = getSafeHttpErrorMessage(error as Error & { status: number });
+    return NextResponse.json({ error: message }, { status: error.status, headers });
   }
   return NextResponse.json({ error: GENERIC_SERVER_ERROR_MESSAGE }, { status: 500, headers });
 }

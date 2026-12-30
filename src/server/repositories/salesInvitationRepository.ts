@@ -8,6 +8,7 @@ import { getInvitationPublicationReviewState, normalizeEventSummaryRecord, type 
 import {
   EVENTS_COLLECTION, EVENT_CONTENT_COLLECTION, EVENT_CURRENT_CONTENT_DOC, stageNewSalesInvitation,
 } from './eventRepository';
+import { getExpiredOwnershipInviteEventIds, stageInitialOwnershipInvite } from './eventOwnershipInviteRepository';
 
 const ORDERS = 'invitationSales';
 const PAGE_SIZE = 30;
@@ -37,9 +38,8 @@ export async function createInvitationSale(input: {
       throw Object.assign(new Error('이미 발급한 주문입니다. 판매 내역을 확인해 주세요.'), { status: 409 });
     }
     const event = await stageNewSalesInvitation(tx, config, issuedAt, getInvitationDisplayPeriodEnd(issuedAt));
-    tx.create(event.collection('ownershipInvites').doc('current'), {
-      tokenHash: input.tokenHash, status: 'active', expiresAt: input.expiresAt,
-      createdAt: issuedAt, createdByUid, consumedAt: null, consumedByUid: null,
+    stageInitialOwnershipInvite(tx, event, {
+      tokenHash: input.tokenHash, expiresAt: input.expiresAt, createdAt: issuedAt, createdByUid,
     });
     tx.create(order, {
       ...input.order, slug: config.slug, eventId: event.id, issuedAt, createdByUid,
@@ -74,29 +74,28 @@ export async function listInvitationSales(cursor: string | null) {
 
   // Read only this page's sales. Load neither photos nor the stored invitation hashes.
   const events = entries.map(row => db.collection(EVENTS_COLLECTION).doc(row.get('eventId')));
-  const [summaries, contents, invites] = await Promise.all([
+  const [summaries, contents] = await Promise.all([
     db.getAll(...events, { fieldMask: [
       'slug', 'salesIssued', 'ownerUid', 'visibility', 'published', 'displayPeriod',
       'publicationReview', 'billingAccessHold', 'deletion',
     ] }),
     db.getAll(...events.map(ref => ref.collection(EVENT_CONTENT_COLLECTION).doc(EVENT_CURRENT_CONTENT_DOC)),
       { fieldMask: ['version'] }),
-    db.getAll(...events.map(ref => ref.collection('ownershipInvites').doc('current')),
-      { fieldMask: ['status', 'expiresAt'] }),
   ]);
   const now = new Date();
+  const expired = await getExpiredOwnershipInviteEventIds(
+    events.filter((_, index) => !summaries[index].get('ownerUid')), now
+  );
   const orders = entries.map((row, index) => {
     const event = summaries[index];
     const slug = row.get('slug');
     const summary = event.get('salesIssued') === true && event.get('slug') === slug
       ? normalizeEventSummaryRecord(event.id, event.data() ?? {}) : null;
     const status = getSalesStatus(summary, contents[index].get('version'), now);
-    const invite = invites[index];
     return {
       channel: row.get('channel'), orderNumber: row.get('orderNumber'), slug, status,
       issuedAt: row.get('issuedAt').toDate().toISOString(),
-      inviteExpired: status === 'waiting' && invite.get('status') === 'active' &&
-        invite.get('expiresAt')?.toMillis() <= now.getTime(),
+      inviteExpired: status === 'waiting' && expired.has(event.id),
     };
   });
   return { orders, nextCursor: page.size > PAGE_SIZE ? entries[entries.length - 1].id : null };

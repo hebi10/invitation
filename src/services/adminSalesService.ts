@@ -19,7 +19,7 @@ async function headersFor(expectedUid: string) {
 }
 
 export async function getAdminSales(expectedUid: string, cursor: string | null, signal: AbortSignal) {
-  const url = cursor ? `/api/admin/sales?cursor=${encodeURIComponent(cursor)}` : '/api/admin/sales';
+  const url = cursor ? `/api/admin/sales/?cursor=${encodeURIComponent(cursor)}` : '/api/admin/sales/';
   const response = await fetch(url, { headers: await headersFor(expectedUid), cache: 'no-store', signal });
   const data = await response.json().catch(() => null) as {
     success?: boolean; error?: string; orders?: AdminSale[]; nextCursor?: string | null;
@@ -40,7 +40,7 @@ export async function issueAdminSale(
   expectedUid: string,
   { channel, orderNumber }: Order
 ): Promise<AdminOwnershipInviteResult> {
-  const response = await fetch('/api/admin/sales', {
+  const response = await fetch('/api/admin/sales/', {
     method: 'POST',
     headers: { ...await headersFor(expectedUid), 'Content-Type': 'application/json' },
     cache: 'no-store',

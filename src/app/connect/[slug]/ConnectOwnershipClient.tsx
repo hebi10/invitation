@@ -381,9 +381,9 @@ export default function ConnectOwnershipClient({ slug }: ConnectOwnershipClientP
               <>
                 <h2 className={styles.statusTitle}>이 계정에 청첩장을 연결할까요?</h2>
                 <p className={styles.statusDescription}>
-                  {authUser?.email ?? '현재 로그인한 계정'}에 {pageName} 청첩장을 연결합니다.
-                  {sale ? '한 번 연결한 후에는 같은 계정의 내 이벤트에서 작성과 관리를 이어갈 수 있습니다.'
-                : '연결 후 이 계정으로 내용을 확인하고 편집할 수 있습니다.'}
+                  {authUser?.email ?? '현재 로그인한 계정'}에 {sale ? '구매한 청첩장' : `${pageName} 청첩장`}을 연결합니다.{' '}
+                  {sale ? '다음부터는 같은 계정으로 로그인해 내 이벤트에서 작성과 관리를 이어가세요.'
+                    : '연결 후 이 계정으로 내용을 확인하고 편집할 수 있습니다.'}
                 </p>
                 <div className={styles.actions}>
                   <button type="button" className={styles.primaryButton}

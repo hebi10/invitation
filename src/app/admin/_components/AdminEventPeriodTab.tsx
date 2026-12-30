@@ -71,6 +71,8 @@ export default function AdminEventPeriodTab({
   const values = draft?.values ?? before;
   const { enabled, published, startDate, endDate } = values;
   const dirty = draft !== null;
+  const awaitingRequest = page.salesIssued && !page.published && page.publicationReview?.status !== 'pending';
+  const cannotPublish = requiresReviewPreview || awaitingRequest;
   const conflict = dirty && (
     source.slug !== page.slug || source.contentVersion !== page.contentVersion ||
     source.publicationReview?.requestedAt !== page.publicationReview?.requestedAt ||
@@ -88,7 +90,7 @@ export default function AdminEventPeriodTab({
   const cancelChanges = () => { setDraft(null); setError(''); };
 
   const saveChanges = async (): Promise<boolean> => {
-    if (locked || saveInProgress.current || (published && requiresReviewPreview)) return false;
+    if (locked || saveInProgress.current || (published && cannotPublish)) return false;
     if (!dirty) return true;
     if (!publicationOnly && (periodChanged(before, values) || published)) {
       const validationError = validateAdminEventPeriodInput({ enabled, startDate, endDate });
@@ -126,7 +128,7 @@ export default function AdminEventPeriodTab({
           {[true, false].map((choice) => (
             <label key={String(choice)} data-selected={published === choice}>
               <input type="radio" name="published" checked={published === choice}
-                disabled={locked || (choice && requiresReviewPreview)} onChange={() => change({ published: choice })} />
+                disabled={locked || (choice && cannotPublish)} onChange={() => change({ published: choice })} />
               <span>
                 <strong>{choice ? '공개' : '비공개'}</strong>
                 <small>{choice
@@ -136,7 +138,9 @@ export default function AdminEventPeriodTab({
             </label>
           ))}
         </div>
-        {requiresReviewPreview ? <p className={detail.help}>최신 내용을 하객 화면에서 미리 본 뒤 공개해 주세요.</p> : null}
+        {awaitingRequest ? (
+          <p className={detail.help}>고객이 최신 내용으로 검토를 요청하면 공개할 수 있습니다.</p>
+        ) : requiresReviewPreview ? <p className={detail.help}>최신 내용을 하객 화면에서 미리 본 뒤 공개해 주세요.</p> : null}
       </fieldset>
       {!publicationOnly ? <>
         <h3 className={detail.periodHeading}>2. 노출 기간</h3>
@@ -168,7 +172,7 @@ export default function AdminEventPeriodTab({
           되돌리기
         </button>
         <button type="submit" className="admin-button admin-button-primary"
-          disabled={locked || !dirty || (published && requiresReviewPreview)}>
+          disabled={locked || !dirty || (published && cannotPublish)}>
           {saving ? '저장 중' : '설정 저장'}
         </button>
       </div>

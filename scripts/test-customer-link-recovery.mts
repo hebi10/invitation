@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as customerWorkspace from '../src/lib/customerInvitationWorkspace.ts';
+import { buildConnectReturnTo } from '../src/lib/customerAuthReturn.ts';
 import * as previewLinks from '../src/lib/eventPreviewLinks.ts';
 import * as invitationThemes from '../src/lib/invitationThemes.ts';
 import * as invitationShareLinks from '../src/lib/invitationShareLinks.ts';
@@ -116,6 +117,49 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   screen.render({ slug: 'sample' }); await settle();
   screen.render({ slug: 'sample' });
   assert.equal(inspections, 2, 'Retry must inspect the retained token, not just rerun consumption');
+}
+
+// A paid link must not bind to a signed-in account until the buyer explicitly confirms it.
+{
+  const slug = 'wedding-sale-fixture';
+  const destinations: string[] = [];
+  const connected: string[] = [];
+  const session = { isAdminLoading: false, isAdminLoggedIn: false, isLoggedIn: false,
+    authUser: null as { uid: string; emailVerified: boolean } | null };
+  const screen = mount('src/app/connect/[slug]/ConnectOwnershipClient.tsx', {
+    'next/navigation': { useRouter: () => ({ replace: (path: string) => destinations.push(path) }) },
+    '@/contexts': { useAdmin: () => session },
+    '@/services/eventOwnershipInviteService': {
+      inspectOwnershipInvite: async () => ({ status: 'valid', displayName: '새 청첩장', salesIssued: true }),
+      consumeCustomerOwnershipInvite: async (key: string, _token: string, uid: string) => connected.push(key + '/' + uid),
+    },
+    '@/lib/customerAuthReturn': { buildConnectReturnTo },
+    '../connect.module.css': { __esModule: true, default: {} },
+  }, { TextEncoder, URLSearchParams, window: { location: { hash: '#token=sale-fixture' },
+    crypto: { subtle: { digest: async () => new Uint8Array([1]).buffer } } } });
+  const view = async () => {
+    screen.render({ slug }); await settle();
+    return screen.render({ slug });
+  };
+  await view();
+  const login = await view();
+  assert.ok(button(login, '모바일 청첩장 만들기'));
+  assert.ok(elements(login).some(({ props }) => props.allowSignUp && props.returnTo === buildConnectReturnTo(slug, 'sale-fixture')));
+  session.isLoggedIn = true;
+  session.authUser = { uid: 'buyer', emailVerified: false };
+  const unverified = await view();
+  assert.ok(button(unverified, '인증 상태 확인'));
+  assert.equal(button(unverified, '이 계정으로 연결'), undefined);
+  session.authUser.emailVerified = true;
+  const confirm = button(await view(), '이 계정으로 연결');
+  assert.ok(confirm?.onClick);
+  assert.equal(connected.length, 0);
+  confirm.onClick();
+  confirm.onClick();
+  await settle();
+  assert.deepEqual(connected, [slug + '/buyer']);
+  assert.deepEqual(destinations, ['/page-wizard/' + slug]);
+  console.log('Sales: signup, verification screen, explicit account confirmation and editor navigation passed');
 }
 
 for (const surface of ['list', 'result']) {

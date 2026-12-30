@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import PeriodTab from '../src/app/admin/_components/AdminEventPeriodTab.tsx';
 import Panel from '../src/app/admin/_components/AdminSalesPanel.tsx';
-import { AdminOverlayProvider } from '../src/app/admin/_components/AdminOverlayProvider.tsx';
-import { AdminWorkGuardProvider } from '../src/app/admin/_components/AdminWorkGuard.tsx';
 
-const { QueryClient, QueryClientProvider } = createRequire(import.meta.url)('@tanstack/react-query');
+// Match the component's CommonJS context instances under Node 20 and tsx.
+const require = createRequire(import.meta.url);
+const { AdminWorkGuardProvider } = require('../src/app/admin/_components/AdminWorkGuard.tsx');
+const { AdminOverlayProvider } = require('../src/app/admin/_components/AdminOverlayProvider.tsx');
+const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
 Object.assign(globalThis, { React });
 const client = new QueryClient();
 const adminUid = 'sales-test';
@@ -31,5 +34,17 @@ for (const text of ['판매용 청첩장 발급', '판매처', '주문번호', '
 }
 assert.ok(!html.includes('#token='));
 assert.ok(!render('another-admin').includes('TEST-0'));
+const period = (salesIssued: boolean, status?: string) => renderToStaticMarkup(h(AdminWorkGuardProvider, null,
+  h((PeriodTab as typeof PeriodTab & { default?: typeof PeriodTab }).default ?? PeriodTab, {
+    readOnly: false, requiresReviewPreview: false, onSave: async () => true,
+    page: { slug: 'wedding-order-0', displayName: '가상 행사', published: false, salesIssued,
+      displayPeriodEnabled: false, displayPeriodStart: null, displayPeriodEnd: null,
+      publicationReview: status ? { status } : undefined },
+  })));
+const disabled = (html: string) => /<input[^>]*type="radio"[^>]*disabled/.test(html);
+assert.ok(disabled(period(true)));
+assert.ok(disabled(period(true, 'stale')));
+assert.ok(!disabled(period(true, 'pending')));
+assert.ok(!disabled(period(false)));
 client.clear();
 console.log('Sales: admin issuance form, actions, status table and account isolation rendered');

@@ -85,6 +85,11 @@ try {
   const editor = await import('@/app/api/customer/events/[slug]/editable/route');
   const dashboard = await import('@/app/api/customer/events/route');
   const publication = await import('@/app/api/admin/events/[slug]/route');
+  const adminPages = await import('@/app/api/admin/pages/route');
+  const customers = await import('@/app/api/admin/customers/accounts/route');
+  const preview = await import('@/app/api/customer/events/[slug]/preview/route');
+  const { normalizeFormConfig } = await import('@/app/page-wizard/pageWizardEditorUtils');
+  const { createWizardFormActions } = await import('@/app/page-wizard/pageWizardFormActions');
   const guestbook = await import('@/app/api/guestbook/comments/route');
   const management = await import('@/app/api/customer/events/[slug]/comments/route');
   const moderation = await import('@/app/api/customer/events/[slug]/comments/[commentId]/route');
@@ -140,6 +145,7 @@ try {
   assert.equal(draft.get('visibility.published'), false);
   assert.equal(draft.get('displayPeriod.isActive'), true);
   const issuedAt = draft.get('displayPeriod.startDate').toDate();
+  assert.equal(Date.parse(sale.expiresAt) - issuedAt.getTime(), 7 * 24 * 60 * 60 * 1000);
   assert.equal(draft.get('displayPeriod.endDate').toMillis(), getInvitationDisplayPeriodEnd(issuedAt, 6).getTime());
   assert.equal(await getServerInvitationPageBySlug(slug), null);
   assert.ok(typeof sale.url === 'string' && URL.canParse(sale.url));
@@ -207,11 +213,15 @@ try {
   assert.equal(empty.pageData?.giftInfo?.groomAccounts?.length ?? 0, 0);
   assert.equal(empty.pageData?.giftInfo?.brideAccounts?.length ?? 0, 0);
 
-  const input = structuredClone(empty);
-  input.couple.groom.name = '테스트신랑';
-  input.couple.bride.name = '테스트신부';
-  input.displayName = '테스트신랑 · 테스트신부';
-  input.weddingDateTime = { year: new Date().getFullYear() + 1, month: 2, day: 10, hour: 14, minute: 30 };
+  const input = normalizeFormConfig(empty);
+  assert.equal(input.pageData?.greetingAuthor, '');
+  const form = createWizardFormActions({ eventType: 'wedding', updateForm: update => update(input) });
+  form.handlePersonFieldChange('groom', 'name', '테스트신랑');
+  form.handlePersonFieldChange('bride', 'name', '테스트신부');
+  assert.equal(input.pageData?.greetingAuthor, '테스트신랑 · 테스트신부');
+  assert.ok(input.displayName.includes('테스트신랑') && input.displayName.includes('테스트신부'));
+  form.handleDateInputChange(String(new Date().getFullYear() + 1) + '-02-10');
+  form.handleTimeInputChange('14:30');
   input.venue = '테스트 예식장';
   input.pageData = {
     ...input.pageData, venueName: input.venue, greetingMessage: '감사합니다.',
@@ -242,6 +252,14 @@ try {
   assert.equal(saved.version, fresh.version + 1);
   assert.equal((await open(customerLogin)).config.config.venue, input.venue);
   assert.equal((await approve(adminLogin, saved.version)).status, 409, 'Sale needs an owner review request');
+  assert.equal((await preview.GET(request(path + '/preview', otherLogin), context)).status, 403);
+  const previewResponse = await preview.GET(request(path + '/preview', customerLogin), context);
+  assert.equal(previewResponse.status, 200);
+  const previewPage = (await previewResponse.json()).page;
+  assert.equal(previewPage.venue, input.venue);
+  assert.equal(previewPage.features.shareMode, 'none');
+  assert.equal(previewPage.features.showGuestbook, false);
+  assert.equal(await getServerInvitationPageBySlug(slug), null);
   const pending = (await read(await save(saved.version, true), 'request review')).config;
   assert.equal(pending.publicationReview?.status, 'pending');
   await checkOrder('review');
@@ -255,7 +273,21 @@ try {
   assert.equal(await getServerInvitationPageBySlug(slug), null);
   const guestbookPath = 'guestbook/comments?pageSlug=' + encodeURIComponent(slug);
   assert.equal((await guestbook.GET(request(guestbookPath))).status, 403);
-  await read(await approve(adminLogin, latest.version, requestedAt), 'approve latest review');
+  // Approve from the same summary and combined settings form used by the PC console.
+  const { pages } = await read(await adminPages.GET(request('admin/pages', adminLogin)), 'admin events');
+  const reviewPage = pages.find((row: { slug: string }) => row.slug === slug);
+  assert.equal(reviewPage.salesIssued, true);
+  assert.equal(reviewPage.ownershipKind, 'customer');
+  assert.equal(reviewPage.contentVersion, latest.version);
+  assert.equal(reviewPage.publicationReview.requestedAt, requestedAt);
+  assert.equal(reviewPage.publicationReview.status, 'pending');
+  const beforeApproval = { published: reviewPage.published, enabled: reviewPage.displayPeriodEnabled,
+    startAt: Date.parse(reviewPage.displayPeriodStart), endAt: Date.parse(reviewPage.displayPeriodEnd) };
+  await read(await publication.PATCH(request('admin/events/' + slug, adminLogin, {
+    published: true, expectedVersion: reviewPage.contentVersion,
+    expectedReviewRequestedAt: reviewPage.publicationReview.requestedAt,
+    settings: { expected: beforeApproval, period: null },
+  }, 'PATCH'), context), 'approve latest review');
   await checkOrder('published');
   const page = await getServerInvitationPageBySlug(slug);
   assert.ok(page?.published && page.venue === input.venue);
@@ -263,6 +295,17 @@ try {
   assert.ok(!JSON.stringify(page).includes(order.orderNumber));
   console.log('Sales: empty six-design draft, wizard save, stale review rejection and approval passed');
 
+  const { accounts, unassignedEvents } = await read(
+    await customers.GET(request('admin/customers/accounts', adminLogin)), 'admin customer accounts'
+  );
+  const buyer = accounts.find((row: { uid: string }) => row.uid === customer.uid);
+  assert.equal(buyer.emailVerified, true);
+  assert.equal(buyer.linkedEvents.length, 1);
+  assert.equal(buyer.linkedEvents[0].slug, slug);
+  assert.equal(buyer.linkedEvents[0].published, true);
+  assert.ok(!unassignedEvents.some((row: { slug: string }) => row.slug === slug));
+  assert.equal((await customers.GET(request('admin/customers/accounts', customerLogin))).status, 403);
+  console.log('Sales: private preview and admin customer account linkage passed');
   const returning = await customer.login();
   const current = await dashboardEntry(returning);
   assert.equal(current.publicAccess.isPublic, true);
