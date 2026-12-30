@@ -1,3 +1,122 @@
+.review, .finalStep, .sharing, .shareFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 16px;
+  color: #18181b;
+}
+
+.review { gap: 20px; }
+.review [role='tabpanel'][hidden] { display: none; }
+
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 0;
+}
+
+.publishHint {
+  margin: 0;
+  padding: 10px 14px;
+  color: #374151;
+  background: #f4f5f7;
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 8px;
+}
+
+.tabs::after, .tabs [aria-selected='true']::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: #e4e4e7;
+  content: '';
+}
+
+.tabs button {
+  flex: 1;
+  position: relative;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #62626c;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabs [aria-selected='true'] { color: #18181b; font-weight: 700; }
+.tabs [aria-selected='true']::after { z-index: 1; height: 2px; background: currentColor; }
+
+.tabs button:focus-visible, .review [role='tabpanel']:focus-visible,
+.field input:focus-visible, .field textarea:focus-visible, .publication input:focus-visible {
+  outline: 2px solid var(--operation-color-focus, #52525b);
+  outline-offset: 3px;
+}
+
+.tabs button:disabled, .publication:has(input:disabled) { cursor: default; opacity: .65; }
+.sharing h3 { margin: 0; color: #18181b; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.sharing h3 span { color: #62626c; font-size: 14px; font-weight: 500; white-space: nowrap; }
+
+.shareFields { gap: 12px; }
+.field {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.field input, .field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 7px;
+  background: #fff;
+  color: #18181b;
+  font: inherit;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.field textarea { resize: vertical; }
+.field input::placeholder, .field textarea::placeholder { color: #71717a; opacity: 1; }
+
+.help {
+  margin: 0;
+  color: #62626c;
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.shareFields + .help { margin: -8px 0 0 104px; }
+.publication {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.publication input { margin: 0; width: 18px; height: 18px; accent-color: #18181b; }
+
+@media (max-width: 639px) {
+  .tabs { gap: 16px; }
+  .tabs button { flex: 1; padding: 0; font-size: 14px; }
+  .field { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .field input, .field textarea { min-height: 44px; font-size: 16px; }
+  .shareFields + .help { margin-left: 0; }
+}
+
 .shareSummary {
   display: grid;
   gap: 16px;

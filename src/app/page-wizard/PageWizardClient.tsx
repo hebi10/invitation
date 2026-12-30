@@ -3,6 +3,9 @@
 import { DEMO_EXPERIENCE_IMAGE_OPTIONS } from '@/config/demoExperienceSeeds';
 
 import WeddingWizardPreview from './WeddingWizardPreview';
+import ShareCardPreview from './steps/ShareCardPreview';
+import WeddingScheduleTabs, { type WeddingScheduleTab } from './steps/WeddingScheduleTabs';
+import { buildCustomerInvitationPreviewPath } from '@/lib/customerInvitationWorkspace';
 import WizardCustomerConnection from './WizardCustomerConnection';
 import IntroCatalogSettings from './steps/IntroCatalogSettings';
 import type { SavedWeddingIntro, WeddingIntroControls } from './steps/IntroSettings';
@@ -247,6 +250,7 @@ export default function PageWizardClient({
   const [isSearchingVenueAddress, setIsSearchingVenueAddress] = useState(false);
   const [requiresOwnershipClaim, setRequiresOwnershipClaim] = useState(false);
   const [accessErrorMessage, setAccessErrorMessage] = useState<string | null>(null);
+  const [scheduleTab, setScheduleTab] = useState<WeddingScheduleTab>('primary');
   const [activeStepKey, setActiveStepKey] = useState<WizardStepKey>(
     setupOnly
       ? (isEventTypeFixed ? (requestedEventType === 'wedding' ? 'slug' : 'theme') : 'eventType')
@@ -610,6 +614,7 @@ export default function PageWizardClient({
       return;
     }
 
+    if (stepKey === 'schedule') setScheduleTab('primary');
     setActiveStepKey(stepKey);
     if (typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
@@ -1376,24 +1381,27 @@ export default function PageWizardClient({
             </>
           );
         }
-        return (
-          <>
-            <ScheduleStep
-              mode={eventType === 'wedding' ? 'primary' : 'all'}
-              {...sharedProps}
-              currentWeddingSummary={currentWeddingSummary}
-              onDateInputChange={handleDateInputChange}
-              onTimeInputChange={handleTimeInputChange}
-            />
-            <VenueStep
-              {...sharedProps}
-              isSearchingAddress={isSearchingVenueAddress}
-              onSearchAddress={() => void handleVenueAddressSearch()}
-            />
-            {eventType === 'wedding' ? <ScheduleStep {...sharedProps} mode="details" currentWeddingSummary={currentWeddingSummary} onDateInputChange={handleDateInputChange} onTimeInputChange={handleTimeInputChange} /> : null}
-            {eventType === 'wedding' ? <ExtraStep {...sharedProps} mode="guides" onAccountAdd={handleAccountAdd} onAccountRemove={handleAccountRemove} onAccountChange={handleAccountChange} onGuideAdd={handleGuideAdd} onGuideRemove={handleGuideRemove} onGuideChange={handleGuideChange} onGuideTemplateApply={handleGuideTemplateApply} /> : null}
-          </>
-        );
+        {
+          const scheduleProps = {
+            ...sharedProps, currentWeddingSummary,
+            onDateInputChange: handleDateInputChange,
+            onTimeInputChange: handleTimeInputChange,
+          };
+          const venue = <VenueStep {...sharedProps} isSearchingAddress={isSearchingVenueAddress}
+            onSearchAddress={() => void handleVenueAddressSearch()} />;
+          if (eventType !== 'wedding') return <><ScheduleStep {...scheduleProps} />{venue}</>;
+
+          return (
+            <WeddingScheduleTabs active={scheduleTab} onChange={setScheduleTab}>
+              {scheduleTab === 'primary' ? <><ScheduleStep {...scheduleProps} mode="primary" />{venue}</>
+                : scheduleTab === 'details' ? <ScheduleStep {...scheduleProps} mode="details" />
+                : <ExtraStep key={scheduleTab} {...sharedProps} mode="guides" guideTab={scheduleTab}
+                    onAccountAdd={handleAccountAdd} onAccountRemove={handleAccountRemove} onAccountChange={handleAccountChange}
+                    onGuideAdd={handleGuideAdd} onGuideRemove={handleGuideRemove}
+                    onGuideChange={handleGuideChange} onGuideTemplateApply={handleGuideTemplateApply} />}
+            </WeddingScheduleTabs>
+          );
+        }
       case 'greeting':
         if (eventType === 'birthday') {
           return (
@@ -1492,7 +1500,7 @@ export default function PageWizardClient({
     }
 
     return (
-      <div className={getNoticeClassName(notice.tone)}>
+      <div className={getNoticeClassName(notice.tone)} role={notice.tone === 'error' ? 'alert' : 'status'}>
         {notice.message}
         {hasVersionConflict && initialSlug ? (
           <button
@@ -1683,6 +1691,15 @@ export default function PageWizardClient({
       setupContent={isAdminLoggedIn && setupOnly ? <WizardCustomerConnection slug={resolvedPersistedSlug} disabled={isSaving}
         experience={experience} onBusyChange={setIsConnectingCustomer} /> : undefined}
       fullPreview={eventType === 'wedding' ? <WeddingWizardPreview formState={wizardMedia.displayConfig ?? formState} activeStepKey={activeStepKey} showSampleCover={setupOnly} /> : undefined}
+      sharePreview={eventType === 'wedding' && activeSection.id === 'review' ? (
+        <ShareCardPreview previewFormState={previewFormState} resolveImageDisplayUrl={wizardMedia.resolve}
+          protectedMediaLoading={wizardMedia.loading} protectedMediaError={wizardMedia.error} />
+      ) : undefined}
+      reviewImage={wizardMedia.resolve(formState.metadata.images.wedding)}
+      savedPreviewPath={resolvedPersistedSlug && eventType === 'wedding' ? theme =>
+        experience || isAdminLoggedIn || (wizardLoadQuery.data?.status === 'ready' && wizardLoadQuery.data.publicAccess?.isPublic)
+          ? routes.preview(resolvedPersistedSlug, theme, eventType)
+          : buildCustomerInvitationPreviewPath(resolvedPersistedSlug, theme) : undefined}
       title={`${eventTypeMeta.label} ${setupOnly ? '생성 및 고객 연결' : '내용 입력'}`}
       subtitle={resolvedPersistedSlug ? `${formState.displayName || eventTypeMeta.label} · /${resolvedPersistedSlug}` : '관리자 전용 · 초대장을 만든 뒤 고객에게 연결해 주세요.'}
       sections={wizardSections}
@@ -1702,7 +1719,7 @@ export default function PageWizardClient({
       publicAccess={wizardLoadQuery.data?.status === 'ready' ? wizardLoadQuery.data.publicAccess : undefined}
       publicAccessIfPublished={wizardLoadQuery.data?.status === 'ready' ? wizardLoadQuery.data.editableConfig.publicAccessIfPublished : undefined}
       onReturnToList={handleReturnToList}
-      returnToListLabel={isAdminLoggedIn ? '이벤트 목록으로' : '내 이벤트로'}
+      returnToListLabel={isAdminLoggedIn ? '이벤트 목록' : '내 이벤트'}
       notice={renderNotice()}
       reloadAction={isExistingWizardRefreshable ? (
         <button

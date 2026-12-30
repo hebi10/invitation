@@ -1,3 +1,8 @@
+.notice {
+  padding: 24px 16px; color: #505966; font-size: 14px; text-align: center;
+}
+.canvas { width: 100%; min-width: 0; }
+
 .preview {
   display: grid;
   gap: 8px;
@@ -20,8 +25,8 @@
 .positionActions button:disabled { opacity: .5; cursor: default; }
 .location button { color: var(--operation-color-action, #292b27); font-weight: 500; text-decoration: underline; text-underline-offset: 5px; }
 
-.phone { box-sizing: border-box; width: min(100%, 390px); min-width: 0; margin-inline: auto; border: 1px solid var(--operation-color-border, #d8dad4); background: #fff; }
-.frame { display: block; width: 100%; height: var(--wizard-preview-frame-height, clamp(360px, calc(100dvh - 288px), 820px)); border: 0; border-radius: 0; background: #fff; }
+.phone { box-sizing: border-box; width: min(100%, 336px); min-width: 0; margin-inline: auto; padding: 7px; overflow: hidden; border: 1px solid var(--operation-color-border, #d8dad4); border-radius: 28px; background: #fff; }
+.frame { display: block; width: 100%; height: var(--wizard-preview-frame-height, clamp(360px, calc(100dvh - 288px), 820px)); border: 0; border-radius: 21px; background: #fff; }
 
 .previewMeta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 12px; min-width: 0; color: var(--operation-color-text-secondary, #666862); }
 .location { min-width: 0; margin: 0; padding-block: 11px; font-size: 14px; line-height: 1.6; text-align: left; overflow-wrap: anywhere; }

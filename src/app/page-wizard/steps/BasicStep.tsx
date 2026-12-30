@@ -198,19 +198,19 @@ export default function BasicStep({
 
   return (
     <section className={panelStyles.basicCard} aria-label="신랑·신부 기본 정보">
-      <div className={panelStyles.basicContent}>
       <div className={panelStyles.basicNameFields}>
         <WizardField label="신랑 이름" className={styles.field}>
           {renderFieldMeta('신랑 이름', 'required')}
-          <input className={styles.input} value={formState.couple.groom.name} placeholder="신랑 이름"
+          <input className={styles.input} value={formState.couple.groom.name}
+            aria-required="true" placeholder="예: 김신랑"
             onChange={(event) => onPersonFieldChange('groom', 'name', event.target.value)} />
         </WizardField>
         <WizardField label="신부 이름" className={styles.field}>
           {renderFieldMeta('신부 이름', 'required')}
-          <input className={styles.input} value={formState.couple.bride.name} placeholder="신부 이름"
+          <input className={styles.input} value={formState.couple.bride.name}
+            aria-required="true" placeholder="예: 한신부"
             onChange={(event) => onPersonFieldChange('bride', 'name', event.target.value)} />
         </WizardField>
-      </div>
       </div>
     </section>
   );

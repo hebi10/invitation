@@ -290,6 +290,15 @@ await expectDenied(await restGet('events/event-1'), 'public event root contains 
 await expectDenied(await restGet('events/event-1', 'other-1'), 'unrelated customer cannot read root account fields');
 await expectAllowed(await restGet('events/event-1', 'admin-1'), 'admin retains event root access');
 await expectAllowed(await restGet('events/event-1/content/current'), 'public content remains readable');
+const toggleContent = db.collection('events').doc('event-1').collection('content').doc('current');
+for (const field of ['showGroomFamily', 'showBrideFamily', 'showAccounts', 'showWreathGuide']) {
+  await toggleContent.update({ 'content.pageData': { [field]: false } });
+  await expectDenied(await restGet('events/event-1/content/current'), field + ' hidden in raw content');
+  await expectAllowed(await restGet('events/event-1/content/current', 'owner-1'), field + ' retained for owner');
+  await expectAllowed(await restGet('events/event-1/content/current', 'admin-1'), field + ' retained for admin');
+  await toggleContent.update({ 'content.pageData': { [field]: true } });
+  await expectAllowed(await restGet('events/event-1/content/current'), field + ' visible again');
+}
 await expectDenied(await restGet('events/event-2'), 'private event read by visitor');
 await expectAllowed(
   await restGet('events/event-active-window/content/current'),

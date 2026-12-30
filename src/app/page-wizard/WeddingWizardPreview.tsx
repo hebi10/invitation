@@ -11,12 +11,13 @@ import styles from './WeddingWizardPreview.module.css';
 
 const availableThemes = getWeddingPreviewThemeKeys();
 
-export default function WeddingWizardPreview({ formState, theme: selectedTheme, activeStepKey = 'basic', introPreview = null, showSampleCover = true, onThemeChange }: {
+export default function WeddingWizardPreview({ formState, theme: selectedTheme, activeStepKey = 'basic', introPreview = null, showSampleCover = true, hideThemeSelect = false, onThemeChange }: {
   formState: InvitationPageSeed;
   theme?: InvitationThemeKey;
   activeStepKey?: PreviewStep;
   introPreview?: WeddingIntroPreviewRequest | null;
   showSampleCover?: boolean;
+  hideThemeSelect?: boolean;
   onThemeChange?: (theme: WeddingIntroDesign) => void;
 }) {
   const theme = isWeddingPreviewThemeKey(selectedTheme) ? selectedTheme : availableThemes[0];
@@ -110,7 +111,7 @@ export default function WeddingWizardPreview({ formState, theme: selectedTheme, 
   return (
     <div className={styles.preview}>
       <div className={styles.toolbar}>
-        {onThemeChange ? <label className={styles.themeSelect}>
+        {hideThemeSelect ? null : onThemeChange ? <label className={styles.themeSelect}>
           <span>미리볼 디자인</span>
           <select value={theme} onChange={event => {
             const nextTheme = event.target.value;

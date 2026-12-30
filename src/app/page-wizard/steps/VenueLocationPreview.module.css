@@ -88,20 +88,31 @@
   gap: 8px;
 }
 
-.otherMaps > summary {
-  width: fit-content;
-  min-height: 44px;
-  padding: 10px 0;
-  box-sizing: border-box;
-  color: var(--operation-color-text-secondary);
-  font-size: 0.82rem;
-  line-height: 1.7;
-  cursor: pointer;
+.preview[data-compact] {
+  gap: 8px;
 }
 
-.otherMaps > summary:focus-visible {
-  outline: 2px solid var(--operation-color-focus);
-  outline-offset: 3px;
+.preview[data-compact] .mapCanvas {
+  height: clamp(156px, 23vh, 220px);
+}
+
+.preview[data-compact] .mapFrame,
+.preview[data-compact] .empty {
+  border-radius: 8px;
+}
+
+.preview[data-compact] .empty {
+  padding: 12px;
+  background: var(--operation-color-surface-muted);
+}
+
+.preview[data-compact] .actions {
+  align-items: center;
+}
+
+.preview[data-compact] .actions p {
+  margin: 0 auto 0 0;
+  font-size: 13px;
 }
 
 .actions > button {

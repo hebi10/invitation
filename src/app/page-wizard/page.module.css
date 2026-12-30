@@ -3149,6 +3149,16 @@
   text-transform: none;
 }
 
+.fieldLabelRow .requiredBadge {
+  background: #fff0ef;
+  color: #9e302d;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .choiceSelectedBadge {
   color: var(--operation-color-success);
 }

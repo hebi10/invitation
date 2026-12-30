@@ -181,6 +181,18 @@ service cloud.firestore {
         isWithinEventDisplayPeriodData(data);
     }
 
+    // An editor document can retain hidden information. Guests receive the
+    // filtered server page instead of direct access to such documents.
+    function hasNoHiddenSections(data) {
+      let content = data.get('content', {});
+      let page = content is map ? content.get('pageData', {}) : {};
+      return page == null || (page is map &&
+        page.get('showAccounts', true) == true &&
+        page.get('showGroomFamily', true) == true &&
+        page.get('showBrideFamily', true) == true &&
+        page.get('showWreathGuide', true) == true);
+    }
+
     function canReadPublicEvent(eventId) {
       return eventId is string &&
         canReadPublicEventData(
@@ -228,7 +240,8 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /content/{documentId} {
-        allow read: if isAdmin() || isEventOwnerById(eventId) || canReadPublicEvent(eventId);
+        allow read: if isAdmin() || isEventOwnerById(eventId) ||
+          (canReadPublicEvent(eventId) && hasNoHiddenSections(resource.data));
         allow create, delete: if isAdmin() &&
           (documentId != 'current' || !hasEventPublicationReview(eventId));
         allow update: if (isAdmin() || canUpdateOwnedEventContent(eventId, documentId)) &&

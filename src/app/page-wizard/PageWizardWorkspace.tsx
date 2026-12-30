@@ -31,13 +31,16 @@ import {
   type WizardSaveStatus,
 } from './pageWizardWorkspaceState';
 import type { InvitationPageSeed, InvitationThemeKey } from '@/types/invitationPage';
-import { BASE_WEDDING_THEME, isWeddingInvitationThemeKey, type WeddingThemeKey } from '@/lib/invitationThemes';
+import { BASE_WEDDING_THEME, getInvitationThemeLabel, isWeddingInvitationThemeKey, type WeddingThemeKey } from '@/lib/invitationThemes';
 import styles from './PageWizardWorkspace.module.css';
 import { WizardFieldValidationProvider } from './WizardFieldValidation';
 import { useDialogLayer } from '@/hooks/useDialogLayer';
 import { isPreviewStep, type PreviewStep } from '../wizard-preview/previewSections';
 import type { WeddingIntroControls, WeddingIntroPreviewRequest } from './steps/IntroSettings';
 import type { InvitationPublicAccessState } from '@/lib/invitationPublicAccess';
+import { FinalReviewTabs } from './steps/FinalStep';
+import { weddingSectionVisibility } from '@/lib/weddingSectionVisibility';
+import { getWeddingPreviewThemeKeys } from '@/lib/eventPreviewLinks';
 import { getCustomerInvitationStatus } from '@/lib/customerInvitationWorkspace';
 
 type PageWizardWorkspaceProps = {
@@ -69,6 +72,9 @@ type PageWizardWorkspaceProps = {
   busyLabel?: string;
   published: boolean;
   fullPreview?: ReactNode;
+  sharePreview?: ReactNode;
+  savedPreviewPath?: (theme: WeddingThemeKey) => string;
+  reviewImage?: string;
   initialPreviewTheme?: InvitationThemeKey;
   previewStepKey: WizardStepKey | null;
   renderStepContent: (stepKey: WizardStepKey, controls?: WeddingIntroControls) => ReactNode;
@@ -136,6 +142,9 @@ export default function PageWizardWorkspace({
   published,
   previewStepKey,
   fullPreview,
+  sharePreview,
+  savedPreviewPath,
+  reviewImage,
   initialPreviewTheme,
   renderStepContent,
   renderStepPreview,
@@ -150,6 +159,7 @@ export default function PageWizardWorkspace({
 }: PageWizardWorkspaceProps) {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const publication = getCustomerInvitationStatus(persistedPublished, publicAccess);
+  const [previewMode, setPreviewMode] = useState<'invitation' | 'sharing'>('invitation');
   const [isFullPreviewOpen, setIsFullPreviewOpen] = useState(false);
   const [focusedPreviewStep, setFocusedPreviewStep] = useState<PreviewStep>(activeStepKey);
   const [introPreview, setIntroPreview] = useState<WeddingIntroPreviewRequest | null>(null);
@@ -158,8 +168,12 @@ export default function PageWizardWorkspace({
     (isWeddingInvitationThemeKey(initialPreviewTheme) ? initialPreviewTheme : BASE_WEDDING_THEME);
   useEffect(() => {
     setFocusedPreviewStep(activeStepKey);
+    setPreviewMode('invitation');
     setIntroPreview(null);
-  }, [activeStepKey, formState.weddingIntro]);
+  }, [activeStepKey]);
+  useEffect(() => {
+    setIntroPreview(null);
+  }, [formState.weddingIntro]);
   const introControls: WeddingIntroControls = {
     theme: previewTheme,
     onThemeChange(theme) {
@@ -173,8 +187,9 @@ export default function PageWizardWorkspace({
     },
   };
   const focusedPreview = isValidElement(fullPreview)
-    ? cloneElement(fullPreview as ReactElement<Pick<WeddingIntroControls, 'theme' | 'onThemeChange'> & { activeStepKey: PreviewStep; introPreview: WeddingIntroPreviewRequest | null }>, {
+    ? cloneElement(fullPreview as ReactElement<Pick<WeddingIntroControls, 'theme' | 'onThemeChange'> & { activeStepKey: PreviewStep; introPreview: WeddingIntroPreviewRequest | null; hideThemeSelect: boolean }>, {
       activeStepKey: focusedPreviewStep,
+      hideThemeSelect: true,
       introPreview,
       theme: previewTheme,
       onThemeChange: introControls.onThemeChange,
@@ -199,6 +214,9 @@ export default function PageWizardWorkspace({
     (section) => section.id === activeSection.id
   );
   const isFinalSection = activeSection.id === 'review';
+  const weddingEditor = Boolean(fullPreview) && !setupOnly;
+  const guestPath = savedPreviewPath?.(previewTheme);
+  const shareMode = Boolean(sharePreview) && isFinalSection && previewMode === 'sharing';
   const showPublicationReviewAction = isFinalSection && Boolean(onRequestPublicationReview);
   const canOpenAfterPublishing = Boolean((persistedPublished ? publicAccess : publicAccessIfPublished)?.isPublic);
   const publicationSaveMessage = experience
@@ -213,6 +231,14 @@ export default function PageWizardWorkspace({
   const optionalSections = sections.filter(isOptionalWizardSection);
   const isOptionalSection = isOptionalWizardSection(activeSection);
   const sectionPosition = isOptionalSection ? '선택 설정' : `${primarySections.findIndex(section => section.id === activeSection.id) + 1} / ${primarySections.length}`;
+  const sectionNumber = primarySections.findIndex(section => section.id === activeSection.id) + 1;
+  const sectionHeading = weddingEditor ? ({
+    basic: '기본 정보 및 가족',
+    review: '최종 확인 및 공유',
+    accounts: '계좌번호 설정',
+    intro: '첫 화면 연출',
+  } as Partial<Record<WizardSectionId, string>>)[activeSection.id] ?? activeSection.title : activeSection.title;
+  const enabled = { accounts: weddingSectionVisibility(formState).accounts, music: Boolean(formState.musicEnabled) };
   const nextSection = getAdjacentWizardSection(sections, activeSection.id, 1);
   const reviewFacts = buildWizardReviewFacts(formState, getStepValidation('images').valid);
   const mainReviewFacts = reviewFacts.filter((fact, index) => index === 0 || ['일정', '장소', '주소', '대표 이미지'].includes(fact.label));
@@ -262,20 +288,25 @@ export default function PageWizardWorkspace({
       invalidStepCount: validation.invalidStepKeys.length,
     });
 
+    const optional = section.id === 'accounts' || section.id === 'music' ? enabled[section.id] : null;
+    const hasError = !validation.valid && (hasPersistedData || section.steps.some(step => attemptedSteps.has(step.key)));
     return (
       <button
         key={section.id}
         type="button"
         className={`${styles.sectionButton} ${isActive ? styles.sectionButtonActive : ''}`}
         aria-current={isActive ? 'step' : undefined}
-        data-status={!validation.valid && (hasPersistedData || section.steps.some(step => attemptedSteps.has(step.key))) ? 'error' : hasMeaningfulInput && validation.valid ? 'complete' : 'empty'}
+        data-status={hasError ? 'error' : hasMeaningfulInput && validation.valid ? 'complete' : 'empty'}
         disabled={isSaving}
         onClick={() => handleSectionSelect(section.id)}
       >
         {!isOptionalWizardSection(section) ? <span className={styles.sectionIndex} aria-hidden="true">{index + 1}</span> : null}
         <span className={styles.sectionButtonText}>
-          <strong>{section.title}</strong>
-          <span>{isOptionalWizardSection(section) && !isActive && validation.valid ? hasMeaningfulInput ? '설정됨' : '미사용' : section.id === 'review' && !isActive && validation.valid ? '확인 후 완료' : statusLabel}</span>
+          <strong>{section.id === 'accounts' ? '계좌번호' : weddingEditor && section.id === 'intro' ? '첫 화면 연출' : section.title}</strong>
+          {hasError ? <span className={styles.errorFlag}>확인 필요</span>
+            : optional !== null ? <span className={styles.switchStatus} data-enabled={optional}>{optional ? 'ON' : 'OFF'}</span>
+            : hasMeaningfulInput && validation.valid ? <span className={styles.completeMark} aria-label="입력 완료" role="img" />
+            : <span className={styles.visuallyHidden}>{statusLabel}</span>}
         </span>
       </button>
     );
@@ -289,6 +320,138 @@ export default function PageWizardWorkspace({
       {renderSectionButtons(optionalSections)}
     </div> : null}
   </>;
+
+  const reviewSummary = isFinalSection ? (
+    <section className={styles.reviewSummary} aria-label="입력 내용 검토" data-step-key="final" tabIndex={-1}>
+      <h3>입력한 내용</h3>
+      <dl className={styles.reviewFacts}>
+        {mainReviewFacts.map((fact) => (
+          <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+        ))}
+        <div><dt>현재 공개 상태</dt><dd>{publication.label}</dd></div>
+      </dl>
+      {accountFact ? (
+        <div className={styles.reviewChecks}>
+          <button type="button" className={styles.reviewCheck} disabled={isSaving}
+            onClick={() => handleSectionSelect('accounts')}>
+            <strong>계좌번호 입력·수정</strong>
+            <span>{accountFact.value}</span>
+          </button>
+        </div>
+      ) : null}
+      {reviewImage ? (
+        <img className={styles.reviewImage} src={reviewImage} alt="등록한 대표 이미지 확인" />
+      ) : null}
+      <details className={styles.reviewDetails}>
+        <summary>추가 내용 확인·수정</summary>
+        <dl className={styles.reviewFacts}>
+          {additionalReviewFacts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+        </dl>
+        <div className={styles.reviewChecks}>
+        {sections.filter((section) => section.id !== 'review').map((section) => {
+          const validation = getSectionValidation(section);
+          return (
+            <button key={section.id} type="button" disabled={isSaving} onClick={() => handleSectionSelect(section.id)} className={styles.reviewCheck}>
+              <strong>{section.title}</strong>
+              <span>{validation.valid ? '입력 확인 · 수정' : validation.messages[0] || '필수 입력 확인'}</span>
+            </button>
+          );
+        })}
+        </div>
+      </details>
+    </section>
+  ) : null;
+  const stepList = (
+    <div className={styles.stepList}>
+      {activeSection.steps.map((step) => {
+        const validation = getStepValidation(step.key);
+        const isActiveStep = step.key === activeStepKey;
+        const isOnlyStepWithSectionTitle = activeSection.steps.length === 1;
+
+        return (
+          <section
+            key={step.key}
+            className={styles.stepSection}
+            data-single-step={isOnlyStepWithSectionTitle ? true : undefined}
+            data-step-key={step.key === 'final' ? undefined : step.key}
+            aria-labelledby={`wizard-step-${step.key}`}
+            aria-current={isActiveStep ? 'step' : undefined}
+            tabIndex={-1}
+            onClickCapture={event => {
+              const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
+              if (tab && isPreviewStep(tab.dataset.previewStep)) focusPreview(tab.dataset.previewStep);
+            }}
+            onFocusCapture={(event) => {
+              if (!fullPreview) return;
+              const target = (event.target as HTMLElement).closest<HTMLElement>('[data-preview-step]')?.dataset.previewStep;
+              if (step.key !== 'final') focusPreview(isPreviewStep(target) ? target : step.key);
+            }}
+          >
+            <div className={isOnlyStepWithSectionTitle && fullPreview ? styles.visuallyHidden : styles.stepHeadingRow}>
+              <div>
+                <h3
+                  id={`wizard-step-${step.key}`}
+                  className={isOnlyStepWithSectionTitle ? styles.visuallyHidden : undefined}
+                >
+                  {step.title}
+                </h3>
+                {!isOnlyStepWithSectionTitle ? <p>{step.description}</p> : null}
+              </div>
+              {step.previewSection && !fullPreview ? (
+                <button
+                  type="button"
+                  className={styles.stepPreviewAction}
+                  aria-pressed={previewStepKey === step.key}
+                  onClick={() => openPreview(step.key)}
+                >
+                  입력 내용 확인
+                </button>
+              ) : null}
+            </div>
+
+            {!validation.valid && (interactedStepKeys.has(step.key) || attemptedSteps.has(step.key)) ? (
+              <div className={styles.validationNotice} role="alert">
+                {validation.messages.length ? <ul>{validation.messages.map(message => <li key={message}>{message}</li>)}</ul> : '입력 내용을 확인해 주세요.'}
+              </div>
+            ) : null}
+
+            <div className={styles.stepContent}>
+              <WizardFieldValidationProvider messages={validation.messages} enabled={!validation.valid && (interactedStepKeys.has(step.key) || attemptedSteps.has(step.key))}>
+              <fieldset className={styles.editorFields} disabled={isSaving} aria-label={`${step.title} 입력`}
+                onBlurCapture={() => setAttemptedSteps(previous => previous.has(step.key) ? previous : new Set([...previous, step.key]))}>
+              {(step.key === 'music' || step.key === 'extra') && activeSection.steps.length > 1 ? (
+                <OptionalSettings invalid={!validation.valid} title={step.title}>
+                  {renderStepContent(step.key)}
+                </OptionalSettings>
+              ) : renderStepContent(step.key, step.key === 'intro' && fullPreview ? introControls : undefined)}
+              </fieldset>
+              </WizardFieldValidationProvider>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+  const previewPanel = (
+    <>
+      <div className={styles.previewToolbar}>
+        {sharePreview ? <div className={styles.modeSwitch} role="group" aria-label="미리보기 종류">
+          <button type="button" aria-pressed={!shareMode} onClick={() => setPreviewMode('invitation')}>청첩장 미리보기</button>
+          <button type="button" aria-pressed={shareMode} onClick={() => setPreviewMode('sharing')}>공유 카드</button>
+        </div> : <h2>청첩장 미리보기</h2>}
+        {fullPreview && <select aria-label="미리볼 디자인" value={previewTheme}
+          onChange={event => {
+            const theme = event.target.value;
+            if (isWeddingInvitationThemeKey(theme)) introControls.onThemeChange(theme);
+          }}>
+          {getWeddingPreviewThemeKeys().map(theme => (
+            <option key={theme} value={theme}>{getInvitationThemeLabel(theme)}</option>
+          ))}
+        </select>}
+      </div>
+      <div className={styles.previewBody} key={shareMode ? 'sharing' : 'invitation'}>{shareMode ? sharePreview : focusedPreview}</div>
+    </>
+  );
 
   return (
     <div className={styles.workspace} data-operation-ui data-experience-step={experience ? activeStepKey : undefined}>
@@ -304,43 +467,59 @@ export default function PageWizardWorkspace({
       <header className={styles.topBar}>
         <div className={styles.topBarInner}>
           <div className={styles.identity}>
-            <div>
-              {onReturnToList ? <button type="button" className={styles.returnAction} onClick={onReturnToList} disabled={isSaving}>{returnToListLabel}</button> : null}
-              <h1>{title}</h1>
-              <p>{subtitle}</p>
+            {onReturnToList ? <button type="button" className={styles.returnAction} onClick={onReturnToList} disabled={isSaving}>{returnToListLabel}</button> : null}
+            <div className={styles.titleBlock}>
+              <h1 title={subtitle}>{weddingEditor ? formState.displayName.trim() || title : title}</h1>
+              {!weddingEditor && <p>{subtitle}</p>}
             </div>
-          </div>
-          <div className={styles.topActions}>
-            <div className={styles.statusGroup}>
-              <span className={styles.publicationStatus}>
-                {publication.label}
+            <div className={styles.statusGroup} role="status" aria-live="polite">
+              <span className={styles.publicationStatus} data-live={publication.isPublic && !experience}>
+                {experience ? '체험 중' : publication.isPublic ? '공개 노출 중' : publication.label}
               </span>
-              <span
-                className={`${styles.saveStatus} ${styles[`saveStatus_${saveStatus}`]}`}
-                role="status"
-                aria-live="polite"
-              >
+              <span className={`${styles.saveStatus} ${styles[`saveStatus_${saveStatus}`]}`}>
                 {getWizardSaveStatusLabel(saveStatus)}
               </span>
-              {lastSavedAt ? (
+              {lastSavedAt && saveStatus === 'saved' ? (
                 <time className={styles.savedTime} dateTime={lastSavedAt.toISOString()}>
-                  {lastSavedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                  {lastSavedAt.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
                 </time>
               ) : null}
             </div>
-            <button type="button" className={styles.secondaryAction} onClick={() => attempt(onSave, true)} disabled={isSaving}>
-              {isSaving ? busyLabel : showPublicationReviewAction ? '내용만 저장' : saveStatus === 'error' ? '저장 다시 시도' : setupOnly ? (hasPersistedData ? '설정 저장' : '초대장 생성') : publication.isPublic && !experience ? '저장 · 즉시 반영' : '내용 저장'}
-            </button>
-            {fullPreview || activePreviewStep ? (
-              <button
-                type="button"
-                className={styles.secondaryAction}
-                aria-label={fullPreview ? '청첩장 미리보기' : '입력 내용 확인'}
-                onClick={() => fullPreview ? setIsFullPreviewOpen(true) : activePreviewStep && openPreview(activePreviewStep.key)}
-              >
-                {fullPreview ? <><span className={styles.previewButtonPrefix}>청첩장</span>미리보기</> : '입력 내용 확인'}
-              </button>
+          </div>
+          <div className={styles.topActions}>
+            {guestPath ? (
+              <a className={styles.secondaryAction} href={guestPath} target="_blank" rel="noopener noreferrer"
+                aria-label="마지막으로 저장한 청첩장 새 창에서 보기"
+                title="마지막으로 저장한 청첩장을 새 창에서 봅니다. 저장 전 내용은 편집기 미리보기에서 확인하세요.">
+                새 창에서 보기
+              </a>
             ) : null}
+            {(fullPreview || activePreviewStep) && (
+              <button type="button" className={`${styles.secondaryAction} ${fullPreview ? styles.compactPreview : ''}`}
+                onClick={() => fullPreview ? setIsFullPreviewOpen(true) : activePreviewStep && openPreview(activePreviewStep.key)}>
+                {fullPreview ? '미리보기' : '입력 내용 확인'}
+              </button>
+            )}
+            <button type="button" className={styles.primaryAction} onClick={() => attempt(onSave, true)} disabled={isSaving}>
+              {isSaving ? busyLabel : saveStatus === 'error' ? '저장 다시 시도'
+                : setupOnly ? (hasPersistedData ? '설정 저장' : '초대장 생성')
+                : persistedPublished ? '변경사항 저장' : '임시 저장'}
+            </button>
+            {reloadAction ? <details className={styles.moreActions}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
+              onKeyDown={event => {
+                if (event.key === 'Escape') {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector('summary')?.focus();
+                }
+              }}>
+              <summary aria-label="더보기" title="더보기">···</summary>
+              <div className={styles.sectionTools} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); }}>
+                <span>{subtitle}</span>
+                {guestPath && <a className={styles.mobileGuestLink} href={guestPath} target="_blank" rel="noopener noreferrer">저장본 새 창에서 보기</a>}
+                {reloadAction}
+              </div>
+            </details> : null}
           </div>
         </div>
       </header>
@@ -371,133 +550,36 @@ export default function PageWizardWorkspace({
           <div className={styles.sectionIntro}>
             <header className={styles.sectionHeader}>
               <div className={styles.sectionTitleRow}>
-                <h2>{activeSection.title}</h2>
-                <span className={styles.sectionPosition}>{sectionPosition}</span>
+                <h2>{weddingEditor && !isOptionalSection ? `${sectionNumber}. ${sectionHeading} (${sectionNumber}/${primarySections.length})` : sectionHeading}</h2>
+                {!weddingEditor && <span className={styles.sectionPosition}>{sectionPosition}</span>}
               </div>
-              <p>{activeSection.description}</p>
+              <p>{weddingEditor && activeSection.id === 'basic' ? '첫 화면에 필요한 기본 정보와 가족 연락처를 입력합니다.'
+                : weddingEditor && activeSection.id === 'schedule' ? '예식 일정, 장소와 하객을 위한 안내 정보를 입력합니다.'
+                : activeSection.description}</p>
             </header>
-            {reloadAction ? <div className={styles.sectionTools}>{reloadAction}</div> : null}
           </div>
           {notice}
-          {isFinalSection ? (
-            <section className={styles.reviewSummary} aria-label="입력 내용 검토" data-step-key="final" tabIndex={-1}>
-              <h3>공유 전 확인</h3>
-              <dl className={styles.reviewFacts}>
-                {mainReviewFacts.map((fact) => (
-                  <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
-                ))}
-                <div><dt>공개 설정</dt><dd>{published ? '켜짐' : '꺼짐'}</dd></div>
-              </dl>
-              {accountFact ? (
-                <div className={styles.reviewChecks}>
-                  <button type="button" className={styles.reviewCheck} disabled={isSaving}
-                    onClick={() => handleSectionSelect('accounts')}>
-                    <strong>계좌번호 입력·수정</strong>
-                    <span>{accountFact.value}</span>
-                  </button>
-                </div>
-              ) : null}
-              {formState.metadata.images.wedding ? (
-                <img className={styles.reviewImage} src={formState.metadata.images.wedding} alt="등록한 대표 이미지 확인" />
-              ) : null}
-              <details className={styles.reviewDetails}>
-                <summary>추가 내용 확인·수정</summary>
-                <dl className={styles.reviewFacts}>
-                  {additionalReviewFacts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
-                </dl>
-                <div className={styles.reviewChecks}>
-                {sections.filter((section) => section.id !== 'review').map((section) => {
-                  const validation = getSectionValidation(section);
-                  return (
-                    <button key={section.id} type="button" disabled={isSaving} onClick={() => handleSectionSelect(section.id)} className={styles.reviewCheck}>
-                      <strong>{section.title}</strong>
-                      <span>{validation.valid ? '입력 확인 · 수정' : validation.messages[0] || '필수 입력 확인'}</span>
-                    </button>
-                  );
-                })}
-                </div>
-              </details>
-            </section>
-          ) : null}
-          <div className={styles.stepList}>
-            {activeSection.steps.map((step) => {
-              const validation = getStepValidation(step.key);
-              const isActiveStep = step.key === activeStepKey;
-              const isOnlyStepWithSectionTitle = activeSection.steps.length === 1;
-
-              return (
-                <section
-                  key={step.key}
-                  className={styles.stepSection}
-                  data-single-step={isOnlyStepWithSectionTitle ? true : undefined}
-                  data-step-key={step.key === 'final' ? undefined : step.key}
-                  aria-labelledby={`wizard-step-${step.key}`}
-                  aria-current={isActiveStep ? 'step' : undefined}
-                  tabIndex={-1}
-                  onFocusCapture={(event) => {
-                    if (!fullPreview) return;
-                    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-preview-step]')?.dataset.previewStep;
-                    focusPreview(isPreviewStep(target) ? target : step.key);
-                  }}
-                >
-                  <div className={isOnlyStepWithSectionTitle && fullPreview ? styles.visuallyHidden : styles.stepHeadingRow}>
-                    <div>
-                      <h3
-                        id={`wizard-step-${step.key}`}
-                        className={isOnlyStepWithSectionTitle ? styles.visuallyHidden : undefined}
-                      >
-                        {step.title}
-                      </h3>
-                      {!isOnlyStepWithSectionTitle ? <p>{step.description}</p> : null}
-                    </div>
-                    {step.previewSection && !fullPreview ? (
-                      <button
-                        type="button"
-                        className={styles.stepPreviewAction}
-                        aria-pressed={previewStepKey === step.key}
-                        onClick={() => openPreview(step.key)}
-                      >
-                        입력 내용 확인
-                      </button>
-                    ) : null}
-                  </div>
-
-                  {!validation.valid && (interactedStepKeys.has(step.key) || attemptedSteps.has(step.key)) ? (
-                    <div className={styles.validationNotice} role="alert">
-                      {validation.messages.length ? <ul>{validation.messages.map(message => <li key={message}>{message}</li>)}</ul> : '입력 내용을 확인해 주세요.'}
-                    </div>
-                  ) : null}
-
-                  <div className={styles.stepContent}>
-                    <WizardFieldValidationProvider messages={validation.messages} enabled={!validation.valid && (interactedStepKeys.has(step.key) || attemptedSteps.has(step.key))}>
-                    <fieldset className={styles.editorFields} disabled={isSaving} aria-label={`${step.title} 입력`}
-                      onBlurCapture={() => setAttemptedSteps(previous => previous.has(step.key) ? previous : new Set([...previous, step.key]))}>
-                    {(step.key === 'music' || step.key === 'extra') && activeSection.steps.length > 1 ? (
-                      <OptionalSettings invalid={!validation.valid} title={step.title}>
-                        {renderStepContent(step.key)}
-                      </OptionalSettings>
-                    ) : renderStepContent(step.key, step.key === 'intro' && fullPreview ? introControls : undefined)}
-                    </fieldset>
-                    </WizardFieldValidationProvider>
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+          {isFinalSection && sharePreview ? (
+            <FinalReviewTabs review={reviewSummary} disabled={isSaving}
+              publicationMessage={publicationSaveMessage}
+              onTabChange={tab => setPreviewMode(tab === 'sharing' ? 'sharing' : 'invitation')}>
+              {stepList}
+            </FinalReviewTabs>
+          ) : <>{reviewSummary}{stepList}</>}
           {activeSection.id === 'setup' && canManageSetup ? setupContent : null}
         </main>
         {fullPreview ? <aside className={styles.livePreview} aria-label="청첩장 실시간 미리보기">
-          <h2>청첩장 미리보기</h2>
-          {!isFullPreviewOpen && focusedPreview}
+          {!isFullPreviewOpen && previewPanel}
         </aside> : null}
       </div>
 
       <footer className={styles.actionBar}>
         <div className={styles.actionBarInner}>
-          <div className={styles.actionContext}><span>{activeSection.title}</span>
+          <div className={styles.actionContext}>
             <p id="wizard-save-publication">{showPublicationReviewAction
               ? '검토 요청을 보내면 관리자가 내용을 확인한 뒤 공개할 수 있습니다.'
-              : publicationSaveMessage}</p>
+              : saveStatus === 'saved' && publication.isPublic && !experience && published === persistedPublished
+                ? '변경된 내용 없음 (마지막 저장 기준)' : publicationSaveMessage}</p>
           </div>
           <div className={styles.actionButtons}>
             {!setupOnly ? <button
@@ -516,7 +598,8 @@ export default function PageWizardWorkspace({
                 aria-describedby="wizard-save-publication"
                 disabled={isSaving}
               >
-                {isSaving ? busyLabel : onRequestPublicationReview ? '저장하고 검토 요청' : !canManageSetup ? '내용 저장 완료' : published
+                {isSaving ? busyLabel : onRequestPublicationReview ? '저장하고 검토 요청'
+                  : persistedPublished && published ? '최종 저장 완료' : !canManageSetup ? '내용 저장 완료' : published
                   ? canOpenAfterPublishing ? '저장 후 공개' : '공개 설정 저장'
                   : persistedPublished ? '비공개로 저장' : '초안 저장'}
               </button>
@@ -528,7 +611,7 @@ export default function PageWizardWorkspace({
                 aria-describedby="wizard-save-publication"
                 disabled={isSaving}
               >
-                {isSaving ? busyLabel : setupOnly ? (hasPersistedData ? '내용 입력으로' : '초대장 생성') : nextSection?.id === 'review' ? '저장 후 최종 확인' : '저장 후 다음'}
+                {isSaving ? busyLabel : setupOnly ? (hasPersistedData ? '내용 입력으로' : '초대장 생성') : nextSection?.id === 'review' ? '저장하고 최종 확인' : '저장하고 다음'}
               </button>
             )}
           </div>
@@ -569,7 +652,7 @@ export default function PageWizardWorkspace({
             <h2 id="wizard-full-preview-title">청첩장 미리보기</h2>
             <button type="button" className={styles.closeAction} onClick={closeFullPreview} aria-label="미리보기 닫기"><img src="/images/admin/close.webp" width={16} height={16} alt="" /></button>
           </header>
-          <div className={styles.previewContent}>{focusedPreview}</div>
+          <div className={styles.previewContent}>{previewPanel}</div>
         </section>
       </div> : null}
       {previewStepKey ? (

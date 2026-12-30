@@ -20,6 +20,7 @@ type VenueLocationPreviewProps = {
   longitude: number;
   markerTitle?: string;
   venueLabel?: string;
+  compact?: boolean;
 };
 
 type MapLoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -43,6 +44,7 @@ export default function VenueLocationPreview({
   longitude,
   markerTitle,
   venueLabel = '예식장',
+  compact = false,
 }: VenueLocationPreviewProps) {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const hasAddress = hasText(address);
@@ -126,23 +128,27 @@ export default function VenueLocationPreview({
   }
 
   return (
-    <section className={locationStyles.preview} aria-label="선택 위치 확인">
-      <div className={locationStyles.header}>
-        <p className={styles.fieldHint}>
-          지도에 표시된 위치가 실제 장소와 일치하는지 확인해 주세요.
-        </p>
-      </div>
+    <section className={locationStyles.preview} data-compact={compact || undefined} aria-label="선택 위치 확인">
+      {!compact && (
+        <>
+          <div className={locationStyles.header}>
+            <p className={styles.fieldHint}>
+              지도에 표시된 위치가 실제 장소와 일치하는지 확인해 주세요.
+            </p>
+          </div>
 
-      <dl className={locationStyles.details}>
-        <div>
-          <dt>{venueLabel} 이름</dt>
-          <dd>{resolvedVenueName}</dd>
-        </div>
-        <div>
-          <dt>주소</dt>
-          <dd>{address || '주소를 입력해 주세요.'}</dd>
-        </div>
-      </dl>
+          <dl className={locationStyles.details}>
+            <div>
+              <dt>{venueLabel} 이름</dt>
+              <dd>{resolvedVenueName}</dd>
+            </div>
+            <div>
+              <dt>주소</dt>
+              <dd>{address || '주소를 입력해 주세요.'}</dd>
+            </div>
+          </dl>
+        </>
+      )}
 
       {hasCoordinates ? (
         <div className={locationStyles.mapFrame}>
@@ -164,37 +170,22 @@ export default function VenueLocationPreview({
       )}
 
       <div className={locationStyles.actions}>
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={() => window.open(kakaoMapUrl, '_blank', 'noopener,noreferrer')}
-        >
+        {compact && hasCoordinates && (
+          <p className={styles.fieldHint}>예식장 위치를 확인해 주세요.</p>
+        )}
+        <button type="button" className={styles.secondaryButton}
+          onClick={() => window.open(kakaoMapUrl, '_blank', 'noopener,noreferrer')}>
           카카오맵 열기
         </button>
-      </div>
-      <details className={locationStyles.otherMaps}>
-        <summary>다른 지도 앱에서 확인</summary>
-        <div className={locationStyles.actions}>
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={() =>
-            window.open(buildNaverMapSearchUrl(address), '_blank', 'noopener,noreferrer')
-          }
-        >
+        <button type="button" className={styles.secondaryButton}
+          onClick={() => window.open(buildNaverMapSearchUrl(address), '_blank', 'noopener,noreferrer')}>
           네이버 지도
         </button>
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={() =>
-            window.open(buildGoogleMapSearchUrl(address), '_blank', 'noopener,noreferrer')
-          }
-        >
+        <button type="button" className={styles.secondaryButton}
+          onClick={() => window.open(buildGoogleMapSearchUrl(address), '_blank', 'noopener,noreferrer')}>
           구글 지도
         </button>
-        </div>
-      </details>
+      </div>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { projectWeddingGuestSections } from '@/lib/weddingSectionVisibility';
 import { cache } from 'react';
 import { projectPilotPublicInvitationMedia } from '@/server/invitationMediaProjection';
 
@@ -37,7 +38,7 @@ export function getCachedServerInvitationPageBySlug(
 
 export const getCachedServerPublicInvitationPageBySlug = cache(async (pageSlug: string) => {
   const page = await getCachedServerInvitationPageBySlugCore(pageSlug, false, 'when-firestore-unavailable');
-  return projectPilotPublicInvitationMedia(page, pageSlug);
+  return projectPilotPublicInvitationMedia(page ? projectWeddingGuestSections(page) : null, pageSlug);
 });
 
 export const getCachedServerInvitationPageDefaultThemeBySlug = cache(

@@ -9,7 +9,8 @@ import { preserveWeddingThemeOverrides } from '../src/lib/invitationThemePageDat
 Object.assign(globalThis, { React });
 register(new URL('./test-css-module-loader.mjs', import.meta.url), import.meta.url);
 
-const { default: FinalStep } = await import('../src/app/page-wizard/steps/FinalStep.tsx');
+const { default: FinalStep, FinalReviewTabs } = await import('../src/app/page-wizard/steps/FinalStep.tsx');
+const { default: ShareCardPreview } = await import('../src/app/page-wizard/steps/ShareCardPreview.tsx');
 const { default: ImagesStep } = await import('../src/app/page-wizard/steps/ImagesStep.tsx');
 const { default: WeddingWizardPreview } = await import('../src/app/page-wizard/WeddingWizardPreview.tsx');
 const { default: ScheduleStep } = await import('../src/app/page-wizard/steps/ScheduleStep.tsx');
@@ -119,49 +120,98 @@ const imageProps: React.ComponentProps<typeof ImagesStep> = {
   onSharePreviewImageRemove: noop, onKakaoCardImageRemove: noop,
   onGalleryImageRemove: noop, onGalleryImageMove: noop,
 };
-const renderFinal = (admin = false) => renderToStaticMarkup(React.createElement(FinalStep, {
-  formState: config, previewFormState: config, updateForm: () => { updates += 1; },
-  published: true, setPublished: noop, canManagePublication: admin,
-}, React.createElement(ImagesStep, { ...imageProps, mode: 'sharing' })));
+const renderFinal = (admin = false) => renderToStaticMarkup(React.createElement(FinalReviewTabs, {
+  review: React.createElement('div', null, '입력 요약'),
+  onTabChange: noop,
+  children: React.createElement(FinalStep, {
+    formState: config, previewFormState: config, updateForm: () => { updates += 1; },
+    published: true, setPublished: noop, canManagePublication: admin,
+  }, React.createElement(ImagesStep, { ...imageProps, mode: 'sharing' })),
+}));
 
 const customer = renderFinal();
-const beforeDetails = customer.slice(0, customer.indexOf('<details'));
-assert.equal((beforeDetails.match(/<img\b/g) ?? []).length, 1,
-  'Final review shows one link card before optional sharing controls');
-assert.match(beforeDetails, /src="\/images\/custom-social.jpg"/,
-  'An existing custom social image takes priority over the cover image');
-assert.match(beforeDetails, /저장된 링크 제목/);
-assert.match(beforeDetails, /저장된 링크 설명/);
-assert.doesNotMatch(customer, /<details[^>]*\bopen(?:=|\s|>)/,
-  'Sharing controls start collapsed');
-const details = customer.match(/<details\b[\s\S]*?<\/details>/)?.[0] ?? '';
-assert.match(details, /공유 이미지·문구 변경/);
-assert.match(details, /value="직접 작성한 제목"/);
-assert.match(details, /직접 작성한 설명<\/textarea>/);
-assert.match(details, /src="\/images\/custom-social.jpg"/);
-assert.match(details, /src="\/images\/custom-kakao.jpg"/);
-assert.doesNotMatch(customer, /최종 저장 시 공개 설정/,
-  'Customer review must not introduce publication controls');
-const admin = renderFinal(true);
-assert.ok(admin.indexOf('최종 저장 시 공개 설정') > admin.indexOf('</details>'),
-  'Administrator publication remains visible outside optional sharing controls');
+assert.equal((customer.match(/role="tab"/g) ?? []).length, 2);
+assert.match(customer, /role="tab"[^>]*aria-selected="true"[^>]*>입력 내용 검수/);
+assert.match(customer, /role="tab"[^>]*aria-selected="false"[^>]*>공유 카드 설정/);
+assert.match(customer, /role="tabpanel"[^>]*><div>입력 요약/);
+assert.match(customer, /role="tabpanel"[^>]*hidden=""[^>]*>[\s\S]*?링크 주소 직접 붙여넣기/);
+assert.match(customer, /value="저장된 링크 제목"/);
+assert.match(customer, /저장된 링크 설명<\/textarea>/);
+assert.match(customer, /청첩장 내 카카오톡 공유 버튼/);
+assert.match(customer, /링크 사진과 동일/);
+assert.match(customer, /카톡 전용 사진 따로 올리기/);
+assert.match(customer, /src="\/images\/custom-social.jpg"/);
+assert.match(customer, /src="\/images\/custom-kakao.jpg"/);
+assert.doesNotMatch(customer, /최종 저장 시 공개 설정/);
+assert.match(renderFinal(true), /최종 저장 시 공개 설정/);
+const legacyReview = renderToStaticMarkup(React.createElement(FinalStep, {
+  formState: config, previewFormState: config, updateForm: noop, published: true, canManagePublication: true, setPublished: noop,
+}));
+assert.match(legacyReview, /<details[^>]*><summary[^>]*>공유 이미지·문구 변경/);
+assert.doesNotMatch(legacyReview, /<details[^>]*\bopen=/);
+assert.match(legacyReview, /value="직접 작성한 제목"/);
+assert.match(legacyReview, /직접 작성한 설명<\/textarea>/);
+assert.match(legacyReview, /<\/details>[\s\S]*?최종 저장 시 공개 설정/);
+
+const renderCards = (overrides: Partial<React.ComponentProps<typeof ShareCardPreview>> = {}) =>
+  renderToStaticMarkup(React.createElement(ShareCardPreview, { previewFormState: config, ...overrides }));
+const cards = renderCards();
+assert.equal((cards.match(/<img\b/g) ?? []).length, 2);
+assert.match(cards, /URL 붙여넣기 예시[\s\S]*?src="\/images\/custom-social.jpg"[\s\S]*?저장된 링크 제목[\s\S]*?저장된 링크 설명/);
+assert.match(cards, /카톡 공유 버튼 예시[\s\S]*?src="\/images\/custom-kakao.jpg"[\s\S]*?직접 작성한 제목[\s\S]*?직접 작성한 설명[\s\S]*?초대장 보기/);
+assert.doesNotMatch(cards, /<a\b|<button\b/, '예시는 외부 공유나 공개 링크 이동을 실행하지 않습니다.');
 
 const protectedDraft = structuredClone(config);
 protectedDraft.slug = 'test-wedding';
 protectedDraft.metadata.images.social = '/api/public/media/test-wedding/social.webp/';
-const protectedCard = renderToStaticMarkup(React.createElement(FinalStep, {
-  formState: protectedDraft, previewFormState: protectedDraft, published: false,
-  setPublished: noop, updateForm: noop,
-  resolveImageDisplayUrl: value => value === protectedDraft.metadata.images.social ? 'blob:private-preview' : '',
-}));
-assert.match(protectedCard, /src="blob:private-preview"/, '비공개 공유 카드는 인증된 표시용 이미지를 사용합니다.');
-assert.doesNotMatch(protectedCard, /src="\/api\/public\/media\//);
+protectedDraft.metadata.images.kakaoCard = '/api/public/media/test-wedding/kakao.webp/';
+const resolveImageDisplayUrl = (value: string) => value === protectedDraft.metadata.images.social ? 'blob:private-link'
+  : value === protectedDraft.metadata.images.kakaoCard ? 'blob:private-kakao' : '';
+for (const markup of [
+  renderCards({ previewFormState: protectedDraft, resolveImageDisplayUrl }),
+  renderToStaticMarkup(React.createElement(ImagesStep, {
+    ...imageProps, mode: 'sharing', formState: protectedDraft, previewFormState: protectedDraft, resolveImageDisplayUrl,
+  })),
+]) {
+  assert.match(markup, /src="blob:private-link"/);
+  assert.match(markup, /src="blob:private-kakao"/);
+  assert.doesNotMatch(markup, /src="\/api\/public\/media\//);
+}
 assert.equal(protectedDraft.metadata.images.social, '/api/public/media/test-wedding/social.webp/');
+assert.equal(protectedDraft.metadata.images.kakaoCard, '/api/public/media/test-wedding/kakao.webp/');
+const waiting = renderCards({ previewFormState: protectedDraft, resolveImageDisplayUrl: () => '', protectedMediaLoading: true });
+assert.match(waiting, /role="status"/);
+assert.doesNotMatch(waiting, /src="\/api\/public\/media\//);
+assert.match(renderCards({ protectedMediaError: '사진 접근 오류' }), /role="alert"[^>]*>사진 접근 오류/);
+
+const linked = structuredClone(config);
+linked.metadata.images.kakaoCard = '';
+assert.equal((renderCards({ previewFormState: linked }).match(/src="\/images\/custom-social.jpg"/g) ?? []).length, 2);
+linked.metadata.images.social = '/images/next-link.jpg';
+const saved = prepareWizardConfigForSave(linked, 'test-wedding');
+assert.equal(saved.metadata.images.kakaoCard, '', '동일 사진 모드는 URL을 복제하지 않습니다.');
+assert.equal((renderCards({ previewFormState: saved }).match(/src="\/images\/next-link.jpg"/g) ?? []).length, 2);
+linked.metadata.images.social = '';
+assert.equal((renderCards({ previewFormState: linked }).match(/src="\/images\/cover.jpg"/g) ?? []).length, 2);
+linked.metadata.images.wedding = '';
+linked.pageData!.galleryImages = ['/images/first-gallery.jpg'];
+assert.equal((renderCards({ previewFormState: linked }).match(/src="\/images\/first-gallery.jpg"/g) ?? []).length, 1,
+  '대표·링크 사진이 없으면 카톡 버튼만 첫 갤러리 사진을 사용합니다.');
+linked.productTier = 'premium';
+linked.features = { shareMode: 'link' };
+assert.doesNotMatch(renderCards({ previewFormState: linked }), /first-gallery\.jpg/);
+linked.features.shareMode = 'none';
+assert.doesNotMatch(renderCards({ previewFormState: linked }), /초대장 보기/);
+
+const uploading = renderToStaticMarkup(React.createElement(ImagesStep, {
+  ...imageProps, mode: 'sharing', uploadingField: 'kakaoCard', protectedMediaError: '사진을 확인해 주세요.',
+}));
+assert.match(uploading, /role="status"[^>]*>[^<]*업로드 중/);
+assert.match(uploading, /role="alert"[^>]*>사진을 확인해 주세요/);
+assert.doesNotMatch(uploading, /<button\b(?![^>]*\bdisabled\b)[^>]*>/, '업로드 도중 다른 사진으로 바꾸지 않습니다.');
 
 config.metadata.images.social = '';
-const defaultCard = renderFinal().split('<details')[0];
-assert.match(defaultCard, /src="\/images\/cover.jpg"/,
-  'The cover image is used when no social image was saved');
+assert.match(renderCards(), /src="\/images\/cover.jpg"/);
 const photos = renderToStaticMarkup(React.createElement(ImagesStep, { ...imageProps, mode: 'photos' }));
 assert.doesNotMatch(photos, /사진 없이도 이름·예식 일정·장소가 표시됩니다/,
   'A populated cover must not show the empty-cover guidance');
@@ -203,9 +253,72 @@ assert.equal(buildStepValidation('images', 'simple', invalidWeddingPhoto, slugSt
 const birthday = createInitialWizardConfig('birthday');
 assert.equal(buildStepValidation('images', 'birthday-minimal', birthday, slugState).valid, false,
   'Birthday invitations still require a cover photo');
-assert.equal(updates, 0, 'Previewing or collapsing shared content never mutates saved draft fields');
+assert.equal(updates, 0, '검수, 설정 화면 및 예시를 표시해도 공유 설정값이 바뀌지 않습니다.');
+assert.equal(config.metadata.openGraph.title, '저장된 링크 제목');
+assert.equal(config.metadata.openGraph.description, '저장된 링크 설명');
 assert.equal(config.metadata.title, '직접 작성한 제목');
 assert.equal(config.metadata.description, '직접 작성한 설명');
 assert.equal(config.metadata.images.kakaoCard, '/images/custom-kakao.jpg');
 
-console.log('Wizard sharing preview fallback and disclosure checks passed');
+// Verify the real workspace independently from the section components.
+{
+  const { default: Workspace } = await import('../src/app/page-wizard/PageWizardWorkspace.tsx');
+  const { default: ScheduleTabs } = await import('../src/app/page-wizard/steps/WeddingScheduleTabs.tsx');
+  const { getWizardSteps } = await import('../src/app/page-wizard/pageWizardData.ts');
+  const { buildWizardSections } = await import('../src/app/page-wizard/pageWizardSections.ts');
+  const { getInvitationPublicAccessState } = await import('../src/lib/invitationPublicAccess.ts');
+  const sections = buildWizardSections(getWizardSteps({ eventType: 'wedding', includeSetupSteps: false }), 'wedding');
+  const seed = createInitialWizardConfig('wedding');
+  seed.displayName = '테스트 청첩장';
+  seed.pageData!.showAccounts = false;
+  seed.pageData!.showGroomFamily = false;
+  seed.pageData!.showWreathGuide = false;
+  seed.pageData!.giftInfo = { groomAccounts: [{ accountNumber: 'private-bank', accountHolder: '신랑', bank: '예시' }] };
+  seed.couple.groom.phone = 'private-number';
+  seed.pageData!.wreathGuide = [{ title: '화환', content: 'private-wreath' }];
+  for (const theme of ['simple', 'hanji', 'swiss', 'magazine', 'garden', 'postcard'] as const) {
+    const preview = buildPreview(seed, theme, false);
+    assert.doesNotMatch(JSON.stringify(preview), /private-(?:number|bank|wreath)/);
+    assert.equal(preview.hasGiftAccounts, false);
+  }
+  assert.equal(seed.couple.groom.phone, 'private-number');
+  const workspace = (sectionId: 'basic' | 'review', live: boolean) => {
+    const activeSection = sections.find(section => section.id === sectionId)!;
+    return renderToStaticMarkup(React.createElement(Workspace, {
+      title: '편집', subtitle: '/test', sections, activeSection, activeStepKey: activeSection.steps[0].key,
+      formState: seed, slugStepState: slugState, hasPersistedData: true, interactedStepKeys: new Set<never>(),
+      published: live, persistedPublished: live, saveStatus: 'saved', lastSavedAt: new Date('2027-04-15T09:15:00Z'),
+      publicAccess: getInvitationPublicAccessState({ published: live, displayPeriodEnabled: false, displayPeriodStart: null, displayPeriodEnd: null }),
+      isSaving: false, notice: null, previewStepKey: null,
+      getStepValidation: () => ({ valid: true, messages: [] }),
+      getSectionValidation: () => ({ valid: true, messages: [], invalidStepKeys: [] }),
+      fullPreview: React.createElement(WeddingWizardPreview, { formState: seed }),
+      sharePreview: sectionId === 'review' ? React.createElement(ShareCardPreview, { previewFormState: seed }) : null,
+      savedPreviewPath: theme => '/saved/' + theme,
+      renderStepContent: () => null, renderStepPreview: () => null,
+      onSelectSection: noop, onOpenPreview: noop, onClosePreview: noop, onPrevious: noop, onNext: noop,
+      onSave: noop, onFinalConfirm: noop, onRequestPublicationReview: live ? undefined : noop,
+    }));
+  };
+  const live = workspace('basic', true);
+  assert.match(live, /공개 노출 중[\s\S]*저장됨[\s\S]*<time/);
+  assert.match(live, /href="\/saved\/simple"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
+  assert.match(live, /기본 정보 및 가족 \(1\/6\)/);
+  assert.equal((live.match(/변경사항 저장/g) ?? []).length, 1);
+  assert.equal((live.match(/<option /g) ?? []).length, 6);
+  assert.match(live, /저장하고 다음/);
+  assert.match(workspace('review', true), /최종 저장 완료/);
+  const draftMarkup = workspace('review', false);
+  assert.match(draftMarkup, /임시 저장/);
+  assert.match(draftMarkup, /저장하고 검토 요청/);
+  assert.doesNotMatch(draftMarkup, /최종 저장 완료|공개 노출 중/);
+  for (const active of ['primary', 'details', 'parking', 'wreath'] as const) {
+    const html = renderToStaticMarkup(React.createElement(ScheduleTabs, { active, onChange: noop, children: '내용' }));
+    assert.equal((html.match(/role="tab"/g) ?? []).length, 4);
+    assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
+    assert.match(html, /기본 일정·지도[\s\S]*본식·피로연[\s\S]*주차·교통[\s\S]*화환 안내/);
+    if (active === 'wreath') assert.match(html, /role="tabpanel"[^>]*data-preview-step="wreath"/);
+  }
+}
+
+console.log('Wizard workspace, review tabs, sharing controls and card previews passed');

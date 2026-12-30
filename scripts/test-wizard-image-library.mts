@@ -201,6 +201,7 @@ test('Editor library controls route each explicit selection to its own draft fie
     './DemoExperienceImagePicker': { default: () => null },
     './ExistingImagePicker': { default: Picker },
     './WeddingCoverSettings': { default: () => null },
+    './ShareImageField': { default: () => null, SHARE_PRESETS: [] },
     './ShareImagePreview.module.css': { default: {} },
   }, 'src/app/page-wizard/steps/ImagesStep.tsx');
   const draft = { eventType: 'wedding', metadata: { images: { wedding: '', social: '', kakaoCard: '' } }, pageData: { galleryImages: ['saved'] } };
@@ -211,9 +212,14 @@ test('Editor library controls route each explicit selection to its own draft fie
   const customer = render(props);
   assert.ok(elements(customer).filter(node => typeof node.type === 'function').every(node => !node.props.imageLibraryPageSlug && node.type !== Picker), 'Customers must not receive the admin library');
   const admin = render({ ...props, imageLibraryPageSlug: 'example' });
+  const sharing = render({ ...props, mode: 'sharing', imageLibraryPageSlug: 'example' });
+  assert.deepEqual(elements(sharing).filter(node => node.props?.uploadKind).map(node => node.props.uploadKind),
+    ['sharePreview', 'kakaoCard'], '공유 카드 설정에서 대표 사진과 갤러리를 변경하지 않습니다.');
+  const customerSharing = render({ ...props, mode: 'sharing' });
+  assert.ok(elements(customerSharing).filter(node => node.props?.uploadKind).every(node => !node.props.imageLibraryPageSlug));
   assert.equal(writes, 0, 'Merely rendering an administrator editor cannot update photos');
   for (const [kind, url] of [['cover', 'cover-url'], ['sharePreview', 'social-url'], ['kakaoCard', 'kakao-url']]) {
-    const card = elements(admin).find(node => node.props?.uploadKind === kind);
+    const card = elements(kind === 'cover' ? admin : sharing).find(node => node.props?.uploadKind === kind);
     assert.ok(card, `${kind} needs the library callback`);
     assert.equal(card.props.imageLibraryPageSlug, 'example');
     card.props.onLibrarySelect(url);
@@ -224,4 +230,34 @@ test('Editor library controls route each explicit selection to its own draft fie
   assert.deepEqual(draft.metadata.images, { wedding: 'cover-url', social: 'social-url', kakaoCard: 'kakao-url' });
   assert.deepEqual([...draft.pageData.galleryImages], ['saved', 'gallery-url']);
   assert.equal(writes, 4, 'Only explicit picks reach the draft updater');
+});
+
+test('카톡 사진을 링크와 동기화하고 다시 분리할 때 전용 사진을 보존한다', () => {
+  const render = componentHarness({
+    '@/lib/invitationProducts': { resolveInvitationFeatures: () => ({ shareMode: 'card' }) },
+    './ExistingImagePicker': { default: () => null },
+    './ShareImagePreview.module.css': { default: {} },
+  }, 'src/app/page-wizard/steps/ShareImageField.tsx');
+  let imageUrl = '/original-kakao.jpg';
+  let writes = 0;
+  const controls = (disabled = false) => {
+    const tree = render({
+      uploadKind: 'kakaoCard', canUploadImages: true, imageUrl,
+      fallbackImage: '/link.jpg', libraryDisabled: disabled,
+      onRemove: () => { writes += 1; imageUrl = ''; },
+      onPresetSelect: (url: string) => { writes += 1; imageUrl = url; },
+    });
+    return elements(tree).filter(node => node.type === 'input' && node.props.type === 'radio')
+      .map(node => node.props as unknown as { checked: boolean; onChange: () => void });
+  };
+  assert.equal(controls()[1].checked, true);
+  controls(true)[0].onChange();
+  assert.equal(writes, 0);
+  controls()[0].onChange();
+  assert.equal(imageUrl, '', '링크 주소를 카톡 전용 필드에 복사하지 않습니다.');
+  assert.equal(controls()[0].checked, true);
+  controls()[1].onChange();
+  assert.equal(imageUrl, '/original-kakao.jpg');
+  assert.equal(controls()[1].checked, true);
+  assert.equal(writes, 2);
 });

@@ -12,6 +12,9 @@ const { PersonEditorCard, GuideSectionPanel, AccountSectionPanel } = await impor
 );
 const { default: BasicStep } = await import('../src/app/page-wizard/steps/BasicStep.tsx');
 const { default: ExtraStep } = await import('../src/app/page-wizard/steps/ExtraStep.tsx');
+const { default: GreetingStep } = await import('../src/app/page-wizard/steps/GreetingStep.tsx');
+const { default: ScheduleStep } = await import('../src/app/page-wizard/steps/ScheduleStep.tsx');
+const { default: VenueStep } = await import('../src/app/page-wizard/steps/VenueStep.tsx');
 const noop = () => {};
 const openDisclosures = (html: string) => (html.match(/<details[^>]*\bopen(?:=|\s|>)/g) ?? []).length;
 
@@ -24,9 +27,9 @@ const family = renderToStaticMarkup(React.createElement(PersonEditorCard, {
   role: 'groom', label: '신랑측 가족 정보', person, disabled: false,
   nameReadOnly: true, onPersonFieldChange: noop, onParentFieldChange: noop,
 }));
-assert.equal(openDisclosures(family), 0, 'Optional parents start collapsed even when populated');
-assert.match(family, /^<details\b/, 'Optional family and contact fields start inside a collapsed disclosure');
-assert.match(family, /<summary[^>]*>[\s\S]*김아버지 · 이어머니[\s\S]*?<\/summary>/);
+assert.match(family, /aria-expanded="false"/, 'Family starts collapsed even when populated');
+assert.match(family, /김아버지 · 이어머니/);
+assert.doesNotMatch(family, /<details|선택/);
 for (const value of ['김아버지', '이어머니', '010-1111-2222']) {
   assert.ok(family.includes(`value="${value}"`), 'Collapsing must retain saved input values');
 }
@@ -59,30 +62,99 @@ for (const field of ['bank', 'accountNumber', 'accountHolder'] as const) {
 }
 
 const config = createInitialWizardConfig('wedding');
-function renderGuideStep(event: 'wedding' | 'first-birthday') {
-  const form = createInitialWizardConfig(event);
-  return renderToStaticMarkup(React.createElement(ExtraStep, {
-    formState: form, previewFormState: form, mode: 'guides', updateForm: noop,
-    onAccountChange: noop, onAccountAdd: noop, onAccountRemove: noop,
-    onGuideAdd: noop, onGuideChange: noop, onGuideRemove: noop, onGuideTemplateApply: noop,
-  }));
-}
-const weddingGuides = renderGuideStep('wedding');
-for (const field of ['주차 방법', '주차장명', '가까운 주차구역', '이동 시간', '도보 이동', '무료 주차 시간',
-  '등록 방법', '복사할 주차장 주소', '화환 접수 안내', '교통 직접 입력', '화환 직접 입력']) {
-  assert.ok(weddingGuides.includes(field), field);
-}
-assert.doesNotMatch(renderGuideStep('first-birthday'), /복사할 주차장 주소|화환 접수 안내/);
-const accountStep = renderToStaticMarkup(React.createElement(ExtraStep, {
-  formState: config, previewFormState: config, mode: 'accounts', updateForm: noop,
+const initial = createInitialWizardConfig('wedding');
+const renderExtra = (
+  form: typeof config,
+  mode: 'guides' | 'accounts',
+  guideTab?: 'parking' | 'wreath',
+) => renderToStaticMarkup(React.createElement(ExtraStep, {
+  formState: form, previewFormState: form, mode, guideTab, updateForm: noop,
   onAccountChange: noop, onAccountAdd: noop, onAccountRemove: noop,
   onGuideAdd: noop, onGuideChange: noop, onGuideRemove: noop, onGuideTemplateApply: noop,
 }));
-assert.equal(openDisclosures(accountStep), 2, '신랑측과 신부측의 첫 계좌를 바로 입력할 수 있어야 합니다.');
+const renderFamily = () => renderToStaticMarkup(React.createElement(GreetingStep, {
+  formState: config, previewFormState: config, mode: 'family', updateForm: noop,
+  onPersonFieldChange: noop, onParentFieldChange: noop,
+}));
+config.couple.groom = person;
+config.pageData = { ...config.pageData, showGroomFamily: false, showBrideFamily: true };
+const families = renderFamily();
+assert.equal((families.match(/role="switch"/g) ?? []).length, 2);
+assert.match(families, /aria-label="신랑측 가족 정보 표시"[^>]*aria-checked="false"/);
+assert.match(families, /aria-label="신부측 가족 정보 표시"[^>]*aria-checked="true"/);
+assert.match(families, /전화·문자 버튼/);
+assert.doesNotMatch(families, /선택/);
+assert.match(families, /value="010-1111-2222"/, '숨겨도 편집기의 연락처는 보존합니다.');
+
+const renderSchedule = (mode: 'primary' | 'details') => renderToStaticMarkup(React.createElement(ScheduleStep, {
+  formState: config, previewFormState: config, mode, updateForm: noop,
+  currentWeddingSummary: '', onDateInputChange: noop, onTimeInputChange: noop,
+}));
+assert.match(renderSchedule('primary'), /type="date"/);
+assert.doesNotMatch(renderSchedule('primary'), /피로연/);
+assert.match(renderSchedule('details'), /층·홀 이름[\s\S]*피로연 시간/);
+assert.doesNotMatch(renderSchedule('details'), /<details|type="date"/);
+const venue = renderToStaticMarkup(React.createElement(VenueStep, {
+  formState: config, previewFormState: config, updateForm: noop,
+  isSearchingAddress: false, onSearchAddress: noop,
+}));
+assert.match(venue, /지도 위치 확인/);
+assert.doesNotMatch(venue, /<details|오시는 길 안내 문구/);
+const parking = renderExtra(config, 'guides', 'parking');
+for (const field of ['주차 방법', '주차장명', '가까운 주차구역', '이동 시간', '도보 이동', '무료 주차 시간',
+  '등록 방법', '복사할 주차장 주소', '교통 직접 입력', '오시는 길 안내 문구']) {
+  assert.ok(parking.includes(field), field);
+}
+assert.doesNotMatch(parking, /화환 접수 안내|화환 안내 표시|<details/);
+assert.doesNotMatch(renderExtra(createInitialWizardConfig('first-birthday'), 'guides'), /복사할 주차장 주소|화환 접수 안내/);
+assert.match(renderExtra(initial, 'guides', 'wreath'), /aria-checked="false"/);
+config.pageData.wreathGuide = [
+  { title: '화환 안내', content: '리본 없이 부탁드립니다.' },
+  { title: '배송지', content: '1층 로비' },
+];
+const wreath = renderExtra(config, 'guides', 'wreath');
+assert.match(wreath, /aria-checked="true"/);
+assert.match(wreath, /data-preview-step="wreath"/);
+assert.match(wreath, /aria-pressed="true"[^>]*>직접 입력<\/button>/);
+assert.doesNotMatch(wreath, /<details/);
+assert.doesNotMatch(wreath, /주차 방법|교통 직접 입력/);
+for (const text of ['정중히 사양', '화환 접수 가능', '직접 입력', '화환 접수 안내', '화환 직접 입력', '리본 없이 부탁드립니다.', '1층 로비']) {
+  assert.ok(wreath.includes(text), text);
+}
+config.pageData.showWreathGuide = false;
+assert.match(renderExtra(config, 'guides', 'wreath'), /aria-checked="false"/);
+config.pageData.showWreathGuide = true;
+assert.equal(renderExtra(config, 'guides', 'wreath'), wreath);
+config.pageData.wreathGuide = [
+  { title: '화환', content: '첫 번째 안내 원문' },
+  { title: '화환', content: '두 번째 안내 원문' },
+];
+const legacyWreath = renderExtra(config, 'guides', 'wreath');
+assert.match(legacyWreath, /첫 번째 안내 원문[\s\S]*두 번째 안내 원문/);
+assert.equal((legacyWreath.match(/정중히 사양/g) ?? []).length, 2);
+
+const hidden = renderExtra(initial, 'accounts');
+assert.match(hidden, /계좌번호\(마음 전하실 곳\) 표시/);
+assert.match(hidden, /aria-checked="false"/);
+assert.doesNotMatch(hidden, /inputMode="numeric"/i);
+config.pageData.showAccounts = true;
+const accountStep = renderExtra(config, 'accounts');
+assert.match(accountStep, /aria-checked="true"/);
 assert.equal((accountStep.match(/<input[^>]*inputMode="numeric"/gi) ?? []).length, 2);
-assert.doesNotMatch(accountStep, /항목 삭제하기|등록된 계좌가 없습니다/);
-assert.deepEqual(config.pageData?.giftInfo?.groomAccounts, []);
-assert.deepEqual(config.pageData?.giftInfo?.brideAccounts, []);
+assert.match(accountStep, /placeholder="예: 김신랑"/);
+assert.match(accountStep, /placeholder="예: 한신부"/);
+assert.doesNotMatch(accountStep, /항목 삭제하기|등록된 계좌가 없습니다|선택/);
+assert.deepEqual(config.pageData.giftInfo?.groomAccounts, []);
+assert.deepEqual(config.pageData.giftInfo?.brideAccounts, []);
+config.pageData.giftInfo = { groomAccounts: [complete], brideAccounts: [] };
+config.pageData.showAccounts = false;
+assert.doesNotMatch(renderExtra(config, 'accounts'), /001-234/);
+config.pageData.showAccounts = true;
+assert.match(renderExtra(config, 'accounts'), /value="001-234"/);
+config.pageData.giftInfo = { groomAccounts: [complete, complete, complete], brideAccounts: [complete, complete, complete] };
+const fullAccounts = renderExtra(config, 'accounts');
+assert.equal((fullAccounts.match(/<input[^>]*inputMode="numeric"/gi) ?? []).length, 6);
+assert.equal((fullAccounts.match(/<button[^>]*disabled=""[^>]*>계좌 추가 \(3\/3\)/g) ?? []).length, 2);
 const renderNames = (groom: string, bride: string) => {
   config.couple.groom.name = groom;
   config.couple.bride.name = bride;
@@ -92,6 +164,10 @@ const renderNames = (groom: string, bride: string) => {
 };
 for (const [groom, bride] of [['김신랑', '이신부'], ['박새이름', '최새이름'], ['', '']]) {
   const names = renderNames(groom, bride);
+  assert.equal((names.match(/필수/g) ?? []).length, 2);
+  assert.doesNotMatch(names, /선택/);
+  assert.match(names, /placeholder="예: 김신랑"/);
+  assert.match(names, /placeholder="예: 한신부"/);
   assert.ok(names.includes(`value="${groom}"`));
   assert.ok(names.includes(`value="${bride}"`));
 }

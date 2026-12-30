@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 
 import { buildStepValidation, createInitialWizardConfig, isValidPhone, prepareWizardConfigForSave } from '../src/app/page-wizard/pageWizardData.ts';
 import { createWizardFormActions } from '../src/app/page-wizard/pageWizardFormActions.ts';
+import { projectWeddingGuestSections, weddingSectionVisibility } from '../src/lib/weddingSectionVisibility.ts';
+import { buildServerTrustedMobileInvitationPageConfigForSave } from '../src/server/invitationContentSavePolicy.ts';
 import { guideEditor } from '../src/contracts/weddingGuide.ts';
 import type { EventTypeKey } from '../src/lib/eventTypes.ts';
 
@@ -64,6 +66,10 @@ assert.equal(basic().valid, false);
 actions.handlePersonFieldChange('bride', 'phone', '');
 actions.handleParentFieldChange('groom', 'mother', 'phone', '123');
 assert.equal(basic().valid, false);
+fromApp.pageData!.showGroomFamily = false;
+assert.equal(basic().valid, true, '숨긴 가족의 미완성 전화번호는 다른 항목의 검수를 막지 않습니다.');
+fromApp.pageData!.showGroomFamily = true;
+assert.equal(basic().valid, false);
 actions.handleParentFieldChange('groom', 'mother', 'phone', '010-0000-0000');
 assert.equal(basic().valid, true);
 
@@ -103,6 +109,40 @@ for (const kind of ['venueGuide', 'wreathGuide'] as const) {
   assert.deepEqual(roundTrip[kind], details[kind], 'Keep all dedicated and free guides on web save');
 }
 
+// Explicit switches override the old data-driven defaults without erasing editor data.
+const original = editor().draft;
+const privateData = original.pageData!;
+assert.equal(weddingSectionVisibility(original).accounts, false);
+original.couple.groom = { name: '김신랑', phone: 'hidden-call', father: { name: 'hidden-name', relation: '부' } };
+original.couple.bride = { name: '한신부', phone: 'visible-call' };
+privateData.groom = original.couple.groom;
+privateData.giftInfo = { groomAccounts: [{ bank: '가상은행', accountNumber: 'hidden-bank', accountHolder: '신랑' }] };
+privateData.wreathGuide = [{ title: '화환 안내', content: 'hidden-guidance' }];
+privateData.venueGuide = [{ title: '주차', content: '이용 가능' }];
+privateData.themeOverrides = { simple: { giftInfo: privateData.giftInfo, groom: privateData.groom, wreathGuide: privateData.wreathGuide } };
+assert.equal(projectWeddingGuestSections(original), original, '기존 청첩장 변경 없음');
+assert.deepEqual(weddingSectionVisibility(original), { groomFamily: true, brideFamily: true, accounts: true, wreath: true });
+Object.assign(privateData, { showGroomFamily: false, showAccounts: false, showWreathGuide: false });
+const savedHidden = prepareWizardConfigForSave(original, 'hidden');
+const savedText = JSON.stringify(savedHidden);
+const guest = projectWeddingGuestSections(savedHidden);
+assert.doesNotMatch(JSON.stringify(guest), /hidden-(?:call|name|bank|guidance)/);
+assert.equal(guest.couple.groom.name, '김신랑');
+assert.equal(guest.couple.bride.phone, 'visible-call');
+assert.deepEqual(guest.pageData?.venueGuide, privateData.venueGuide);
+assert.equal(JSON.stringify(savedHidden), savedText, '미리보기는 편집 원문을 변경하지 않습니다.');
+const oldClient = structuredClone(savedHidden);
+delete oldClient.pageData!.showAccounts;
+delete oldClient.pageData!.showGroomFamily;
+const nextSave = buildServerTrustedMobileInvitationPageConfigForSave(oldClient, savedHidden);
+assert.equal(nextSave.pageData?.showAccounts, false);
+assert.equal(nextSave.pageData?.showGroomFamily, false);
+Object.assign(nextSave.pageData!, { showGroomFamily: true, showAccounts: true, showWreathGuide: true });
+const visible = projectWeddingGuestSections(nextSave);
+assert.equal(visible.pageData?.giftInfo?.groomAccounts?.[0].accountNumber, 'hidden-bank');
+assert.equal(visible.couple.groom.father?.name, 'hidden-name');
+assert.equal(visible.pageData?.wreathGuide?.[0].content, 'hidden-guidance');
+
 const guides = editor();
 guides.draft.pageData!.venueGuide = [
   { title: '기존 안내', content: '보존할 내용' },
@@ -130,6 +170,10 @@ accounts.actions.handleAccountChange('brideAccounts', 0, 'accountNumber', '001-0
 assert.equal(accounts.draft.pageData?.giftInfo?.brideAccounts?.[0]?.accountNumber, '001-002-030',
   '추가 버튼을 누르지 않고 첫 계좌번호부터 입력할 수 있습니다.');
 assert.equal(accountsValid(), false, '은행과 예금주가 빠진 계좌는 저장할 수 없습니다.');
+accounts.draft.pageData!.showAccounts = false;
+assert.ok(accountsValid());
+accounts.draft.pageData!.showAccounts = true;
+assert.equal(accountsValid(), false);
 accounts.actions.handleAccountChange('brideAccounts', 0, 'bank', '가상은행');
 accounts.actions.handleAccountChange('brideAccounts', 0, 'accountHolder', '신부');
 assert.ok(accountsValid());

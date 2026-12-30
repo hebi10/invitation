@@ -1,3 +1,4 @@
+import { weddingSectionVisibility } from '@/lib/weddingSectionVisibility';
 import { WizardField } from '../WizardFieldValidation';
 import { PersonEditorCard } from '@/app/page-wizard/pageWizardEditorPanels';
 
@@ -20,14 +21,29 @@ export default function GreetingStep({
   onParentFieldChange,
   mode = 'all',
 }: GreetingStepProps & { mode?: 'all' | 'greeting' | 'family' }) {
+  const isWedding = formState.eventType === 'wedding';
+  const visibility = weddingSectionVisibility(formState);
   const familyFields = (
-    <div className={styles.fieldGrid}>
+    <div className={styles.fieldGrid} data-preview-step="family">
+      {isWedding && (
+        <p className={panelStyles.familyHint}>
+          가족 정보를 표시하면 입력한 연락처가 하객에게 전화·문자 버튼으로 공개됩니다.
+          표시를 꺼도 입력한 내용은 유지됩니다.
+        </p>
+      )}
       {(['groom', 'bride'] as const).map((role) => (
         <PersonEditorCard
           key={role}
           role={role}
           label={role === 'groom' ? '신랑·가족 정보' : '신부·가족 정보'}
-          nameReadOnly={formState.eventType === 'wedding'}
+          nameReadOnly={isWedding}
+          initiallyOpen={isWedding && role === 'groom'}
+          visible={role === 'groom' ? visibility.groomFamily : visibility.brideFamily}
+          onVisibilityChange={isWedding ? (visible) => updateForm((draft) => {
+            draft.pageData ??= {};
+            if (role === 'groom') draft.pageData.showGroomFamily = visible;
+            else draft.pageData.showBrideFamily = visible;
+          }) : undefined}
           person={formState.couple[role]}
           disabled={false}
           onPersonFieldChange={onPersonFieldChange}
@@ -120,7 +136,7 @@ export default function GreetingStep({
         <textarea
           className={`${styles.textarea} ${panelStyles.greetingMessage}`}
           value={formState.pageData?.greetingMessage ?? ''}
-          placeholder={DEFAULT_GREETING_MESSAGE}
+          placeholder={`예: ${DEFAULT_GREETING_MESSAGE}`}
           onChange={(event) =>
             updateForm((draft) => {
               if (draft.pageData) {
@@ -151,10 +167,10 @@ export default function GreetingStep({
         <input
           className={styles.input}
           value={formState.pageData?.greetingAuthor ?? ''}
-          placeholder={composeGreetingAuthor(
+          placeholder={`예: ${composeGreetingAuthor(
             previewFormState.couple.groom.name,
             previewFormState.couple.bride.name
-          )}
+          ) || '김신랑 · 한신부 드림'}`}
           onChange={(event) =>
             updateForm((draft) => {
               if (draft.pageData) {
