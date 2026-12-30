@@ -250,6 +250,7 @@ async function createEventCommentOnly(
     createdAt: now,
     status: input.status ?? 'public',
     deleted: false,
+    scheduledDeleteAt: null,
   });
 
   return { id: docRef.id };

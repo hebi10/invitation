@@ -378,10 +378,49 @@ await expectDenied(
 );
 const guestbookPath = 'events/event-1/comments/comment-1';
 const guestbookRef = db.doc(guestbookPath);
+// These historical shapes are read in place, without filling missing moderation fields.
+await expectAllowed(await restGet(guestbookPath), 'legacy visible status');
+const legacyEntry = { author: 'Guest', message: 'Congratulations' };
+const priorEntry = { ...legacyEntry, pageSlug: 'public-event', status: 'public', deleted: false };
+const expired = Timestamp.fromMillis(Date.now() - 86400000);
+const future = Timestamp.fromMillis(Date.now() + 86400000);
+const guestbookCases = [
+  ['no-flags', legacyEntry, true],
+  ['no-status', { ...legacyEntry, deleted: false }, true],
+  ['no-deleted', { ...legacyEntry, status: 'public' }, true],
+  ['no-deadline', priorEntry, true],
+  ['future-deadline', { ...priorEntry, scheduledDeleteAt: future }, true],
+  ['expired', { ...priorEntry, scheduledDeleteAt: expired }, false],
+  ['hidden', { ...legacyEntry, status: 'hidden' }, false],
+  ['pending', { ...legacyEntry, status: 'pending_delete', scheduledDeleteAt: future }, false],
+  ['deleted', { ...legacyEntry, deleted: true }, false],
+  ['deleted-wins', { ...priorEntry, deleted: true }, false],
+  ['hidden-marker', { ...legacyEntry, hiddenAt: expired }, false],
+  ['deleted-marker', { ...legacyEntry, deletedAt: expired }, false],
+  ['unknown-status', { ...priorEntry, status: 'unknown', scheduledDeleteAt: null }, false],
+  ['invalid-flag', { ...priorEntry, deleted: 'false', scheduledDeleteAt: null }, false],
+  ['invalid-deadline', { ...priorEntry, scheduledDeleteAt: 'invalid' }, false],
+  ['wrong-event', { ...legacyEntry, eventId: 'event-2' }, false],
+  ['wrong-slug', { ...priorEntry, slug: 'private-event' }, false],
+  ['wrong-page', { ...legacyEntry, pageSlug: 'private-event' }, false],
+  ['unknown-field', { ...legacyEntry, privateNote: 'internal' }, false],
+  ['no-message', { author: 'Guest' }, false],
+] as const;
+for (const [label, data, visible] of guestbookCases) {
+  const ref = guestbookRef.parent.doc(label);
+  await ref.create(data);
+  const check = visible ? expectAllowed : expectDenied;
+  await check(await restGet(ref.path), 'guestbook ' + label);
+}
+await expectDenied(await restGet(guestbookRef.parent.path), 'unfiltered guestbook collection');
+const privateComment = db.doc('events/event-2/comments/legacy');
+await privateComment.create(legacyEntry);
+await expectDenied(await restGet(privateComment.path), 'private event legacy entry');
 await guestbookRef.update({ status: 'public', deleted: false, scheduledDeleteAt: null });
 await expectAllowed(await restGet(guestbookPath), 'public guestbook entry');
 await db.doc('events/event-1').update({ 'featureFlags.showGuestbook': false });
 await expectDenied(await restGet(guestbookPath), 'disabled guestbook');
+await expectDenied(await restGet(guestbookRef.parent.doc('no-flags').path), 'disabled legacy guestbook');
 await db.doc('events/event-1').update({ 'featureFlags.showGuestbook': true });
 for (const status of ['hidden', 'pending_delete']) {
   await guestbookRef.update({ status });

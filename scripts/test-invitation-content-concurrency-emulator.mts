@@ -309,6 +309,48 @@ try {
   assert.equal((await eventRef.get()).data()?.ownerUid, ownerUid);
   console.log('real Firestore web wizard admin address edit, reload and stale save protection passed');
 
+  // Only the isolated wedding above is used. Reading mixed generations must never backfill old rows.
+  const { firestoreEventCommentRepository, moderateAdminEventComment } =
+    await import('@/server/repositories/eventCommentRepository');
+  const comments = eventRef.collection('comments');
+  const legacyComment = { author: 'Guest', message: 'Congratulations' };
+  const earlierComment = { ...legacyComment, pageSlug: slug, status: 'public', deleted: false, createdAt: now };
+  for (const [id, data] of [
+    ['legacy', legacyComment],
+    ['visible', { ...legacyComment, status: 'visible' }],
+    ['no-status', { ...legacyComment, deleted: false }],
+    ['no-deleted', { ...legacyComment, status: 'public' }],
+    ['prior', earlierComment],
+    ['hidden', { ...legacyComment, status: 'hidden' }],
+    ['pending', { ...legacyComment, status: 'pending_delete' }],
+    ['deleted', { ...earlierComment, deleted: true }],
+  ] as const) {
+    await comments.doc(id).create(data);
+  }
+  const before = await comments.get();
+  const created = await firestoreEventCommentRepository.createByPageSlug(slug, legacyComment);
+  const savedComment = await comments.doc(created.id).get();
+  assert.equal(savedComment.get('status'), 'public');
+  assert.equal(savedComment.get('deleted'), false);
+  assert.equal(savedComment.get('scheduledDeleteAt'), null);
+  const firstPage = await firestoreEventCommentRepository.listPublicPageBySlug(slug, { limit: 5, cursor: null });
+  assert.equal(firstPage.comments.length, 5);
+  assert.ok(firstPage.hasMore && firstPage.nextCursor);
+  const secondPage = await firestoreEventCommentRepository.listPublicPageBySlug(slug, {
+    limit: 5, cursor: firstPage.nextCursor,
+  });
+  assert.equal(secondPage.hasMore, false);
+  assert.deepEqual([...firstPage.comments, ...secondPage.comments].map(row => row.id).sort(),
+    ['legacy', 'visible', 'no-status', 'no-deleted', 'prior', created.id].sort());
+  const after = await comments.get();
+  assert.equal(after.size, before.size + 1);
+  for (const originalComment of before.docs) {
+    const unchangedComment = after.docs.find(row => row.id === originalComment.id);
+    assert.deepEqual(unchangedComment?.data(), originalComment.data());
+    assert.ok(unchangedComment?.updateTime.isEqual(originalComment.updateTime));
+  }
+  console.log('Firestore guestbook creation, mixed pagination and unchanged legacy documents passed');
+
   // Same synthetic event, independently versioned content and admin settings.
   const expected = { published: true, enabled: false, startAt: null, endAt: null };
   const period = {
@@ -335,7 +377,6 @@ try {
   assert.equal(unchanged.displayPeriod.startDate.toMillis(), period.startAt);
   assert.equal((await contentRef.get()).data()?.version, 9);
 
-  const { moderateAdminEventComment } = await import('@/server/repositories/eventCommentRepository');
   const synthetic = eventRef.collection('comments').doc(randomUUID());
   await synthetic.create({ pageSlug: slug, eventId, status: 'public', deleted: false });
   const moderate = (action: 'hide' | 'restore' | 'scheduleDelete') =>
