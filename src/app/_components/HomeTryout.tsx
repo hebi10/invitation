@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SAMPLE_INVITATION_PATH } from '@/config/homeWeddingSample';
 import { getInvitationThemeLabel, WEDDING_INVITATION_THEME_KEYS } from '@/lib/invitationThemes';
 import { getHomeLinkRenderProps, PLAY_STORE_URL } from './homeInteractionPolicy';
@@ -113,7 +113,7 @@ export function TrialControls({ trial, onChange, onExit, onPreview }: ControlsPr
   </>;
 }
 
-export default function HomeTryout() {
+export default function HomeTryout({ children }: { children: ReactNode }) {
   const [trial, setTrial] = useState<HomeTrial | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const editor = useRef<HTMLDivElement>(null);
@@ -179,8 +179,7 @@ export default function HomeTryout() {
           title="하객이 보는 청첩장 미리보기" className={styles.phoneScreen} aria-describedby="preview-instruction" />
       </div>
       <p id="preview-instruction" className={styles.previewCaption}>화면 안에서 스크롤하며 청첩장을 둘러보세요.</p>
-      {!trial && <a href={SAMPLE_INVITATION_PATH} {...getHomeLinkRenderProps(true)}
-        className={styles.previewOpen}>청첩장 샘플 크게 보기 · 새 창</a>}
+      {!trial && children}
     </div>
   </>;
 }

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SAMPLE_INVITATION_PATH } from '@/config/homeWeddingSample';
 import AppFeatures from './_components/AppFeatures';
 import ExperienceStartButton from './_components/ExperienceStartButton';
 import HomeTryout from './_components/HomeTryout';
@@ -15,7 +16,10 @@ export default function Home() {
         </nav>
       </header>
       <section className={styles.hero} aria-labelledby="service-title">
-        <HomeTryout />
+        <HomeTryout>
+          <Link href={SAMPLE_INVITATION_PATH} target="_blank" rel="noopener noreferrer"
+            aria-label="기본형 청첩장 샘플 보기 (새 창)" className={styles.previewOpen}>기본형 청첩장 샘플 보기</Link>
+        </HomeTryout>
       </section>
       <AppFeatures />
       <section className={styles.workspace} aria-labelledby="workspace-title">
