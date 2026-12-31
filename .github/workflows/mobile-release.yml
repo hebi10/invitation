@@ -3,6 +3,14 @@ name: Android APK·AAB 빌드 및 Play 테스트
 on:
   workflow_dispatch:
     inputs:
+      expected_main_sha:
+        description: 승인한 main SHA 전체 40자
+        type: string
+        required: true
+      play_preflight:
+        description: 서명 빌드 없이 Play 읽기 권한만 확인
+        type: boolean
+        default: false
       ops01_release_approved:
         description: 'Approve Play changes only after final release batch and QA'
         type: boolean
@@ -65,7 +73,7 @@ concurrency:
 
 jobs:
   play-access:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PLAY_WORKLOAD_IDENTITY_PROVIDER != '' && vars.PLAY_SERVICE_ACCOUNT != '' && !inputs.deploy
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.play_preflight && !inputs.deploy
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -76,6 +84,18 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: 승인 소스 및 Play 읽기 설정 확인
+        env:
+          EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+        run: |
+          python3 scripts/verify_mobile_source.py
+          if [[ -z "$PROVIDER" || -z "$ACCOUNT" ]]; then
+            echo "::error::Play 읽기용 WIF 또는 서비스 계정 설정이 없습니다."
+            exit 1
+          fi
       - name: Google Play 단기 읽기 토큰 발급
         id: auth
         uses: google-github-actions/auth@v3
@@ -119,7 +139,7 @@ jobs:
           PY
 
   bundle:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (!inputs.play_preflight || inputs.deploy)
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     defaults:
@@ -174,6 +194,11 @@ jobs:
           PLAY_DEPLOY_TARGET: ${{ inputs.deploy_target || 'internal' }}
           PLAY_CLOSED_TRACK: ${{ inputs.closed_track || vars.PLAY_CLOSED_TRACK || 'alpha' }}
         run: node scripts/mobile-release-policy.mjs ci
+      - name: 승인 SHA와 실제 소스 및 현재 main 비교
+        env:
+          EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ../../scripts/verify_mobile_source.py
       - name: main 서명 및 배포 설정 사전 확인
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         id: deployment
@@ -273,6 +298,11 @@ jobs:
           path: ${{ runner.temp }}/unsigned-mobile/*
           if-no-files-found: error
           retention-days: 14
+      - name: 승인 SHA와 실제 소스 및 현재 main 비교
+        env:
+          EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ../../scripts/verify_mobile_source.py
       - name: 기존 청첩장 키로 APK 및 AAB 서명
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         id: signing
@@ -316,6 +346,42 @@ jobs:
           printf '소스 커밋: %s\n패키지: kr.msgnote.mobileinvitation\n버전: %s\n' "$GITHUB_SHA" "$RELEASE_NAME" >> "$GITHUB_STEP_SUMMARY"
           printf '기존 키 서명: %s / Play 배포 요청: %s\n' "${SIGNED:-false}" "$DEPLOY_REQUESTED" >> "$GITHUB_STEP_SUMMARY"
           echo 'Expo 계정 로그인 없이 GitHub에서 직접 빌드했습니다. Play 설치본 업데이트는 Play 테스트 배포를 이용하세요.' >> "$GITHUB_STEP_SUMMARY"
+
+  signed-apk-smoke:
+    needs: bundle
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.bundle.outputs.signed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      BASE_NAME: ${{ needs.bundle.outputs.base_name }}
+      VERSION_NAME: ${{ needs.bundle.outputs.version_name }}
+      VERSION_CODE: ${{ needs.bundle.outputs.version_code }}
+      BUILD_ATTEMPT: ${{ needs.bundle.outputs.build_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.bundle.outputs.artifact_name }}
+          path: signed
+      - name: 동일 실행의 APK와 AAB 출처 확인 및 KVM 준비
+        run: |
+          python3 scripts/verify-mobile-release.py verify --directory signed --base-name "$BASE_NAME" --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --source-sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --run-attempt "$BUILD_ATTEMPT"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Expo Go 없이 서명 설치본 실행
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          MOBILE_QA_LINK_TOKEN: ${{ secrets.MOBILE_QA_LINK_TOKEN }}
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_7_pro
+          disable-animations: true
+          script: python3 scripts/signed_mobile_smoke.py
 
   deploy:
     needs: bundle

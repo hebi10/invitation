@@ -195,7 +195,7 @@ for (const job of Object.values(workflow.jobs) as { env?: object; if?: string; s
         const isPlayPublisher = job === workflow.jobs.deploy;
         const expected = ref === 'refs/heads/main' && eventName === 'workflow_dispatch';
         const authorization = isPlayPublisher ? { ops01_release_approved: true } : {};
-        const needs = { bundle: { outputs: { deploy: 'true' } } };
+        const needs = { bundle: { outputs: { deploy: 'true', signed: 'true' } } };
         const configuredVars = { PLAY_WORKLOAD_IDENTITY_PROVIDER: 'fixture-provider', PLAY_SERVICE_ACCOUNT: 'fixture-service', PLAY_AUTO_DEPLOY_ENABLED: 'false' };
         assert.equal(Boolean(evaluateCondition(job.if ?? step.if ?? 'true', github, authorization, needs, {}, configuredVars)), expected, `${eventName}/${ref} Secrets 전달 경계가 잘못되었습니다.`);
         if (isPlayPublisher) {
@@ -281,11 +281,14 @@ const accessVariables = { PLAY_WORKLOAD_IDENTITY_PROVIDER: 'fixture-provider', P
 for (const eventName of ['pull_request', 'pull_request_target', 'push', 'workflow_dispatch']) {
   for (const ref of ['refs/heads/main', 'refs/pull/1/merge', 'refs/heads/build/mobile-aab']) {
     const trusted = ref === 'refs/heads/main' && eventName === 'workflow_dispatch';
-    assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: eventName, ref }, {}, {}, {}, accessVariables)), trusted);
+    assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: eventName, ref }, {}, {}, {}, accessVariables)), false);
+    assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: eventName, ref }, { play_preflight: true }, {}, {}, accessVariables)), trusted);
+    assert.equal(Boolean(evaluateCondition(workflow.jobs.bundle.if, { event_name: eventName, ref }, { play_preflight: true })), false);
+    assert.equal(Boolean(evaluateCondition(workflow.jobs.bundle.if, { event_name: eventName, ref }, {})), trusted);
   }
 }
 assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: 'push', ref: 'refs/heads/main' }, {}, {}, {}, { ...accessVariables, PLAY_AUTO_DEPLOY_ENABLED: 'true' })), false, '실제 배포에서는 중복 접근 검사를 생략합니다.');
-assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: 'workflow_dispatch', ref: 'refs/heads/main' }, { deploy: true }, {}, {}, accessVariables)), false);
+assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: 'workflow_dispatch', ref: 'refs/heads/main' }, { deploy: true, play_preflight: true }, {}, {}, accessVariables)), false);
 for (const variable of ['PLAY_WORKLOAD_IDENTITY_PROVIDER', 'PLAY_SERVICE_ACCOUNT']) {
   assert.equal(Boolean(evaluateCondition(accessJob.if, { event_name: 'push', ref: 'refs/heads/main' }, {}, {}, {}, { ...accessVariables, [variable]: '' })), false);
 }

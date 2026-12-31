@@ -101,6 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           args=(-f ref=main)
+          args+=(-f "inputs[expected_main_sha]=$EXPECTED_MAIN_SHA")
           args+=(-f "inputs[deploy]=false" -f "inputs[deploy_target]=internal")
           dispatch_details="$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' "repos/$GITHUB_REPOSITORY/actions/workflows/$BUILD_WORKFLOW/dispatches" "${args[@]}")"
           builder_run_id="$(printf '%s' "$dispatch_details" | python3 -c 'import json,sys; v=json.load(sys.stdin).get("workflow_run_id"); assert isinstance(v,int) and v>0; print(v)')"
