@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import ivoryFlowers from '../../../assets/editorial/ivory-flowers.webp';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Keyboard, Linking, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Keyboard, Linking, View } from 'react-native';
 import { formatWeddingDateTimeLabel, isValidWeddingDateTime } from '../../../../../src/contracts/weddingDateTime';
 
 import { EditorChangePicker } from '../manage/components/EditorChangePicker';
@@ -116,6 +116,16 @@ export default function ManageScreen() {
   const isOpeningPreview = pendingAction === 'preview';
   const activeSession = useRef(session);
   activeSession.current = session;
+  const reviewReturn = useRef<{ resume: () => void } | null>(null);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') reviewReturn.current?.resume();
+    });
+    return () => {
+      subscription.remove();
+      reviewReturn.current = null;
+    };
+  }, [apiBaseUrl, customerSession?.uid, session?.pageSlug, session?.token]);
 
   const invitationForm = useInvitationForm({
     dashboard,
@@ -689,17 +699,27 @@ export default function ManageScreen() {
   const reviewPage = session && dashboard?.page.slug === session.pageSlug && !dashboard.page.published &&
     dashboard.page.reviewStatus ? dashboard.page : null;
   const openReviewEditor = async () => {
-    if (!reviewPage || openingReview || !dashboard?.permissions.canManagePublication) return;
+    if (!session || !reviewPage || openingReview || !dashboard?.permissions.canManagePublication) return;
+    const sameEditorSession = () => activeSession.current?.token === session.token &&
+      activeSession.current?.pageSlug === reviewPage.slug && activeCustomer.current === customerSession?.uid;
+    const request = {
+      resume: () => {
+        if (reviewReturn.current !== request) return;
+        reviewReturn.current = null;
+        if (sameEditorSession()) void refreshDashboard();
+      },
+    };
+    reviewReturn.current = request;
     setOpeningReview(true);
     try {
       const url = new URL('/page-wizard/' + encodeURIComponent(reviewPage.slug), new URL(apiBaseUrl).origin);
-      await WebBrowser.openBrowserAsync(url.toString(), { controlsColor: palette.accent });
-      if (activeSession.current?.token === session?.token && activeCustomer.current === customerSession?.uid) {
-        await refreshDashboard();
-      }
+      const result = await WebBrowser.openBrowserAsync(url.toString(), { controlsColor: palette.accent });
+      // Android resolves on launch. Wait for the app to become active again.
+      if (result.type !== 'opened') request.resume();
     } catch {
-      if (activeSession.current?.token === session?.token) {
-        setNotice('웹 편집 화면을 열지 못했습니다. 웹의 내 청첩장에서 수정하기를 선택해 주세요.');
+      if (reviewReturn.current === request) {
+        reviewReturn.current = null;
+        if (sameEditorSession()) setNotice('웹 편집 화면을 열지 못했습니다. 웹의 내 청첩장에서 수정하기를 선택해 주세요.');
       }
     } finally {
       setOpeningReview(false);

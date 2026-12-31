@@ -22,7 +22,12 @@ function load<T>(filename: string, dependencies: Record<string, unknown> = {}) {
   return exports as T;
 }
 
-const api = load<typeof import('../src/server/clientEditorMobileApi')>('src/server/clientEditorMobileApi.ts');
+const api = load<typeof import('../src/server/clientEditorMobileApi')>('src/server/clientEditorMobileApi.ts', {
+  '@/lib/invitationPublicAccess': load('src/lib/invitationPublicAccess.ts', {
+    '@/server/eventDeletionPolicy': load('src/server/eventDeletionPolicy.ts'),
+  }),
+  './repositories/eventReadThroughDtos': load('src/server/repositories/eventReadThroughDtos.ts'),
+});
 const permissions = api.resolveMobileClientEditorPermissions({ scopes: ['canManageGuestbook', 'canManagePublication'] });
 assert.equal(permissions.canManageGuestbook, false, 'An existing device scope must not authorize guestbook operations');
 assert.equal(permissions.canManagePublication, true);
@@ -33,6 +38,7 @@ const request = (query = '') => new Request('https://example.test/dashboard' + q
 const context = { params: Promise.resolve({ slug, commentId: 'sample' }) };
 type Handler = (request: Request, routeContext: typeof context) => Promise<Response>;
 let commentReads = 0;
+let requestedContentVersion = 1;
 const deps = {
   '@/server/clientEditorMobileApi': {
     ...api,
@@ -41,8 +47,17 @@ const deps = {
     getServerGuestbookCommentsByPageSlug: async () => { commentReads++; return []; },
     buildMobileInvitationLinks: () => ({}),
   },
+  '@/server/repositories/eventRepository': {
+    resolveStoredEventBySlug: async (target: string) => {
+      assert.equal(target, slug);
+      return { summary: {
+        ownerUid: 'owner', published: false,
+        publicationReview: { requestedAt: new Date(), requestedByUid: 'owner', requestedContentVersion },
+      } };
+    },
+  },
   '@/server/invitationPageServerService': {
-    getServerEditableInvitationPageConfig: async () => ({ slug }),
+    getServerEditableInvitationPageConfig: async () => ({ slug, published: false, version: 2 }),
     getServerInvitationPageDisplayPeriodSummary: async () => ({ enabled: false }),
   },
   '@/server/pageTicketServerService': { getServerPageTicketCount: async () => 0 },
@@ -53,6 +68,12 @@ const result = await dashboard.GET(request(), context);
 assert.equal(result.status, 200);
 const overview = await result.json();
 assert.equal(overview.page.slug, slug);
+assert.equal(overview.page.reviewStatus, 'stale');
+requestedContentVersion = 2;
+const resubmitted = await (await dashboard.GET(request(), context)).json();
+assert.equal(resubmitted.page.reviewStatus, 'pending');
+assert.equal(resubmitted.page.published, false);
+assert.equal('publicationReview' in resubmitted.page, false);
 assert.equal(overview.commentCount, 0);
 assert.deepEqual(overview.comments, []);
 assert.equal(overview.commentsIncluded, false);
