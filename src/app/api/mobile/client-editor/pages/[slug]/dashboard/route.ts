@@ -5,6 +5,7 @@ import {
   authorizeMobileClientEditorRequest,
   buildMissingMobileClientEditorPermissionError,
   buildMobileInvitationLinks,
+  getMobileInvitationPublicAccess,
   hasMobileClientEditorPermission,
 } from '@/server/clientEditorMobileApi';
 import {
@@ -12,6 +13,7 @@ import {
   getServerInvitationPageDisplayPeriodSummary,
 } from '@/server/invitationPageServerService';
 import { getServerPageTicketCount } from '@/server/pageTicketServerService';
+import { resolveStoredEventBySlug } from '@/server/repositories/eventRepository';
 
 export async function GET(
   request: Request,
@@ -39,13 +41,15 @@ export async function GET(
     return NextResponse.json({ error: 'Invitation page was not found.' }, { status: 404 });
   }
 
-  const [displayPeriod, ticketCount] = await Promise.all([
+  const [displayPeriod, ticketCount, event] = await Promise.all([
     getServerInvitationPageDisplayPeriodSummary(pageSlug),
     getServerPageTicketCount(pageSlug),
+    page.published ? null : resolveStoredEventBySlug(pageSlug),
   ]);
+  const { reviewStatus } = getMobileInvitationPublicAccess(event?.summary ?? null, new Date(), page.version);
 
   return NextResponse.json({
-    page,
+    page: reviewStatus ? { ...page, reviewStatus } : page,
     // Keep the editor response shape compatible without consulting guestbook data.
     comments: [],
     commentCount: 0,

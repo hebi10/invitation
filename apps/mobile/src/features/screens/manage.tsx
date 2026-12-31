@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import ivoryFlowers from '../../../assets/editorial/ivory-flowers.webp';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Keyboard, Linking, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Keyboard, Linking, View } from 'react-native';
 import { formatWeddingDateTimeLabel, isValidWeddingDateTime } from '../../../../../src/contracts/weddingDateTime';
 
 import { EditorChangePicker } from '../manage/components/EditorChangePicker';
@@ -90,6 +90,7 @@ export default function ManageScreen() {
   } = useInvitationOps();
   const [notice, setNotice] = useState('');
   const [needsRefreshRetry, setNeedsRefreshRetry] = useState(false);
+  const [openingReview, setOpeningReview] = useState(false);
   const [review, setReview] = useState<{ step: EditorStepKey; target: ReviewTarget }>();
   const savingEditor = useRef(false);
   const [showDraftPreview, setShowDraftPreview] = useState(false);
@@ -115,6 +116,16 @@ export default function ManageScreen() {
   const isOpeningPreview = pendingAction === 'preview';
   const activeSession = useRef(session);
   activeSession.current = session;
+  const reviewReturn = useRef<{ resume: () => void } | null>(null);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') reviewReturn.current?.resume();
+    });
+    return () => {
+      subscription.remove();
+      reviewReturn.current = null;
+    };
+  }, [apiBaseUrl, customerSession?.uid, session?.pageSlug, session?.token]);
 
   const invitationForm = useInvitationForm({
     dashboard,
@@ -685,6 +696,36 @@ export default function ManageScreen() {
     }
   };
 
+  const reviewPage = session && dashboard?.page.slug === session.pageSlug && !dashboard.page.published &&
+    dashboard.page.reviewStatus ? dashboard.page : null;
+  const openReviewEditor = async () => {
+    if (!session || !reviewPage || openingReview || !dashboard?.permissions.canManagePublication) return;
+    const sameEditorSession = () => activeSession.current?.token === session.token &&
+      activeSession.current?.pageSlug === reviewPage.slug && activeCustomer.current === customerSession?.uid;
+    const request = {
+      resume: () => {
+        if (reviewReturn.current !== request) return;
+        reviewReturn.current = null;
+        if (sameEditorSession()) void refreshDashboard();
+      },
+    };
+    reviewReturn.current = request;
+    setOpeningReview(true);
+    try {
+      const url = new URL('/page-wizard/' + encodeURIComponent(reviewPage.slug), new URL(apiBaseUrl).origin);
+      const result = await WebBrowser.openBrowserAsync(url.toString(), { controlsColor: palette.accent });
+      // Android resolves on launch. Wait for the app to become active again.
+      if (result.type !== 'opened') request.resume();
+    } catch {
+      if (reviewReturn.current === request) {
+        reviewReturn.current = null;
+        if (sameEditorSession()) setNotice('웹 편집 화면을 열지 못했습니다. 웹의 내 청첩장에서 수정하기를 선택해 주세요.');
+      }
+    } finally {
+      setOpeningReview(false);
+    }
+  };
+
   const { conflictChanges } = invitationForm;
   const conflictRecovery = invitationForm.hasSaveConflict ? (
     <View style={{ gap: 8 }}>
@@ -768,7 +809,23 @@ export default function ManageScreen() {
           </View>
         ) : null}
 
-        {savedNextSteps && activeLinkedInvitationCard && dashboard &&
+        {reviewPage ? (
+          <SectionCard
+            title={reviewPage.reviewStatus === 'stale' ? '공개 검토 재요청 필요' : '공개 검토 중'}
+            description={reviewPage.reviewStatus === 'stale'
+              ? `${reviewPage.config.displayName} · 수정한 내용을 다시 검토 요청해 주세요. 웹에서 소유자 계정으로 로그인하고 최종 확인 단계에서 ‘저장하고 검토 요청’을 누르세요.`
+              : `${reviewPage.config.displayName} · 관리자가 최신 저장본을 검토하고 있습니다. 공개 전까지 하객은 볼 수 없습니다.`}
+          >
+            {reviewPage.reviewStatus === 'stale' && dashboard?.permissions.canManagePublication ? (
+              <ActionButton fullWidth loading={openingReview} disabled={dashboardLoading}
+                onPress={() => void openReviewEditor()}>웹 편집 화면 열기</ActionButton>
+            ) : null}
+            <ActionButton fullWidth variant="secondary" loading={dashboardLoading} disabled={openingReview}
+              onPress={() => void refreshDashboard()}>검토 상태 새로고침</ActionButton>
+          </SectionCard>
+        ) : null}
+
+        {!reviewPage && savedNextSteps && activeLinkedInvitationCard && dashboard &&
           savedNextSteps.uid === customerSession?.uid &&
           savedNextSteps.slug === session?.pageSlug &&
           savedNextSteps.slug === activeLinkedInvitationCard.slug &&

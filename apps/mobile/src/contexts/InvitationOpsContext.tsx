@@ -325,6 +325,8 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           page: {
             ...current.page,
             version: saved.version,
+            reviewStatus: options.published ? undefined :
+              current.page.reviewStatus && saved.version !== current.page.version ? 'stale' : current.page.reviewStatus,
             config: trustedConfig.weddingIntro === undefined && current.page.config.weddingIntro !== undefined
               ? { ...trustedConfig, weddingIntro: current.page.config.weddingIntro }
               : trustedConfig,
@@ -386,6 +388,7 @@ export function InvitationOpsProvider({ children }: PropsWithChildren) {
           page: {
             ...current.page,
             published,
+            reviewStatus: published ? undefined : current.page.reviewStatus,
             defaultToPublic: false,
           },
         }));

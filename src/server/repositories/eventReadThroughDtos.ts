@@ -87,7 +87,7 @@ export interface EventSummaryRecord {
 }
 
 export function getInvitationPublicationReviewState(
-  event: EventSummaryRecord,
+  event: Pick<EventSummaryRecord, 'published' | 'publicationReview' | 'ownerUid'>,
   contentVersion: number
 ): InvitationPublicationReviewState | undefined {
   const review = event.publicationReview;
