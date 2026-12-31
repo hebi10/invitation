@@ -101,29 +101,6 @@ service cloud.firestore {
         (data.visibility == 'public' || data.visibility == 'unlisted');
     }
 
-    function isValidCommentCreate() {
-      return request.resource.data.keys().hasOnly(['author', 'message', 'pageSlug', 'createdAt']) &&
-        request.resource.data.author is string &&
-        request.resource.data.author.size() > 0 &&
-        request.resource.data.author.size() <= 40 &&
-        request.resource.data.message is string &&
-        request.resource.data.message.size() > 0 &&
-        request.resource.data.message.size() <= 1000 &&
-        request.resource.data.pageSlug is string &&
-        request.resource.data.pageSlug.size() > 0 &&
-        request.resource.data.pageSlug.size() <= 120;
-    }
-
-    function canReadPublicGuestbookComment(data) {
-      return data.deleted != true &&
-        data.status != 'hidden' &&
-        data.status != 'pending_delete' &&
-        !(
-          data.scheduledDeleteAt is timestamp &&
-          data.scheduledDeleteAt <= request.time
-        );
-    }
-
     function hasEventDisplayPeriodMap(data) {
       return data.keys().hasAny(['displayPeriod']) &&
         data.displayPeriod is map;
@@ -200,11 +177,28 @@ service cloud.firestore {
         );
     }
 
-    function isValidCommentCreateForEvent(eventId) {
-      return isValidCommentCreate() &&
-        exists(/databases/$(database)/documents/events/$(eventId)) &&
-        request.resource.data.pageSlug ==
-          get(/databases/$(database)/documents/events/$(eventId)).data.slug;
+    // Guestbook documents store public text and optional event identifiers.
+    // Older public rows may omit moderation fields or use the status 'visible'.
+    // Never grant raw reads of unknown fields or conflicting moderation markers.
+    function canReadPublicGuestbookComment(eventId, data) {
+      let event = get(/databases/$(database)/documents/events/$(eventId)).data;
+      let slug = event.get('slug', null);
+      let deadline = data.get('scheduledDeleteAt', null);
+      return canReadPublicEventData(event) &&
+        event.get('featureFlags', {}).get('showGuestbook', true) == true &&
+        data.keys().hasOnly([
+          'author', 'message', 'createdAt', 'eventId', 'pageSlug', 'slug',
+          'status', 'deleted', 'hiddenAt', 'deletedAt', 'scheduledDeleteAt', 'restoredAt'
+        ]) &&
+        data.get('eventId', null) in [null, eventId] &&
+        data.get('pageSlug', null) in [null, slug] &&
+        data.get('slug', null) in [null, slug] &&
+        data.get('author', '') is string && data.get('author', '').size() > 0 &&
+        data.get('message', '') is string && data.get('message', '').size() > 0 &&
+        data.get('status', 'public') in ['public', 'visible'] &&
+        data.get('deleted', false) == false &&
+        data.get('hiddenAt', null) == null && data.get('deletedAt', null) == null &&
+        (deadline == null || (deadline is timestamp && deadline > request.time));
     }
 
     function canReadPublicEventSlugIndex(slug) {
@@ -250,11 +244,7 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         // Customer moderation goes through the verified owner API, including the 30-day recovery policy.
-        allow read: if isAdmin() || (
-          canReadPublicEvent(eventId) &&
-          get(/databases/$(database)/documents/events/$(eventId)).data.get('featureFlags', {}).get('showGuestbook', true) == true &&
-          canReadPublicGuestbookComment(resource.data)
-        );
+        allow read: if isAdmin() || canReadPublicGuestbookComment(eventId, resource.data);
         allow create: if false;
         allow update, delete: if isAdmin();
       }
