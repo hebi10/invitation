@@ -208,6 +208,7 @@ export interface MobileInvitationSeed {
 
 export interface MobileEditableInvitationPageConfig {
   version: number;
+  reviewStatus?: 'pending' | 'stale';
   slug: string;
   config: MobileInvitationSeed;
   published: boolean;

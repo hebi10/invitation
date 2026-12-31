@@ -27,6 +27,7 @@ import {
 import { getServerEditableInvitationPageConfig } from './invitationPageServerService';
 import { getServerPageTicketCount } from './pageTicketServerService';
 import { resolveStoredEventBySlug } from './repositories/eventRepository';
+import { getInvitationPublicationReviewState, type EventSummaryRecord } from './repositories/eventReadThroughDtos';
 import {
   firestoreMobileClientEditorSessionRepository,
   type MobileClientEditorSessionIssuedVia,
@@ -326,19 +327,25 @@ export function buildMobileInvitationLinks(
   };
 }
 
-type MobileAccessSummary = Parameters<typeof getEventSummaryPublicAccessState>[0] & {
-  billingAccessHeld?: boolean;
-  publicationReview?: unknown;
-};
+type MobileAccessSummary = Parameters<typeof getEventSummaryPublicAccessState>[0] &
+  Partial<Pick<EventSummaryRecord, 'billingAccessHeld' | 'ownerUid' | 'publicationReview'>>;
 
-export function getMobileInvitationPublicAccess(summary: MobileAccessSummary | null, now = new Date()) {
+export function getMobileInvitationPublicAccess(
+  summary: MobileAccessSummary | null,
+  now = new Date(),
+  contentVersion?: number
+): { isPublic: boolean; adminLabel: string; reviewStatus?: 'pending' | 'stale' } {
   if (!summary || summary.billingAccessHeld) {
     return { isPublic: false, adminLabel: '공개 이용 보류' };
   }
   const access = getEventSummaryPublicAccessState(summary, now);
+  const review = access.reason === 'private' && summary.ownerUid && contentVersion !== undefined
+    ? getInvitationPublicationReviewState({ ...summary, ownerUid: summary.ownerUid }, contentVersion)
+    : undefined;
   return {
     isPublic: access.isPublic,
-    adminLabel: access.reason === 'private' && summary.publicationReview ? '공개 검토 중' : access.adminLabel,
+    adminLabel: review?.status === 'stale' ? '공개 검토 재요청 필요' : review ? '공개 검토 중' : access.adminLabel,
+    ...(review ? { reviewStatus: review.status } : {}),
   };
 }
 
@@ -357,7 +364,7 @@ function buildMobileClientEditorPageSummary(
     published: config.published,
     productTier: config.productTier,
     defaultTheme: normalizeInvitationThemeKey(config.defaultTheme),
-    publicAccess: getMobileInvitationPublicAccess(summary),
+    publicAccess: getMobileInvitationPublicAccess(summary, new Date(), config.version),
     features: config.features,
     ticketCount,
     displayPeriod: {
@@ -380,12 +387,14 @@ export async function loadMobileClientEditorPageSnapshot(origin: string, pageSlu
     config?.defaultTheme ?? DEFAULT_INVITATION_THEME
   );
 
+  const page = buildMobileClientEditorPageSummary(config, ticketCount, event?.summary ?? null);
+  const reviewStatus = page?.publicAccess.reviewStatus;
   return {
     permissions: resolveMobileClientEditorPermissions({
       scopes: FULL_OWNER_MOBILE_CLIENT_EDITOR_SCOPES,
     }),
-    dashboardPage: config,
-    page: buildMobileClientEditorPageSummary(config, ticketCount, event?.summary ?? null),
+    dashboardPage: config && reviewStatus ? { ...config, reviewStatus } : config,
+    page,
     links,
   };
 }

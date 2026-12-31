@@ -76,12 +76,31 @@ for (const summary of [
   null,
   { ...visibleSummary, billingAccessHeld: true },
   { ...visibleSummary, deletion: { status: 'running' } },
-  { published: false, publicationReview: { requestedContentVersion: 1 } },
+  { published: false, publicationReview: { requestedByUid: 'owner', requestedAt: now, requestedContentVersion: 1 } },
   { ...visibleSummary, displayPeriod: { isActive: true, startDate: new Date('2025-01-01'), endDate: new Date('2026-01-01') } },
 ]) {
   const access = mobileApi.getMobileInvitationPublicAccess(summary, now);
   assert.equal(access.isPublic, false);
   assert.ok(access.adminLabel);
+}
+const reviewSummary = {
+  published: false, ownerUid: 'owner',
+  publicationReview: { requestedByUid: 'owner', requestedAt: now, requestedContentVersion: 1 },
+};
+const afterEdit = mobileApi.getMobileInvitationPublicAccess(reviewSummary, now, 2);
+assert.deepEqual(afterEdit, { isPublic: false, adminLabel: '공개 검토 재요청 필요', reviewStatus: 'stale' });
+assert.equal(mobileApi.getMobileInvitationPublicAccess(reviewSummary, now, 1).adminLabel, '공개 검토 중');
+const resubmitted = { ...reviewSummary, publicationReview: { ...reviewSummary.publicationReview, requestedContentVersion: 2 } };
+assert.equal(mobileApi.getMobileInvitationPublicAccess(resubmitted, now, 2).reviewStatus, 'pending');
+assert.equal(mobileApi.getMobileInvitationPublicAccess({ ...resubmitted, published: true }, now, 2).isPublic, true);
+for (const hidden of [
+  { ...reviewSummary, ownerUid: 'other' },
+  { ...reviewSummary, billingAccessHeld: true },
+  { ...reviewSummary, deletion: { jobId: 'test', status: 'running' as const, currentStep: 'block-access' as const, requestedAt: now.toISOString() } },
+]) {
+  const access = mobileApi.getMobileInvitationPublicAccess(hidden, now, 2);
+  assert.equal(access.isPublic, false);
+  assert.equal(access.reviewStatus, undefined);
 }
 for (const theme of themes) {
   const result = buildMobileInvitationShareModel(page, theme, now);
